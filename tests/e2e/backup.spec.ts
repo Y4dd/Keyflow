@@ -127,7 +127,9 @@ test('export, wipe and import bring every table back', async ({ page }) => {
   await expect(page.getByLabel('Show the computer-key letters on the keys')).not.toBeChecked()
   expect(withoutIds(await dump(page))).toEqual(withoutIds(before))
   await page.getByRole('link', { name: 'Jam', exact: true }).click() // the takes are in Jam
-  await expect(page.getByTestId('takes')).toContainText('1 take')
+  await expect(
+    page.getByRole('combobox', { name: 'Take', exact: true }).locator('option'),
+  ).toHaveCount(1)
 
   // an imported card still schedules
   await page.evaluate(

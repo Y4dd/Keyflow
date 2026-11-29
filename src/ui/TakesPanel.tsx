@@ -1,4 +1,12 @@
-import { useEffect, useId, useMemo, useRef, type RefObject } from 'react'
+import {
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type RefObject,
+} from 'react'
 import {
   blueNote,
   evidence,
@@ -19,9 +27,13 @@ import { GROOVES } from '../grooves/library.ts'
 import { keyName, noteNames } from '../music/spelling.ts'
 import type { StoredTake } from '../storage/db.ts'
 import { useAudioStore } from '../state/audio.ts'
+import { useShellStore } from '../state/route.ts'
 import { groove, grooveOf } from '../state/groove.ts'
 import { canReplay, takes, useTakesStore } from '../state/takes.ts'
-import { drawRoll, noteLabel, rollHeight, type RollFocus } from './canvas/roll.ts'
+import { drawRoll, noteLabel, ROLL_STRIP, takeRows, type RollFocus } from './canvas/roll.ts'
+
+/** The Full roll's rows stop growing here, CSS px, so a short take isn't drawn in slabs. */
+const FULL_ROW_MAX = 24
 
 const clock = (ms: number) => {
   const s = Math.round(ms / 1000)
@@ -72,6 +84,8 @@ interface Analysis {
   stats: TakeStats
   suggestion: Suggestion
   evidence: Evidence | null
+  /** The roll's row count (takeRows), for its data attribute and the Full roll's height. */
+  rows: number
 }
 
 function analyse(take: StoredTake): Analysis {
@@ -83,7 +97,16 @@ function analyse(take: StoredTake): Analysis {
   const marks = noteMarks(take, compare)
   const stats = takeStats(take, compare, marks)
   const suggestion = suggest(stats, take)
-  return { shown, names, marks, stats, suggestion, evidence: evidence(suggestion, take, marks) }
+  const ev = evidence(suggestion, take, marks)
+  return {
+    shown,
+    names,
+    marks,
+    stats,
+    suggestion,
+    evidence: ev,
+    rows: takeRows(take, marks, ev).length,
+  }
 }
 
 /** What the roll reads each frame: the stat in focus. */
@@ -134,18 +157,26 @@ function Roll({ take, a, state }: { take: StoredTake; a: Analysis; state: RefObj
   const out = marks.filter((m) => !m.inScale).length
   const strong = marks.filter((m) => m.strong).length
   const chordTones = marks.filter((m) => m.chordTone).length
+  const { lowest, highest } = a.stats
+  const name = (n: number) => noteLabel(n, a.names)
+  const range =
+    lowest === null || highest === null
+      ? ''
+      : lowest === highest
+        ? `, all on ${name(lowest)}`
+        : `, ${name(lowest)} to ${name(highest)}`
   return (
     <div className="roll">
       <canvas
         ref={canvasRef}
         className="roll-canvas"
-        style={{ height: rollHeight(marks.map((m) => m.note)) }}
         role="img"
         data-in-scale={marks.length - out}
         data-out={out}
         data-strong={strong}
         data-chord-tones={chordTones}
-        aria-label={`Piano roll: ${marks.length} notes over ${grooveName(take)}, ${clock(take.lengthMs)} long; ${marks.length - out} in the scale, ${out} outside it${canReplay(take) ? `; ${chordTones} of ${strong} on beats 1 and 3 landed on a chord tone` : ''}`}
+        data-rows={a.rows}
+        aria-label={`Piano roll: ${marks.length} notes${range} over ${grooveName(take)}, ${clock(take.lengthMs)} long; ${marks.length - out} in the scale, ${out} outside it${canReplay(take) ? `; ${chordTones} of ${strong} on beats 1 and 3 landed on a chord tone` : ''}`}
       />
     </div>
   )
@@ -183,8 +214,9 @@ function suggestionText(s: Suggestion, take: Take, names: readonly string[]): st
 }
 
 /**
- * What the chosen take holds, in one row above the roll. No score. A stat that can be pointed at
- * has a dotted underline; pointing at it lights the notes it counts.
+ * What the chosen take holds, in a column beside the roll (P2-T25): no score, and no Notes or
+ * Range, which the roll shows. A stat that can be pointed at has a dotted underline; pointing at
+ * it lights the notes it counts.
  */
 function Stats({
   take,
@@ -198,7 +230,7 @@ function Stats({
   /** The id of the line that says what Landed on a tag counts. */
   why: string
 }) {
-  const { stats, names } = a
+  const { stats } = a
   // Hover (a mouse) or focus (a tap or Tab) lights the notes a stat counts on the roll.
   const point = (focus: RollFocus) => ({
     tabIndex: 0,
@@ -212,20 +244,9 @@ function Stats({
         state.current.focus = null
     },
   })
-  const name = (n: number) => noteLabel(n, names)
-  const { lowest, highest, inScale, strongBeats, longestRestMs } = stats
+  const { inScale, strongBeats, longestRestMs } = stats
   return (
     <dl className="take-stats" data-testid="take-stats">
-      <div>
-        <dt>Notes</dt>
-        <dd>{stats.notes}</dd>
-      </div>
-      {lowest !== null && highest !== null && (
-        <div {...point('range')}>
-          <dt>Range</dt>
-          <dd>{lowest === highest ? name(lowest) : `${name(lowest)} to ${name(highest)}`}</dd>
-        </div>
-      )}
       {inScale !== null && (
         <div {...point('inScale')}>
           <dt>In the scale</dt>
@@ -248,7 +269,25 @@ function Stats({
   )
 }
 
-/** The chosen take: which take, its actions, its stats over its roll, and one thing to try next. */
+/** The one suggestion, and the line that takes its place while Landed on a tag is pointed at. */
+function Tip({ take, a, why }: { take: StoredTake; a: Analysis; why: string }) {
+  return (
+    <>
+      <p className="take-tip">{suggestionText(a.suggestion, take, a.names)}</p>
+      {/* Takes the tip's place while Landed on a tag is pointed at, so nothing moves. */}
+      <p className="take-tip take-why" id={why}>
+        Notes on beats 1 and 3 that were in the chord playing then. Landing there makes a solo
+        follow the changes.
+      </p>
+    </>
+  )
+}
+
+/**
+ * The chosen take: which take and its actions, its roll with the stats beside it, and one thing
+ * to try next, all fitted to the panel (P2-T25). Full roll opens the same take over the view and
+ * the dock, its rows tall enough to read note by note.
+ */
 function TakeView({
   list,
   take,
@@ -264,6 +303,27 @@ function TakeView({
   const state = useRef<RollState>({ focus: null })
   const isReplaying = useTakesStore((s) => s.replaying === take.id)
   const why = useId()
+  const fullWhy = useId()
+  const fullTitle = useId()
+  const [full, setFull] = useState(false)
+  const dialog = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    if (!full) return
+    const d = dialog.current!
+    // It rises to the top bar's foot, which the bar's own content sets.
+    const top = document.querySelector('.topbar')?.getBoundingClientRect().bottom ?? 0
+    d.style.setProperty('--full-roll-top', `${top}px`)
+    d.showModal()
+  }, [full])
+  const openFull = () => {
+    // One panel over the view at a time: the sound drawer and Groove options close.
+    useShellStore.setState({ drawer: null })
+    document.querySelector<HTMLDetailsElement>('.groove-options')?.removeAttribute('open')
+    setFull(true)
+  }
+  // The strip, the rows and the well's 6px padding each side.
+  const fullRollPx = ROLL_STRIP + a.rows * FULL_ROW_MAX + 12
+  const summary = `${grooveName(take)} · ${keyOf(take)} · ${Math.round(take.bpm)} BPM · ${clock(take.lengthMs)}`
   return (
     <div className="take-view">
       <div className="take-head">
@@ -283,6 +343,13 @@ function TakeView({
           type="button"
           aria-pressed={isReplaying}
           disabled={!running || recording || !canReplay(take)}
+          title={
+            !canReplay(take)
+              ? 'Its groove isn’t in the app any more, so it can’t replay; the export still works.'
+              : running
+                ? 'Replays over its groove, through the sounds set now.'
+                : 'Turn sound on to replay.'
+          }
           onClick={isReplaying ? groove.stop : () => takes.replay(take.id)}
         >
           {isReplaying ? 'Stop replay' : 'Replay'}
@@ -290,42 +357,63 @@ function TakeView({
         <button type="button" onClick={() => download(take)}>
           Export .mid
         </button>
-        <span className="muted small">
-          {!canReplay(take)
-            ? 'Its groove isn’t in the app any more, so it can’t replay; the export still works.'
-            : running
-              ? 'Replays over its groove, through the sounds set now.'
-              : 'Turn sound on to replay.'}
-        </span>
+        <button type="button" onClick={openFull}>
+          Full roll
+        </button>
       </div>
-      <Stats take={take} a={a} state={state} why={why} />
-      <Roll take={take} a={a} state={state} />
-      <p className="take-tip">{suggestionText(a.suggestion, take, a.names)}</p>
-      {/* Takes the tip's place while Landed on a tag is pointed at, so nothing moves. */}
-      <p className="take-tip take-why" id={why}>
-        Notes on beats 1 and 3 that were in the chord playing then. Landing there makes a solo
-        follow the changes.
-      </p>
+      <div className="take-body">
+        <Roll take={take} a={a} state={state} />
+        <Stats take={take} a={a} state={state} why={why} />
+        <Tip take={take} a={a} why={why} />
+      </div>
+      {/* Over the view and the dock like the sound drawer; Escape, Done or a press outside close it. */}
+      <dialog
+        ref={dialog}
+        className="full-roll"
+        aria-labelledby={fullTitle}
+        onClose={() => {
+          // Its stats unmount with it, so a stat hovered there would never be left.
+          state.current.focus = null
+          setFull(false)
+        }}
+        onPointerDown={(e) => {
+          if (e.target === e.currentTarget) e.currentTarget.close()
+        }}
+      >
+        {full && (
+          <div className="full-roll-inner">
+            {/* Like the sound drawer: a kraft tab at the left, what's shown and Done at the right. */}
+            <h2 className="tab" id={fullTitle}>
+              Full roll
+            </h2>
+            <div className="full-roll-head">
+              <span>{summary}</span>
+              <button type="button" onClick={() => dialog.current!.close()}>
+                Done
+              </button>
+            </div>
+            {/* The roll's track grows to FULL_ROW_MAX rows and squeezes under it, never scrolls. */}
+            <div className="take-body" style={{ '--roll-max': `${fullRollPx}px` } as CSSProperties}>
+              <Roll take={take} a={a} state={state} />
+              <Stats take={take} a={a} state={state} why={fullWhy} />
+              <Tip take={take} a={a} why={fullWhy} />
+            </div>
+          </div>
+        )}
+      </dialog>
     </div>
   )
 }
 
-/** Saved takes: pick one to see its piano roll, replay it over its groove, or export it. */
+/** Saved takes: pick one to see its piano roll, replay it over its groove, or export it. No tab:
+ *  Jam's Takes · Mix chips name the panel (P2-T25). */
 export function TakesPanel() {
   const { takes: list, selected, recording, error } = useTakesStore()
   const running = useAudioStore((s) => s.status === 'running')
   const take = list.find((t) => t.id === selected) ?? list[0]
 
   return (
-    <section className="card takes" aria-labelledby="takes-tab" data-testid="takes">
-      <h2 className="tab" id="takes-tab">
-        Takes{' '}
-        {list.length > 0 && (
-          <span className="range">
-            {list.length === 1 ? '1 take' : `${list.length} takes, newest first`}
-          </span>
-        )}
-      </h2>
+    <section className="card takes" aria-label="Takes" data-testid="takes">
       {error && <p className="hint">{error}</p>}
       {!take ? (
         <p className="blurb takes-empty">

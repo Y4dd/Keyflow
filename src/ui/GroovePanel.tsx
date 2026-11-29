@@ -120,16 +120,13 @@ const MIX_ROWS: { channel: Channel; label: string; sound?: PresetId }[] = [
 const signedDb = (db: number) => `${db > 0 ? '+' : db < 0 ? '−' : ''}${Math.abs(db)} dB`
 
 /** Jam's Mix panel: levels and mutes for the groove's parts and your synth, then "you play bass"
- *  (P1-T6) with its note on a line under it. */
+ *  (P1-T6) with its note on a line under it. No tab: Jam's chips name it (P2-T25). */
 export function Mix() {
   const { channels, youPlayBass } = useAudioStore((s) => s.mixer)
   const split = useAudioStore((s) => s.layout.split)
   const bassYours = youPlayBass && split
   return (
-    <section className="card mix" aria-labelledby="mix-tab" data-testid="mix">
-      <h2 className="tab" id="mix-tab">
-        Mix
-      </h2>
+    <section className="card mix" aria-label="Mix" data-testid="mix">
       <div className="knobs mix-rows">
         {MIX_ROWS.map(({ channel, label, sound }) => {
           const { db, muted } = channels[channel]

@@ -1,38 +1,52 @@
 import { describe, expect, it } from 'vitest'
 import { PPQ } from '../../grooves/groove.ts'
 import { GROOVES } from '../../grooves/library.ts'
-import { chordSpans, noteLabel, pitchRange, ROLL_MAX_BODY, ROLL_STRIP, rollHeight } from './roll.ts'
-
-const note = (n: number) => ({ note: n, velocity: 1, start: 0, end: 1 })
+import { scalePcs } from '../../music/harmony.ts'
+import { chordSpans, noteLabel, pitchRange, rollRows } from './roll.ts'
 
 describe('pitchRange', () => {
   it('pads the notes played by a row each side and shows an octave at least', () => {
     expect(pitchRange([])).toEqual([60, 72])
-    expect(pitchRange([note(60), note(62)])).toEqual([55, 67])
-    expect(pitchRange([note(40), note(90)])).toEqual([39, 91])
+    expect(pitchRange([60, 62])).toEqual([55, 67])
+    expect(pitchRange([40, 90])).toEqual([39, 91])
   })
 
   it('stays inside MIDI 0–127', () => {
-    expect(pitchRange([note(126)])).toEqual([115, 127])
-    expect(pitchRange([note(1)])).toEqual([0, 12])
+    expect(pitchRange([126])).toEqual([115, 127])
+    expect(pitchRange([1])).toEqual([0, 12])
   })
 })
 
-describe('rollHeight', () => {
-  const rowPx = (notes: ReturnType<typeof note>[]) => {
-    const [lo, hi] = pitchRange(notes)
-    return (rollHeight(notes) - ROLL_STRIP) / (hi - lo + 1)
-  }
+describe('rollRows (P2-T25)', () => {
+  const dMinorPent = scalePcs('minor pentatonic', 2) // D F G A C
 
-  it('gives a one-octave take rows of 12px at least (audit C)', () => {
-    expect(rowPx([note(62), note(74)])).toBeGreaterThanOrEqual(12)
-    expect(rowPx([note(62)])).toBeGreaterThanOrEqual(12)
+  it('shows the scale’s rows across the notes played, a scale row each side, an octave at least', () => {
+    // D4, F4 and A4: C4 below and C5 above, the octave window's scale notes between.
+    expect(rollRows([62, 65, 69], dMinorPent)).toEqual([60, 62, 65, 67, 69, 72])
+    expect(rollRows([], dMinorPent)).toEqual([60, 62, 65, 67, 69, 72])
   })
 
-  it('fits a one-octave take in the rows’ room, and keeps 12px rows past it (the roll scrolls)', () => {
-    expect(rollHeight([note(62), note(74)]) - ROLL_STRIP).toBeLessThanOrEqual(ROLL_MAX_BODY)
-    expect(rowPx([note(62), note(76)])).toBeGreaterThanOrEqual(12)
-    expect(rowPx([note(36), note(96)])).toBe(12)
+  it('adds a row for each outside note played, and for any pitch asked for (the blue note’s ghost)', () => {
+    expect(rollRows([62, 63, 65, 69], dMinorPent)).toEqual([60, 62, 63, 65, 67, 69, 72])
+    expect(rollRows([62, 65, 69], dMinorPent, [68])).toEqual([60, 62, 65, 67, 68, 69, 72])
+  })
+
+  it('reaches past the padding to the next scale note when the row beside isn’t in the scale', () => {
+    // D3 to D6: the semitone padding (C♯3, D♯6) isn't in the scale, so C3 and F6 bound it.
+    const rows = rollRows([50, 86], dMinorPent)
+    expect(rows[0]).toBe(48)
+    expect(rows.at(-1)).toBe(89)
+  })
+
+  it('fits the whole keyboard in about half the chromatic rows', () => {
+    expect(rollRows([36, 96], dMinorPent).length).toBeLessThan(30)
+  })
+
+  it('stays inside MIDI 0–127', () => {
+    const rows = rollRows([127, 1], dMinorPent)
+    expect(rows[0]).toBeGreaterThanOrEqual(0)
+    expect(rows.at(-1)).toBeLessThanOrEqual(127)
+    expect(rows).toContain(127)
   })
 })
 

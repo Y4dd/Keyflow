@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import tonejsMidi from '@tonejs/midi'
 import { expect, test, type Page } from '@playwright/test'
+import { expectViewFitsEverywhere, FIT_SIZES } from './fit.ts'
 
 // Takes (P1-T7): record over the groove through the simulated source, save to IndexedDB,
 // replay (the replayed events must equal the recorded ones), export as .mid, and the database
@@ -82,7 +83,7 @@ const PLAYED: SimEvent[] = [
 
 const strip = ({ at: _at, time: _time, source: _source, ...rest }: Record<string, unknown>) => rest
 
-async function recordTake(page: Page, played = PLAYED) {
+async function recordTake(page: Page, played = PLAYED, takes = 1) {
   const groove = page.getByTestId('groove')
   await options(page)
   await groove.getByLabel('Count-in').uncheck() // one bar less to wait for
@@ -96,7 +97,7 @@ async function recordTake(page: Page, played = PLAYED) {
   await page.evaluate((events) => (window as DevWindow).__keyflow!.inject(events), played)
   await groove.getByRole('button', { name: 'Save take' }).click()
   await expect(groove.getByRole('combobox', { name: 'Groove' })).toBeEnabled()
-  await expect(takeOptions(page)).toHaveCount(1)
+  await expect(takeOptions(page)).toHaveCount(takes)
 }
 
 test('a take is saved, and replays over its groove with identical events', async ({ page }) => {
@@ -113,9 +114,13 @@ test('a take is saved, and replays over its groove with identical events', async
 
   // P1-T8: its stats (D, F and A in D minor pentatonic) and one suggestion. The strong-beat
   // count depends on when the injection landed, so it's unit-tested (src/analysis/stats.test.ts).
+  // Notes and Range left the stats (P2-T25): the roll shows them, and says them.
   const stats = page.getByTestId('take-stats')
-  await expect(stats).toContainText('Notes3')
-  await expect(stats).toContainText('RangeD4 to A4')
+  await expect(stats).not.toContainText('Notes')
+  await expect(stats).not.toContainText('Range')
+  await expect(page.getByTestId('takes').locator('.roll-canvas')).toHaveAccessibleName(
+    /^Piano roll: 3 notes, D4 to A4 over /,
+  )
   await expect(stats).toContainText('In the scale100%')
   await expect(page.getByTestId('takes').locator('.take-tip').first()).toHaveText(
     /^Play a little longer next time/,
@@ -136,6 +141,10 @@ test('a take is saved, and replays over its groove with identical events', async
     w.__keyflow!.subscribe((e) => w.__heard!.push({ ...e }))
   })
   const takes = page.getByTestId('takes')
+  // Its note on replaying is Replay's description now (P2-T25).
+  await expect(
+    takes.getByRole('button', { name: 'Replay', exact: true }),
+  ).toHaveAccessibleDescription(/^Replays over its groove/)
   await takes.getByRole('button', { name: 'Replay', exact: true }).click()
   await expect(takes.getByRole('button', { name: 'Stop replay' })).toBeVisible()
   await expect(page.getByTestId('groove').getByRole('combobox', { name: 'Groove' })).toBeDisabled()
@@ -283,43 +292,93 @@ test('the roll marks each note under the category the stats count it in', async 
   expect(errors).toEqual([])
 })
 
-for (const [width, height] of [
-  [1280, 720],
-  [1536, 730],
-] as const) {
-  test(`at ${width}×${height} the stats and the roll fit Jam's view together`, async ({ page }) => {
-    // P2-T18 (audit C): a one-octave take, its stats in one row over its roll and the tip under
-    // it, all on screen above the dock once the tip is scrolled into view, with Landed on a tag
-    // pointed at (its line swaps in for the tip).
-    await page.setViewportSize({ width, height })
-    await open(page)
-    await startSound(page)
-    await recordTake(page, [
-      ...PLAYED,
-      { kind: 'noteOn', note: 74, velocity: 0.7, at: 1100 },
-      { kind: 'noteOff', note: 74, at: 1300 },
-    ])
+// P2-T25: a one-octave take and one across the whole keyboard (36–96).
+const OCTAVE: SimEvent[] = [
+  ...PLAYED,
+  { kind: 'noteOn', note: 74, velocity: 0.7, at: 1100 },
+  { kind: 'noteOff', note: 74, at: 1300 },
+]
+const WIDE: SimEvent[] = [36, 50, 61, 74, 86, 96].flatMap((note, i) => [
+  { kind: 'noteOn', note, velocity: 0.7, at: i * 150 },
+  { kind: 'noteOff', note, at: i * 150 + 120 },
+])
+
+test('any take fits Jam with nothing scrolled, three stats in a column beside the roll', async ({
+  page,
+}) => {
+  // P2-T25 (P1, P5): the roll squeezes its scale rows to the room the panel leaves, at both sizes
+  // and every keyboard height, with Landed on a tag pointed at (its line swaps in for the tip).
+  await open(page)
+  await startSound(page)
+  for (const [i, played] of [OCTAVE, WIDE].entries()) {
+    await recordTake(page, played, i + 1)
     await page.getByTestId('take-stats').locator('.take-landed').focus()
-    const why = page.getByTestId('takes').locator('.take-why')
-    await expect(why).toBeVisible()
-    await why.evaluate((r) => r.scrollIntoView({ block: 'end' }))
+    await expect(page.getByTestId('takes').locator('.take-why')).toBeVisible()
+    await expectViewFitsEverywhere(page, `with take ${i + 1}`)
+
     const box = (s: string) => page.locator(s).evaluate((e) => e.getBoundingClientRect().toJSON())
     const [view, stats, roll, line, dock] = await Promise.all(
-      ['.view', '[data-testid=take-stats]', '.roll', '.take-why', '.dock'].map(box),
+      ['main.view', '[data-testid=take-stats]', '.roll', '.take-why', '.dock'].map(box),
     )
-    expect(stats.top).toBeGreaterThanOrEqual(view.top)
-    expect(roll.bottom).toBeLessThanOrEqual(line.top)
+    expect(roll.top).toBeGreaterThanOrEqual(view.top)
+    expect(roll.height).toBeGreaterThan(100)
+    expect(stats.left).toBeGreaterThanOrEqual(roll.right)
+    expect(line.top).toBeGreaterThanOrEqual(roll.bottom)
     expect(line.bottom).toBeLessThanOrEqual(dock.top)
-    // The roll doesn't scroll for a one-octave take, so it all shows.
-    expect(await page.locator('.roll').evaluate((r) => r.scrollHeight <= r.clientHeight)).toBe(true)
-    // One row of stats.
-    const tops = await page
+    // One column of three: In the scale, Landed on a tag, Longest rest.
+    const lefts = await page
       .getByTestId('take-stats')
       .locator('dt')
-      .evaluateAll((dts) => dts.map((d) => d.getBoundingClientRect().top))
-    expect(new Set(tops).size).toBe(1)
-  })
-}
+      .evaluateAll((dts) => dts.map((d) => d.getBoundingClientRect().left))
+    expect(lefts).toHaveLength(3)
+    expect(new Set(lefts).size).toBe(1)
+  }
+})
+
+test('Full roll reads a 36–96 take at 12px rows, over the drawer and options, and closes', async ({
+  page,
+}) => {
+  await open(page)
+  await startSound(page)
+  await recordTake(page, WIDE)
+  const full = page.getByTestId('takes').getByRole('button', { name: 'Full roll' })
+  const dialog = page.getByRole('dialog', { name: 'Full roll' })
+  // It never opens with the sound drawer or Groove options, even reached from the keyboard.
+  await page.getByRole('button', { name: /^Main:/ }).click()
+  await expect(page.getByRole('region', { name: 'Main sound' })).toBeVisible()
+  await options(page)
+  await full.press('Enter')
+  await expect(dialog).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Main sound' })).toBeHidden()
+  await expect(page.locator('.groove-options')).not.toHaveAttribute('open')
+
+  for (const size of FIT_SIZES) {
+    await page.setViewportSize(size)
+    const canvas = dialog.locator('.roll-canvas')
+    await expect
+      .poll(() =>
+        canvas.evaluate((c) => (c.clientHeight - 24) / Number((c as HTMLElement).dataset.rows)),
+      )
+      .toBeGreaterThanOrEqual(12)
+    expect(await dialog.evaluate((d) => d.scrollHeight <= d.clientHeight)).toBe(true)
+  }
+  // Its stats light the notes in both rolls; they're the overlay's own while it's open.
+  await expect(dialog.getByTestId('take-stats').locator('dt')).toHaveCount(3)
+
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeHidden()
+  await expect(full).toBeFocused()
+  await full.click()
+  // Opened by a click, Space keeps its bend job: it doesn't press the focused Done.
+  await page.keyboard.down('Space')
+  await page.keyboard.up('Space')
+  await expect(dialog).toBeVisible()
+  await dialog.getByRole('button', { name: 'Done' }).click()
+  await expect(dialog).toBeHidden()
+  await full.click()
+  await page.mouse.click(640, 10) // the top bar, outside it
+  await expect(dialog).toBeHidden()
+})
 
 test('a take exports as a MIDI file of the notes played', async ({ page }) => {
   await open(page)

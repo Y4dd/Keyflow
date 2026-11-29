@@ -220,7 +220,17 @@ for (const [width, height] of [
     const view = page.locator('main.view')
     await expect(page.getByTestId('takes').getByText(/^No takes yet/)).toBeInViewport({ ratio: 1 })
     await expectViewFits(page, 'with no takes')
+    // P2-T25: Jam's line is the top bar's middle, and the chips keep their place between panels.
+    await expect(page.locator('.topbar').getByTestId('jam-line')).toBeVisible()
+    // Right edge and top: the checked chip's bolder label changes the width by a fraction.
+    const chips = () =>
+      page.locator('.jam-chips').evaluate((c) => {
+        const r = c.getBoundingClientRect()
+        return [Math.round(r.right), Math.round(r.top)]
+      })
+    const atTakes = await chips()
     await page.getByRole('radio', { name: 'Mix', exact: true }).check()
+    expect(await chips()).toEqual(atTakes)
     await expect(page.getByTestId('mix').getByRole('slider').first()).toBeInViewport({ ratio: 1 })
     expect(await view.evaluate((v) => v.scrollTop)).toBe(0)
     for (const h of KEYS_HEIGHTS) {

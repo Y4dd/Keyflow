@@ -72,8 +72,8 @@ function TopBar({ route, inert }: { route: Route | null; inert: boolean }) {
           ))}
         </ul>
       </nav>
-      {/* A view's one line goes here (Jam's, P2-T25); empty, it keeps the right end right. */}
-      <div className="topbar-line" />
+      {/* A view's one line (Jam's, P2-T25); empty, it keeps the right end right. */}
+      <div className="topbar-line">{route === 'jam' && <GrooveNote />}</div>
       <div className="topbar-end">
         <StopGroove />
         <SetupSticker here={route === 'setup'} />
@@ -95,7 +95,8 @@ const PANELS = [
   { id: 'mix', label: 'Mix' },
 ] as const
 
-// The top line beside one Takes · Mix switcher, then the chosen panel filling the view.
+// The chosen panel filling the view, with the Takes · Mix switcher over its top right corner, so
+// it never moves between them (P2-T25); Jam's line is in the top bar.
 function JamView() {
   const [panel, setPanel] = useState<'takes' | 'mix'>('takes')
   // A recording that ends is saved, so show it.
@@ -108,21 +109,18 @@ function JamView() {
   )
   return (
     <>
-      <div className="jam-head">
-        <GrooveNote />
-        <div className="chips" role="radiogroup" aria-label="Panel">
-          {PANELS.map((p) => (
-            <label key={p.id} className="chip">
-              <input
-                type="radio"
-                name="jam-panel"
-                checked={panel === p.id}
-                onChange={() => setPanel(p.id)}
-              />
-              {p.label}
-            </label>
-          ))}
-        </div>
+      <div className="chips jam-chips" role="radiogroup" aria-label="Panel">
+        {PANELS.map((p) => (
+          <label key={p.id} className="chip">
+            <input
+              type="radio"
+              name="jam-panel"
+              checked={panel === p.id}
+              onChange={() => setPanel(p.id)}
+            />
+            {p.label}
+          </label>
+        ))}
       </div>
       {panel === 'takes' ? <TakesPanel /> : <Mix />}
     </>

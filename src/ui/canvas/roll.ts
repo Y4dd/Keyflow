@@ -5,6 +5,8 @@
 // a solid bone-muted bar, a note outside the scale a hollow outline (dimmed, never red). Bar lines
 // and beats 1 and 3 sit behind the notes, the longest rest is shaded, and the suggestion's
 // evidence is drawn in dashed bone.
+// Rows are the scale's notes plus any outside note played (P2-T25), squeezed to whatever height
+// the canvas is given: the roll never scrolls, and the Full roll overlay is the same drawing taller.
 // The caller reads state each frame and calls this only when something changed. Colours are
 // the theme's (src/index.css).
 //
@@ -16,21 +18,17 @@ import { heard, type Evidence, type NoteMark, type TakeStats } from '../../analy
 import { tickAt, type Take, type TakeNote } from '../../analysis/take.ts'
 import { BEATS_PER_BAR, harmonyAt, PPQ, stepIndexAt, type Groove } from '../../grooves/groove.ts'
 import { BAR_TICKS } from '../../grooves/schedule.ts'
-import type { ScaleId } from '../../music/harmony.ts'
+import { scalePcs, type ScaleId } from '../../music/harmony.ts'
 import { chordSymbol } from '../../music/spelling.ts'
 
 /** The chord strip's height and the left gutter for octave names, CSS px. */
 export const ROLL_STRIP = 24
 export const ROLL_GUTTER = 34
 
-/** Rows the roll shows at least (an octave), so a few notes don't fill it. */
+/** Semitones the roll spans at least (an octave), so a few notes don't fill it. */
 const MIN_ROWS = 13
-/** A row's height, CSS px, while the rows fit ROLL_MAX_BODY (a one-octave take, 15 rows, gets 12.6). */
-const ROW_PX = 13
-/** The rows never get thinner than this, CSS px; past ROLL_MAX_BODY the roll scrolls instead. */
-const MIN_ROW_PX = 12
-/** The rows' room, CSS px, so the stats, the roll and the tip fit Jam's view together. */
-export const ROLL_MAX_BODY = 189
+/** Rows this tall or more get every name in the gutter; thinner ones only roots and Cs (P2-T25). */
+const NAMED_ROW_PX = 10
 
 const WELL = '#120d0b'
 const BIN = '#1c1512'
@@ -44,11 +42,11 @@ const LABEL_FONT = '600 13px system-ui, sans-serif'
 const SMALL_FONT = '600 11px system-ui, sans-serif'
 const ROW_FONT = '600 12px system-ui, sans-serif'
 
-/** The pitches shown, low to high inclusive: the notes played and a row each side, MIN_ROWS at least. */
-export function pitchRange(notes: readonly TakeNote[]): [number, number] {
-  if (notes.length === 0) return [60, 60 + MIN_ROWS - 1]
-  let lo = Math.min(...notes.map((n) => n.note)) - 1
-  let hi = Math.max(...notes.map((n) => n.note)) + 1
+/** The span shown, low to high inclusive: the pitches played and a semitone each side, MIN_ROWS at least. */
+export function pitchRange(pitches: readonly number[]): [number, number] {
+  if (pitches.length === 0) return [60, 60 + MIN_ROWS - 1]
+  let lo = Math.min(...pitches) - 1
+  let hi = Math.max(...pitches) + 1
   const short = MIN_ROWS - (hi - lo + 1)
   if (short > 0) {
     lo -= Math.floor(short / 2)
@@ -59,15 +57,32 @@ export function pitchRange(notes: readonly TakeNote[]): [number, number] {
 }
 
 /**
- * The canvas's height for these notes, CSS px: the chord strip and ROW_PX a row, squeezed to fit
- * ROLL_MAX_BODY but never under MIN_ROW_PX, so a take wider than 16 rows scrolls in its well.
- * shortcut: the chord strip scrolls away with the rows; draw it apart if wide takes are common.
+ * The roll's rows, low to high (P2-T25): one per scale note across pitchRange, reaching out to a
+ * scale note each side, plus a row for each pitch played or asked for (`extra`, the blue note's
+ * ghost) outside the scale. About half the chromatic rows, so any take fits the room it's given.
  */
-export function rollHeight(notes: readonly TakeNote[]) {
-  const [lo, hi] = pitchRange(notes)
-  const rows = hi - lo + 1
-  return ROLL_STRIP + Math.max(rows * MIN_ROW_PX, Math.min(rows * ROW_PX, ROLL_MAX_BODY))
+export function rollRows(
+  played: readonly number[],
+  scale: readonly number[],
+  extra: readonly number[] = [],
+): number[] {
+  const own = new Set([...played, ...extra])
+  const shown = (n: number) => own.has(n) || scale.includes(n % 12)
+  let [lo, hi] = pitchRange(played)
+  while (lo > 0 && !shown(lo)) lo--
+  while (hi < 127 && !shown(hi)) hi++
+  const rows: number[] = []
+  for (let n = lo; n <= hi; n++) if (shown(n)) rows.push(n)
+  return rows
 }
+
+/** A take's rows as drawRoll draws them: its scale, its notes and the suggestion's ghost. */
+export const takeRows = (take: Take, marks: readonly NoteMark[], ev: Evidence | null) =>
+  rollRows(
+    marks.map((m) => m.note.note),
+    scalePcs(take.scale, take.tonic),
+    ev?.kind === 'ghost' ? [ev.note] : [],
+  )
 
 /** "D4", spelled by the key: C♭ belongs to the octave above its key, B♯ to the one below. */
 export function noteLabel(n: number, names: readonly string[]) {
@@ -105,7 +120,7 @@ export function chordSpans(groove: Groove, from: number, to: number): ChordSpan[
 }
 
 /** Which stat is hovered or focused: its notes stay lit, the rest fade. */
-export type RollFocus = 'range' | 'inScale' | 'strong' | 'rest' | null
+export type RollFocus = 'inScale' | 'strong' | 'rest' | null
 
 export interface RollView {
   width: number
@@ -123,15 +138,11 @@ export interface RollView {
   names: readonly string[]
 }
 
-const isBlack = (note: number) => [1, 3, 6, 8, 10].includes(note % 12)
-
 /** Whether a stat counts this note, so it stays lit while that stat is in focus. */
-function counted(focus: RollFocus, m: NoteMark, s: TakeStats) {
+function counted(focus: RollFocus, m: NoteMark) {
   switch (focus) {
     case null:
       return true
-    case 'range':
-      return m.note.note === s.lowest || m.note.note === s.highest
     case 'inScale':
       return m.inScale
     case 'strong':
@@ -144,22 +155,31 @@ function counted(focus: RollFocus, m: NoteMark, s: TakeStats) {
 export function drawRoll(ctx: CanvasRenderingContext2D, v: RollView) {
   const { width, height, take, stats, focus } = v
   const notes = v.marks.map((m) => m.note)
-  const [lo, hi] = pitchRange(notes)
-  const rowH = (height - ROLL_STRIP) / (hi - lo + 1)
+  const ev = v.evidence
+  const scale = scalePcs(take.scale, take.tonic)
+  const rows = takeRows(take, v.marks, ev)
+  // Row index from the top, by pitch; a pitch without a row isn't drawn.
+  const rowOf = new Map(rows.map((n, i) => [n, rows.length - 1 - i]))
+  const has = (note: number) => rowOf.has(note)
+  const rowH = (height - ROLL_STRIP) / rows.length
   const span = Math.max(take.lengthMs, 1)
   const x = (ms: number) => ROLL_GUTTER + (ms / span) * (width - ROLL_GUTTER)
   // Notes, the rest and the ghost sit where they were heard, so they line up with the beat lines.
   const xHeard = (ms: number) => x(heard(take, ms))
   const xOfTick = (tick: number) =>
     x(((tick + (take.countIn ? BAR_TICKS : 0)) / PPQ / take.bpm) * 60_000)
-  const y = (note: number) => ROLL_STRIP + (hi - note) * rowH
+  const y = (note: number) => ROLL_STRIP + rowOf.get(note)! * rowH
   const bodyH = height - ROLL_STRIP
+  const root = (n: number) => n % 12 === take.tonic % 12
 
   ctx.fillStyle = WELL
   ctx.fillRect(0, 0, width, height)
-  // Rows: lighter for white keys, so the roll reads like the keyboard turned on its side.
+  // Scale rows on `bin` with a hairline of well between them, so rows count at a glance; a row
+  // for an outside note stays well, as dim as its hollow note.
   ctx.fillStyle = BIN
-  for (let n = lo; n <= hi; n++) if (!isBlack(n)) ctx.fillRect(ROLL_GUTTER, y(n), width, rowH)
+  const gap = rowH >= 6 ? 1 : 0
+  for (const n of rows)
+    if (scale.includes(n % 12)) ctx.fillRect(ROLL_GUTTER, y(n), width, rowH - gap)
 
   // The longest rest, shaded down the whole roll; brighter while its stat is in focus.
   if (stats.longestRest && stats.longestRestMs! > 0) {
@@ -205,23 +225,39 @@ export function drawRoll(ctx: CanvasRenderingContext2D, v: RollView) {
     fitText(ctx, symbol, left + 6, ROLL_STRIP / 2, right - left - 8)
   })
 
-  // Every row played named in the gutter (spelled by the key), and each C with its octave under
-  // a hairline, so the roll reads without counting rows.
+  // A hairline under each root, so the scale's octaves read without counting rows.
+  ctx.fillStyle = LINE
+  ctx.globalAlpha = 0.6
+  for (const n of rows)
+    if (root(n)) ctx.fillRect(ROLL_GUTTER, Math.round(y(n) + rowH) - 1, width - ROLL_GUTTER, 1)
+  ctx.globalAlpha = 1
+
+  // The gutter, spelled by the key: every row while rows are NAMED_ROW_PX or more, else the lowest
+  // and highest notes played (the take's range, which no stat shows), then roots, then Cs, each
+  // only where it doesn't crowd one before it. Those carry their octave; played rows are bone.
   const played = new Set(notes.map((n) => n.note))
-  ctx.font = ROW_FONT
-  for (let n = lo; n <= hi; n++) {
-    const c = n % 12 === 0
-    if (c) {
-      ctx.fillStyle = RULE
-      ctx.fillRect(ROLL_GUTTER, Math.round(y(n) + rowH) - 1, width - ROLL_GUTTER, 1)
-    }
-    if (!c && !played.has(n)) continue
+  const ends = new Set([stats.lowest, stats.highest].filter((n) => n !== null))
+  const octave = (n: number) => ends.has(n) || root(n) || n % 12 === 0
+  const labels =
+    rowH >= NAMED_ROW_PX
+      ? rows
+      : [
+          ...ends,
+          ...rows.filter((n) => root(n) && !ends.has(n)),
+          ...rows.filter((n) => !root(n) && n % 12 === 0 && !ends.has(n)),
+        ]
+  const taken: number[] = []
+  ctx.font = rowH >= 12 ? ROW_FONT : SMALL_FONT
+  for (const n of labels) {
+    if (!has(n)) continue
+    const mid = y(n) + rowH / 2
+    if (rowH < NAMED_ROW_PX && taken.some((t) => Math.abs(t - mid) < 11)) continue
+    taken.push(mid)
     ctx.fillStyle = played.has(n) ? BONE : BONE_MUTED
-    ctx.fillText(c ? noteLabel(n, v.names) : v.names[n % 12]!, 4, y(n) + rowH / 2)
+    ctx.fillText(octave(n) ? noteLabel(n, v.names) : v.names[n % 12]!, 4, mid)
   }
 
   // The suggestion's evidence, under the notes: the busiest bar bracketed under the strip.
-  const ev = v.evidence
   ctx.setLineDash([4, 3])
   ctx.strokeStyle = BONE
   ctx.lineWidth = 1.5
@@ -240,9 +276,9 @@ export function drawRoll(ctx: CanvasRenderingContext2D, v: RollView) {
   ctx.setLineDash([])
   for (const m of v.marks) {
     const n = m.note
-    if (n.note < lo || n.note > hi) continue
+    if (!has(n.note)) continue
     const [bx, by, bw, bh] = box(n)
-    ctx.globalAlpha = counted(focus, m, stats) ? 1 : 0.18
+    ctx.globalAlpha = counted(focus, m) ? 1 : 0.18
     ctx.beginPath()
     if (m.chordTone) {
       // A chord tone on 1 or 3 (a tag landed): a bone bar in a ring with a gap.
@@ -275,13 +311,13 @@ export function drawRoll(ctx: CanvasRenderingContext2D, v: RollView) {
   ctx.lineWidth = 1.5
   if (ev?.kind === 'notes')
     for (const n of ev.notes) {
-      if (n.note < lo || n.note > hi) continue
+      if (!has(n.note)) continue
       const [bx, by, bw, bh] = box(n)
       ctx.beginPath()
       ctx.roundRect(bx - 3, by - 3, bw + 6, bh + 6, 4)
       ctx.stroke()
     }
-  if (ev?.kind === 'ghost' && ev.note >= lo && ev.note <= hi) {
+  if (ev?.kind === 'ghost' && has(ev.note)) {
     const left = xHeard(ev.at) - 6
     ctx.beginPath()
     ctx.roundRect(left, y(ev.note) + 1, 12, Math.max(2, rowH - 2), 2)
