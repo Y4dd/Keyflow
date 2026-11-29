@@ -16,7 +16,7 @@ Comping and voicing drills in time (Phase 3), ear training (Phase 4), licks (Pha
 
 ## Tasks
 
-Each task names the tasks it needs. Tasks whose dependencies are done can run at the same time (see "Parallel tasks" in `CLAUDE.md`): first P2-T1 and P2-T2, then P2-T3, P2-T5 and P2-T8, then P2-T4 and P2-T7, then P2-T6. The follow-ups run P2-T12 alone, then P2-T9, P2-T11 and P2-T13, then P2-T10, then P2-T14. **Model** is the session's: Sonnet for pure, spec-driven logic with table-driven tests; Opus for UI, storage, audio, grading and learning design.
+Each task names the tasks it needs. Tasks whose dependencies are done can run at the same time (see "Parallel tasks" in `CLAUDE.md`): first P2-T1 and P2-T2, then P2-T3, P2-T5 and P2-T8, then P2-T4 and P2-T7, then P2-T6. The follow-ups run P2-T12 alone, then P2-T9, P2-T11 and P2-T13, then P2-T10. After the audit (P2-T15): P2-T16, P2-T20 and P2-T21 at once, then P2-T17 and P2-T19, then P2-T18, then P2-T14. **Model** is the session's: Sonnet for pure, spec-driven logic with table-driven tests; Opus for UI, storage, audio, grading and learning design.
 
 ### P2-T1: Item model and FSRS [done 2026-11-27]
 **Depends on:** none. Adds the Dexie schema version for this phase; no other Phase 2 task changes the schema. **Model:** Opus.
@@ -173,7 +173,7 @@ _Manual check results (2026-11-28, the user's laptop, Chrome and Firefox, YPT-38
 - **Built:** 2026-11-27. Practice has two states (see "Practice" and "Drills" in `DESIGN.md`). The start screen is the Drills card (Start today’s session, a line on what a session is, Practice by type), then Progress. Until a chord or scale cell is open, Progress replaces its legend and grid with one line; it waits for the first database read, so a returning learner never sees that line flash. A drill, or the session’s end, replaces the start screen with the drill stage, pushed to the bottom of the view right above the pinned keys. Its top row holds the session’s dots (or the type chips) with Skip and Close; the prompt, result and hint stack down to the keys. After the last drill, the Jam offer and Back to progress sit where the prompt was. `useDrillStage` is in `src/state/session.ts`. No taste round: the spec fixes the layout, and the one real choice (Skip and Close in the top row, so the tallest drill fits at 720 px high) is a fit, not a taste. e2e: `tests/e2e/practice.spec.ts` runs a session through the simulated source. At 1280×720 and 1536×730 (a stand-in for a 1080p laptop at 125%; the real screen is P2-T12’s manual check), it checks the prompt, the hint, the timing offer and the keyboard are in the viewport for the tallest stage, an uncalibrated timed scale at hint 3, and that the hint redraws the canvas. `progress.spec.ts` covers the empty state. There is no manual check.
 
 ### P2-T14: Visual refresh
-**Depends on:** P2-T15 and the fix tasks written from its audit; whether the theme round comes before or after those fixes follows the audit's recommendation. **Model:** Opus.
+**Depends on:** P2-T16 to P2-T21 (the audit's fixes; the theme round comes after them, as the audit recommends). Its first step: the two canvases read the theme's tokens. **Model:** Opus.
 
 - Taste in one round on the real screens: 3 directions, selectable in the app. (1) **Crate Dig pushed:** the keyboard as a full-width stage, the active sound's colour as a field behind it, the display face on the drill prompt and the chord name, Progress as a crate of sleeves. (2) **After hours:** full-bleed black, colour only as light. (3) **Liner notes:** large editorial type, sparse. All stay dark.
 - Rule changes in `DESIGN.md` (the display face beyond card tabs; new colours for progress states, since sound colours are reserved) are the user's call and are part of the pick.
@@ -191,6 +191,46 @@ Added 2026-11-28 from the P2-T11 and P2-T12 checks: the user wants the `impeccab
 - No product code changes. The Main Agent writes the fix tasks from the report.
 - **Automated / manual:** none.
 - **Built:** 2026-11-28. [`docs/design/audit-2026-11-28.md`](../design/audit-2026-11-28.md), with 20 screenshots in `docs/design/audit-2026-11-28/`. A dual-agent Impeccable critique (design review 21/40; detector over CDP) plus the technical audit (8/16, performance not scored) and in-page measurements. All eight of the user's notes are confirmed with causes; the dock "overlaying" the page is partly refuted (it clips the view; only the sound drawer overlays). New: at 200% zoom the view shrinks to 76 px; the sound drawer stays open across views and hides a drill's prompt; leaving Practice, even by the timing hint's own link, discards the session; drill hints straddle the split; the grade pill reads as a score; held notes show MIDI numbers; links use the browser's colour. 31 findings in six fix tasks grouped by file (A dock and drawer, B Jam transport and panel, C the take's roll and stat, D Practice flow, E Learn's key, F Setup and first visit; waves A E F, then B D, then C), seven decisions for the user before they are built (auto-advance, sessions surviving a view switch, the stat, the grade pill, jam marks only in Jam, the dock edge as a `line` rule, one Takes · Mix switcher), and the recommendation to run P2-T14 after the fixes. No manual check.
+
+### P2-T16: Dock frame, readout and sound drawer (audit A)
+**Depends on:** none. **Model:** Opus.
+
+- **Spec:** audit task A in [`docs/design/audit-2026-11-28.md`](../design/audit-2026-11-28.md) (section 5), with the findings it cites, its owned files, `index.css` selectors, `DESIGN.md` sections and e2e specs, and the hard rules listed there. Design with the `impeccable` skill in the current Crate Dig theme; colours and surfaces the audit defers belong to P2-T14.
+- The user's decisions (2026-11-28): the dock gets a 1px `line` edge, extending `DESIGN.md`'s border rule to this one structural edge (update the rule); Jam's key highlighting shows only in Jam; held notes drop the MIDI numbers.
+- **Manual check:** as the audit's task A states it.
+
+### P2-T17: Jam transport and one Takes · Mix switcher (audit B)
+**Depends on:** P2-T16 (the dock budget), P2-T21 (both change `settings.spec.ts`). **Model:** Opus.
+
+- **Spec:** audit task B in [`docs/design/audit-2026-11-28.md`](../design/audit-2026-11-28.md) (section 5), with the findings it cites, its owned files, `index.css` selectors, `DESIGN.md` sections and e2e specs, and the hard rules listed there. Design with the `impeccable` skill in the current Crate Dig theme; colours and surfaces the audit defers belong to P2-T14.
+- The user's decision (2026-11-28): one Takes · Mix switcher replaces P2-T12's two drawers.
+- **Manual check:** as the audit's task B states it.
+
+### P2-T18: The take's roll and the landing stat (audit C)
+**Depends on:** P2-T17 (its Jam panel). **Model:** Opus.
+
+- **Spec:** audit task C in [`docs/design/audit-2026-11-28.md`](../design/audit-2026-11-28.md) (section 5), with the findings it cites, its owned files, `index.css` selectors, `DESIGN.md` sections and e2e specs, and the hard rules listed there. Design with the `impeccable` skill in the current Crate Dig theme; colours and surfaces the audit defers belong to P2-T14.
+- The user's decision (2026-11-28): "Chord tones on 1 and 3" becomes **"Landed on a tag"**, a count, hidden below 4 notes on beats 1 and 3 (audit section 6). The look chips go; notes are marked by shape so the roll reads without colour.
+- **Manual check:** as the audit's task C states it.
+
+### P2-T19: Practice on the keys (audit D)
+**Depends on:** P2-T16 (Escape order, mark condition, `views.spec.ts`), P2-T20 (both change `learn.spec.ts`). **Model:** Opus.
+
+- **Spec:** audit task D in [`docs/design/audit-2026-11-28.md`](../design/audit-2026-11-28.md) (section 5), with the findings it cites, its owned files, `index.css` selectors, `DESIGN.md` sections and e2e specs, and the hard rules listed there. Design with the `impeccable` skill in the current Crate Dig theme; colours and surfaces the audit defers belong to P2-T14.
+- The user's decisions (2026-11-28): after a right answer the next drill comes on its own after a short beat that shows the result, and Enter or a pedal tap moves on sooner; a session pauses when you leave Practice and resumes when you return (reverses the 2026-11-27 "Leaving a view ends its modes" for Practice); the grade pill goes (the rating still schedules, unseen). Hints never mark a chord across the split.
+- **Manual check:** as the audit's task D states it.
+
+### P2-T20: Learn keeps its key (audit E)
+**Depends on:** none. **Model:** Opus.
+
+- **Spec:** audit task E in [`docs/design/audit-2026-11-28.md`](../design/audit-2026-11-28.md) (section 5), with the findings it cites, its owned files, `index.css` selectors, `DESIGN.md` sections and e2e specs, and the hard rules listed there. Design with the `impeccable` skill in the current Crate Dig theme; colours and surfaces the audit defers belong to P2-T14.
+- **Manual check:** as the audit's task E states it.
+
+### P2-T21: Setup and the first visit (audit F)
+**Depends on:** none. **Model:** Opus.
+
+- **Spec:** audit task F in [`docs/design/audit-2026-11-28.md`](../design/audit-2026-11-28.md) (section 5), with the findings it cites, its owned files, `index.css` selectors, `DESIGN.md` sections and e2e specs, and the hard rules listed there. Design with the `impeccable` skill in the current Crate Dig theme; colours and surfaces the audit defers belong to P2-T14.
+- **Manual check:** as the audit's task F states it.
 
 ---
 
