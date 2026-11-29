@@ -16,7 +16,7 @@ Comping and voicing drills in time (Phase 3), ear training (Phase 4), licks (Pha
 
 ## Tasks
 
-Each task names the tasks it needs. Tasks whose dependencies are done can run at the same time (see "Parallel tasks" in `CLAUDE.md`): first P2-T1 and P2-T2, then P2-T3, P2-T5 and P2-T8, then P2-T4 and P2-T7, then P2-T6. The follow-ups run P2-T12 alone, then P2-T9, P2-T11 and P2-T13, then P2-T10. After the audit (P2-T15): P2-T16, P2-T20 and P2-T21 at once, then P2-T17 and P2-T19, then P2-T18. Then P2-T22, then P2-T23 and the fixes it leads to, then P2-T14. **Model** is the session's: Sonnet for pure, spec-driven logic with table-driven tests; Opus for UI, storage, audio, grading and learning design.
+Each task names the tasks it needs. Tasks whose dependencies are done can run at the same time (see "Parallel tasks" in `CLAUDE.md`): first P2-T1 and P2-T2, then P2-T3, P2-T5 and P2-T8, then P2-T4 and P2-T7, then P2-T6. The follow-ups run P2-T12 alone, then P2-T9, P2-T11 and P2-T13, then P2-T10. After the audit (P2-T15): P2-T16, P2-T20 and P2-T21 at once, then P2-T17 and P2-T19, then P2-T18. Then P2-T22, then P2-T23, then P2-T24, then P2-T25, P2-T26 and P2-T27 at once, then P2-T28, then P2-T14. **Model** is the session's: Sonnet for pure, spec-driven logic with table-driven tests; Opus for UI, storage, audio, grading and learning design.
 
 ### P2-T1: Item model and FSRS [done 2026-11-27]
 **Depends on:** none. Adds the Dexie schema version for this phase; no other Phase 2 task changes the schema. **Model:** Opus.
@@ -173,7 +173,7 @@ _Manual check results (2026-11-28, the user's laptop, Chrome and Firefox, YPT-38
 - **Built:** 2026-11-27. Practice has two states (see "Practice" and "Drills" in `DESIGN.md`). The start screen is the Drills card (Start today’s session, a line on what a session is, Practice by type), then Progress. Until a chord or scale cell is open, Progress replaces its legend and grid with one line; it waits for the first database read, so a returning learner never sees that line flash. A drill, or the session’s end, replaces the start screen with the drill stage, pushed to the bottom of the view right above the pinned keys. Its top row holds the session’s dots (or the type chips) with Skip and Close; the prompt, result and hint stack down to the keys. After the last drill, the Jam offer and Back to progress sit where the prompt was. `useDrillStage` is in `src/state/session.ts`. No taste round: the spec fixes the layout, and the one real choice (Skip and Close in the top row, so the tallest drill fits at 720 px high) is a fit, not a taste. e2e: `tests/e2e/practice.spec.ts` runs a session through the simulated source. At 1280×720 and 1536×730 (a stand-in for a 1080p laptop at 125%; the real screen is P2-T12’s manual check), it checks the prompt, the hint, the timing offer and the keyboard are in the viewport for the tallest stage, an uncalibrated timed scale at hint 3, and that the hint redraws the canvas. `progress.spec.ts` covers the empty state. There is no manual check.
 
 ### P2-T14: Visual refresh
-**Depends on:** P2-T16 to P2-T21 (the audit's fixes; the theme round comes after them, as the audit recommends), and the fixes P2-T23 leads to (the layout settles before the theme). Its first step: the two canvases read the theme's tokens. **Model:** Opus.
+**Depends on:** P2-T16 to P2-T21 (the audit's fixes; the theme round comes after them, as the audit recommends), and P2-T28 (the fit and its polish settle before the theme). Its first step: the two canvases read the theme's tokens. **Model:** Opus.
 
 - Taste in one round on the real screens: 3 directions, selectable in the app. (1) **Crate Dig pushed:** the keyboard as a full-width stage, the active sound's colour as a field behind it, the display face on the drill prompt and the chord name, Progress as a crate of sleeves. (2) **After hours:** full-bleed black, colour only as light. (3) **Liner notes:** large editorial type, sparse. All stay dark.
 - Rule changes in `DESIGN.md` (the display face beyond card tabs; new colours for progress states, since sound colours are reserved) are the user's call and are part of the pick.
@@ -288,6 +288,46 @@ Added 2026-11-29 from the P2-T16 and P2-T18 checks: the user hates that the view
 - No product code and no `DESIGN.md` change here: the rule changes are the user's call. The Main Agent puts them to the user, then writes the fix tasks.
 - **Automated / manual:** none.
 - **Built:** 2026-11-29. [`docs/design/space-2026-11-29.md`](../design/space-2026-11-29.md), with 26 before and after screenshots and the prototype stylesheet in `docs/design/space-2026-11-29/`. The after shots are the shipped build with [`prototype.css`](../design/space-2026-11-29/prototype.css) injected, measured, not estimated; the three proposals CSS can't reach (scale rows, the heatmap by track, Pedal & bend folded) are marked as estimates. `DESIGN.md` does cause it: "View: scrolls on its own", 48px tab gaps with 36px card padding (about 84px a tab), 48px gutters with a 1360px cap, and a fixed 180px keyboard. With the proposed rules and a 220px keyboard (29–35% more key area, white keys 34px at 1280 and 41px at 1536), every view fits at both sizes, Jam with any take included, except Practice's populated heatmap (184px over until it is rebuilt by track). A dual-agent Impeccable critique (design review 28/40; the detector finds nothing on fit) agrees independently on the big moves. Nine proposals ranked by gain, five of them bold: rebuild the roll to fit any take (scale rows, plus a Full roll overlay), rebuild the heatmap, scrap Setup's sound crate (it repeats the sound drawer), give Jam no row above its panel, and move three stats beside the roll (Notes and Range go). Nine decisions for the user (the 12px roll floor, Notes and Range, tabs, the crate, the heatmap's place, the 1360px cap, and a taste round of 200, 220 or 240px keys), the `DESIGN.md` diff, and five fix tasks by file: S1 (frame) first, then S2 (Jam), S3 (Practice), S4 (Setup) and S5 (Learn) in parallel. No manual check.
+
+### P2-T24: The frame: top bar, dock, keyboard height, gutters, cards and Learn (space S1 and S5)
+**Depends on:** none. **Model:** Opus.
+
+- **Spec:** fix task S1 in [`docs/design/space-2026-11-29.md`](../design/space-2026-11-29.md) (section 8): its owned files, `index.css` selectors, `DESIGN.md` sections (apply section 7's diff for them), e2e specs and the rules that bite. Design with the `impeccable` skill in the current Crate Dig theme; colours stay P2-T14's. Bold moves are welcome (2026-11-29): rebuild a component rather than patch it when that serves the fit better.
+- Also S5 (Learn without its tab), folded in as the doc suggests, so `src/ui/LearnPanel.tsx` and the `.learn*` rules are this task's too.
+- Also the critique's two-yellows follow-up: in Jam with sound off, the top bar's setup sticker drops its yellow ring while the dock's Start audio is the yellow step (`SetupSticker`, `src/ui/SetupSteps.tsx`).
+- Adds the shared e2e helper "the view does not scroll" that P2-T25 to P2-T27 use.
+- **Manual (taste):** the keyboard's height from the stand: 200, 220 or 240px on temporary chips. The pick stays and the chips go.
+
+### P2-T25: Jam fits: the top line, the panel, the stats column and the roll (space S2)
+**Depends on:** P2-T24. **Model:** Opus.
+
+- **Spec:** fix task S2 in [`docs/design/space-2026-11-29.md`](../design/space-2026-11-29.md) (section 8): its owned files, `index.css` selectors, `DESIGN.md` sections (apply section 7's diff for them), e2e specs and the rules that bite. Design with the `impeccable` skill in the current Crate Dig theme; colours stay P2-T14's. Bold moves are welcome (2026-11-29): rebuild a component rather than patch it when that serves the fit better.
+- The user's decisions (2026-11-29): rows scale to fit with a Full roll overlay at 12px or more (option a); Notes and Range leave the stats; Jam's top line moves into the top bar and the Takes · Mix chips replace the panel's tab.
+- **Manual (must-pass):** from the stand, the panel's roll shows the take's shape, and the Full roll reads note by note.
+
+### P2-T26: Practice fits: the heatmap by track and a readable hint line (space S3)
+**Depends on:** P2-T24. **Model:** Opus.
+
+- **Spec:** fix task S3 in [`docs/design/space-2026-11-29.md`](../design/space-2026-11-29.md) (section 8): its owned files, `index.css` selectors, `DESIGN.md` sections (apply section 7's diff for them), e2e specs and the rules that bite. Design with the `impeccable` skill in the current Crate Dig theme; colours stay P2-T14's. Bold moves are welcome (2026-11-29): rebuild a component rather than patch it when that serves the fit better.
+- The user's decision (2026-11-29): the heatmap stays on Practice's start, rebuilt by track with only the rows that have something open (option a).
+- Also the critique's hint-line follow-up: the drill's hint line grows to the result line's 18px in `bone`, since it is read from the stand.
+- **Manual:** none.
+
+### P2-T27: Setup fits: no sound crate, Pedal & bend on the shelf (space S4)
+**Depends on:** P2-T24. **Model:** Opus.
+
+- **Spec:** fix task S4 in [`docs/design/space-2026-11-29.md`](../design/space-2026-11-29.md) (section 8): its owned files, `index.css` selectors, `DESIGN.md` sections (apply section 7's diff for them), e2e specs and the rules that bite. Design with the `impeccable` skill in the current Crate Dig theme; colours stay P2-T14's. Bold moves are welcome (2026-11-29): rebuild a component rather than patch it when that serves the fit better.
+- The user's decision (2026-11-29): Setup's sound crate goes; sounds are chosen only in the sound drawer.
+- **Manual:** none.
+
+### P2-T28: Impeccable diagnose and polish, after the fit
+**Depends on:** P2-T25, P2-T26, P2-T27. **Model:** Opus.
+
+Added 2026-11-29: the user asked for the `impeccable` skill to be run again once the fit is built, both to diagnose and to polish.
+- **Diagnose:** run its audit and critique on every view and state (as P2-T15 did, through Playwright screenshots at 1280×720 and 1536×730, no other browser, no audio), checking the fit (no view scrolls), hierarchy, contrast, consistency across views and hands-on-the-keys flows, plus the detector notes the space doc left (type ramp steps, `text-wrap: pretty` for Setup's blurbs).
+- **Polish:** fix what it finds within `DESIGN.md`'s rules in this same task; bold moves welcome. A finding that needs a `DESIGN.md` rule change, or that belongs to the theme (colours, P2-T14), goes in the report for the user instead.
+- **Output:** `docs/design/polish-<date>.md` with the findings, what was fixed, and what waits for the user or P2-T14; the screenshots it cites under the matching folder (JPEG, about 150 KB at most).
+- **Automated:** the no-scroll checks stay green at both sizes. **Manual:** taste only, if the polish leaves real alternatives.
 
 ---
 
