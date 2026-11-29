@@ -57,7 +57,7 @@ Each phase file stands alone: goal, scope, tasks with IDs and acceptance criteri
 |---|---|---|---|
 | 0 | Foundation: hardware check, MIDI, synth, split, pedal, latency | Done (2026-11-25) | [phase-0-foundation.md](docs/phases/phase-0-foundation.md) |
 | 1 | Jam mode: grooves, highlighting, record and replay | Done (2026-11-27) | [phase-1-jam-mode.md](docs/phases/phase-1-jam-mode.md) |
-| 2 | Drills and curriculum: spaced review, soloing scales, chords | In progress (P2-T1 to P2-T18, P2-T20 to P2-T23 and P2-T26 to P2-T28 done; P2-T19, P2-T24, P2-T25 built, manual checks pending; P2-T28's thirteen decisions with the user, then P2-T14) | [phase-2-drills-curriculum.md](docs/phases/phase-2-drills-curriculum.md) |
+| 2 | Drills and curriculum: spaced review, soloing scales, chords | In progress (P2-T1 to P2-T18, P2-T20 to P2-T23 and P2-T26 to P2-T28 done; P2-T19, P2-T24, P2-T25 built, manual checks pending; P2-T29 and P2-T30 building, then P2-T31; P2-T32 after P2-T25's check; then P2-T14) | [phase-2-drills-curriculum.md](docs/phases/phase-2-drills-curriculum.md) |
 | 3 | Comping mode | Not started | [phase-3-comping.md](docs/phases/phase-3-comping.md) |
 | 4 | Solo coaching and ear training | Not started | [phase-4-solo-coaching-ear-training.md](docs/phases/phase-4-solo-coaching-ear-training.md) |
 | 5 | Song import | Not started | [phase-5-song-import.md](docs/phases/phase-5-song-import.md) |
@@ -130,6 +130,7 @@ Newest last. Format: `YYYY-MM-DD: decision. Reason.` This log holds the current 
 - 2026-11-29 (P2-T28): Learn's scale formula lists bare steps ("Blues: root, +3, +2, +1, +1, +3, +2 half-steps"), as the scale hint says them. Chords keep Build it's words.
 - 2026-11-29 (P2-T28): `.view` keeps `overflow-y: auto` as a net. Jam, Practice and Learn must fit (`fit.ts`), and only Setup, opened or not settled, may scroll at 1280×720 or larger. Clipping was tried and reverted, since a missed overflow would hide controls.
 - 2026-11-29 (P2-T28): The sound drawer focuses Done when opened from the keyboard, but not when opened by a click.
+- 2026-11-29: **P2-T28's thirteen decisions, all as recommended (the user).** D1 Play is Jam's yellow next step and Enter plays and stops; the Next Step Rule reads "the view's one next step". D2 the readout names the groove's current chord, the one exception to "nothing moves while you play". D3 the drill stage's top row is pinned. D4 the setup sticker hides while the dock's Start audio is the step. D5 the idle room counts in P2-T24's keyboard pick (240px fits every view), decided from the stand after P2-T25's check. D6 very wide takes fold empty octaves in the panel's roll, after P2-T25's check. D7 the dock's sides are 24px. D8 disabled controls at 55%. D9 "You played E major." D10 the type ramp's named steps. D11 Takes · Mix as kraft tabs, decided in P2-T14. D12 a Delete pill for takes, with a confirm. D13 the piano canvas's accessibility policy written down. Tasks: P2-T29 (D1, D2, D4, D7, D8, D10, D13), P2-T30 (D3, D9), P2-T31 (D12), P2-T32 (D6).
 
 ---
 

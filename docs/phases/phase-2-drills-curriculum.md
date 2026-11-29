@@ -16,7 +16,7 @@ Comping and voicing drills in time (Phase 3), ear training (Phase 4), licks (Pha
 
 ## Tasks
 
-Each task names the tasks it needs. Tasks whose dependencies are done can run at the same time (see "Parallel tasks" in `CLAUDE.md`): first P2-T1 and P2-T2, then P2-T3, P2-T5 and P2-T8, then P2-T4 and P2-T7, then P2-T6. The follow-ups run P2-T12 alone, then P2-T9, P2-T11 and P2-T13, then P2-T10. After the audit (P2-T15): P2-T16, P2-T20 and P2-T21 at once, then P2-T17 and P2-T19, then P2-T18. Then P2-T22, then P2-T23, then P2-T24, then P2-T25, P2-T26 and P2-T27 at once, then P2-T28, then P2-T14. **Model** is the session's: Sonnet for pure, spec-driven logic with table-driven tests; Opus for UI, storage, audio, grading and learning design.
+Each task names the tasks it needs. Tasks whose dependencies are done can run at the same time (see "Parallel tasks" in `CLAUDE.md`): first P2-T1 and P2-T2, then P2-T3, P2-T5 and P2-T8, then P2-T4 and P2-T7, then P2-T6. The follow-ups run P2-T12 alone, then P2-T9, P2-T11 and P2-T13, then P2-T10. After the audit (P2-T15): P2-T16, P2-T20 and P2-T21 at once, then P2-T17 and P2-T19, then P2-T18. Then P2-T22, then P2-T23, then P2-T24, then P2-T25, P2-T26 and P2-T27 at once, then P2-T28, then P2-T29 and P2-T30 at once, then P2-T31 (and P2-T32 after P2-T25's check), then P2-T14. **Model** is the session's: Sonnet for pure, spec-driven logic with table-driven tests; Opus for UI, storage, audio, grading and learning design.
 
 ### P2-T1: Item model and FSRS [done 2026-11-27]
 **Depends on:** none. Adds the Dexie schema version for this phase; no other Phase 2 task changes the schema. **Model:** Opus.
@@ -173,7 +173,7 @@ _Manual check results (2026-11-28, the user's laptop, Chrome and Firefox, YPT-38
 - **Built:** 2026-11-27. Practice has two states (see "Practice" and "Drills" in `DESIGN.md`). The start screen is the Drills card (Start today’s session, a line on what a session is, Practice by type), then Progress. Until a chord or scale cell is open, Progress replaces its legend and grid with one line; it waits for the first database read, so a returning learner never sees that line flash. A drill, or the session’s end, replaces the start screen with the drill stage, pushed to the bottom of the view right above the pinned keys. Its top row holds the session’s dots (or the type chips) with Skip and Close; the prompt, result and hint stack down to the keys. After the last drill, the Jam offer and Back to progress sit where the prompt was. `useDrillStage` is in `src/state/session.ts`. No taste round: the spec fixes the layout, and the one real choice (Skip and Close in the top row, so the tallest drill fits at 720 px high) is a fit, not a taste. e2e: `tests/e2e/practice.spec.ts` runs a session through the simulated source. At 1280×720 and 1536×730 (a stand-in for a 1080p laptop at 125%; the real screen is P2-T12’s manual check), it checks the prompt, the hint, the timing offer and the keyboard are in the viewport for the tallest stage, an uncalibrated timed scale at hint 3, and that the hint redraws the canvas. `progress.spec.ts` covers the empty state. There is no manual check.
 
 ### P2-T14: Visual refresh
-**Depends on:** P2-T16 to P2-T21 (the audit's fixes; the theme round comes after them, as the audit recommends), and P2-T28 (the fit and its polish settle before the theme). Its first step: the two canvases read the theme's tokens. **Model:** Opus.
+**Depends on:** P2-T16 to P2-T21 (the audit's fixes; the theme round comes after them, as the audit recommends), P2-T28 (the fit and its polish settle before the theme), and P2-T29 to P2-T31 (its accepted decisions). It also decides polish D11: Takes · Mix as kraft tabs on Jam's card, as part of the directions. Its first step: the two canvases read the theme's tokens. **Model:** Opus.
 
 - Taste in one round on the real screens: 3 directions, selectable in the app. (1) **Crate Dig pushed:** the keyboard as a full-width stage, the active sound's colour as a field behind it, the display face on the drill prompt and the chord name, Progress as a crate of sleeves. (2) **After hours:** full-bleed black, colour only as light. (3) **Liner notes:** large editorial type, sparse. All stay dark.
 - Rule changes in `DESIGN.md` (the display face beyond card tabs; new colours for progress states, since sound colours are reserved) are the user's call and are part of the pick.
@@ -333,6 +333,43 @@ Added 2026-11-29: the user asked for the `impeccable` skill to be run again once
 - **Output:** `docs/design/polish-<date>.md` with the findings, what was fixed, and what waits for the user or P2-T14; the screenshots it cites under the matching folder (JPEG, about 150 KB at most).
 - **Automated:** the no-scroll checks stay green at both sizes. **Manual:** taste only, if the polish leaves real alternatives.
 - **Built:** 2026-11-29. [`docs/design/polish-2026-11-29.md`](../design/polish-2026-11-29.md), with the shots it cites in `docs/design/polish-2026-11-29/`. Diagnosed with Impeccable on 31 states at both sizes: a dual-agent critique (28/40), the detector, and a technical audit (17/20). The fit holds everywhere it was promised (only Setup opened or unsettled overflows, as P2-T27 allows), and Jam, Learn and the tallest stage also fit in Verdana. Fixed inside `DESIGN.md`'s rules: the readout spells held notes and the chord by an open drill's names or Learn's key (E major in an E minor drill read A♭), Learn's scale formula is one line ("root, +3, +2, … half-steps"), no one-word last lines in help text, checkboxes centred on their labels, Learn's card level with Jam's and Practice's, dead drill-prompt rules gone, `.view`'s scroll stays as a net, with its stale `shortcut:` replaced and the last Don't made true (clipping Jam, Practice and Learn was tried and reverted after review, so a missed overflow never hides a control), the sound drawer focuses Done when opened from the keyboard, and sliders are 24px targets. `drills.spec.ts`, `learn.spec.ts` and `views.spec.ts` check the spelling and the drawer's focus. Thirteen decisions wait for the user (section 4: Jam's Play and Enter, the groove's chord named, the stage's top row pinned, the sticker's second yellow, the idle room, wide takes, the dock's sides, 55% disabled, "You played E major", the type ramp, kraft tabs in Jam, deleting a take, the canvas's a11y), and four colour notes for P2-T14 (section 5). No manual check.
+
+### P2-T29: Jam on the keys and the frame (polish D1, D2, D4, D7, D8, D10, D13)
+**Depends on:** none. **Model:** Opus.
+
+Spec: the decisions named below in [`docs/design/polish-2026-11-29.md`](../design/polish-2026-11-29.md) (section 4), accepted by the user on 2026-11-29 as recommended. Design with the `impeccable` skill in the current Crate Dig theme; colours stay P2-T14's. Update the `DESIGN.md` rules each decision changes. Every view keeps fitting (`tests/e2e/fit.ts`) at both sizes and all three keyboard heights. Bold moves are welcome.
+- **D1:** while the groove is stopped and sound is on, Play is the view's yellow step with an `Enter` `kbd`, and Enter plays and stops the groove (not while typing in a field, and never clashing with Space or the computer-piano letters). The Next Step Rule becomes "the view's one next step".
+- **D2:** the readout names the groove's current chord ("Dm7 → G7") in its empty middle at the readout chord's size, changing once per chord, announced through `aria-live`, never per frame and never a React re-render per note. "Nothing moves while you play" gains this one exception.
+- **D4:** the setup sticker hides while the dock's Start audio is the step.
+- **D7:** the dock's sides are 24px, with the keyboard's well pulled out 8px each side so the keys keep their width.
+- **D8:** disabled controls at 55% (about 4.6:1), and the Shape Too Rule says so.
+- **D10:** the type ramp diff in `DESIGN.md` Typography → Hierarchy, folding 17px into 18px.
+- **D13:** `DESIGN.md` writes down the piano canvas's accessibility policy: `aria-hidden`, played through MIDI or the computer keys.
+- **Manual (must-pass):** from the stand, Enter plays and stops the groove, and the groove's chord name reads and keeps time with the groove.
+
+### P2-T30: The drill stage holds still (polish D3, D9)
+**Depends on:** none. **Model:** Opus.
+
+Spec: the decisions named below in [`docs/design/polish-2026-11-29.md`](../design/polish-2026-11-29.md) (section 4), accepted by the user on 2026-11-29 as recommended. Design with the `impeccable` skill in the current Crate Dig theme; colours stay P2-T14's. Update the `DESIGN.md` rules each decision changes. Every view keeps fitting (`tests/e2e/fit.ts`) at both sizes and all three keyboard heights. Bold moves are welcome.
+- **D3:** the drill stage's top row (the session's dots, Skip, Close, the beat chips) is pinned to the top of the view; the prompt, result and hint stack down to the keys as now.
+- **D9:** a held chord's feedback names its quality in full next to a prompt ("You played E major."); the readout's chord symbol stays as P2-T9 has it.
+- **Automated:** e2e: Skip and Close keep one position across drills of different heights; the feedback wording (unit-tested where the text is built).
+- **Manual:** none.
+
+### P2-T31: Delete a take (polish D12)
+**Depends on:** P2-T30 (it keeps no more than two sessions building at once). **Model:** Opus.
+
+Spec: the decisions named below in [`docs/design/polish-2026-11-29.md`](../design/polish-2026-11-29.md) (section 4), accepted by the user on 2026-11-29 as recommended. Design with the `impeccable` skill in the current Crate Dig theme; colours stay P2-T14's. Update the `DESIGN.md` rules each decision changes. Every view keeps fitting (`tests/e2e/fit.ts`) at both sizes and all three keyboard heights. Bold moves are welcome.
+- **D12:** a Delete pill on the take's head row, with a confirm, never on the keys (no shortcut). Deleting removes the take from storage with no schema change, then shows the next newest take or the empty state.
+- **Automated:** e2e: delete a take, confirm, it's gone after a reload; cancel keeps it.
+- **Manual:** none.
+
+### P2-T32: Very wide takes keep their shapes (polish D6)
+**Depends on:** P2-T25's manual check from the stand. **Model:** Opus.
+
+Spec: the decisions named below in [`docs/design/polish-2026-11-29.md`](../design/polish-2026-11-29.md) (section 4), accepted by the user on 2026-11-29 as recommended. Design with the `impeccable` skill in the current Crate Dig theme; colours stay P2-T14's. Update the `DESIGN.md` rules each decision changes. Every view keeps fitting (`tests/e2e/fit.ts`) at both sizes and all three keyboard heights. Bold moves are welcome.
+- **D6:** in the panel's roll only, octaves with no note played fold into a 6px gap, so rows stay at 8px or more; the Full roll stays as it is. Run it only if P2-T25's check doesn't settle the problem another way; the Main Agent starts it after that check.
+- **Manual (must-pass):** a 36–96 take reads ringed, solid and hollow notes apart in the panel from the stand.
 
 ---
 
