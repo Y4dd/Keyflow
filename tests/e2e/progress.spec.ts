@@ -46,7 +46,7 @@ test('attempts fill the heatmap and the practice days as they are recorded', asy
   await expect(progress.getByTestId('progress-more')).toHaveText('16 more types open as you go.')
   await expect(progress.locator('.legend')).toContainText('Not open yet 203') // still counts them
   await expect(progress.getByTestId('progress-days')).toHaveText(
-    'You practised on 1 of the last 14 days.',
+    'Practised on 1 of the last 14 days.',
   )
 
   // a second Good when it's due takes it past the stable line

@@ -1761,14 +1761,14 @@ a:hover {
    the view (a column), and only the heatmaps give way, by fitting their cells. */
 
 .view[data-view='practice']:has(> .practice-start) {
-  padding-top: 16px;
+  padding-top: 12px;
 }
 
 .practice-start {
   display: flex;
   flex-direction: column;
   min-height: 0;
-  padding-top: 18px;
+  padding: 16px 20px;
 }
 
 /* Progress (P2-T7, P2-T26): the practice days and the legend in one row, then the keys × types
@@ -1779,7 +1779,7 @@ a:hover {
   display: flex;
   flex-direction: column;
   min-height: 0;
-  margin-top: 20px;
+  margin-top: 16px;
 }
 
 .progress-head {
@@ -1800,7 +1800,7 @@ a:hover {
 
 .days {
   display: flex;
-  gap: 8px;
+  gap: 6px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -1821,7 +1821,7 @@ a:hover {
 .legend {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 20px;
+  gap: 8px 16px;
   margin: 0 0 0 auto;
   padding: 0;
   list-style: none;
@@ -1857,12 +1857,12 @@ a:hover {
    from ProgressPanel. This holds from 1208×720 up; smaller windows get the fallback below. */
 .heatmaps {
   --label: 160px;
-  --head: 24px;
-  --more-line: 28px;
+  --head: 22px;
+  --more-line: 24px;
   flex: 0 1 auto;
   min-height: 0;
   height: calc(var(--head) + var(--rows) * 30px + var(--more) * var(--more-line));
-  margin-top: 16px;
+  margin-top: 12px;
   container-type: size;
 }
 
@@ -1925,7 +1925,7 @@ a:hover {
 
 .heatmap-more {
   height: var(--more-line);
-  padding-top: 8px;
+  padding-top: 4px;
   font-size: 14px;
   line-height: 20px;
   color: var(--bone-muted);

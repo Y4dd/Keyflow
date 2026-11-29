@@ -86,9 +86,7 @@ test('a session runs on the stage over the keys, then offers the start screen ag
   await page.getByRole('button', { name: 'Back to progress' }).click()
   await expect(start(page)).toBeVisible()
   await expect(page.getByTestId('progress-empty')).toBeVisible() // geography isn't in the grid
-  await expect(page.getByTestId('progress-days')).toHaveText(
-    'You practised on 1 of the last 14 days.',
-  )
+  await expect(page.getByTestId('progress-days')).toHaveText('Practised on 1 of the last 14 days.')
 })
 
 test('the tallest stage keeps the prompt, the hint and the marked keys on screen', async ({
@@ -245,6 +243,9 @@ test('the whole Practice start fits: 16 items, every triad and scale, every type
   page,
 }) => {
   await open(page)
+  // A wide text font, as Linux CI's fallback is (it has no Segoe UI), so a Windows run catches a
+  // days-and-legend row that wraps there.
+  await page.evaluate(() => document.documentElement.style.setProperty('--text', 'Verdana'))
   const record = (id: string, daysAgo = 0) =>
     page.evaluate(
       ([id, now]) =>
@@ -292,7 +293,7 @@ test('the whole Practice start fits: 16 items, every triad and scale, every type
   ]
   for (const [i, id] of rest.entries()) await record(id, i % 9)
   await expect(row('chord:C:min:inv2')).toBeVisible()
-  await expect(page.getByTestId('progress-days')).toContainText('9 days in a row')
+  await expect(page.getByTestId('progress-days')).toContainText('9 in a row')
   await expect(page.getByTestId('progress-more')).toHaveText('3 more types open as you go.')
   await expectStartFits(page, 'with every triad and scale open')
 

@@ -109,7 +109,7 @@ export function ProgressPanel() {
         <p data-testid="progress-days">
           {practised === 0
             ? 'Your practice days show here.'
-            : `You practised on ${practised} of the last ${DAYS} days${run > 1 ? `, ${run} days in a row` : ''}.`}
+            : `Practised on ${practised} of the last ${DAYS} days${run > 1 ? `, ${run} in a row` : ''}.`}
         </p>
         {opened && (
           <ul className="legend">
