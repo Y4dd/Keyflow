@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { expectViewFitsEverywhere } from './fit.ts'
 
 // The chord and scale library (P2-T10): the marked notes, each inversion, a key's chords, Hear it
 // through the input bus, and Drill this opening the item shown in Practice. Which notes, degrees
@@ -156,4 +157,18 @@ test('Drill this over a paused session drills that item alone, and the session e
   await expect(page.locator('[data-item]')).toHaveAttribute('data-item', /^chord:D:min:/)
   await expect(page.getByTestId('session-count')).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Back to Learn' })).toBeVisible()
+})
+
+// P2-T24: one card and no tab, so Learn fits the view with a triad and with a 7th (four
+// inversions), at both sizes and every keyboard height of the taste round.
+test('Learn fits the view with a triad and a 7th, its card named but untabbed', async ({
+  page,
+}) => {
+  const c = card(page)
+  await expect(c).toHaveAccessibleName('Learn')
+  await expect(c.locator('.tab')).toHaveCount(0)
+  await expectViewFitsEverywhere(page, 'with a triad')
+  await c.getByLabel('Chord or scale').selectOption({ label: 'Minor 7th' })
+  await c.getByRole('radio', { name: '3rd' }).check()
+  await expectViewFitsEverywhere(page, 'with a 7th')
 })

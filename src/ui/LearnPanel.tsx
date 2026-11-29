@@ -82,7 +82,8 @@ export function LearnPanel() {
 
   return (
     <section className="card learn" aria-labelledby="learn-tab" data-testid="learn">
-      <h2 className="tab" id="learn-tab">
+      {/* One card in the view: the top bar's view tab names it (P2-T24). */}
+      <h2 className="visually-hidden" id="learn-tab">
         Learn
       </h2>
       <div className="learn-pick">

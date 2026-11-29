@@ -141,6 +141,26 @@ test('one yellow action at a time on Setup while the keyboard is next', async ({
   await expect(page.locator('.step-link .step')).toHaveCSS('box-shadow', /rgb/)
 })
 
+// P2-T24: in Jam with sound off the dock's Start audio is the yellow step, so the top bar's
+// sticker drops its ring, whichever step it names; once sound runs, the ring comes back.
+for (const outcome of ['keyboard', 'refused'] as const) {
+  test(`one yellow in Jam with sound off (MIDI: ${outcome})`, async ({ page }) => {
+    await fakeMidi(page, outcome)
+    await page.goto('/#/jam')
+    await ready(page)
+    await expect(page.locator('.step-link')).toHaveAccessibleName(
+      outcome === 'keyboard' ? 'Setup: Turn sound on' : 'Setup: Connect keyboard',
+    )
+    await expect(page.locator('.dock-sound .primary')).toHaveText('Start audio')
+    await expect.poll(() => yellow(page)).toEqual({ fills: 1, rings: 0 })
+    if (outcome === 'refused') {
+      await startAudio(page)
+      await expect(page.locator('.step-link .step')).toHaveCSS('box-shadow', /rgb/)
+      await expect.poll(async () => (await yellow(page)).rings).toBe(1)
+    }
+  })
+}
+
 test('one yellow action at a time when sound or timing is next', async ({ page }) => {
   await fakeMidi(page, 'keyboard')
   await page.goto('/#/setup')

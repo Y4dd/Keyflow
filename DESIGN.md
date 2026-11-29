@@ -29,7 +29,13 @@ typography:
     letterSpacing: "0.02em"
   headline:
     fontFamily: "Big Shoulders Display, Arial Narrow, sans-serif"
-    fontSize: "22px"
+    fontSize: "20px"
+    fontWeight: 800
+    lineHeight: 1.15
+    letterSpacing: "0.02em"
+  headline-tab:
+    fontFamily: "Big Shoulders Display, Arial Narrow, sans-serif"
+    fontSize: "18px"
     fontWeight: 800
     lineHeight: 1.15
     letterSpacing: "0.02em"
@@ -59,8 +65,10 @@ spacing:
   md: "12px"
   lg: "16px"
   xl: "24px"
+  tab-gap: "28px"
   2xl: "32px"
   3xl: "48px"
+  keys: "220px"
 components:
   button:
     backgroundColor: "transparent"
@@ -78,12 +86,12 @@ components:
     backgroundColor: "{colors.card}"
     textColor: "{colors.bone}"
     rounded: "{rounded.card}"
-    padding: "36px 24px 24px"
+    padding: "26px 20px 18px"
   card-tab:
     backgroundColor: "{colors.kraft}"
     textColor: "{colors.bin}"
-    typography: "{typography.headline}"
-    padding: "4px 14px 1px"
+    typography: "{typography.headline-tab}"
+    padding: "3px 12px 0"
   select:
     backgroundColor: "{colors.card-raised}"
     textColor: "{colors.bone}"
@@ -189,7 +197,7 @@ Each fills its sleeve art, its zone strip over the keyboard, the keys it lights,
 
 ### Hierarchy
 - **Display** (800, 44px, 1, uppercase, +0.02em): the KEYFLOW wordmark only.
-- **Headline** (800, 22px, 1.15, uppercase, +0.02em): divider-tab names only. A tab may carry a key-range note in the body face (600, 14px, sentence case).
+- **Headline** (800, 20px, 1.15, uppercase, +0.02em): the view tabs in the top bar. **Tab** (800, 18px): divider-tab names on cards. A tab may carry a key-range note in the body face (600, 14px, sentence case).
 - **Title** (650, 20px, 1.3): a card's state line ("Connect your keyboard", "Sound is on").
 - **Body** (400, 16px, 1.5): everything else. Long help text caps at 80ch.
 - **Label** (400, 14px): secondary notes, units, `kbd` keys. Step pills and sleeve names sit between label and body at 15px.
@@ -206,22 +214,24 @@ Numbers that change (knob values, latency, held notes) use tabular figures. Stro
 
 ## Layout
 
-The window is one screen that never scrolls as a whole (P2-T12): a slim top bar, the current view scrolling under it, and the dock pinned at the bottom. Under 540px tall (a laptop zoomed to 200%) the page scrolls as a whole instead, the view at its full height above the dock, so the view is never a sliver and the keys can always be reached (P2-T16). Content is up to 1360px wide, centred, with 48px side gutters (24px under 720px). Spacing rides a 4px base (4, 8, 12, 16, 24, 32, 48).
+The window is one screen, and nothing in it scrolls at 1280×720 or larger (P2-T23, P2-T24): a slim top bar, the current view, and the dock pinned at the bottom. A view fits the room the dock leaves; a component that can't must change shape (fold, fit, or open over the dock like a drawer), never scroll. Under 540px tall (a laptop zoomed to 200%) the page scrolls as a whole instead, the view at its full height above the dock (P2-T16). Gutters are 24px at every width, with no content cap, so the keyboard spans the window. Spacing rides a 4px base (4, 8, 12, 16, 24, 28, 32). `tests/e2e/fit.ts` checks that a view doesn't scroll, at both sizes and every keyboard height of the taste round.
 
-1. **Top bar:** the wordmark at 30px, then the three views (Jam, Practice, Learn) as divider tabs in Big Shoulders 22px capitals: the current one kraft with `bin` text, the others `bone-muted` (hover: `card` fill). At the right end, in this order: a small "Stop groove" pill while a groove plays outside Jam (Jam's transport has its own Stop), the setup sticker (the next of Keyboard and Sound as a step pill linking to Setup, only while one isn't done; on Setup it drops its yellow ring, since the card it points to carries the one), and the Setup gear (a 42px circle, kraft when Setup is open). A `rule` hairline beneath. Things that come and go sit at the right end, so the view tabs never move.
-2. **View:** scrolls on its own, 44px below the top bar. Cards keep 48px between them for their tabs.
-3. **Dock:** on `card` with a 1px `line` top edge, pinned at the bottom of every view and mounted once: Jam's transport strip (Jam only), the readout line, then the 180px canvas keyboard in its well.
-   - **Readout:** always one line, 44px high, so nothing moves while you play (it wraps only under 960px wide). Start audio while sound is off (the yellow next step only in Jam; outlined in the other views, whose own next step keeps the yellow), then what is played (the readout chord, 22px), held notes spelled by the groove's key with no MIDI numbers ("D4 F4 A4", ellipsised if they run long), pedal, and a pill per zone naming its sound with a dot in the sound's colour, pushed right. When notes arrive with sound off, one hint ("…click or press a computer key to hear it") takes the live items' place instead of wrapping beside them. On Setup the readout shows only what is played, held notes and pedal, since Setup has the Sound card and the full sound cards.
+**Budget at 1280×720 (1536×730 adds 10px to the view), measured with 220px keys:** top bar 45 (49 with the setup sticker), dock 347 in Jam (transport 44, readout 36, keys 220) and 297 elsewhere, view 324–328 in Jam and 374–378 elsewhere. Each 20px of keyboard comes out of the view. A change that takes height from the view says where it gives it back.
+
+1. **Top bar:** 45px (49 with the setup sticker), padded 4px: the wordmark at 24px, then the three views (Jam, Practice, Learn) as divider tabs in Big Shoulders 20px capitals: the current one kraft with `bin` text, the others `bone-muted` (hover: `card` fill). In its middle, the view's one line, where a view has one (17px 600, centred and ellipsised). At the right end, in this order: a small "Stop groove" pill while a groove plays outside Jam (Jam's transport has its own Stop), the setup sticker (the next of Keyboard and Sound as a step pill linking to Setup, only while one isn't done; it drops its yellow ring on Setup, since the card it points to carries the one, and wherever the dock's Start audio is the yellow step, in Jam with sound off), and the Setup gear (a 36px circle, kraft when Setup is open). A `rule` hairline beneath. Things that come and go sit at the right end, so the view tabs never move.
+2. **View:** never scrolls. 30px above (clearing the first card's tab), 16px below. Cards keep 28px between them for their tabs. A view with one card drops the card's tab: the top bar's view tab names it (Learn).
+3. **Dock:** on `card` with a 1px `line` top edge, padded 8px above, 10px below and 16px at the sides, pinned at the bottom of every view and mounted once: Jam's transport strip (Jam only, one 44px row from 1280px wide), the readout line, then the canvas keyboard (`keys`, 220px until the taste round's pick) in its well, nearly the window's width.
+   - **Readout:** always one line, 36px high (Start audio is padded to fit it), so nothing moves while you play (it wraps only under 960px wide). Start audio while sound is off (the yellow next step only in Jam; outlined in the other views, whose own next step keeps the yellow), then what is played (the readout chord, 22px), held notes spelled by the groove's key with no MIDI numbers ("D4 F4 A4", ellipsised if they run long), pedal, and a pill per zone naming its sound with a dot in the sound's colour, pushed right. When notes arrive with sound off, one hint ("…click or press a computer key to hear it") takes the live items' place instead of wrapping beside them. On Setup the readout shows only what is played, held notes and pedal, since Setup has the Sound card and the full sound cards.
    - **Sound drawer:** a zone pill or the zone strip on the canvas opens that zone's sounds in a drawer that rises over the view from the dock's top edge, so the keys never move. It has its own `line` top edge and no card inside it: the zone's kraft tab, and at the right of that row the sound's dot and name and a Done pill; under them the sleeves on the left and Octave and the knobs (two to a row) on the right, so it fits without scrolling at 1280×720 in Jam. It closes on Done, Escape (before any view's own Escape), a view switch, and a press anywhere outside the dock.
 
 Views:
 - **Jam (P2-T17):** 20px above and below. One 18px 600 line names what's playing ("Electro-funk vamp in D minor: solo in D minor pentatonic.") or the one next step ("Press Play, then solo in D minor pentatonic."; "Start audio, then…" while sound is off), ellipsised so Play and Stop never move what's under it. At its right, the Takes · Mix switcher: native radios as chips, so the two never swap places. Under them one panel, Takes or Mix, as a divider card filling the rest of the view, so neither pushes the other; Takes shows first and again when a recording ends. The transport in the dock is one row from 1280px wide: Play, Record, Groove, Key, Tempo with its value beside the slider (which takes what the row leaves), and a Groove options pill at the right end holding the set-once Scale, Help on the keys (its description beside it), Loop and Count-in.
-- **Practice (P2-T13):** two states. The start screen is the Drills card (the one yellow Start today's session), then Progress. An open drill, or the session's end, replaces it with the drill stage at the bottom of the view, right above the keys its hints mark, so the prompt, the hint and the marked keys are on screen together (checked at 1280×720 and 1536×730). The view's padding drops to 24px above and 20px below while the stage shows.
-- **Learn:** a placeholder card until the chord and scale library (P2-T10).
+- **Practice (P2-T13):** two states. The start screen is the Drills card (the one yellow Start today's session), then Progress. An open drill, or the session's end, replaces it with the drill stage at the bottom of the view, right above the keys its hints mark, so the prompt, the hint and the marked keys are on screen together (checked at 1280×720 and 1536×730). The view's padding drops to 16px above and below while the stage shows.
+- **Learn (P2-T24):** the library card, without a tab (its name stays for screen readers), 16px below the top bar.
 - **Setup (P2-T21):** the Keyboard and Sound cards side by side (min 480px), then the set-once shelf (Split, Computer keys, Timing, Your data; min 380px), then the sound crate (Left sound while split, Main sound, Pedal & bend; min 360px, so three columns from 1224px wide). Once a keyboard is connected and sound has run here, the shelf's cards fold: each shows its state line in the Title style ("Split at G3", "Calibrated, +40 ms") over a disclosure pill holding the same controls (Change; Export or import for Your data), four to a row from 1208px, and a card opened to change it, or still to do, takes two columns. While the whole shelf is folded the pills sit at the cards' feet so they line up. Timing folds only once calibrated, and stays open while a run or its fresh result shows. A finished Setup's cards span under 1,200px at 1280 wide. The card whose step is "now" carries the yellow ring and button.
 - **First visit:** a full-screen walk-through on `bin`, 640px wide: wordmark, a tagline across the card's width naming the job ("Solo and comp over funk and soul grooves, with your MIDI keyboard."), the Keyboard and Sound step pills (no ring: the screen's card carries it), the Keyboard card, then the Sound card, each with Skip setup (or Back) and Next (Start playing on the last). Next is yellow only when the card shows no yellow button of its own, so each screen has one.
 
-Grids use 48px row and 24px column gaps; the extra row gap leaves room for each card's tab.
+Grids use 28px row and 16px column gaps; the extra row gap leaves room for each card's tab.
 
 ## Elevation & Depth
 
@@ -236,7 +246,7 @@ Flat. Depth comes from tonal steps (`well` below `bin` below `card` below `card-
 ## Shapes
 
 - **Cards:** gently squared (4px), flat, no border.
-- **Tabs:** 6px top corners only, sitting 20px above the card's top edge.
+- **Tabs:** 6px top corners only, sitting 14px above the card's top edge.
 - **Sleeves:** square (1:1), 3px corners, original geometric art in the sound's colour.
 - **Stickers:** circles (30px for steps, 40px for the ON sticker).
 - **Buttons, chips, step pills:** full pills (999px).
@@ -269,7 +279,7 @@ Ordinary native buttons, outlined pills.
 - **Corner Style:** 4px.
 - **Background:** `card`, no border, no shadow.
 - **Tab:** a kraft label on the top edge naming the card in display capitals, ellipsised if it would overflow.
-- **Internal Padding:** 36px top (clears the tab), 24px sides and bottom.
+- **Internal Padding:** 26px top (clears the tab), 20px sides, 18px bottom; 16–18px top on a card without a tab.
 - **State:** the card whose setup step is "now" gets a 2px inset `now` ring.
 - Sections built from fieldsets use the tab as their `legend`.
 
@@ -282,7 +292,7 @@ Ordinary native buttons, outlined pills.
 
 ### Navigation (P2-T12)
 - **Views:** see Layout. The view tabs are links to hash routes, `aria-current="page"` on the current one.
-- **Step pills:** a 30px sticker plus a label. Done = green sticker with a drawn check mark and the past-tense label; now = yellow sticker with the step number and an inset yellow ring; to do = dashed `line` outline with the number in `bone-muted`. The top bar shows one (the setup sticker); the walk-through shows Keyboard and Sound, the screen shown being "now". The ring shows only where no card on screen carries one: the top bar's sticker off Setup.
+- **Step pills:** a 30px sticker plus a label. Done = green sticker with a drawn check mark and the past-tense label; now = yellow sticker with the step number and an inset yellow ring; to do = dashed `line` outline with the number in `bone-muted`. The top bar shows one (the setup sticker); the walk-through shows Keyboard and Sound, the screen shown being "now". The ring shows only where nothing else on screen carries the yellow step: the top bar's sticker off Setup, and in Jam only once sound is on (until then the dock's yellow Start audio is the step).
 - **Drawers:** native `details` whose summary is an outlined pill (a `bone` outline when open). Jam's Groove options open over the view from the dock's top edge, like the sound drawer (its own `line` edge, closed by Escape or a press outside, and never open with it). Also used for the computer-key help and Setup's folded cards.
 - **Details (P2-T21):** a browser's raw error (MIDI refused) sits behind a native 14px `bone-muted` "Details" disclosure under the card's action, never in the copy.
 
@@ -338,6 +348,7 @@ The preset picker. Each preset is a square sleeve of original art over a hidden 
 - **Do** dim out-of-scale notes toward `well` in jam mode.
 - **Do** put text on stickers, tabs and the primary button in `bin`, never white.
 - **Do** self-host every font and list it in `src/assets/LICENSES.md`.
+- **Do** give height back: a change that adds to a view says where its height comes from, against the budget in Layout.
 
 ### Don't:
 - **Don't** use red anywhere, for errors, wrong notes or anything else.
@@ -349,3 +360,4 @@ The preset picker. Each preset is a square sleeve of original art over a hidden 
 - **Don't** animate anything during play except the canvas keyboard.
 - **Don't** use Big Shoulders outside the wordmark and tabs, or set new DOM text below 14px.
 - **Don't** add badges, mascots, confetti or scores, or a DAW, rack or VU-meter look.
+- **Don't** let a view, a card or a canvas scroll at 1280×720 or larger; fold it, fit it, or open it over the dock.

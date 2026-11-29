@@ -1,4 +1,4 @@
-import { Fragment, useSyncExternalStore } from 'react'
+import { Fragment, useState, useSyncExternalStore } from 'react'
 import { Note } from 'tonal'
 import { computerKeyboard } from '../state/input.ts'
 import { useMidiStore } from '../state/midi.ts'
@@ -13,6 +13,36 @@ const keys = (letters: string) =>
       <kbd>{k}</kbd>
     </Fragment>
   ))
+
+const HEIGHTS = [200, 220, 240]
+
+// shortcut: the keyboard-height taste round (P2-T24), not saved; the pick becomes --keys-height
+// in index.css and these chips go.
+function KeysHeight() {
+  const root = document.documentElement.style
+  const [height, setHeight] = useState(
+    () => parseInt(root.getPropertyValue('--keys-height')) || 220,
+  )
+  return (
+    <div className="chips keys-height" role="radiogroup" aria-labelledby="keys-height">
+      <span id="keys-height">Keyboard height</span>
+      {HEIGHTS.map((h) => (
+        <label key={h} className="chip">
+          <input
+            type="radio"
+            name="keys-height"
+            checked={height === h}
+            onChange={() => {
+              root.setProperty('--keys-height', `${h}px`)
+              setHeight(h)
+            }}
+          />
+          {h}px
+        </label>
+      ))}
+    </div>
+  )
+}
 
 /** Setup's computer-key help, shown open only while no MIDI keyboard is connected. */
 export function KeysHelp() {
@@ -66,6 +96,7 @@ export function KeysHelp() {
           Name the chord or interval you play, above the keys
         </label>
       </Fold>
+      <KeysHeight />
     </section>
   )
 }

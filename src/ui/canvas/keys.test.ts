@@ -63,8 +63,11 @@ describe('heldFill', () => {
 })
 
 describe('marksOf and nameY', () => {
-  // The keyboard's real height (180 px with a 20 px strip), from a phone to a wide screen.
-  const sizes = [400, 720, 1100, 1400].map((w) => keyRects(w, 180, 20))
+  // The keyboard's real heights (the taste round's 200, 220 and 240 px with a 20 px strip, P2-T24),
+  // from a phone to a wide screen with no content cap.
+  const sizes = [200, 220, 240].flatMap((h) =>
+    [400, 720, 1100, 1500].map((w) => keyRects(w, h, 20)),
+  )
   const inside = (r: Rect, x: number, y: number) =>
     x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h
   const overlap = (a: Rect, b: Rect) =>

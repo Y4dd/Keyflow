@@ -72,6 +72,8 @@ function TopBar({ route, inert }: { route: Route | null; inert: boolean }) {
           ))}
         </ul>
       </nav>
+      {/* A view's one line goes here (Jam's, P2-T25); empty, it keeps the right end right. */}
+      <div className="topbar-line" />
       <div className="topbar-end">
         <StopGroove />
         <SetupSticker here={route === 'setup'} />

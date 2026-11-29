@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { expectViewFits, expectViewFitsEverywhere } from './fit.ts'
 
 // The Practice screen (P2-T13): a start screen with one Start, then each drill on a stage right
 // above the pinned keyboard, so the prompt and the keys its hints mark are on screen together.
@@ -46,6 +47,7 @@ test('a session runs on the stage over the keys, then offers the start screen ag
   await expect(start(page)).toBeInViewport({ ratio: 1 })
   await expect(page.getByTestId('progress-empty')).toBeVisible() // a new learner: no grid yet
   await expect(page.locator('table.heatmap')).toHaveCount(0)
+  await expectViewFitsEverywhere(page, 'on the empty start')
 
   await start(page).click()
   for (const [i, note] of [60, 62, 64].entries()) {
@@ -57,6 +59,7 @@ test('a session runs on the stage over the keys, then offers the start screen ag
       await page.setViewportSize(size)
       await expect(page.getByTestId('drill-prompt')).toBeInViewport({ ratio: 1 })
       await expect(canvas(page)).toBeInViewport({ ratio: 1 })
+      await expectViewFits(page, 'on a drill')
     }
     await page.evaluate(
       (note) =>
@@ -70,6 +73,7 @@ test('a session runs on the stage over the keys, then offers the start screen ag
     await expect(page.getByTestId('drill-result')).toContainText('Right')
   }
   await expect(page.getByTestId('session-done')).toBeInViewport()
+  await expectViewFits(page, 'at the session end')
   await expect(page.getByTestId('session-summary')).toHaveText('3 drills: 3 right on your own.')
   await expect(start(page)).toHaveCount(0)
   await page.getByRole('button', { name: 'Back to progress' }).click()
@@ -109,6 +113,7 @@ test('the tallest stage keeps the prompt, the hint and the marked keys on screen
       await expect(page.getByTestId(id)).toBeInViewport({ ratio: 1 })
     await expect(canvas(page)).toBeInViewport({ ratio: 1 })
   }
+  await expectViewFitsEverywhere(page, 'on the tallest stage')
 })
 
 // Hands on the keys (P2-T19): with no mouse after Start, Enter and a pedal tap each move on only

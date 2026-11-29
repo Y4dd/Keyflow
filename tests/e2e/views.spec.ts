@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { FIT_SIZES, KEYS_HEIGHTS, setKeysHeight } from './fit.ts'
 
 // Views and navigation (P2-T12): one keyboard in the shell across Jam, Practice, Learn and Setup,
 // a groove that keeps playing across them, the first-visit walk-through, a one-off drill that
@@ -164,19 +165,28 @@ for (const [width, height] of [
     await page.goto('/#/jam')
     await ready(page)
     await mainPill(page).click()
-    for (const sound of ['Funk Lead', 'Wobble Bass', 'EP Keys', 'Round Bass', 'Warm Tines']) {
-      await drawer(page).getByLabel(new RegExp(sound)).check()
-      await expect(drawer(page).getByRole('button', { name: 'Done' })).toBeInViewport({ ratio: 1 })
-      await expect(drawer(page).getByRole('combobox', { name: /^Octave/ })).toBeInViewport({
-        ratio: 1,
-      })
-      const knobs = drawer(page).locator('.knob')
-      expect(await knobs.count()).toBeGreaterThan(0)
-      for (const knob of await knobs.all()) {
-        await expect(knob.locator('input').first()).toBeInViewport({ ratio: 1 })
+    // Each 20px of keyboard comes out of the drawer's room (P2-T24), so every taste height.
+    for (const h of KEYS_HEIGHTS) {
+      await setKeysHeight(page, h)
+      for (const sound of ['Funk Lead', 'Wobble Bass', 'EP Keys', 'Round Bass', 'Warm Tines']) {
+        await drawer(page).getByLabel(new RegExp(sound)).check()
+        await expect(drawer(page).getByRole('button', { name: 'Done' })).toBeInViewport({
+          ratio: 1,
+        })
+        await expect(drawer(page).getByRole('combobox', { name: /^Octave/ })).toBeInViewport({
+          ratio: 1,
+        })
+        const knobs = drawer(page).locator('.knob')
+        expect(await knobs.count()).toBeGreaterThan(0)
+        for (const knob of await knobs.all()) {
+          await expect(knob.locator('input').first()).toBeInViewport({ ratio: 1 })
+        }
+        // Nothing hides below the drawer's own fold.
+        expect(
+          await drawer(page).evaluate((d) => d.scrollHeight <= d.clientHeight),
+          `${sound} at ${h}px`,
+        ).toBe(true)
       }
-      // Nothing hides below the drawer's own fold.
-      expect(await drawer(page).evaluate((d) => d.scrollHeight <= d.clientHeight), sound).toBe(true)
     }
   })
 }
@@ -262,3 +272,43 @@ test('zoomed to 200% (640×360) the page scrolls so the keyboard can be reached'
     true,
   )
 })
+
+// The frame (P2-T24, DESIGN.md Layout): a top bar of 49px at most (with the setup sticker), a
+// 36px readout whose controls sit inside it, and a dock of 127px plus the keys in Jam and 77px
+// plus the keys elsewhere, at both sizes and every height the taste round offers.
+for (const size of FIT_SIZES) {
+  test(`at ${size.width}×${size.height} the top bar and the dock keep their budget`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(size)
+    for (const [view, chrome] of [
+      ['jam', 127],
+      ['practice', 77],
+      ['learn', 77],
+    ] as const) {
+      await page.goto(`/#/${view}`)
+      await ready(page)
+      await expect(page.getByRole('button', { name: 'Start audio' })).toBeVisible()
+      for (const h of KEYS_HEIGHTS) {
+        await setKeysHeight(page, h)
+        const m = await page.evaluate(() => {
+          const box = (s: string) => document.querySelector(s)!.getBoundingClientRect()
+          const r = box('.readout')
+          const outside = [...document.querySelectorAll('.readout button, .readout .hint')]
+            .map((e) => e.getBoundingClientRect())
+            .filter((b) => b.top < r.top - 0.5 || b.bottom > r.bottom + 0.5)
+          return {
+            top: box('.topbar').height,
+            readout: r.height,
+            dock: box('footer.dock').height,
+            outside: outside.length,
+          }
+        })
+        expect(m.top, view).toBeLessThanOrEqual(49)
+        expect(m.readout, view).toBe(36)
+        expect(m.dock, `${view} at ${h}px`).toBeCloseTo(chrome + h, 0)
+        expect(m.outside, view).toBe(0)
+      }
+    }
+  })
+}
