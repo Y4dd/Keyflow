@@ -229,12 +229,21 @@ Added 2026-11-28 from the P2-T11 and P2-T12 checks: the user wants the `impeccab
 - The user's decision (2026-11-28): "Chord tones on 1 and 3" becomes **"Landed on a tag"**, a count, hidden below 4 notes on beats 1 and 3 (audit section 6). The look chips go; notes are marked by shape so the roll reads without colour.
 - **Manual check:** as the audit's task C states it.
 
-### P2-T19: Practice on the keys (audit D)
+### P2-T19: Practice on the keys (audit D) [built 2026-11-28, manual check pending]
 **Depends on:** P2-T16 (Escape order, mark condition, `views.spec.ts`), P2-T20 (both change `learn.spec.ts`). **Model:** Opus.
 
 - **Spec:** audit task D in [`docs/design/audit-2026-11-28.md`](../design/audit-2026-11-28.md) (section 5), with the findings it cites, its owned files, `index.css` selectors, `DESIGN.md` sections and e2e specs, and the hard rules listed there. Design with the `impeccable` skill in the current Crate Dig theme; colours and surfaces the audit defers belong to P2-T14.
 - The user's decisions (2026-11-28): after a right answer the next drill comes on its own after a short beat that shows the result, and Enter or a pedal tap moves on sooner; a session pauses when you leave Practice and resumes when you return (reverses the 2026-11-27 "Leaving a view ends its modes" for Practice); the grade pill goes (the rating still schedules, unseen). Hints never mark a chord across the split.
 - **Manual check:** as the audit's task D states it.
+- **Built:** 2026-11-28. Covers F6, F8, F11, F13, F16, F17, F20, F21, F22, F23 and F27.
+  - **Moving on:** in `src/state/drills.ts`, once the answer is right, Next, Enter or a pedal tap moves on. A tap is a press and release within 400 ms with no key down, and it never counts toward an answer. In a session the next drill also comes by itself, a beat after every key is up; a held key holds the result. Before the answer, only Skip moves on. Escape closes. Next turns yellow while it waits, and the buttons show `Enter` and `Esc`. Enter is handled in `DrillPanel`: in a drill it overrides the stage's focused buttons, so a fat finger never skips, but links and the rest of the page keep their own Enter; on the start and end screens it takes the yellow step when nothing has focus. A late Enter within 1 s of the session's end isn't read as Jam. Temporary chips choose the beat (0.6, 1 or 1.5 s; 1 s until the taste pick). The audit's "automatic, pedal or by hand" setting was left out, since the user's decision names none (a `shortcut:`).
+  - **Pause:** leaving Practice during a session calls `drills.pause()`. The drill's state is stashed and the store reads as closed, so the keyboard's marks, Jam's highlighting and the readout behave as with no drill. Hints, the beat and grading stop. Coming back resumes the drill (`route.ts`), with the time away left out of its time (`Attempt.pauseFor`); a run or chord in progress starts again. A one-off drill from Learn still closes on leaving. Learn's Drill this over a paused session records the paused drill if it was tried, then ends the session.
+  - **Hints:** `liftOver` (`src/practice/drills.ts`, pure) lifts the whole ladder by octaves above the split, so E minor's hint 3 marks E4 G4 B4. Learn keeps its inline lift until it adopts the helper.
+  - **Card:** the grade pill is gone (ratings still schedule). Note prompts read "The note C"; a one-off's Skip reads "Back to Learn"; `.drill-step` is 14px.
+  - **Start and end:** the Drills card is one row: Start, then one line with the due count. Progress's grid starts on screen at 1280×720. A failed build says so, and Reload becomes the yellow step. The end says how it went ("3 drills: 3 right on your own.") and its next step is yellow. "What comes back tomorrow" was left out, since the due dates are saved after the screen shows.
+  - **Links:** `bone`, underlined in `line` (a global `a` rule; `DESIGN.md` Colors).
+  - **Tests:** unit tests for `liftOver`, `pauseFor` and the note prompt. e2e: `practice.spec.ts` (Enter and a pedal tap only after a right answer, the beat under a fake clock, Escape, hint 3 above the split, the grid in view), `views.spec.ts` (a session pauses and resumes, time away not counted, a beat left mid-way moves on once), `learn.spec.ts` (Back to Learn; Drill this over a paused session), and `session.spec.ts` and `drills.spec.ts` updated.
+  - **Manual:** [`docs/manual-tests/P2-T19.md`](../manual-tests/P2-T19.md).
 
 ### P2-T20: Learn keeps its key (audit E) [done 2026-11-28]
 **Depends on:** none. **Model:** Opus.

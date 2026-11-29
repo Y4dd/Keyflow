@@ -1,10 +1,12 @@
+import { useEffect, useState } from 'react'
 import { GROOVES } from '../grooves/library.ts'
+import { isTextEntry } from '../input/computer/keyboard.ts'
 import { pretty } from '../music/spelling.ts'
+import { loadItems } from '../storage/db.ts'
 import { useCalibrationStore } from '../state/calibration.ts'
-import { drills, useDrillStore } from '../state/drills.ts'
-import { session, useDrillStage, useSessionStore } from '../state/session.ts'
-
-const RATINGS = ['', 'Again', 'Hard', 'Good', 'Easy']
+import { BEATS, drills, useDrillStore } from '../state/drills.ts'
+import { useShellStore } from '../state/route.ts'
+import { session, summary, useDrillStage, useSessionStore } from '../state/session.ts'
 
 const check = (
   <svg viewBox="0 0 16 16" aria-hidden="true">
@@ -12,19 +14,90 @@ const check = (
   </svg>
 )
 
+const close = () => {
+  session.leave()
+  drills.stop()
+}
+
+/** Enter on the session's end within this long of it is the last drill's late Enter, not Jam. */
+const END_GRACE_MS = 1000
+
 /**
- * Drills: today's session (P2-T6), or one item from the library's Drill this (P2-T10). With nothing open, a card with the one Start; with a
+ * Practice's keys (P2-T19), so both hands stay on the keyboard. In a drill, Enter is Next once
+ * the answer is right and nothing before (it sits beside the ' note key), overriding the stage's
+ * focused buttons, so a fat finger never skips; links and the rest of the page keep their own
+ * Enter. With nothing focused, Enter elsewhere takes the one yellow step. Escape closes. The
+ * sound drawer's Escape comes first.
+ */
+function onKey(e: KeyboardEvent) {
+  if (e.key !== 'Enter' && e.key !== 'Escape') return
+  if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || isTextEntry(e.target)) return
+  if (useShellStore.getState().drawer !== null) return
+  const d = useDrillStore.getState()
+  const s = useSessionStore.getState()
+  const t = e.target
+  const unfocused = !(t instanceof Element) || t === document.body
+  let act: (() => void) | null = null
+  if (e.key === 'Escape') act = d.drill || s.status === 'done' ? close : null
+  else if (d.drill) {
+    if (!unfocused && (t.closest('a') || !t.closest('.drill-stage'))) return
+    e.preventDefault()
+    act = d.done ? drills.next : null
+  } else if (!unfocused) return
+  else if (s.status === 'done')
+    act =
+      performance.now() - session.endedAt() < END_GRACE_MS
+        ? null
+        : s.jam
+          ? session.jam
+          : session.leave
+  else if (s.status === 'off') act = () => void session.start()
+  else if (s.status === 'failed') act = () => location.reload()
+  if (!act) return
+  e.preventDefault()
+  act()
+}
+
+const Key = ({ k }: { k: string }) => <kbd aria-hidden="true">{k}</kbd>
+
+/** Due reviews right now, for the start row; null until read (or if the database is out). */
+function useDue() {
+  const [due, setDue] = useState<number | null>(null)
+  useEffect(() => {
+    let live = true
+    const now = new Date()
+    loadItems()
+      .then(
+        (items) => live && setDue(items.filter((i) => i.unlocked && i.card.dueAt <= now).length),
+      )
+      .catch(() => undefined)
+    return () => {
+      live = false
+    }
+  }, [])
+  return due
+}
+
+/**
+ * Drills: today's session (P2-T6), or one item from the library's Drill this (P2-T10). With nothing open, a row with the one Start; with a
  * drill open, the stage at the bottom of the view, right over the pinned keys (P2-T13). Answer the
  * prompt on the keys. A stalled answer gets hints in steps (the keys they mark are on the canvas
- * keyboard), and the right one its rating. Re-renders on a new drill, a new feedback line, a hint
- * or the right answer, never per note.
+ * keyboard). A right answer moves on by Enter, a pedal tap or, in a session, by itself after a
+ * beat (P2-T19). Re-renders on a new drill, a new feedback line, a hint or the right answer,
+ * never per note.
  */
 export function DrillPanel() {
-  const { drill, done, ms, say, hint, rating } = useDrillStore()
+  const { drill, done, ms, say, hint, beat } = useDrillStore()
   const calibrated = useCalibrationStore((s) => s.offsetMs != null)
-  const { status, at, total, jam } = useSessionStore()
+  const { status, at, total, jam, tally } = useSessionStore()
   const stage = useDrillStage()
+  const due = useDue()
   const inSession = status === 'on'
+
+  useEffect(() => {
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
 
   if (!stage)
     return (
@@ -32,26 +105,39 @@ export function DrillPanel() {
         <h2 className="tab" id="drills-tab">
           Drills
         </h2>
-        <div className="actions">
+        <div className="drills-row">
           <button
             type="button"
-            className="primary"
+            className={status === 'failed' ? undefined : 'primary'}
             disabled={status === 'building'}
+            aria-keyshortcuts={status === 'failed' ? undefined : 'Enter'}
             onClick={() => void session.start()}
           >
-            Start today’s session
+            Start today’s session {status !== 'failed' && <Key k="Enter" />}
           </button>
+          <p className="drills-what">
+            About five minutes{due ? `, ${due} due` : ''}: what’s due, then a few new things. Answer
+            on the keys; a right answer moves on by itself, or press Enter or tap the pedal. To
+            drill one chord or scale, find it in <a href="#/learn">Learn</a>.
+          </p>
         </div>
-        <p className="blurb drill-empty">
-          About five minutes: what’s due, mixed with a few new things. Answer on the keys; any
-          octave counts unless the prompt names an inversion.
-        </p>
-        <p className="blurb">
-          To drill one chord or scale, find it in <a href="#/learn">Learn</a>.
-        </p>
+        {status === 'failed' && (
+          <div className="drills-failed" role="alert" data-testid="session-failed">
+            <p>Today’s session didn’t load. Reload the page, then start again.</p>
+            <button
+              type="button"
+              className="primary"
+              aria-keyshortcuts="Enter"
+              onClick={() => location.reload()}
+            >
+              Reload <Key k="Enter" />
+            </button>
+          </div>
+        )}
       </section>
     )
 
+  const ended = !drill
   return (
     <section className="drill-stage" aria-labelledby="drills-tab" data-testid="drills">
       <h2 className="visually-hidden" id="drills-tab">
@@ -73,42 +159,68 @@ export function DrillPanel() {
           ) : (
             <span />
           )}
+          {inSession && (
+            // shortcut: the taste round's beat chips (P2-T19); the pick stays and they go
+            <div className="chips drill-beats" role="radiogroup" aria-labelledby="drill-beat">
+              <span className="drill-step" id="drill-beat">
+                Next after
+              </span>
+              {BEATS.map((b) => (
+                <label key={b} className="chip">
+                  <input
+                    type="radio"
+                    name="drill-beat"
+                    checked={beat === b}
+                    onChange={() => drills.setBeat(b)}
+                  />
+                  {b / 1000} s
+                </label>
+              ))}
+            </div>
+          )}
           <div className="actions">
             <button
               type="button"
-              onClick={() => (inSession ? session.next() : (location.hash = '#/learn'))}
+              className={done ? 'primary' : undefined}
+              aria-keyshortcuts={done ? 'Enter' : undefined}
+              onClick={drills.next}
             >
-              {done ? 'Next' : 'Skip'}
+              {!inSession ? 'Back to Learn' : done ? 'Next' : 'Skip'}
+              {done && <Key k="Enter" />}
             </button>
-            <button
-              type="button"
-              onClick={() => {
-                session.leave()
-                drills.stop()
-              }}
-            >
-              Close drills
+            <button type="button" aria-keyshortcuts="Escape" onClick={close}>
+              Close drills <Key k="Esc" />
             </button>
           </div>
         </div>
       )}
-      {!drill ? (
+      {ended ? (
         <div className="drill" data-testid="session-done">
           <p className="drill-prompt">
             {total === 0 ? 'Nothing is due right now.' : 'That’s today’s session.'}
           </p>
-          {total === 0 && (
-            <p className="drill-detail">New items come as the ones you have settle in.</p>
-          )}
+          <p className="drill-detail" data-testid="session-summary">
+            {total === 0 ? 'New items come as the ones you have settle in.' : summary(tally)}
+          </p>
           <div className="actions">
             {jam && (
-              <button type="button" className="primary" onClick={session.jam}>
+              <button
+                type="button"
+                className="primary"
+                aria-keyshortcuts="Enter"
+                onClick={session.jam}
+              >
                 Jam: {pretty(jam.root)} {jam.scale} over the{' '}
-                {GROOVES.find((g) => g.id === jam.grooveId)?.name.toLowerCase()}
+                {GROOVES.find((g) => g.id === jam.grooveId)?.name.toLowerCase()} <Key k="Enter" />
               </button>
             )}
-            <button type="button" onClick={session.leave}>
-              Back to progress
+            <button
+              type="button"
+              className={jam ? undefined : 'primary'}
+              aria-keyshortcuts={jam ? undefined : 'Enter'}
+              onClick={session.leave}
+            >
+              Back to progress {!jam && <Key k="Enter" />}
             </button>
           </div>
         </div>
@@ -118,10 +230,10 @@ export function DrillPanel() {
             {drill.prompt}
           </p>
           {drill.detail && <p className="drill-detail">{drill.detail}</p>}
-          {drill.kind === 'scale' && drill.bpm !== null && !calibrated && (
+          {drill.kind === 'scale' && drill.bpm !== null && !calibrated && !done && (
             <p className="hint" data-testid="timing-offer">
               This one is in time. For fair timing, <a href="#/setup">calibrate Timing in Setup</a>{' '}
-              first; it takes one short tap test.
+              first; it takes one short tap test{inSession && ', and this drill waits'}.
             </p>
           )}
           <div className="drill-result" aria-live="polite" data-testid="drill-result">
@@ -132,18 +244,18 @@ export function DrillPanel() {
                   <strong>Right</strong>, in {((ms ?? 0) / 1000).toFixed(1)} s
                   {drill.kind === 'chordInKey' && `: ${drill.chordName}`}
                 </span>
-                {rating !== null && (
-                  <span className="drill-rating" data-testid="drill-rating">
-                    {RATINGS[rating]}
-                  </span>
-                )}
                 {say && <span className="muted">{say}</span>}
               </>
             ) : (
-              <span className="muted">{say ?? ' '}</span>
+              <span className="muted">{say ?? ' '}</span>
             )}
           </div>
-          <p className="drill-hint" data-testid="drill-hint" data-level={hint?.level}>
+          <p
+            className="drill-hint"
+            data-testid="drill-hint"
+            data-level={hint?.level}
+            data-keys={hint?.keys.map((k) => k.note).join(' ')}
+          >
             {hint && (
               <>
                 <span className="drill-step">Hint {hint.level}</span> {hint.say}

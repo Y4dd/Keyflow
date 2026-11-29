@@ -122,6 +122,14 @@ function chordLabel(root: string, tonal: string): string {
   return words[tonal] ? `${root} ${words[tonal]}` : root + pretty(` ${tonal}`).slice(1)
 }
 
+/**
+ * How far to lift notes, in whole octaves, so the lowest is at or above the split note and the
+ * main sound plays them all (a hint's chord never straddles the split).
+ * shortcut: a split above about C6 lifts a scale past the keyboard's top; clamp if anyone does that.
+ */
+export const liftOver = (lowest: number, splitNote: number) =>
+  12 * Math.max(0, Math.ceil((splitNote - lowest) / 12))
+
 /** The tones stacked upward from a bass note in E3..D♯4 (MIDI 52..63). */
 function stack(tones: number[], inversion: number): number[] {
   const order = [...tones.slice(inversion), ...tones.slice(0, inversion)]
@@ -150,7 +158,7 @@ export function drillOf(item: string, opts: DrillOptions = {}): Drill {
     return {
       kind: 'note',
       item,
-      prompt: shown,
+      prompt: `The note ${shown}`, // a bare "C" reads as the C major chord
       detail: null,
       hintStart: 1,
       names: namesFrom([r.name]),
@@ -255,6 +263,11 @@ export interface Attempt {
   /** Feed every input event with the notes sounding after it (src/analysis/recognize.ts). */
   apply(e: InputEvent, held: readonly number[]): void
   state(): AttemptState
+  /**
+   * The clock stood still for `ms` (Practice was hidden): not counted, and a run or chord in
+   * progress starts again, so notes played elsewhere can't finish it.
+   */
+  pauseFor(ms: number): void
 }
 
 /**
@@ -320,6 +333,11 @@ export function createAttempt(drill: Drill, shownAt: number): Attempt {
       }
     },
     state: () => ({ ...s }),
+    pauseFor(ms) {
+      shownAt += ms
+      played = []
+      touched = false
+    },
   }
 }
 

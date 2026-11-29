@@ -2,12 +2,21 @@
 // audio engine: notes are judged by the pure attempt in src/practice/drills.ts, and the store
 // changes only when the feedback line, the hint or the done state does, never per note otherwise.
 // A finished or abandoned attempt is rated (src/practice/grading.ts) and recorded once.
+// Once right, a drill moves on (P2-T19) by Enter, a pedal tap, or, in a session, by itself a beat
+// after every key is up. While Practice is hidden it pauses: the store reads as closed, so the
+// keyboard and the readout behave as with no drill, and its clock stops until it resumes.
 
 import type { Grade } from 'ts-fsrs'
 import { create } from 'zustand'
 import { createHeldNotes } from '../analysis/recognize.ts'
 import type { InputEvent } from '../input/types.ts'
-import { createAttempt, type Attempt, type AttemptState, type Drill } from '../practice/drills.ts'
+import {
+  createAttempt,
+  liftOver,
+  type Attempt,
+  type AttemptState,
+  type Drill,
+} from '../practice/drills.ts'
 import {
   GRADING,
   hintDelays,
@@ -30,21 +39,33 @@ export interface DrillState {
   say: string | null
   /** The hint step showing, or null. */
   hint: Hint | null
-  /** The rating recorded for this drill, once it's done or given up. */
+  /** A hint was shown for this drill (stays true after the hint clears on the answer). */
+  helped: boolean
+  /** The rating recorded for this drill, once it's done or given up. Never shown (P2-T19). */
   rating: Grade | null
   /** Asked again unaided after the answer was shown (step 3); this answer isn't recorded. */
   retry: boolean
+  /** The beat between a right answer and a session's next drill, in ms. */
+  beat: number
 }
 
-export const useDrillStore = create<DrillState>(() => ({
+/** The taste round's beats (P2-T19). shortcut: temporary chips; the pick becomes the only one. */
+export const BEATS = [600, 1000, 1500]
+/** A pedal press and release within this long, with no key down, means Next. */
+const TAP_MS = 400
+
+const CLOSED = {
   drill: null,
   done: false,
   ms: null,
   say: null,
   hint: null,
+  helped: false,
   rating: null,
   retry: false,
-}))
+} satisfies Omit<DrillState, 'beat'>
+
+export const useDrillStore = create<DrillState>(() => ({ ...CLOSED, beat: 1000 }))
 
 // Tracked from load, so a drill knows which keys were already down when it started.
 const held = createHeldNotes(() => useAudioStore.getState().expression.pedalMode)
@@ -59,16 +80,31 @@ let graded = false
 let wrong = 0
 // the attempt's last line: the store's can be a retry's own, which stays until the attempt speaks
 let said: string | null = null
+// after a right answer: the session's next drill; null for a one-off from Learn
+let onNext: (() => void) | null = null
+let advance = 0 // the beat's timer
+let tapAt: number | null = null // when a pedal press began, once the answer was right
+// while Practice is hidden: the store as it was, and since when
+let paused: DrillState | null = null
+let pausedAt = 0
 
 /** Waits for the next hint step, counting the stall from now. */
 function schedule() {
   clearTimeout(timer)
-  if (graded || stability === null || next >= ladder.length) return
+  if (paused || graded || stability === null || next >= ladder.length) return
   const delays = hintDelays(stability, GRADING.pacing.steady, ladder.length) // the P2-T4 pick
   timer = window.setTimeout(() => {
-    useDrillStore.setState({ hint: ladder[next++]! })
+    useDrillStore.setState({ hint: ladder[next++]!, helped: true })
     schedule()
   }, delays[next])
+}
+
+/** In a session, once right and with every key up, the next drill comes after a beat. */
+function arm() {
+  clearTimeout(advance)
+  const s = useDrillStore.getState()
+  if (!onNext || !s.done || paused || held.notes().length) return
+  advance = window.setTimeout(drills.next, s.beat)
 }
 
 /** Rates the attempt and records it (FSRS card and log) in the background. */
@@ -77,7 +113,7 @@ function grade(drill: Drill, a: AttemptState): Grade {
   clearTimeout(timer)
   const result = {
     ms: a.done ? a.ms : null,
-    hintLevel: useDrillStore.getState().hint?.level ?? 0,
+    hintLevel: (paused ?? useDrillStore.getState()).hint?.level ?? 0, // paused: the store is closed
     wrongNotes: a.wrongNotes,
   }
   const rating = rate({ done: a.done, ...result }, targetOf(drill))
@@ -88,21 +124,41 @@ function grade(drill: Drill, a: AttemptState): Grade {
   return rating
 }
 
-/** Records an attempt left unanswered, once something was tried or a hint shown. */
+/** Records an attempt left unanswered (paused or not), once something was tried or a hint shown. */
 function giveUp() {
-  const { drill, done, retry, hint } = useDrillStore.getState()
+  const { drill, done, retry, hint } = paused ?? useDrillStore.getState()
   if (!drill || !attempt || graded || done || retry || (!tried && !hint)) return
-  useDrillStore.setState({ rating: grade(drill, attempt.state()) })
+  const rating = grade(drill, attempt.state())
+  if (!paused) useDrillStore.setState({ rating })
+}
+
+/** Ends what the drill showing had running, recording it if it was left unanswered. */
+function end() {
+  giveUp()
+  clearTimeout(timer)
+  clearTimeout(advance)
+  run++
+  paused = null
+  tapAt = null
 }
 
 export const drills = {
   /** The input-bus listener, subscribed in main.tsx after the audio engine's. */
   handle(e: InputEvent) {
+    const idle = held.notes().length === 0 // before this event: a tap is with no key down
     held.apply(e)
-    if (!attempt || e.kind === 'bend') return
+    if (!attempt || paused || e.kind === 'bend') return
+    const s = useDrillStore.getState()
+    if (s.done) {
+      // input after the answer changes nothing, but a quick pedal tap moves on
+      if (e.kind === 'pedal') {
+        if (e.down) tapAt = idle ? e.time : null
+        else if (tapAt !== null && e.time - tapAt <= TAP_MS) return drills.next()
+      }
+      return arm() // a key down holds the beat; all up starts it again
+    }
     attempt.apply(e, held.notes())
     const a = attempt.state()
-    const s = useDrillStore.getState()
     const drill = s.drill!
     if (e.kind === 'noteOn') tried = true
     // a scale run going right isn't a stall
@@ -110,9 +166,10 @@ export const drills = {
       schedule()
     wrong = a.wrongNotes
     if (a.done) {
-      if (s.done) return // input after the answer changes nothing
-      if (s.retry)
-        return useDrillStore.setState({ done: true, ms: a.ms, say: 'It comes back soon.' })
+      if (s.retry) {
+        useDrillStore.setState({ done: true, ms: a.ms, say: 'It comes back soon.' })
+        return arm()
+      }
       const rating = grade(drill, a)
       if (s.hint?.level === 3) {
         // the answer was shown: ask for it once more, unaided (learning-design.md, step 3)
@@ -128,40 +185,38 @@ export const drills = {
       }
       const target = targetOf(drill)
       const slow = rating === RATING.hard && !s.hint
-      return useDrillStore.setState({
+      useDrillStore.setState({
         done: true,
         ms: a.ms,
         hint: null,
         rating,
         say: slow ? `Aim for under ${(target.ms / 1000).toFixed(1)} s.` : null,
       })
+      return arm()
     }
     if (a.say === said) return
     said = a.say
     useDrillStore.setState({ say: said })
   },
-  /** Shows a drill and starts timing it now; the one before, if left unanswered, is recorded. */
-  start(drill: Drill) {
-    giveUp()
-    clearTimeout(timer)
-    const r = ++run
+  /**
+   * Shows a drill and starts timing it now; the one before, if left unanswered, is recorded.
+   * `next` follows it once right (a session's next drill, which also comes by itself); without
+   * one the drill is a one-off from Learn, and Next goes back there.
+   */
+  start(drill: Drill, next: (() => void) | null = null) {
+    end()
+    const r = run
+    onNext = next
     attempt = createAttempt(drill, performance.now())
-    ladder = hintsFor(drill)
-    next = 0
-    stability = null
-    tried = false
-    graded = false
-    wrong = 0
-    said = null
-    useDrillStore.setState({
-      drill,
-      done: false,
-      ms: null,
-      say: null,
-      hint: null,
-      rating: null,
-      retry: false,
-    })
+    // drawn above the split so the main sound plays them; one lift for the whole ladder keeps
+    // the anchor and the shape in the same octave
+    const { split, splitNote } = useAudioStore.getState().layout
+    const hints = hintsFor(drill)
+    const lowest = Math.min(...hints.flatMap((h) => h.keys.map((k) => k.note)))
+    const lift = split ? liftOver(lowest, splitNote) : 0
+    ladder = hints.map((h) => ({ ...h, keys: h.keys.map((k) => ({ ...k, note: k.note + lift })) }))
+    restart()
+    useDrillStore.setState({ ...CLOSED, drill })
     loadItem(drill.item)
       .catch(() => undefined) // database unavailable: hints at a new item's pace
       .then((item) => {
@@ -170,19 +225,49 @@ export const drills = {
         schedule()
       })
   },
-  stop() {
-    giveUp()
-    clearTimeout(timer)
-    run++
-    attempt = null
-    useDrillStore.setState({
-      drill: null,
-      done: false,
-      ms: null,
-      say: null,
-      hint: null,
-      rating: null,
-      retry: false,
-    })
+  /** Next or Skip: the session's next drill, or back to Learn for a one-off. */
+  next() {
+    clearTimeout(advance)
+    if (onNext) return onNext()
+    drills.stop()
+    location.hash = '#/learn'
   },
+  stop() {
+    end()
+    attempt = null
+    onNext = null
+    useDrillStore.setState(CLOSED)
+  },
+  /** Practice is hidden: the drill waits, ungraded and untimed, and the store reads as closed. */
+  pause() {
+    const s = useDrillStore.getState()
+    if (paused || !s.drill) return
+    clearTimeout(timer)
+    clearTimeout(advance)
+    paused = s
+    pausedAt = performance.now()
+    useDrillStore.setState(CLOSED)
+  },
+  /** Practice is back: the paused drill carries on where it was. False if none was paused. */
+  resume(): boolean {
+    if (!paused) return false
+    attempt!.pauseFor(performance.now() - pausedAt)
+    tapAt = null
+    useDrillStore.setState(paused)
+    paused = null
+    schedule() // the hint's wait starts over
+    arm()
+    return true
+  },
+  setBeat: (beat: number) => useDrillStore.setState({ beat }),
+}
+
+/** A new attempt's counters. */
+function restart() {
+  next = 0
+  stability = null
+  tried = false
+  graded = false
+  wrong = 0
+  said = null
 }

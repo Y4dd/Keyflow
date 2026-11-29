@@ -7,7 +7,7 @@ import type { ZoneId } from '../audio/zones.ts'
 import { audio, useAudioStore } from './audio.ts'
 import { calibration } from './calibration.ts'
 import { drills } from './drills.ts'
-import { session } from './session.ts'
+import { session, useSessionStore } from './session.ts'
 
 export const ROUTES = ['jam', 'practice', 'learn', 'setup', 'welcome'] as const
 export type Route = (typeof ROUTES)[number]
@@ -23,11 +23,18 @@ const listeners = new Set<() => void>()
 /** Leaving a view ends what only makes sense inside it, so no mode outlives its screen. */
 function leave(from: Route | null, to: Route | null) {
   if (from === to) return
-  // An open drill keeps grading and keeps the jam highlighting off, so leaving closes it.
+  // A session's drill pauses while Practice is hidden (P2-T19: a look-up in Learn, or calibrating
+  // Timing, mid-session); anything else open there closes, so nothing grades out of sight.
   if (from === 'practice') {
-    session.leave()
-    drills.stop()
+    if (useSessionStore.getState().status === 'on') drills.pause()
+    else {
+      session.leave()
+      drills.stop()
+    }
   }
+  // Back to the paused drill. If none is waiting (Learn's Drill this replaced it), the session ends.
+  if (to === 'practice' && !drills.resume() && useSessionStore.getState().status === 'on')
+    session.leave()
   if (from === 'setup') {
     audio.learnSplit(false)
     calibration.cancel()

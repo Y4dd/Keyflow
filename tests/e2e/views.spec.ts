@@ -1,10 +1,12 @@
 import { expect, test, type Page } from '@playwright/test'
 
 // Views and navigation (P2-T12): one keyboard in the shell across Jam, Practice, Learn and Setup,
-// a groove that keeps playing across them, the first-visit walk-through, and a drill that closes
-// when you leave Practice. The default viewport is 1280×720.
+// a groove that keeps playing across them, the first-visit walk-through, a one-off drill that
+// closes when you leave Practice, and a session that pauses instead (P2-T19). The default
+// viewport is 1280×720.
 interface DevApi {
   drill(item: string): void
+  inject(events: Record<string, unknown>[]): Promise<void>
   groove: { ticks(): number | null }
 }
 type DevWindow = Window & { __keyflow?: DevApi; __sameCanvas?: Element }
@@ -82,14 +84,67 @@ test('first visit: Keyboard, then Sound, then Jam', async ({ page }) => {
   await expect(page).toHaveURL(/#\/jam$/)
 })
 
-test('leaving Practice closes an open drill', async ({ page }) => {
+test('leaving Practice closes a one-off drill', async ({ page }) => {
   await page.goto('/#/practice')
   await ready(page)
   await page.evaluate(() => (window as DevWindow).__keyflow!.drill('geo:F#'))
-  await expect(page.getByTestId('drill-prompt')).toHaveText('F♯')
+  await expect(page.getByTestId('drill-prompt')).toHaveText('The note F♯')
   await go(page, 'Jam')
   await go(page, 'Practice')
   await expect(page.getByTestId('drill-prompt')).toHaveCount(0)
+})
+
+test('a session pauses while Practice is hidden and resumes where it was', async ({ page }) => {
+  await page.goto('/#/practice')
+  await ready(page)
+  await page.getByRole('button', { name: 'Start today’s session' }).click()
+  await expect(page.getByTestId('drill-prompt')).toHaveText('The note C')
+  await go(page, 'Jam')
+  // the answer, played in Jam, doesn't answer the hidden drill
+  await page.evaluate(() =>
+    (window as DevWindow).__keyflow!.inject([
+      { kind: 'noteOn', note: 60, velocity: 0.8 },
+      { kind: 'noteOff', note: 60, at: 50 },
+    ]),
+  )
+  await go(page, 'Learn')
+  await go(page, 'Practice')
+  await expect(page.getByTestId('drill-prompt')).toHaveText('The note C')
+  await expect(page.getByTestId('session-count')).toHaveText('Session: 1 of 3')
+  await expect(page.getByTestId('drill-result')).not.toContainText('Right')
+})
+
+test('time away isn’t counted, and a beat left mid-way moves on once on return', async ({
+  page,
+}) => {
+  await page.clock.install()
+  await page.goto('/#/practice')
+  await ready(page)
+  const tap = (note: number) =>
+    page.evaluate(
+      (note) =>
+        (window as DevWindow).__keyflow!.inject([
+          { kind: 'noteOn', note, velocity: 0.8 },
+          { kind: 'noteOff', note },
+        ]),
+      note,
+    )
+  await page.getByRole('button', { name: 'Start today’s session' }).click()
+  await expect(page.getByTestId('drill-prompt')).toHaveText('The note C')
+  await go(page, 'Learn')
+  await page.clock.runFor(30_000)
+  await go(page, 'Practice')
+  await tap(60)
+  await expect(page.getByTestId('drill-result')).toContainText(/Right, in [0-4]\.\d s/)
+  // left during the beat: on return it waits a fresh beat, then moves on exactly once
+  await go(page, 'Jam')
+  await page.clock.runFor(5000)
+  await go(page, 'Practice')
+  await expect(page.getByTestId('session-count')).toHaveText('Session: 1 of 3')
+  await page.clock.runFor(1100)
+  await expect(page.getByTestId('session-count')).toHaveText('Session: 2 of 3')
+  await page.clock.runFor(3000)
+  await expect(page.getByTestId('session-count')).toHaveText('Session: 2 of 3')
 })
 
 // The dock (P2-T16): the sound drawer fits without scrolling inside itself and closes on Escape,

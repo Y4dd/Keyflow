@@ -42,7 +42,7 @@ const result = (page: Page) => page.getByTestId('drill-result')
 
 test('find the note', async ({ page }) => {
   await drill(page, 'geo:F#')
-  await expect(prompt(page)).toHaveText('F♯')
+  await expect(prompt(page)).toHaveText('The note F♯')
   await play(page, [67])
   await expect(result(page)).toHaveText('That’s G. Find F♯.')
   await play(page, [78])
@@ -121,7 +121,6 @@ test('a stalled answer climbs the hint ladder, then is asked again unaided', asy
   await expect(hint).toHaveText('')
   await tap(page, [50, 53, 57])
   await expect(result(page)).toContainText('Right,')
-  await expect(page.getByTestId('drill-rating')).toHaveText('Again')
   await expect
     .poll(() => logs(page, 'chord:D:min:root'))
     .toMatchObject([{ rating: 1, hintLevel: 3 }])
@@ -133,13 +132,13 @@ test('a quick answer is graded and saved; a skip after trying counts as Again', 
   await drill(page, 'geo:Eb')
   await play(page, [63])
   await expect(result(page)).toContainText('Right,')
-  await expect(page.getByTestId('drill-rating')).toHaveText(/Easy|Good/)
+  await expect.poll(async () => (await logs(page, 'geo:Eb'))[0]?.rating).toBeGreaterThanOrEqual(3) // Good or Easy, not shown
   await expect.poll(async () => (await logs(page, 'geo:Eb')).length).toBe(1)
   expect((await logs(page, 'geo:Eb'))[0]).toMatchObject({ hintLevel: 0 })
 
   await drill(page, 'geo:Ab')
   await play(page, [60])
-  await page.getByRole('button', { name: 'Skip' }).click()
+  await page.getByRole('button', { name: 'Back to Learn' }).click()
   await expect.poll(() => logs(page, 'geo:Ab')).toMatchObject([{ rating: 1, ms: null }])
   expect(await logs(page, 'geo:Eb')).toHaveLength(1) // the finished drill isn't logged again
 })

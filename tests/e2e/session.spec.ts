@@ -49,7 +49,6 @@ test('a new learner’s first session: the first white keys, then done', async (
     await expect(item(page)).toHaveAttribute('data-item', id)
     await tap(page, note)
     await expect(page.getByTestId('drill-result')).toContainText('Right')
-    await card(page).getByRole('button', { name: 'Next' }).click()
   }
   await expect(page.getByTestId('session-done')).toContainText('That’s today’s session.')
   await expect(page.getByRole('button', { name: /^Jam/ })).toHaveCount(0) // no scale yet

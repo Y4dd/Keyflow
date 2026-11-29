@@ -4,6 +4,7 @@ import {
   CHORD_QUALITIES,
   createAttempt,
   drillOf,
+  liftOver,
   SCALE_QUALITIES,
   type Attempt,
   type Drill,
@@ -48,7 +49,7 @@ describe('drillOf', () => {
   })
 
   it.each([
-    ['geo:F#', 'F♯'],
+    ['geo:F#', 'The note F♯'],
     ['chord:E:min:any', 'E minor'],
     ['chord:E:min:root', 'E minor, root position'],
     ['chord:F:m7:inv1', 'Fm7, 1st inversion'],
@@ -125,7 +126,33 @@ describe('drillOf', () => {
   })
 })
 
+describe('liftOver', () => {
+  it.each([
+    // lowest, split note, lift
+    [52, 55, 12], // E3 under a G3 split: up an octave
+    [55, 55, 0], // on the split already
+    [60, 55, 0],
+    [40, 55, 24],
+    [43, 55, 12],
+  ])('lifts %i over a split at %i by %i', (lowest, split, lift) => {
+    expect(liftOver(lowest, split)).toBe(lift)
+  })
+})
+
 describe('attempts', () => {
+  it('time paused is not counted, and a run broken by the pause starts again', () => {
+    const a = createAttempt(drillOf('geo:F#'), 1000)
+    a.pauseFor(30_000)
+    expect(play(a, [on(66, 32_000)])).toMatchObject({ done: true, ms: 1000 })
+
+    const scale = createAttempt(drillOf('scale:A:minPent:asc1'), 0)
+    play(scale, [on(57, 100), off(57, 150), on(60, 200), off(60, 250), on(62, 300)])
+    scale.pauseFor(10_000)
+    // A C D before the pause, then E G A: the run doesn't carry over
+    const rest = [64, 67, 69].flatMap((n, i) => [on(n, 10_400 + i * 100), off(n, 10_450 + i * 100)])
+    expect(play(scale, rest).done).toBe(false)
+  })
+
   it('find the note: any octave counts, wrong notes are counted', () => {
     const a = createAttempt(drillOf('geo:F#'), 1000)
     let s = play(a, [on(67, 1500)])

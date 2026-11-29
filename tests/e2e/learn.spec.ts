@@ -130,7 +130,7 @@ test('Hear it plays the chord block then broken, and leaving stops it', async ({
   await expect(page.locator('[data-view="jam"]')).toBeVisible()
 })
 
-test('Drill this opens the item shown in Practice; Skip comes back', async ({ page }) => {
+test('Drill this opens the item shown in Practice; Back to Learn comes back', async ({ page }) => {
   const c = card(page)
   await c.getByRole('radio', { name: 'G', exact: true }).check()
   await c.getByLabel('Chord or scale').selectOption({ label: 'Dominant 7th' })
@@ -139,7 +139,21 @@ test('Drill this opens the item shown in Practice; Skip comes back', async ({ pa
   await expect(page).toHaveURL(/#\/practice$/)
   await expect(page.getByTestId('drill-prompt')).toHaveText('G7, 3rd inversion')
   await expect(page.locator('[data-item]')).toHaveAttribute('data-item', 'chord:G:7:inv3')
-  await page.getByRole('button', { name: 'Skip' }).click()
+  await page.getByRole('button', { name: 'Back to Learn' }).click()
   await expect(page).toHaveURL(/#\/learn$/)
   await expect(page.getByTestId('learn-title')).toHaveText('G7, 3rd inversion') // still there
+})
+
+test('Drill this over a paused session drills that item alone, and the session ends', async ({
+  page,
+}) => {
+  await page.evaluate(() => (location.hash = '#/practice'))
+  await page.getByRole('button', { name: 'Start today’s session' }).click()
+  await expect(page.getByTestId('session-count')).toHaveText(/^Session: 1 of/)
+  await page.evaluate(() => (location.hash = '#/learn')) // the session pauses
+  await card(page).getByRole('button', { name: 'Drill this' }).click()
+  await expect(page).toHaveURL(/#\/practice$/)
+  await expect(page.locator('[data-item]')).toHaveAttribute('data-item', /^chord:D:min:/)
+  await expect(page.getByTestId('session-count')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Back to Learn' })).toBeVisible()
 })

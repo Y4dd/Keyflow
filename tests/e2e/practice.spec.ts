@@ -8,6 +8,13 @@ import { expect, test, type Page } from '@playwright/test'
 interface DevApi {
   drill(item: string, opts?: { build?: boolean; bpm?: number }): void
   inject(events: Record<string, unknown>[]): Promise<void>
+  items: {
+    record(
+      id: string,
+      rating: number,
+      attempt: { ms: number | null; hintLevel: number; wrongNotes: number },
+    ): Promise<unknown>
+  }
 }
 type DevWindow = Window & { __keyflow?: DevApi }
 
@@ -59,10 +66,11 @@ test('a session runs on the stage over the keys, then offers the start screen ag
         ]),
       note,
     )
+    // the next drill comes by itself a beat after the keys are up
     await expect(page.getByTestId('drill-result')).toContainText('Right')
-    await page.getByRole('button', { name: 'Next' }).click()
   }
   await expect(page.getByTestId('session-done')).toBeInViewport()
+  await expect(page.getByTestId('session-summary')).toHaveText('3 drills: 3 right on your own.')
   await expect(start(page)).toHaveCount(0)
   await page.getByRole('button', { name: 'Back to progress' }).click()
   await expect(start(page)).toBeVisible()
@@ -101,4 +109,96 @@ test('the tallest stage keeps the prompt, the hint and the marked keys on screen
       await expect(page.getByTestId(id)).toBeInViewport({ ratio: 1 })
     await expect(canvas(page)).toBeInViewport({ ratio: 1 })
   }
+})
+
+// Hands on the keys (P2-T19): with no mouse after Start, Enter and a pedal tap each move on only
+// once the answer is right; Escape closes. Under a fake clock, so the beat waits until told.
+test('Enter and a pedal tap move on only after a right answer, and the beat moves on by itself', async ({
+  page,
+}) => {
+  await page.clock.install()
+  await open(page)
+  const count = page.getByTestId('session-count')
+  const result = page.getByTestId('drill-result')
+  const send = (events: Record<string, unknown>[]) =>
+    page.evaluate((events) => (window as DevWindow).__keyflow!.inject(events), events)
+  const tap = (note: number) =>
+    send([
+      { kind: 'noteOn', note, velocity: 0.8 },
+      { kind: 'noteOff', note },
+    ])
+  const pedalTap = () =>
+    send([
+      { kind: 'pedal', down: true },
+      { kind: 'pedal', down: false },
+    ])
+
+  await page.keyboard.press('Enter') // the start screen's one yellow step
+  await expect(count).toHaveText('Session: 1 of 3')
+  await page.keyboard.press('Enter') // not yet answered: Enter is no Skip
+  await pedalTap()
+  await expect(count).toHaveText('Session: 1 of 3')
+  await tap(60)
+  await expect(result).toContainText('Right')
+  await expect(page.getByRole('button', { name: 'Next' })).toHaveClass('primary')
+  await page.keyboard.press('Enter')
+  await expect(count).toHaveText('Session: 2 of 3')
+
+  await tap(62)
+  await expect(result).toContainText('Right')
+  await pedalTap()
+  await expect(count).toHaveText('Session: 3 of 3')
+
+  // held, the answer stays; let go, the next one comes a beat later
+  await send([{ kind: 'noteOn', note: 64, velocity: 0.8 }])
+  await expect(result).toContainText('Right')
+  await page.clock.runFor(2000)
+  await expect(count).toHaveText('Session: 3 of 3')
+  await send([{ kind: 'noteOff', note: 64 }])
+  await page.clock.runFor(900)
+  await expect(page.getByTestId('session-done')).toHaveCount(0)
+  await page.clock.runFor(200)
+  await expect(page.getByTestId('session-summary')).toHaveText('3 drills: 3 right on your own.')
+  await page.keyboard.press('Enter') // a late Enter for the last drill doesn't take the end's step
+  await expect(page.getByTestId('session-done')).toBeVisible()
+  await page.clock.runFor(1000)
+  await page.keyboard.press('Enter') // Back to progress, the end's yellow step
+  await expect(start(page)).toBeVisible()
+
+  await page.keyboard.press('Enter')
+  await expect(count).toHaveText(/^Session: 1 of/)
+  await page.keyboard.press('Escape')
+  await expect(page.getByTestId('drill-prompt')).toHaveCount(0)
+  await expect(start(page)).toBeVisible()
+})
+
+test('a chord’s hint marks sit above the split, so one sound plays the whole chord', async ({
+  page,
+}) => {
+  await page.clock.install()
+  await open(page)
+  await page.evaluate(() => (window as DevWindow).__keyflow!.drill('chord:E:min:root'))
+  const hint = page.getByTestId('drill-hint')
+  await expect(async () => {
+    await page.clock.runFor(1000)
+    await expect(hint).toHaveAttribute('data-level', '3', { timeout: 100 })
+  }).toPass()
+  // E3 G3 B3 would straddle the G3 split: an octave up
+  await expect(hint).toHaveAttribute('data-keys', '64 67 71')
+})
+
+test('with one item practised, the start row leaves the grid on screen at 1280×720', async ({
+  page,
+}) => {
+  await open(page)
+  await page.evaluate(() =>
+    (window as DevWindow).__keyflow!.items.record('chord:E:min:root', 3, {
+      ms: 1500,
+      hintLevel: 0,
+      wrongNotes: 0,
+    }),
+  )
+  await page.reload()
+  await expect(start(page)).toBeInViewport({ ratio: 1 })
+  await expect(page.locator('table.heatmap')).toBeInViewport()
 })

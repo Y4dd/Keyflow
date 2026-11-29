@@ -12,20 +12,28 @@ import { drills, useDrillStore } from './drills.ts'
 import { groove } from './groove.ts'
 
 export interface SessionState {
-  /** off: no session; building: loading the items; on: drilling; done: the queue is finished. */
-  status: 'off' | 'building' | 'on' | 'done'
+  /**
+   * off: no session; building: loading the items; failed: the build failed; on: drilling;
+   * done: the queue is finished.
+   */
+  status: 'off' | 'building' | 'failed' | 'on' | 'done'
   /** The drill showing (1-based) and how many the session has. */
   at: number
   total: number
   /** The jam to offer once done, or null. */
   jam: Jam | null
+  /** How the drills went so far: right without a hint, right with one, moved on from unanswered. */
+  tally: { alone: number; helped: number; skipped: number }
 }
+
+const NONE = { alone: 0, helped: 0, skipped: 0 }
 
 export const useSessionStore = create<SessionState>(() => ({
   status: 'off',
   at: 0,
   total: 0,
   jam: null,
+  tally: NONE,
 }))
 
 /** True while a drill or the session's end has the stage, so Practice hides its start screen. */
@@ -35,14 +43,28 @@ export const useDrillStage = () => {
   return open || done
 }
 
+/** "7 drills: 5 right on your own, 2 with hints." for the session's end. */
+export function summary({ alone, helped, skipped }: SessionState['tally']): string {
+  const n = alone + helped + skipped
+  const parts = [
+    alone && `${alone} right on your own`,
+    helped && `${helped} with hints`,
+    skipped && `${skipped} skipped`,
+  ].filter(Boolean)
+  return `${n} ${n === 1 ? 'drill' : 'drills'}: ${parts.join(', ')}.`
+}
+
 let queue: Drill[] = []
 let run = 0 // the session a pending build belongs to
+let endedAt = 0 // when the last drill was moved on from
 
 export const session = {
+  /** When the session's end showed (performance time), so a late Enter isn't read as Jam. */
+  endedAt: () => endedAt,
   /** Builds today's session and shows its first drill. */
   async start() {
     const r = ++run
-    useSessionStore.setState({ status: 'building', at: 0, total: 0, jam: null })
+    useSessionStore.setState({ status: 'building', at: 0, total: 0, jam: null, tally: NONE })
     try {
       const { buildSession, jamOf, SESSION } = await import('../practice/session.ts')
       const [items, ratings] = await Promise.all([
@@ -54,29 +76,36 @@ export const session = {
       queue = buildSession(items, ratings, new Date(), previous)
       useSessionStore.setState({ total: queue.length, jam: jamOf(queue, GROOVES) })
     } catch (err) {
-      // a chunk gone after a deploy, or a row the builder can't read: the button works again
+      // a chunk gone after a deploy, or a row the builder can't read: Practice says so
       console.error('Keyflow: could not build the session', err)
-      if (r === run) useSessionStore.setState({ status: 'off' })
+      if (r === run) useSessionStore.setState({ status: 'failed' })
       return
     }
     session.next()
   },
   /** The session's next drill; past the last, the session is done. */
   next() {
+    const { status } = useSessionStore.getState()
+    if (status === 'on') {
+      const d = useDrillStore.getState()
+      const key = !d.done && !d.retry ? 'skipped' : d.helped ? 'helped' : 'alone'
+      useSessionStore.setState((s) => ({ tally: { ...s.tally, [key]: s.tally[key] + 1 } }))
+    }
     const d = queue.shift()
     if (!d) {
       // an empty session leaves a drill opened from the library alone
       if (useSessionStore.getState().at > 0) drills.stop()
+      endedAt = performance.now()
       return useSessionStore.setState({ status: 'done' })
     }
     useSessionStore.setState((s) => ({ status: 'on', at: s.at + 1 }))
-    drills.start(d)
+    drills.start(d, session.next)
   },
   /** Leaves the session; the drill showing, if any, stays. */
   leave() {
     run++
     queue = []
-    useSessionStore.setState({ status: 'off', at: 0, total: 0, jam: null })
+    useSessionStore.setState({ status: 'off', at: 0, total: 0, jam: null, tally: NONE })
   },
   /** Sets the groove up with the session's scale and ends the session. */
   jam() {

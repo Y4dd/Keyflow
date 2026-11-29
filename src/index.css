@@ -1440,10 +1440,55 @@ input[type='range']:disabled {
 
 /* Drills (P2-T3): the prompt is the one thing read from the stand, so it is the largest DOM text. */
 
-.drill-empty {
-  margin-top: 16px;
-  min-height: 0;
+/* Links (P2-T19): bone, underlined in line, never the browser's violet, which reads as Round
+   Bass's colour. */
+a {
+  color: var(--bone);
+  text-decoration-color: var(--line);
+  text-underline-offset: 3px;
+}
+
+a:hover {
+  text-decoration-color: var(--bone);
+}
+
+/* The start row (P2-T19): Start and what a session is side by side, so Progress's grid shows
+   without scrolling. */
+.drills-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 24px;
+}
+
+.drills-row > button {
+  flex: none;
+}
+
+.drills-what {
+  flex: 1 1 40ch;
   max-width: 80ch;
+  font-size: 14px;
+  color: var(--bone-muted);
+}
+
+.drills-failed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 24px;
+  margin-top: 16px;
+}
+
+/* The key that takes a button's step, inside it (Enter, Esc): quiet on an outline, ink on yellow. */
+.drills button kbd,
+.drill-stage button kbd {
+  margin: 0 0 0 8px;
+  padding: 0 6px;
+  border-color: currentColor;
+  background: none;
+  font-weight: 600;
+  opacity: 0.75;
 }
 
 .drill {
@@ -1478,14 +1523,6 @@ input[type='range']:disabled {
   color: var(--bone);
 }
 
-.drill-rating {
-  padding: 2px 10px;
-  border: 2px solid var(--line);
-  border-radius: 999px;
-  font-size: 14px;
-  font-weight: 650;
-}
-
 /* The hint (P2-T4): one line held open so the card doesn't jump when it appears. */
 .drill-hint {
   min-height: 1.5em;
@@ -1495,7 +1532,7 @@ input[type='range']:disabled {
 }
 
 .drill-step {
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.06em;
@@ -1536,6 +1573,17 @@ input[type='range']:disabled {
 
 .stage-bar .actions {
   margin-top: 0;
+}
+
+/* shortcut: the beat's taste chips (P2-T19); they go once the user picks. */
+.drill-beats {
+  align-items: center;
+  color: var(--bone-muted);
+}
+
+.drill-beats .chip {
+  padding: 2px 12px;
+  color: var(--bone);
 }
 
 .drill-stage .drill {
