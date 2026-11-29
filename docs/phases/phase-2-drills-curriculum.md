@@ -180,7 +180,7 @@ _Manual check results (2026-11-28, the user's laptop, Chrome and Firefox, YPT-38
 - The pick becomes the theme, `DESIGN.md` is updated, and the other directions are removed in the same task.
 - **Manual:** taste: the pick.
 
-### P2-T15: Impeccable audit of every view
+### P2-T15: Impeccable audit of every view [done 2026-11-28]
 **Depends on:** none. **Model:** Opus.
 
 Added 2026-11-28 from the P2-T11 and P2-T12 checks: the user wants the `impeccable` skill used extensively to fix the issues they found and to find the ones they missed.
@@ -190,6 +190,7 @@ Added 2026-11-28 from the P2-T11 and P2-T12 checks: the user wants the `impeccab
 - **Output:** `docs/design/audit-2026-11-28.md`: findings ranked by severity, each with evidence (screenshot or `file:line`), grouped into fix tasks by the files they touch (so several can run in parallel without sharing a component), each task with a one-paragraph spec and the hard rules it must respect; plus a recommendation on whether the theme round (P2-T14) comes before or after the fixes, and on what to do with the "chord tones on 1 and 3" stat. Commit the screenshots it cites under `docs/design/audit-2026-11-28/`, small (JPEG, at most about 150 KB each).
 - No product code changes. The Main Agent writes the fix tasks from the report.
 - **Automated / manual:** none.
+- **Built:** 2026-11-28. [`docs/design/audit-2026-11-28.md`](../design/audit-2026-11-28.md), with 20 screenshots in `docs/design/audit-2026-11-28/`. A dual-agent Impeccable critique (design review 21/40; detector over CDP) plus the technical audit (8/16, performance not scored) and in-page measurements. All eight of the user's notes are confirmed with causes; the dock "overlaying" the page is partly refuted (it clips the view; only the sound drawer overlays). New: at 200% zoom the view shrinks to 76 px; the sound drawer stays open across views and hides a drill's prompt; leaving Practice, even by the timing hint's own link, discards the session; drill hints straddle the split; the grade pill reads as a score; held notes show MIDI numbers; links use the browser's colour. 31 findings in six fix tasks grouped by file (A dock and drawer, B Jam transport and panel, C the take's roll and stat, D Practice flow, E Learn's key, F Setup and first visit; waves A E F, then B D, then C), seven decisions for the user before they are built (auto-advance, sessions surviving a view switch, the stat, the grade pill, jam marks only in Jam, the dock edge as a `line` rule, one Takes · Mix switcher), and the recommendation to run P2-T14 after the fixes. No manual check.
 
 ---
 
