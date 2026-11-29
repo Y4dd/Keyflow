@@ -97,7 +97,8 @@ jobs:
             echo 'Acquire::Retries "3"; Acquire::http::Timeout "20"; Acquire::https::Timeout "20";' | sudo tee /etc/apt/apt.conf.d/99ci-retries
             mkdir -p ~/apt-archives/partial
             sudo apt-get update
-            sudo apt-get install -y --no-install-recommends -o Dir::Cache::archives="$HOME/apt-archives" pulseaudio
+            # --fix-broken: the failed dpkg -i left packages half-configured, which plain install refuses
+            sudo apt-get install -y --fix-broken --no-install-recommends -o Dir::Cache::archives="$HOME/apt-archives" pulseaudio
             sudo chmod -R a+rX ~/apt-archives
           fi
           pulseaudio --start --exit-idle-time=-1
