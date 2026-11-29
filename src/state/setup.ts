@@ -28,6 +28,17 @@ export function stepStates(done: Record<StepId, boolean>): Record<StepId, StepSt
 }
 
 /**
+ * Whether Setup is past the first setup: a MIDI keyboard is connected and sound has run here.
+ * Then each set-once card shows only its state line, its controls behind a disclosure. Headless
+ * browsers refuse MIDI, so in e2e only a faked keyboard (setup.spec) folds them.
+ */
+export function useSettled(): boolean {
+  const steps = useSetupSteps()
+  const soundRan = useAudioStore((s) => s.startedBefore)
+  return steps.keyboard === 'done' && (steps.sound === 'done' || soundRan)
+}
+
+/**
  * The step a screen is about, when it isn't the first one not done: the walk-through's Sound
  * screen keeps Start audio yellow after the keyboard was skipped (StepAction).
  */

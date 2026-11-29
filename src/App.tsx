@@ -1,6 +1,9 @@
 import { lazy, Suspense, type ComponentType } from 'react'
+import { Note } from 'tonal'
+import { useAudioStore } from './state/audio.ts'
 import { useRoute, type Route } from './state/route.ts'
 import { useDrillStage } from './state/session.ts'
+import { useSettled } from './state/setup.ts'
 import { CalibrationPanel } from './ui/CalibrationPanel.tsx'
 import { DataPanel } from './ui/DataPanel.tsx'
 import { Dock } from './ui/Dock.tsx'
@@ -8,7 +11,7 @@ import { DrillPanel } from './ui/DrillPanel.tsx'
 import { GrooveNote, Mix, StopGroove } from './ui/GroovePanel.tsx'
 import { KeysHelp } from './ui/KeysHelp.tsx'
 import { MidiPanel } from './ui/MidiPanel.tsx'
-import { SetupSticker } from './ui/SetupSteps.tsx'
+import { Fold, SetupSticker } from './ui/SetupSteps.tsx'
 import { SoundCrate, SoundStatus, SplitControls } from './ui/SoundPanel.tsx'
 import { TakesPanel } from './ui/TakesPanel.tsx'
 import { Welcome } from './ui/Welcome.tsx'
@@ -70,7 +73,7 @@ function TopBar({ route, inert }: { route: Route | null; inert: boolean }) {
       </nav>
       <div className="topbar-end">
         <StopGroove />
-        <SetupSticker />
+        <SetupSticker here={route === 'setup'} />
         <a
           className="gear"
           href="#/setup"
@@ -127,27 +130,47 @@ function LearnView() {
   )
 }
 
+function SplitCard() {
+  const split = useAudioStore((s) => s.layout.split)
+  const splitNote = useAudioStore((s) => s.layout.splitNote)
+  // Learning the split listens for a key, so the card stays open while it does.
+  const learning = useAudioStore((s) => s.learningSplit)
+  const folded = useSettled() && !learning
+  return (
+    <section className="card" aria-labelledby="split-tab" data-folded={folded || undefined}>
+      <h2 className="tab" id="split-tab">
+        Split
+      </h2>
+      <Fold
+        folded={folded}
+        name="split"
+        state={split ? `Split at ${Note.fromMidiSharps(splitNote)}` : 'One sound across the keys'}
+      >
+        <SplitControls />
+      </Fold>
+    </section>
+  )
+}
+
+// The keyboard and sound status, then the set-once shelf (folded once setup is done), then the
+// sound crate. Three crate columns from 1224px wide keep a finished Setup about two screens tall.
 function SetupView() {
+  const settled = useSettled()
   return (
     <>
       <div className="grid setup">
         <MidiPanel />
         <SoundStatus />
       </div>
-      <div className="grid">
-        <section className="card" aria-labelledby="split-tab">
-          <h2 className="tab" id="split-tab">
-            Split
-          </h2>
-          <SplitControls />
-        </section>
+      <div className={settled ? 'grid shelf settled' : 'grid shelf'}>
+        <SplitCard />
         <KeysHelp />
-      </div>
-      <div className="grid">
-        <SoundCrate />
         <CalibrationPanel />
+        <DataPanel />
       </div>
-      <DataPanel />
+      <div className="grid crate">
+        <SoundCrate />
+      </div>
       {Inspector && (
         <Suspense fallback={null}>
           <Inspector />

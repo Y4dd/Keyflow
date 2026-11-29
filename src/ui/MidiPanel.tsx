@@ -13,7 +13,8 @@ const PERMISSION_COPY: Record<typeof browser, string> = {
   firefox:
     'Firefox will ask you to add a site permission add-on. Firefox makes it itself to give this ' +
     'site MIDI access; nothing is downloaded from Keyflow. After that, Firefox remembers it.',
-  chromium: 'Chrome will ask whether this site may use your MIDI devices. Choose Allow.',
+  // The no-break space keeps "Allow." from wrapping onto a line of its own.
+  chromium: 'Chrome will ask whether this site may use your MIDI devices. Choose Allow.',
   other: 'Your browser will ask whether this site may use your MIDI devices.',
 }
 
@@ -88,8 +89,13 @@ export function MidiPanel() {
             {browser === 'other' ? 'the browser' : browserName} may have remembered the refusal for
             this site; look for MIDI in its site settings.
           </p>
-          {error && <p className="muted small">Details: {error}</p>}
           <StepAction step="keyboard" label="Try again" onClick={connect} />
+          {error && (
+            <details className="error-details muted small">
+              <summary>Details</summary>
+              <p>{error}</p>
+            </details>
+          )}
         </Panel>
       )
 

@@ -31,7 +31,7 @@ export function Welcome() {
           Keyflow
         </h2>
         <p className="tagline">
-          Learn piano for synth soloing and comping over grooves, with your MIDI keyboard.
+          Solo and comp over funk and soul grooves, with your MIDI keyboard.
         </p>
         <ol className="steps" aria-label="Setup">
           <li>

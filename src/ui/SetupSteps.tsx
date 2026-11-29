@@ -1,4 +1,4 @@
-import { useContext } from 'react'
+import { useContext, type ReactNode } from 'react'
 import { NowStep, useSetupSteps, type StepId } from '../state/setup.ts'
 
 /**
@@ -65,17 +65,46 @@ export function Step({ id, current }: { id: StepId; current?: boolean }) {
  * The top bar's setup sticker: the next of Keyboard and Sound, linking to Setup, shown only
  * while one of them isn't done. Timing is offered before the first timed drill instead.
  */
-export function SetupSticker() {
+export function SetupSticker({ here }: { here: boolean }) {
   const states = useSetupSteps()
   const next = (['keyboard', 'sound'] as const).find((id) => states[id] !== 'done')
   if (!next) return null
+  // On Setup it links to where you are, so it drops its yellow ring: the card keeps the one.
   return (
     <a
       className="step-link"
       href="#/setup"
+      aria-current={here ? 'page' : undefined}
       aria-label={`Setup: ${STEPS.find((s) => s.id === next)!.todo}`}
     >
       <Step id={next} />
     </a>
+  )
+}
+
+/**
+ * A set-once card's body: open as it is, or folded to its state line plus a disclosure holding
+ * the same controls. One `details` either way, so a flip never rebuilds the controls; `open`
+ * changes only with `folded`, so one opened to change something stays open while you work.
+ */
+export function Fold(props: {
+  folded: boolean
+  state: ReactNode
+  /** The card, for screen readers: "Change split". */
+  name: string
+  label?: string
+  children: ReactNode
+}) {
+  return (
+    <>
+      {props.folded && <p className="title">{props.state}</p>}
+      <details className="fold" open={!props.folded}>
+        <summary hidden={!props.folded}>
+          {props.label ?? 'Change'}
+          <span className="visually-hidden"> {props.name}</span>
+        </summary>
+        {props.children}
+      </details>
+    </>
   )
 }

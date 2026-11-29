@@ -1,0 +1,176 @@
+import { expect, test, type Page } from '@playwright/test'
+
+// Setup and the first visit (P2-T21, audit task F).
+type DevWindow = Window & { __keyflow?: { flushSettings(): Promise<void> } }
+
+/**
+ * Headless browsers refuse Web MIDI, so this stands in for it before the app's scripts run:
+ * granted with one keyboard, or a refusal with the browser's own error.
+ */
+async function fakeMidi(page: Page, outcome: 'keyboard' | 'refused') {
+  await page.addInitScript((outcome) => {
+    const input = {
+      id: 'fake-1',
+      name: 'Digital Keyboard-1',
+      manufacturer: null,
+      state: 'connected',
+      onmidimessage: null,
+      open: () => Promise.resolve(),
+    }
+    const access = { inputs: new Map([[input.id, input]]), onstatechange: null }
+    Object.defineProperty(navigator, 'requestMIDIAccess', {
+      value: () =>
+        outcome === 'keyboard'
+          ? Promise.resolve(access)
+          : Promise.reject(new DOMException('Permission denied by the fake.', 'NotAllowedError')),
+    })
+    const query = navigator.permissions.query.bind(navigator.permissions)
+    navigator.permissions.query = ((d: PermissionDescriptor) =>
+      d.name === ('midi' as PermissionName)
+        ? Promise.resolve({ state: outcome === 'keyboard' ? 'granted' : 'prompt' })
+        : query(d)) as typeof navigator.permissions.query
+  }, outcome)
+}
+
+const ready = (page: Page) =>
+  page.waitForFunction(() => (window as DevWindow).__keyflow !== undefined)
+
+/** Writes a saved calibration straight into the settings table, as a past tap test would. */
+async function saveCalibration(page: Page) {
+  await page.evaluate(() => (window as DevWindow).__keyflow!.flushSettings())
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve, reject) => {
+        const req = indexedDB.open('keyflow')
+        req.onerror = () => reject(req.error)
+        req.onsuccess = () => {
+          const tx = req.result.transaction('settings', 'readwrite')
+          tx.objectStore('settings').put({
+            key: 'calibration',
+            value: { offsetMs: 40, outputTimestampLeadMs: null },
+          })
+          tx.oncomplete = () => {
+            req.result.close()
+            resolve()
+          }
+          tx.onerror = () => reject(tx.error)
+        }
+      }),
+  )
+  await page.reload()
+  await ready(page)
+}
+
+async function startAudio(page: Page) {
+  await page.getByRole('button', { name: 'Start audio' }).first().click()
+  await expect(page.getByTestId('audio-status')).toHaveAttribute('data-status', 'running')
+}
+
+/** How many things wear the next-step yellow, as a fill (buttons, links) or a ring. Polled: fills fade in. */
+const yellow = (page: Page) =>
+  page.evaluate(() => {
+    const now = getComputedStyle(document.documentElement).getPropertyValue('--now').trim()
+    const probe = document.createElement('i')
+    probe.style.color = now
+    document.body.append(probe)
+    const rgb = getComputedStyle(probe).color
+    probe.remove()
+    const shown = [...document.querySelectorAll<HTMLElement>('.shell *')].filter(
+      (e) => e.checkVisibility() && !e.closest('[inert]'),
+    )
+    return {
+      fills: shown.filter(
+        (e) => e.matches('button, a') && getComputedStyle(e).backgroundColor === rgb,
+      ).length,
+      rings: shown.filter((e) => getComputedStyle(e).boxShadow.includes(rgb)).length,
+    }
+  })
+
+test('a finished Setup folds its set-once cards and fits in about two screens', async ({
+  page,
+}) => {
+  await fakeMidi(page, 'keyboard')
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await page.goto('/#/setup')
+  await ready(page)
+  await saveCalibration(page)
+  await startAudio(page)
+  await expect(page.getByRole('region', { name: 'Keyboard' }).getByRole('heading')).toHaveText(
+    'Keyboard connected',
+  )
+
+  const timing = page.getByRole('region', { name: 'Timing' })
+  await expect(timing.getByText('Calibrated, +40 ms')).toBeVisible()
+  await expect(page.getByText('Split at G3')).toBeVisible()
+  await expect(page.getByText('Letters and chord names on', { exact: true })).toBeVisible()
+  await expect(page.getByText('Only in this browser', { exact: true })).toBeVisible()
+  for (const hidden of ['Split point', 'Show the computer-key letters on the keys']) {
+    await expect(page.getByLabel(hidden)).toBeHidden()
+  }
+  await expect(page.getByRole('button', { name: 'Export backup' })).toBeHidden()
+  await expect(timing.getByRole('button', { name: 'Calibrate' })).toBeHidden()
+
+  // From the first card's top to the last card's bottom, the dev Inspector left out.
+  const span = await page.evaluate(() => {
+    const cards = [...document.querySelectorAll('.view .grid > *')]
+    return (
+      Math.max(...cards.map((c) => c.getBoundingClientRect().bottom)) -
+      Math.min(...cards.map((c) => c.getBoundingClientRect().top))
+    )
+  })
+  expect(span).toBeLessThan(1200)
+
+  // Change opens the same controls, and they still work.
+  const split = page.getByRole('region', { name: 'Split' })
+  await split.getByText('Change').click()
+  await page.getByLabel('Split point').selectOption({ label: 'C3' })
+  await expect(split.getByText('Split at C3')).toBeVisible()
+  await expect(page.getByLabel('Split point')).toBeVisible() // still open while you work in it
+})
+
+test('one yellow action at a time on Setup while the keyboard is next', async ({ page }) => {
+  // Keyboard next: the card's ring and button; the top bar's sticker drops its ring.
+  await fakeMidi(page, 'refused')
+  await page.goto('/#/setup')
+  await ready(page)
+  await expect(page.locator('#keyboard')).toHaveAttribute('data-state', 'now')
+  await expect(page.locator('.step-link')).toHaveAttribute('aria-current', 'page')
+  await expect.poll(() => yellow(page)).toEqual({ fills: 1, rings: 1 })
+  // Elsewhere the sticker is the next step, ringed.
+  await page.locator('.topbar').getByRole('link', { name: 'Learn', exact: true }).click()
+  await expect(page.locator('.step-link .step')).toHaveCSS('box-shadow', /rgb/)
+})
+
+test('one yellow action at a time when sound or timing is next', async ({ page }) => {
+  await fakeMidi(page, 'keyboard')
+  await page.goto('/#/setup')
+  await ready(page)
+  await expect(page.locator('#sound')).toHaveAttribute('data-state', 'now')
+  await expect.poll(() => yellow(page)).toEqual({ fills: 1, rings: 1 })
+  await startAudio(page)
+  await expect(page.locator('#timing')).toHaveAttribute('data-state', 'now')
+  await expect.poll(() => yellow(page)).toEqual({ fills: 1, rings: 1 })
+})
+
+test('the walk-through: the job in one line, the browser error on request, then Jam', async ({
+  page,
+}) => {
+  await fakeMidi(page, 'refused')
+  await page.goto('/')
+  const welcome = page.getByRole('dialog', { name: 'Keyflow' })
+  await expect(welcome.getByText(/^Solo and comp over funk and soul grooves/)).toBeVisible()
+  await expect.poll(() => yellow(page)).toEqual({ fills: 1, rings: 1 })
+
+  await welcome.getByRole('button', { name: 'Connect' }).click()
+  await expect(welcome.getByRole('heading', { name: 'MIDI access was refused' })).toBeVisible()
+  const raw = welcome.getByText(/NotAllowedError/)
+  await expect(raw).toBeHidden()
+  await welcome.getByText('Details', { exact: true }).click()
+  await expect(raw).toBeVisible()
+  await expect.poll(() => yellow(page)).toEqual({ fills: 1, rings: 1 })
+
+  await welcome.getByRole('button', { name: 'Next' }).click()
+  await expect.poll(async () => (await yellow(page)).fills).toBe(1)
+  await welcome.getByRole('button', { name: 'Start playing' }).click()
+  await expect(page).toHaveURL(/#\/jam$/)
+})

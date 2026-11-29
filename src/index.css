@@ -191,6 +191,11 @@ strong {
   background: color-mix(in srgb, var(--card-raised), var(--bone) 8%);
 }
 
+/* On Setup the sticker links to where you are: the card carries the one yellow ring. */
+.step-link[aria-current='page'] .step {
+  box-shadow: none;
+}
+
 .gear {
   display: grid;
   place-items: center;
@@ -541,6 +546,12 @@ strong {
 
 .welcome .tagline {
   margin-top: 12px;
+  max-width: none;
+}
+
+/* The pills show their state by sticker alone: the screen's card carries the ring, when it has one. */
+.welcome .step[data-state='now'] {
+  box-shadow: none;
 }
 
 .welcome .steps {
@@ -573,6 +584,85 @@ strong {
 
 .setup {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 480px), 1fr));
+}
+
+/* Setup's sound crate: three columns once they fit (1224px wide), else two. */
+.crate {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
+}
+
+/* The set-once shelf: once setup is done its cards fold to a state line, four to a row. A card
+   opened to change it, or still to do, takes two columns where there are four. */
+.shelf.settled {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+}
+
+/* 1208px for four columns, plus slack for the view's own scrollbar. */
+@media (min-width: 1228px) {
+  .shelf.settled > .card:is(:not([data-folded]), :has(> .fold[open])) {
+    grid-column: span 2;
+  }
+}
+
+/* Folded, a card's pill sits at its foot so the shelf's pills line up, but only while the
+   whole shelf is folded: beside a taller open card it stays under its state line. */
+.card[data-folded] {
+  display: flex;
+  flex-direction: column;
+}
+
+.card[data-folded] > .title {
+  margin-bottom: 20px;
+}
+
+.shelf:not(:has(> .card:not([data-folded]), .fold[open])) > .card > .fold {
+  margin-top: auto;
+}
+
+.fold > summary {
+  display: inline-block;
+  padding: 6px 18px;
+  border: 2px solid var(--line);
+  border-radius: 999px;
+  font-weight: 600;
+  list-style: none;
+  cursor: pointer;
+  transition:
+    background-color 160ms var(--ease),
+    border-color 160ms var(--ease);
+}
+
+/* Unfolded, the same details holds the card's controls with no pill. */
+.fold > summary[hidden] {
+  display: none;
+}
+
+.fold > summary::-webkit-details-marker {
+  display: none;
+}
+
+.fold > summary:hover {
+  border-color: var(--bone-muted);
+  background: var(--card-raised);
+}
+
+.fold[open] > summary {
+  margin-bottom: 20px;
+  border-color: var(--bone);
+}
+
+/* The browser's own error, for whoever needs it, behind its native disclosure triangle. */
+.error-details {
+  margin-top: 16px;
+}
+
+.error-details > summary {
+  cursor: pointer;
+}
+
+.error-details > p {
+  margin-top: 4px;
+  overflow-wrap: anywhere;
 }
 
 /* Setup steps: stickers that stay in view (done, now, to do). */
@@ -1292,27 +1382,6 @@ kbd {
 input[type='range']:disabled {
   opacity: 0.45;
   cursor: default;
-}
-
-/* Timing alone on the last crate row (split on) spans it, its tips in a second column. */
-@media (min-width: 1320px) {
-  .grid > #timing:nth-child(4) {
-    grid-column: 1 / -1;
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    column-gap: 48px;
-    align-content: start;
-  }
-
-  .grid > #timing:nth-child(4) > :not(.tab, ul) {
-    grid-column: 1;
-  }
-
-  .grid > #timing:nth-child(4) > ul {
-    grid-column: 2;
-    grid-row: 1 / span 4;
-    margin-top: 0;
-  }
 }
 
 * + p.hint {
