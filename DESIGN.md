@@ -162,8 +162,8 @@ Each fills its sleeve art, its zone strip over the keyboard, the keys it lights,
 - **Keyboard Well** (`well`): the inset behind the canvas keyboard; the dev log.
 - **Divider Card** (`card`): every panel.
 - **Raised Card** (`card-raised`): selects, button hover, step pills, `kbd` keys.
-- **Hairline** (`rule`): decorative rules only (the top bar's bottom edge, the sound drawer's top edge). Never a control outline.
-- **Control Line** (`line`): button, chip and select outlines, dashed "to do" stickers, the scrollbar thumb.
+- **Hairline** (`rule`): decorative rules only (the top bar's bottom edge). Never a control outline.
+- **Control Line** (`line`): button, chip and select outlines, dashed "to do" stickers, the scrollbar thumb, and the one structural edge: a 1px rule along the top of the dock and of the sound drawer (P2-T16, 2026-11-28), since the instrument's boundary needs 3:1 and no tonal step reaches it (`line` is 3.6:1 on `card` and 4.1:1 on `bin`).
 - **Kraft** (`kraft`): divider tabs, the wordmark, text selection.
 - **Bone** (`bone`): text; the selected chip's fill; the native accent colour.
 - **Faded Bone** (`bone-muted`): secondary text, unselected sleeve names, readout labels.
@@ -193,6 +193,7 @@ Each fills its sleeve art, its zone strip over the keyboard, the keys it lights,
 - **Title** (650, 20px, 1.3): a card's state line ("Connect your keyboard", "Sound is on").
 - **Body** (400, 16px, 1.5): everything else. Long help text caps at 80ch.
 - **Label** (400, 14px): secondary notes, units, `kbd` keys. Step pills and sleeve names sit between label and body at 15px.
+- **Readout chord** (700, 22px, 1.2, body face): the chord being played, the dock readout's lead item, read from the stand.
 
 Nothing in the DOM goes below 14px except the 12px ON sticker; the canvas labels are 11px (zone strip) and 12px (key letters).
 
@@ -205,11 +206,13 @@ Numbers that change (knob values, latency, held notes) use tabular figures. Stro
 
 ## Layout
 
-The window is one screen that never scrolls as a whole (P2-T12): a slim top bar, the current view scrolling under it, and the dock pinned at the bottom. Content is up to 1360px wide, centred, with 48px side gutters (24px under 720px). Spacing rides a 4px base (4, 8, 12, 16, 24, 32, 48).
+The window is one screen that never scrolls as a whole (P2-T12): a slim top bar, the current view scrolling under it, and the dock pinned at the bottom. Under 540px tall (a laptop zoomed to 200%) the page scrolls as a whole instead, the view at its full height above the dock, so the view is never a sliver and the keys can always be reached (P2-T16). Content is up to 1360px wide, centred, with 48px side gutters (24px under 720px). Spacing rides a 4px base (4, 8, 12, 16, 24, 32, 48).
 
 1. **Top bar:** the wordmark at 30px, then the three views (Jam, Practice, Learn) as divider tabs in Big Shoulders 22px capitals: the current one kraft with `bin` text, the others `bone-muted` (hover: `card` fill). At the right end, in this order: a small "Stop groove" pill while a groove plays, the setup sticker (the next of Keyboard and Sound as a step pill linking to Setup, only while one isn't done), and the Setup gear (a 42px circle, kraft when Setup is open). A `rule` hairline beneath. Things that come and go sit at the right end, so the view tabs never move.
 2. **View:** scrolls on its own, 44px below the top bar. Cards keep 48px between them for their tabs.
-3. **Dock:** on `card`, pinned at the bottom of every view and mounted once: Jam's transport strip (Jam only), the readout line (Start audio while sound is off, held notes and pedal, then a pill per zone naming its sound with a dot in the sound's colour, pushed right), then the 180px canvas keyboard in its well. A zone pill or the zone strip on the canvas opens that zone's sleeves and knobs in the sound drawer, which rises over the view from the dock's top edge, so the keys never move. On Setup the readout shows only held notes and pedal, since Setup has the Sound card and the full sound cards.
+3. **Dock:** on `card` with a 1px `line` top edge, pinned at the bottom of every view and mounted once: Jam's transport strip (Jam only), the readout line, then the 180px canvas keyboard in its well.
+   - **Readout:** always one line, 44px high, so nothing moves while you play (it wraps only under 960px wide). Start audio while sound is off (the yellow next step only in Jam; outlined in the other views, whose own next step keeps the yellow), then what is played (the readout chord, 22px), held notes spelled by the groove's key with no MIDI numbers ("D4 F4 A4", ellipsised if they run long), pedal, and a pill per zone naming its sound with a dot in the sound's colour, pushed right. When notes arrive with sound off, one hint ("…click or press a computer key to hear it") takes the live items' place instead of wrapping beside them. On Setup the readout shows only what is played, held notes and pedal, since Setup has the Sound card and the full sound cards.
+   - **Sound drawer:** a zone pill or the zone strip on the canvas opens that zone's sounds in a drawer that rises over the view from the dock's top edge, so the keys never move. It has its own `line` top edge and no card inside it: the zone's kraft tab, and at the right of that row the sound's dot and name and a Done pill; under them the sleeves on the left and Octave and the knobs (two to a row) on the right, so it fits without scrolling at 1280×720 in Jam. It closes on Done, Escape (before any view's own Escape), a view switch, and a press anywhere outside the dock.
 
 Views:
 - **Jam:** one line on the chosen help on the keys and one on the transport, then the Mix and Takes drawers (native details opened from a pill; the open one takes the full width).
@@ -222,7 +225,7 @@ Grids use 48px row and 24px column gaps; the extra row gap leaves room for each 
 
 ## Elevation & Depth
 
-Flat. Depth comes from tonal steps (`well` below `bin` below `card` below `card-raised`), not shadows. Rings that mark state are inset 2px yellow outlines, not elevation.
+Flat. Depth comes from tonal steps (`well` below `bin` below `card` below `card-raised`), not shadows. The one structural edge is the 1px `line` rule along the top of the dock and the sound drawer, where the instrument meets the view. Rings that mark state are inset 2px yellow outlines, not elevation.
 
 ### Shadow Vocabulary
 - **Sleeve floor** (`box-shadow: 0 12px 16px -8px rgb(0 0 0 / 0.7)`): under the chosen sleeve only, as it lifts 12px out of the row.
@@ -290,8 +293,8 @@ The preset picker. Each preset is a square sleeve of original art over a hidden 
 - **Zone strip:** 20px band over the keys in each zone's sound colour, named in 11px bold capitals in `bin`.
 - **Split point:** a 2px `bin` line through strip and keys.
 - **Held key:** filled toward the sound playing it, from 30% (soft) to full colour (hard).
-- **Letters:** `key-letter` on idle whites, `bin` on other light fills (dimmed, lit), `bone` on dark fills; letters and C-octave names only when a white key is at least 14px wide. A checkbox in Setup's Computer keys card (a saved setting) hides the computer-key letters; the C-octave names stay.
-- **Highlighting (jam mode, P1-T4b):** two looks, chosen in Help on the keys and saved. Both dim notes outside the scale toward `well`, never red, and a held key's fill covers every mark.
+- **Letters:** `key-letter` on idle whites, `bin` on other light fills (dimmed, lit), `bone` on dark fills; letters and C-octave names only when a white key is at least 14px wide. A checkbox in Setup's Computer keys card (a saved setting) hides the computer-key letters; the C-octave names stay. A key carrying a drill hint's or Learn's label drops its letter, so the texts never stack (P2-T16).
+- **Highlighting (jam mode, P1-T4b):** shown only in Jam (P2-T16; elsewhere the keys would advertise the groove's key), and off while a drill is open. Two looks, chosen in Help on the keys and saved. Both dim notes outside the scale toward `well`, never red, and a held key's fill covers every mark.
   - **Tags** (default): a chord tone wears a pill centred 40px (whites) or 26px (blacks) above the key's bottom, `bin` on whites and `bone` on blacks. At Names it holds the note name (13px bold `bone` on whites, 12px bold `bin` on blacks); otherwise it's a 9px-tall pill. A scale tone shows its 12px name at Names, else a 4px dash in `key-letter` (whites) or `kraft` (blacks). Other whites dim 55%, blacks 50%.
   - **Spotlight:** no marks, three brightness steps. Chord tones are lit (whites `#fffbf3`, blacks 90% toward `kraft`), scale tones mid (whites 40% toward `well`, blacks 40% toward `kraft`), the rest dark (whites 70% toward `well`, blacks 50%). At Chord tones every non-chord white sits at 50%. Names at Names sit 32px (whites) or 24px (blacks) above the key's bottom, chord tones in bold.
   - Names are spelled by the scale and then the key, dark on light fills and `bone` on dark ones.
@@ -340,7 +343,7 @@ The preset picker. Each preset is a square sleeve of original art over a hidden 
 - **Don't** replace native controls with custom widgets, knobs or faders.
 - **Don't** use yellow for decoration, emphasis or a second action; its jobs are the next step, the ON sticker, hints and focus.
 - **Don't** add a light theme.
-- **Don't** add shadows, gradients, borders on cards, wood grain or paper textures.
+- **Don't** add shadows, gradients, borders on cards, wood grain or paper textures. The dock's and the sound drawer's top edge is the one structural border.
 - **Don't** animate anything during play except the canvas keyboard.
 - **Don't** use Big Shoulders outside the wordmark and tabs, or set new DOM text below 14px.
 - **Don't** add badges, mascots, confetti or scores, or a DAW, rack or VU-meter look.

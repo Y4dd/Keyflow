@@ -1,6 +1,6 @@
 import { Note } from 'tonal'
 import { describe, expect, it } from 'vitest'
-import { chordSymbol, keyName, noteNames } from './spelling.ts'
+import { chordSymbol, keyName, noteNames, spellNote } from './spelling.ts'
 
 const minor = (tonic: number) => ({ tonic, mode: 'minor' as const })
 const major = (tonic: number) => ({ tonic, mode: 'major' as const })
@@ -73,5 +73,24 @@ describe('chordSymbol', () => {
     expect(chordSymbol(h(1, 'maj7'), names)).toBe('D♭maj7')
     expect(chordSymbol(h(7, 'm7b5'), names)).toBe('Gm7♭5')
     expect(chordSymbol(h(3, 'M'), names)).toBe('E♭')
+  })
+})
+
+describe('spellNote', () => {
+  it.each([
+    [59, minor(3), 'minor pentatonic', 'C♭4'], // E♭ minor spells B as C♭, an octave letter up
+    [60, minor(3), 'minor pentatonic', 'C4'],
+    [61, minor(2), 'minor pentatonic', 'D♭4'], // D minor is a flat key
+    [62, minor(2), 'minor pentatonic', 'D4'],
+    [36, minor(4), 'minor blues', 'C2'],
+    [96, minor(4), 'minor blues', 'C7'],
+  ] as const)('%i in %o (%s) reads %s', (midi, key, scale, name) => {
+    expect(spellNote(midi, noteNames(key, scale))).toBe(name)
+  })
+
+  it('names B♯ in the octave below its C', () => {
+    const names = Array.from({ length: 12 }, () => '?')
+    names[0] = 'B♯'
+    expect(spellNote(60, names)).toBe('B♯3')
   })
 })

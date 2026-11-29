@@ -89,3 +89,116 @@ test('leaving Practice closes an open drill', async ({ page }) => {
   await go(page, 'Practice')
   await expect(page.getByTestId('drill-prompt')).toHaveCount(0)
 })
+
+// The dock (P2-T16): the sound drawer fits without scrolling inside itself and closes on Escape,
+// a view switch or a press outside it; Jam's highlighting shows only in Jam; zoomed in, the page
+// scrolls so the keys can be reached.
+const drawer = (page: Page) => page.getByRole('region', { name: 'Main sound' })
+const mainPill = (page: Page) => page.locator('.zone-button').filter({ hasText: 'Main:' })
+
+for (const [width, height] of [
+  [1280, 720],
+  [1536, 730],
+] as const) {
+  test(`at ${width}×${height} in Jam the sound drawer shows Done and every knob of every sound`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height })
+    await page.goto('/#/jam')
+    await ready(page)
+    await mainPill(page).click()
+    for (const sound of ['Funk Lead', 'Wobble Bass', 'EP Keys', 'Round Bass', 'Warm Tines']) {
+      await drawer(page).getByLabel(new RegExp(sound)).check()
+      await expect(drawer(page).getByRole('button', { name: 'Done' })).toBeInViewport({ ratio: 1 })
+      await expect(drawer(page).getByRole('combobox', { name: /^Octave/ })).toBeInViewport({
+        ratio: 1,
+      })
+      const knobs = drawer(page).locator('.knob')
+      expect(await knobs.count()).toBeGreaterThan(0)
+      for (const knob of await knobs.all()) {
+        await expect(knob.locator('input').first()).toBeInViewport({ ratio: 1 })
+      }
+      // Nothing hides below the drawer's own fold.
+      expect(await drawer(page).evaluate((d) => d.scrollHeight <= d.clientHeight), sound).toBe(true)
+    }
+  })
+}
+
+test('the sound drawer closes on Escape, a view switch, a press in the view, and Done', async ({
+  page,
+}) => {
+  await page.goto('/#/jam')
+  await ready(page)
+  await mainPill(page).click()
+  await expect(drawer(page)).toBeVisible()
+  await drawer(page)
+    .getByRole('combobox', { name: /^Octave/ })
+    .focus()
+  await page.keyboard.press('Escape')
+  await expect(drawer(page)).toHaveCount(0)
+  await expect(mainPill(page)).toBeFocused() // focus goes back to the pill that opened it
+
+  await mainPill(page).click()
+  await go(page, 'Practice')
+  await expect(drawer(page)).toHaveCount(0)
+
+  await mainPill(page).click()
+  await expect(drawer(page)).toBeVisible()
+  await page.locator('main.view').click({ position: { x: 5, y: 5 } })
+  await expect(drawer(page)).toHaveCount(0)
+
+  await mainPill(page).click()
+  await drawer(page).getByRole('button', { name: 'Done' }).click()
+  await expect(drawer(page)).toHaveCount(0)
+})
+
+/**
+ * The canvas keyboard's pixels as a hash (see highlight.spec), read two frames on, so a redraw
+ * scheduled by the last change has landed.
+ */
+const image = (page: Page) =>
+  page.evaluate(async () => {
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
+    const c = document.querySelector<HTMLCanvasElement>('canvas.piano-canvas')!
+    const d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data
+    let a = 0
+    let b = 0
+    for (let i = 0; i < d.length; i++) {
+      a = (a * 31 + d[i]!) | 0
+      b = (b * 17 + d[i]! + i) | 0
+    }
+    return a + ':' + b
+  })
+
+test("Jam's highlighting shows only in Jam", async ({ page }) => {
+  await page.goto('/#/jam')
+  await ready(page)
+  const help = page.getByRole('combobox', { name: 'Help on the keys' })
+  await expect(help).toHaveValue(/./)
+  const tags = await image(page) // the default, Tags with names
+  await help.selectOption({ label: 'Off' })
+  await expect.poll(() => image(page)).not.toBe(tags)
+  const plain = await image(page)
+  await help.selectOption({ label: 'Tags with names' })
+  await expect.poll(() => image(page)).not.toBe(plain)
+
+  // Practice's start screen draws the keys plain, as Jam does with Help on the keys off.
+  await go(page, 'Practice')
+  await expect.poll(() => image(page)).toBe(plain)
+  await go(page, 'Jam')
+  await expect.poll(() => image(page)).not.toBe(plain)
+})
+
+test('zoomed to 200% (640×360) the page scrolls so the keyboard can be reached', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 640, height: 360 })
+  await page.goto('/#/jam')
+  await ready(page)
+  await canvas(page).scrollIntoViewIfNeeded()
+  await expect(canvas(page)).toBeInViewport()
+  // The view isn't squeezed into a sliver above the dock: it takes its own height.
+  expect(await page.locator('main.view').evaluate((v) => v.scrollHeight <= v.clientHeight)).toBe(
+    true,
+  )
+})

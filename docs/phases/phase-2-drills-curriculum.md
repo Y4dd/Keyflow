@@ -192,12 +192,20 @@ Added 2026-11-28 from the P2-T11 and P2-T12 checks: the user wants the `impeccab
 - **Automated / manual:** none.
 - **Built:** 2026-11-28. [`docs/design/audit-2026-11-28.md`](../design/audit-2026-11-28.md), with 20 screenshots in `docs/design/audit-2026-11-28/`. A dual-agent Impeccable critique (design review 21/40; detector over CDP) plus the technical audit (8/16, performance not scored) and in-page measurements. All eight of the user's notes are confirmed with causes; the dock "overlaying" the page is partly refuted (it clips the view; only the sound drawer overlays). New: at 200% zoom the view shrinks to 76 px; the sound drawer stays open across views and hides a drill's prompt; leaving Practice, even by the timing hint's own link, discards the session; drill hints straddle the split; the grade pill reads as a score; held notes show MIDI numbers; links use the browser's colour. 31 findings in six fix tasks grouped by file (A dock and drawer, B Jam transport and panel, C the take's roll and stat, D Practice flow, E Learn's key, F Setup and first visit; waves A E F, then B D, then C), seven decisions for the user before they are built (auto-advance, sessions surviving a view switch, the stat, the grade pill, jam marks only in Jam, the dock edge as a `line` rule, one Takes · Mix switcher), and the recommendation to run P2-T14 after the fixes. No manual check.
 
-### P2-T16: Dock frame, readout and sound drawer (audit A)
+### P2-T16: Dock frame, readout and sound drawer (audit A) [built 2026-11-28, manual check pending]
 **Depends on:** none. **Model:** Opus.
 
 - **Spec:** audit task A in [`docs/design/audit-2026-11-28.md`](../design/audit-2026-11-28.md) (section 5), with the findings it cites, its owned files, `index.css` selectors, `DESIGN.md` sections and e2e specs, and the hard rules listed there. Design with the `impeccable` skill in the current Crate Dig theme; colours and surfaces the audit defers belong to P2-T14.
 - The user's decisions (2026-11-28): the dock gets a 1px `line` edge, extending `DESIGN.md`'s border rule to this one structural edge (update the rule); Jam's key highlighting shows only in Jam; held notes drop the MIDI numbers.
 - **Manual check:** as the audit's task A states it.
+- **Built:** 2026-11-28. Covers F1 (the readout's share), F2, F3, F4, F5, F12, F18, F19 and F26.
+  - **Edge:** the dock and the sound drawer have a 1px `line` top edge (3.6:1 on `card`, 4.1:1 on `bin`). `DESIGN.md`'s Hairline, Control Line, Elevation and Don'ts lines now name it as the one structural border.
+  - **Readout:** one 44px line. The playing chord leads at 22px; held notes read "D4 F4 A4", spelled by the groove's key; Start audio is yellow only in Jam; the sound-off line replaces the live items.
+  - **Sound drawer:** no inner card. The zone's tab, with the sound's dot, its name and Done on the right; the sleeves on the left; Octave and the knobs on the right, two to a row. It fits without scrolling in Jam at 1280×720 and 1536×730 for every sound. It closes on Done, on Escape (capture phase, ahead of any view's Escape), on a view switch (handled in `Dock`; `route.ts` is untouched) and on a press outside the dock.
+  - **Keyboard:** `OnscreenPiano` takes `jam`, so the groove's highlighting draws only in Jam, and the dev API's `pianoKey` agrees. A key with a hint's or Learn's label drops its computer letter. Jam's tags keep theirs, since F26 is about Learn's stacked labels.
+  - **Zoom:** under 540px tall the page scrolls as a whole.
+  - **Tests:** e2e in `views.spec.ts` (the drawer fits, it closes, highlighting shows only in Jam, 640×360) and `input.spec.ts` (the dock keeps its height with the sound-off line and ten held notes).
+  - **Manual:** [`docs/manual-tests/P2-T16.md`](../manual-tests/P2-T16.md).
 
 ### P2-T17: Jam transport and one Takes · Mix switcher (audit B)
 **Depends on:** P2-T16 (the dock budget), P2-T21 (both change `settings.spec.ts`). **Model:** Opus.

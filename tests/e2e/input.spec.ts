@@ -49,7 +49,7 @@ test('an injected chord lights the on-screen keys and shows as held', async ({ p
     await expect.poll(() => lit(page, note)).toBe(true)
   }
   await expect.poll(() => lit(page, 62)).toBe(false)
-  await expect(page.getByTestId('held-notes')).toHaveText('C4 (60) E4 (64) G4 (67)')
+  await expect(page.getByTestId('held-notes')).toHaveText('C4 E4 G4')
 
   await page.evaluate(() => (window as DevWindow).__keyflow!.stop())
   for (const note of [60, 64, 67]) {
@@ -88,7 +88,7 @@ test('computer keys play notes, and Z/X shift the octave', async ({ page }) => {
   await open(page)
   await page.keyboard.down('KeyA')
   await expect.poll(() => lit(page, 60)).toBe(true)
-  await expect(page.getByTestId('held-notes')).toHaveText('C4 (60)')
+  await expect(page.getByTestId('held-notes')).toHaveText('C4')
   await page.keyboard.up('KeyA')
   await expect(page.getByTestId('held-notes')).toHaveText('none')
 
@@ -96,7 +96,7 @@ test('computer keys play notes, and Z/X shift the octave', async ({ page }) => {
   await page.keyboard.press('KeyX')
   await expect(page.getByTestId('computer-range')).toHaveText('C5 to F6')
   await page.keyboard.down('KeyW')
-  await expect(page.getByTestId('held-notes')).toHaveText('C#5 (73)')
+  await expect(page.getByTestId('held-notes')).toHaveText('D♭5')
   await page.keyboard.up('KeyW')
 })
 
@@ -106,7 +106,7 @@ test('pressing an on-screen key plays it until release', async ({ page }) => {
   await page.mouse.move(d4.x, d4.y)
   await page.mouse.down()
   await expect.poll(() => lit(page, 62)).toBe(true)
-  await expect(page.getByTestId('held-notes')).toHaveText('D4 (62)')
+  await expect(page.getByTestId('held-notes')).toHaveText('D4')
   await page.mouse.up()
   await expect.poll(() => lit(page, 62)).toBe(false)
   await expect(page.getByTestId('held-notes')).toHaveText('none')
@@ -159,4 +159,27 @@ test('one setting hides the chord name', async ({ page }) => {
   await expect(page.getByTestId('chord-name')).toBeVisible()
   await page.getByLabel(/Name the chord/).uncheck()
   await expect(page.getByTestId('chord-name')).toBeHidden()
+})
+
+// P2-T16: the readout is always one line, so the keys never move while you play.
+test("the dock keeps its height when the sound-off line shows and a wide chord's notes are held", async ({
+  page,
+}) => {
+  await page.goto('/#/jam')
+  await page.waitForFunction(() => (window as DevWindow).__keyflow !== undefined)
+  const dock = page.locator('footer.dock')
+  const height = async () => (await dock.boundingBox())!.height
+  const before = await height()
+  const notes = [48, 52, 55, 59, 62, 65, 69, 72, 76, 79]
+  await page.evaluate(
+    (ns) => (window as DevWindow).__keyflow!.inject(ns.map((note) => ({ kind: 'noteOn', note }))),
+    notes,
+  )
+  await expect(page.getByText('Your keyboard is playing, but sound is off.')).toBeVisible()
+  expect(await height()).toBe(before)
+
+  await page.getByRole('button', { name: 'Start audio' }).click()
+  await expect(page.getByTestId('audio-status')).toHaveAttribute('data-status', 'running')
+  await expect(page.getByTestId('held-notes')).toContainText('C3 E3 G3')
+  expect(await height()).toBe(before)
 })

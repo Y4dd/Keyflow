@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react'
+import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react'
 import { getPreset } from '../audio/presets/index.ts'
 import type { ZoneId } from '../audio/zones.ts'
 import { audio, useAudioStore } from '../state/audio.ts'
@@ -7,11 +7,13 @@ import { toggleDrawer, useRoute, useShellStore } from '../state/route.ts'
 import { Transport } from './GroovePanel.tsx'
 import { LiveInput } from './LiveInput.tsx'
 import { OnscreenPiano } from './OnscreenPiano.tsx'
-import { StepAction } from './SetupSteps.tsx'
 import { ZoneControls } from './SoundPanel.tsx'
 
-/** Sound off: the Start audio button in the readout (Setup's Sound card has its own). */
-function SoundOff() {
+/**
+ * Sound off: the Start audio button in the readout (Setup's Sound card has its own). It is the
+ * yellow next step only in Jam, where sound is what blocks; other views keep their own.
+ */
+function SoundOff({ jam }: { jam: boolean }) {
   const status = useAudioStore((s) => s.status)
   const waiting = useAudioStore((s) => s.notesWaiting)
   const label =
@@ -19,11 +21,18 @@ function SoundOff() {
   return (
     <div className="dock-sound" data-testid="audio-status" data-status={status}>
       {status !== 'running' && status !== 'unsupported' && (
-        <StepAction step="sound" label={label} onClick={() => void audio.start()} />
+        <button
+          type="button"
+          className={jam ? 'primary' : undefined}
+          onClick={() => void audio.start()}
+        >
+          {label}
+        </button>
       )}
-      {waiting && status !== 'running' && (
+      {/* In place of the live items (CSS), so the readout stays one line and nothing moves. */}
+      {waiting && status !== 'running' && status !== 'unsupported' && (
         <span className="hint" role="status">
-          Your keyboard is playing, but sound is off. Click anywhere to hear it.
+          Your keyboard is playing, but sound is off. Click or press a computer key to hear it.
         </span>
       )}
     </div>
@@ -58,26 +67,67 @@ export function Dock({ inert }: { inert: boolean }) {
   const base = useSyncExternalStore(computerKeyboard.subscribe, computerKeyboard.getBaseNote)
   const split = useAudioStore((s) => s.layout.split)
   const drawer = useShellStore((s) => s.drawer)
+  const drawerSound = useAudioStore((s) => (drawer ? s.layout[drawer].presetId : null))
   const setup = route === 'setup' // Setup shows the full sound cards and the Sound card itself
+  const dockRef = useRef<HTMLElement>(null)
+
+  // The sound drawer belongs to the view it was opened over; closed before the new view paints.
+  useLayoutEffect(() => {
+    useShellStore.setState({ drawer: null })
+  }, [route])
+
+  // Done and Escape close it. Focus inside the drawer would be lost with it, so it goes back to
+  // the pill that opened it.
+  const closeDrawer = () => {
+    const dock = dockRef.current
+    const back = dock?.querySelector('.sound-drawer')?.contains(document.activeElement)
+      ? dock.querySelector<HTMLElement>('.zone-button[aria-expanded="true"]')
+      : null
+    useShellStore.setState({ drawer: null })
+    back?.focus()
+  }
+
+  // While it's open, Escape or a press anywhere outside the dock closes it. Capture phase, so the
+  // drawer takes Escape before any view's own Escape handler (P2-T19 closes a drill with it).
+  useEffect(() => {
+    if (!drawer) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      e.stopPropagation()
+      closeDrawer()
+    }
+    const onDown = (e: PointerEvent) => {
+      if (!dockRef.current?.contains(e.target as Node)) useShellStore.setState({ drawer: null })
+    }
+    window.addEventListener('keydown', onKey, true)
+    window.addEventListener('pointerdown', onDown, true)
+    return () => {
+      window.removeEventListener('keydown', onKey, true)
+      window.removeEventListener('pointerdown', onDown, true)
+    }
+  }, [drawer])
+
   return (
-    <footer className="dock" inert={inert}>
-      {drawer && !setup && (
+    <footer ref={dockRef} className="dock" inert={inert}>
+      {drawer && drawerSound && !setup && (
         <div
           className="sound-drawer"
           role="region"
           aria-label={drawer === 'left' ? 'Left sound' : 'Main sound'}
         >
-          <ZoneControls zone={drawer} />
-          <div className="actions">
-            <button type="button" onClick={() => useShellStore.setState({ drawer: null })}>
-              Close
+          <div className="sound-drawer-top" data-sound={drawerSound}>
+            <span className="zone-swatch" aria-hidden="true" />
+            {getPreset(drawerSound).name}
+            <button type="button" onClick={closeDrawer}>
+              Done
             </button>
           </div>
+          <ZoneControls zone={drawer} />
         </div>
       )}
       {route === 'jam' && <Transport />}
       <div className="readout">
-        {!setup && <SoundOff />}
+        {!setup && <SoundOff jam={route === 'jam'} />}
         <LiveInput />
         {!setup && (
           <div className="zone-buttons">
@@ -86,7 +136,7 @@ export function Dock({ inert }: { inert: boolean }) {
           </div>
         )}
       </div>
-      <OnscreenPiano baseNote={base} />
+      <OnscreenPiano baseNote={base} jam={route === 'jam'} />
     </footer>
   )
 }

@@ -22,14 +22,16 @@ const KEY_LABELS: [code: string, label: string][] = Object.keys(KEY_OFFSETS).map
 /**
  * The 61-key canvas keyboard: lights every held note by velocity, whatever the source (MIDI,
  * computer keys, pointer, sim), shows the zones and the split point, highlights the groove's
- * chord and scale tones (a drill's hint keys or the library's chord instead, P2-T4, P2-T10), and plays on click or touch. It redraws in an animation frame after a
- * change, reading state there, never through React (hot-path rule 4). While a groove plays it
+ * chord and scale tones in Jam (a drill's hint keys or the library's chord instead, P2-T4,
+ * P2-T10), and plays on click or touch. It redraws in an animation frame after a change, reading
+ * state there, never through React (hot-path rule 4). While a groove plays it
  * checks each frame whether the shown chord moved on, and redraws only when it did.
  */
-export function OnscreenPiano({ baseNote }: { baseNote: number }) {
+export function OnscreenPiano({ baseNote, jam }: { baseNote: number; jam: boolean }) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const keysRef = useRef<KeyRect[]>([])
   const baseRef = useRef(baseNote)
+  const jamRef = useRef(jam)
   const redrawRef = useRef(() => {})
 
   useEffect(() => {
@@ -61,9 +63,10 @@ export function OnscreenPiano({ baseNote }: { baseNote: number }) {
         names = noteNames(key, scale)
         namesFor = `${tonic} ${key.mode} ${scale}`
       }
-      // highlighting would give drill answers away, so it is off while a drill is open
+      // The groove's highlighting shows only in Jam (P2-T16): elsewhere it would advertise the
+      // groove's key; and it would give drill answers away, so it is off while a drill is open.
       const { drill, hint } = useDrillStore.getState()
-      const shown = drill ? 0 : wheels
+      const shown = jamRef.current && !drill ? wheels : 0
       const jam = { harmony: harmonyAt(g, tick, scale), wheels: shown, names, look }
       const marks = hint
         ? new Map(hint.keys.map((k) => [k.note, k.label]))
@@ -140,8 +143,9 @@ export function OnscreenPiano({ baseNote }: { baseNote: number }) {
 
   useEffect(() => {
     baseRef.current = baseNote
+    jamRef.current = jam
     redrawRef.current()
-  }, [baseNote])
+  }, [baseNote, jam])
 
   const noteUnder = (e: PointerEvent<HTMLDivElement>) => {
     const rect = canvasRef.current!.getBoundingClientRect()

@@ -163,7 +163,8 @@ export function drawKeyboard(ctx: CanvasRenderingContext2D, view: KeyboardView) 
     }
     // The brown letter on idle ivory; bin on other light fills (dimmed and lit keys).
     ctx.fillStyle = !light ? BONE : !lit && lum(fill) > 200 ? LETTER : BIN
-    const letter = letters.get(k.note)
+    // A hint's or Learn's label takes the key's text (two lines in Learn); a letter would stack on it.
+    const letter = hint?.has(k.note) ? undefined : letters.get(k.note)
     if (letter) ctx.fillText(letter, k.x + k.w / 2, k.y + k.h - (k.black ? 4 : 18))
     if (!k.black && k.note % 12 === 0)
       ctx.fillText(Note.fromMidiSharps(k.note), k.x + k.w / 2, k.y + k.h - 5)

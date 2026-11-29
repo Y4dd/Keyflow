@@ -41,3 +41,12 @@ export function noteNames(key: Key, scale: ScaleId): string[] {
 export const chordSymbol = (h: HarmonyAt, names: readonly string[]): string =>
   names[h.chordRoot]! +
   (h.chordQuality === 'M' ? '' : h.chordQuality.replaceAll('b', '♭').replaceAll('#', '♯'))
+
+/**
+ * "E♭4": a MIDI note named from `names` (from noteNames), its octave following the letter, so
+ * C♭ above B3 reads C♭4 and B♯ below C4 reads B♯3.
+ */
+export function spellNote(midi: number, names: readonly string[]): string {
+  const name = names[midi % 12]!
+  return name + (Math.floor(midi / 12) - 1 + (name === 'C♭' ? 1 : name === 'B♯' ? -1 : 0))
+}

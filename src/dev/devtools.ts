@@ -104,7 +104,9 @@ function pianoKey(note: number) {
   const pixel = canvas
     .getContext('2d')!
     .getImageData(Math.floor(p.x * dpr), Math.floor(p.y * dpr), 1, 1).data
-  const { wheels } = useGrooveStore.getState()
+  // As the canvas: the groove's highlighting shows only in Jam (P2-T16)
+  const jam = /^#\/?jam$/.test(location.hash)
+  const wheels = jam ? useGrooveStore.getState().wheels : 0
   const tier = tierOf(note, shownHarmony(), wheels)
   const idle = idleFill(key.black, tier, useViewStore.getState().look, wheels)
   return {
