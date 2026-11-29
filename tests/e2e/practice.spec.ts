@@ -125,6 +125,36 @@ test('the tallest stage keeps the prompt, the hint and the marked keys on screen
   await expectViewFitsEverywhere(page, 'on the tallest stage')
 })
 
+// Polish D3: the stage's top row is pinned to the view's top, so Skip and Close never move
+// between a one-line drill and the tallest one; the prompt still stacks down to the keys.
+test('the stage’s top row holds still across drills of different heights', async ({ page }) => {
+  await open(page)
+  const row = page.getByRole('button', { name: /^(Back to Learn|Close drills)/ })
+  const where = async () => {
+    const view = (await page.locator('main.view').boundingBox())!
+    const boxes = await Promise.all((await row.all()).map(async (b) => (await b.boundingBox())!))
+    expect(boxes).toHaveLength(2)
+    // at the view's top, inside its 16px padding, not riding on the prompt
+    for (const b of boxes) expect(b.y - view.y).toBeLessThan(24)
+    return boxes.map((b) => [Math.round(b.x), Math.round(b.y)])
+  }
+  for (const size of SIZES) {
+    await page.setViewportSize(size)
+    await page.evaluate(() => (window as DevWindow).__keyflow!.drill('geo:F#'))
+    await expect(page.getByTestId('drill-prompt')).toHaveText('The note F♯')
+    const short = await where()
+    await page.evaluate(() =>
+      (window as DevWindow).__keyflow!.drill('scale:D:minPent:asc1', { bpm: 70 }),
+    )
+    await expect(page.getByTestId('timing-offer')).toBeVisible()
+    expect(await where()).toEqual(short)
+    // the prompt still sits over the keys, its detail and hint lines below it
+    const prompt = (await page.getByTestId('drill-prompt').boundingBox())!
+    const keys = (await canvas(page).boundingBox())!
+    expect(keys.y - (prompt.y + prompt.height)).toBeLessThan(260)
+  }
+})
+
 // Hands on the keys (P2-T19): with no mouse after Start, Enter and a pedal tap each move on only
 // once the answer is right; Escape closes. Under a fake clock, so the beat waits until told.
 test('Enter and a pedal tap move on only after a right answer, and the beat moves on by itself', async ({

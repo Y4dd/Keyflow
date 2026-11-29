@@ -1657,9 +1657,10 @@ a:hover {
   letter-spacing: 0.06em;
 }
 
-/* The drill stage (P2-T13): an open drill replaces the start screen and sits at the bottom of
-   the view, so the prompt reads right above the keys its hints mark. margin-top: auto, not
-   justify-content, so a stage taller than a short screen still scrolls from its top. */
+/* The drill stage (P2-T13): an open drill replaces the start screen and fills the view. Its top
+   row is pinned to the top (polish D3), so Skip and Close hold still between drills, and the
+   drill sits at the bottom, so the prompt reads right above the keys its hints mark. margin-top:
+   auto, not justify-content, so a stage taller than a short screen still scrolls from its top. */
 
 .view[data-view='practice'] {
   display: flex;
@@ -1671,7 +1672,9 @@ a:hover {
 }
 
 .drill-stage {
-  margin-top: auto;
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
 }
 
 /* Where you are (the session's dots, or the type chips) and Skip and Close share the top row,
@@ -1700,7 +1703,8 @@ a:hover {
 }
 
 .drill-stage .drill {
-  margin-top: 16px;
+  margin-top: auto;
+  padding-top: 16px;
 }
 
 .drill-stage .drill-result {

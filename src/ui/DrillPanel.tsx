@@ -89,7 +89,8 @@ function usePlan(showing: boolean) {
 
 /**
  * Drills: today's session (P2-T6), or one item from the library's Drill this (P2-T10). With nothing open, a row with the one Start; with a
- * drill open, the stage at the bottom of the view, right over the pinned keys (P2-T13). Answer the
+ * drill open, the stage: its top row pinned to the view's top (polish D3), the drill at the
+ * bottom, right over the pinned keys (P2-T13). Answer the
  * prompt on the keys. A stalled answer gets hints in steps (the keys they mark are on the canvas
  * keyboard). A right answer moves on by Enter, a pedal tap or, in a session, by itself after a
  * beat (P2-T19). Re-renders on a new drill, a new feedback line, a hint or the right answer,

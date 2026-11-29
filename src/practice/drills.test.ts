@@ -192,6 +192,23 @@ describe('attempts', () => {
     })
   })
 
+  // polish D9: a triad's quality in full, as prompts spell it, so E major never reads as "E"
+  it.each([
+    ['chord:E:min:any', [64, 68, 71], 'You played E major.'],
+    ['chord:C:maj:any', [60, 63, 67], 'You played C minor.'],
+    ['chord:Bb:min:any', [58, 62, 65], 'You played B♭ major.'],
+    ['chord:C:min:any', [60, 63, 66], 'You played C diminished.'],
+    ['chord:C:maj:any', [60, 64, 68], 'You played C augmented.'],
+    ['chord:E:min:any', [52, 55, 60], 'You played C major over E.'],
+  ])('%s, holding %j: %s', (item, notes, say) => {
+    expect(
+      play(
+        createAttempt(drillOf(item), 0),
+        notes.map((n) => on(n)),
+      ).say,
+    ).toBe(say)
+  })
+
   it('lifting the wrong note answers, once a key went down for this drill', () => {
     const a = createAttempt(drillOf('chord:E:min:any'), 0)
     expect(play(a, [on(72), on(64), on(67), on(71), off(72, 50)])).toMatchObject({

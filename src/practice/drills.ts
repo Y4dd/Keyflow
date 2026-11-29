@@ -123,6 +123,15 @@ function chordLabel(root: string, tonal: string): string {
 }
 
 /**
+ * A detected chord in the prompts' words (polish D9), so E major beside an E minor prompt never
+ * reads as the note E: "EM" → "E major", "CM/E" → "C major over E", "Cmaj7" stays a symbol.
+ */
+function heardLabel(symbol: string): string {
+  const [, root, type, bass] = /^([A-G][#b]*)([^/]*)(?:\/(.+))?$/.exec(symbol)!
+  return chordLabel(pretty(root!), type!) + (bass ? ` over ${pretty(bass)}` : '')
+}
+
+/**
  * How far to lift notes, in whole octaves, so the lowest is at or above the split note and the
  * main sound plays them all (a hint's chord never straddles the split).
  * shortcut: a split above about C6 lifts a scale past the keyboard's top; clamp if anyone does that.
@@ -255,7 +264,7 @@ export interface AttemptState {
   ms: number | null
   /** Notes that weren't part of the answer (a scale's slips count one each). */
   wrongNotes: number
-  /** One line about the last try ("You played G6."), or null. */
+  /** One line about the last try ("You played E major."), or null. */
   say: string | null
 }
 
@@ -328,7 +337,7 @@ export function createAttempt(drill: Drill, shownAt: number): Attempt {
           !c.missing.length && !c.extra.length
             ? `Right notes. Put ${name(bass)} at the bottom.`
             : heard
-              ? `You played ${pretty(heard.replace(/^([A-G][#b]?)M(?=\/|$)/, '$1'))}.`
+              ? `You played ${heardLabel(heard)}.`
               : 'Not that one yet.'
       }
     },

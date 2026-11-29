@@ -347,7 +347,7 @@ Spec: the decisions named below in [`docs/design/polish-2026-11-29.md`](../desig
 - **D13:** `DESIGN.md` writes down the piano canvas's accessibility policy: `aria-hidden`, played through MIDI or the computer keys.
 - **Manual (must-pass):** from the stand, Enter plays and stops the groove, and the groove's chord name reads and keeps time with the groove.
 
-### P2-T30: The drill stage holds still (polish D3, D9)
+### P2-T30: The drill stage holds still (polish D3, D9) [done 2026-11-29]
 **Depends on:** none. **Model:** Opus.
 
 Spec: the decisions named below in [`docs/design/polish-2026-11-29.md`](../design/polish-2026-11-29.md) (section 4), accepted by the user on 2026-11-29 as recommended. Design with the `impeccable` skill in the current Crate Dig theme; colours stay P2-T14's. Update the `DESIGN.md` rules each decision changes. Every view keeps fitting (`tests/e2e/fit.ts`) at both sizes and all three keyboard heights. Bold moves are welcome.
@@ -355,6 +355,7 @@ Spec: the decisions named below in [`docs/design/polish-2026-11-29.md`](../desig
 - **D9:** a held chord's feedback names its quality in full next to a prompt ("You played E major."); the readout's chord symbol stays as P2-T9 has it.
 - **Automated:** e2e: Skip and Close keep one position across drills of different heights; the feedback wording (unit-tested where the text is built).
 - **Manual:** none.
+- **Built:** 2026-11-29. D3 in CSS only: `.drill-stage` fills the view as a column, its top row at the view's top, and the drill below it takes `margin-top: auto`, so the prompt still lands over the keys and a stage taller than a short screen still scrolls from its top; the session's end, with no row, stays over the keys. D9 in `heardLabel` (`src/practice/drills.ts`), which reuses the prompts' `chordLabel`: triads read in full ("You played E major.", "C diminished"), other chords keep their symbol ("Cmaj7"), and a slash chord reads "C major over E" (it read "C/E"). The readout's symbol is unchanged. Impeccable polish on the stage at 1280, 700 and 640px wide found nothing to fix. `DESIGN.md`'s Practice, Drill stage and Result line rules say so. Tests: the `it.each` table in `drills.test.ts`, "the stage's top row holds still" in `practice.spec.ts` (failed before the CSS change), and `drills.spec.ts`'s wording. No manual check.
 
 ### P2-T31: Delete a take (polish D12)
 **Depends on:** P2-T30 (it keeps no more than two sessions building at once). **Model:** Opus.
