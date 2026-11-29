@@ -57,7 +57,7 @@ Each phase file stands alone: goal, scope, tasks with IDs and acceptance criteri
 |---|---|---|---|
 | 0 | Foundation: hardware check, MIDI, synth, split, pedal, latency | Done (2026-11-25) | [phase-0-foundation.md](docs/phases/phase-0-foundation.md) |
 | 1 | Jam mode: grooves, highlighting, record and replay | Done (2026-11-27) | [phase-1-jam-mode.md](docs/phases/phase-1-jam-mode.md) |
-| 2 | Drills and curriculum: spaced review, soloing scales, chords | In progress (P2-T1 to P2-T10 and P2-T13 done; P2-T11, P2-T12 built, manual checks pending; P2-T14 next) | [phase-2-drills-curriculum.md](docs/phases/phase-2-drills-curriculum.md) |
+| 2 | Drills and curriculum: spaced review, soloing scales, chords | In progress (P2-T1 to P2-T13 done; P2-T15 Impeccable audit, then its fix tasks, then P2-T14 visual refresh) | [phase-2-drills-curriculum.md](docs/phases/phase-2-drills-curriculum.md) |
 | 3 | Comping mode | Not started | [phase-3-comping.md](docs/phases/phase-3-comping.md) |
 | 4 | Solo coaching and ear training | Not started | [phase-4-solo-coaching-ear-training.md](docs/phases/phase-4-solo-coaching-ear-training.md) |
 | 5 | Song import | Not started | [phase-5-song-import.md](docs/phases/phase-5-song-import.md) |
@@ -73,8 +73,6 @@ Checks only the user can do (hands, ears, the real YPT-380). Work carries on pas
 
 | Task | Must-pass steps | Taste steps | Blocks | Browsers | Minutes |
 |---|---|---|---|---|---|
-| [P2-T12](docs/manual-tests/P2-T12.md) | 1, 2, 3, 4 | none | none | Chrome, Firefox | 5 |
-| [P2-T11](docs/manual-tests/P2-T11.md) | none | 1, 2, 3 | none | Chrome | 5 |
 
 ---
 
@@ -104,6 +102,8 @@ Newest last. Format: `YYYY-MM-DD: decision. Reason.` This log holds the current 
 - 2026-11-27: **P2-T11 roll marks.** The stats count from per-note flags (noteMarks: in the scale, on 1 or 3, chord tone), and the roll draws those same flags, so the numbers and the marks can't disagree. The flags overlap: B over G7 in D minor pentatonic is a chord tone on beat 1 but outside the scale. Notes are drawn at the time heard (the calibration shift the strong-beat stat uses), so a note marked on beat 1 sits on its line. Where each suggestion's evidence goes on the roll: space → the busiest bar (most presses; the first on a tie); blueNote → a dashed ghost at the blue note, halfway through the first whole-tone step between the 4th and the 5th, or nothing if there's no such step; land and scale → rings around the notes they count; the others have no evidence. Four looks wait for the taste pick (Fill, Dot, Ring, Kraft); the chosen one stays and the chips go.
 - 2026-11-27: **P2-T13 Practice screen.** Two states: a start screen (the Drills card with the one yellow Start, then Progress, whose legend and grid give way to one line until a chord or scale is open), and a drill stage at the bottom of the view, right above the pinned keys, while a drill is open or the session has just ended. The stage's top row holds the session's dots (done solid, now a ring, to come dashed) or the type chips, with Skip and Close, so the tallest drill (a timed scale with the timing offer, at hint 3) fits at 1280×720. 1536×730 is tested as a stand-in for a 1080p laptop at 125%. No taste round: the layout was fixed by fit, not taste.
 - 2026-11-27: **P2-T10 chord and scale library.** Learn lists the curriculum's triads (min, maj, dim, sus2, sus4), 7ths (m7, 7, maj7) and soloing scales, and every root position opens the curriculum's own item (`:root` triads, `:any` 7ths, `asc1` scales), so Drill this never makes a second FSRS row. A chord or scale shown with a minor third uses the minor key for its diatonic triads, otherwise the major key. A chip keeps the key's spelling and drills the curriculum's item for that pitch class. Shapes are lifted by octaves above the split so the main sound plays them. Hear it plays at 100 BPM in eighths through the input bus. The drill-type chips are removed; outside a session, Skip and Next return to Learn.
+- 2026-11-28: **P2-T12 and P2-T11 checks.** P2-T12 passes on the user's laptop in Chrome and Firefox. P2-T11's roll is a great improvement but hard to look at (sizes, colours); no look was picked, so Fill stays until the polish pass. Its stat focus (pointing at a stat lights its notes) is loved and stays. The user's usability notes from both checks are in the phase file's result lines.
+- 2026-11-28: **A polish pass with the Impeccable skill before the visual refresh** (the user's request: use it extensively, fix what they found and find what they missed). P2-T15 audits every view through Playwright screenshots and groups its findings into fix tasks by the files they touch; the Main Agent writes those as tasks and runs them in parallel. P2-T14, the theme round, follows or precedes the fixes as the audit recommends. Hands-on-the-keys flows (next drill without the mouse) are part of the audit.
 
 ---
 
