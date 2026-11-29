@@ -57,7 +57,7 @@ Each phase file stands alone: goal, scope, tasks with IDs and acceptance criteri
 |---|---|---|---|
 | 0 | Foundation: hardware check, MIDI, synth, split, pedal, latency | Done (2026-11-25) | [phase-0-foundation.md](docs/phases/phase-0-foundation.md) |
 | 1 | Jam mode: grooves, highlighting, record and replay | Done (2026-11-27) | [phase-1-jam-mode.md](docs/phases/phase-1-jam-mode.md) |
-| 2 | Drills and curriculum: spaced review, soloing scales, chords | In progress (P2-T1 to P2-T15, P2-T17, P2-T20, P2-T21 done; P2-T16, P2-T18, P2-T19 built, manual checks pending; P2-T14 next) | [phase-2-drills-curriculum.md](docs/phases/phase-2-drills-curriculum.md) |
+| 2 | Drills and curriculum: spaced review, soloing scales, chords | In progress (P2-T1 to P2-T18, P2-T20, P2-T21 done; P2-T19 built, its check waits for P2-T22; P2-T22 building, then P2-T23 layout re-evaluation, then P2-T14) | [phase-2-drills-curriculum.md](docs/phases/phase-2-drills-curriculum.md) |
 | 3 | Comping mode | Not started | [phase-3-comping.md](docs/phases/phase-3-comping.md) |
 | 4 | Solo coaching and ear training | Not started | [phase-4-solo-coaching-ear-training.md](docs/phases/phase-4-solo-coaching-ear-training.md) |
 | 5 | Song import | Not started | [phase-5-song-import.md](docs/phases/phase-5-song-import.md) |
@@ -73,9 +73,7 @@ Checks only the user can do (hands, ears, the real YPT-380). Work carries on pas
 
 | Task | Must-pass steps | Taste steps | Blocks | Browsers | Minutes |
 |---|---|---|---|---|---|
-| [P2-T16](docs/manual-tests/P2-T16.md) | 1 | 2 | none | Chrome | 3 |
-| [P2-T19](docs/manual-tests/P2-T19.md) | 1, 2 | 3 | none | Chrome | 5 |
-| [P2-T18](docs/manual-tests/P2-T18.md) | 1 | 2 | none | Chrome | 5 |
+| [P2-T19](docs/manual-tests/P2-T19.md) (after P2-T22) | 1, 2 | 3 | none | Chrome | 5 |
 
 ---
 
@@ -115,6 +113,9 @@ Newest last. Format: `YYYY-MM-DD: decision. Reason.` This log holds the current 
 - 2026-11-28: **P2-T17 (audit B).** Jam's transport is one row from 1280px wide: Scale, Help on the keys, Loop and Count-in sit behind a "Groove options" disclosure that rises over the view like the sound drawer. One Takes · Mix switcher (native radio chips) shows one panel filling the view: Takes first and again after a recording, the choice not saved. "You play bass" sits beside the Mix rows so Mix fits at 1280×720. The top bar's Stop groove hides in Jam.
 - 2026-11-28: **P2-T19 Practice on the keys.** Once a drill's answer is right, it moves on by Next, Enter or a pedal tap (press and release within 400 ms, no key down; never counted toward an answer), and in a session also by itself a beat after every key is up (0.6, 1 or 1.5 s on temporary chips until the taste pick; 1 s meanwhile). Before the answer only Skip moves on, and Enter in a drill overrides the stage's focused buttons so a fat finger never skips. The audit's "automatic / pedal / by hand" setting was left out, since the decision names none. A session's drill pauses while Practice is hidden (the drill store reads as closed, so marks, Jam highlighting and the readout act as with no drill); on return it resumes with the time away uncounted, and a run or chord in progress starts again. A one-off drill from Learn still closes on leaving, and Learn's Drill this over a paused session ends the session. Hint ladders are lifted by octaves above the split (`liftOver`, src/practice/drills.ts). The session's end lists the drills answered on your own, with hints and skipped; "what comes back tomorrow" was left out.
 - 2026-11-28: **P2-T18 roll and Landed on a tag.** Notes are told apart by shape from noteMarks' flags: a chord tone on 1 or 3 is a bone bar in a ring, another scale tone a solid bone-muted bar, an outside note a 2px hollow outline at least 8px wide. Velocity is no longer drawn. Rows fit the range played plus a row each side, an octave at least, at 13px squeezed to fit 189px but never under 12px, so a wider take scrolls in its well (the chord strip scrolls with it; a shortcut). The take list is a select at every size, so the roll gets the card's width. "Landed on a tag" reads "6 of 8 notes on beats 1 and 3", or "Too few notes on 1 and 3 yet" below SUGGEST.minStrongBeatNotes (landed() in stats.ts); pointing at it swaps the tip for a line saying what it counts. The stats, roll and tip fit Jam's view at 1280×720 and 1536×730 once scrolled to the tip; the roll's colours stay for P2-T14.
+- 2026-11-29: **P2-T16 and P2-T18 checks.** Both pass as improvements; the roll's contrast reads better and "Landed on a tag" stays. The user hates that the view in the middle scrolls, and the roll inside it: every view should fit the screen exactly, with a larger keyboard and tighter components. P2-T19's check couldn't be finished, because after one session Practice leaves nothing to do; P2-T22 fixes that, then the check runs again.
+- 2026-11-29: **Space is a design-document problem too** (the user's question). `DESIGN.md` has the view scroll on its own, with 48px between cards and 48px gutters, so screens were built to scroll. P2-T23 re-evaluates `DESIGN.md`'s layout with the Impeccable skill against the real screens, aiming for no view scrolling at 1280×720 and 1536×730 and a larger keyboard, and proposes the rule changes (the user's call) and the fix tasks. The layout settles before P2-T14's theme round. P2-T22 ends Practice's dead end after a session: once nothing is due, Practice more runs a short extra session of the least-known items (the Main Agent's choice, open to change).
+- 2026-11-29: **Bold moves are welcome while the app is still an experiment** (the user). Tasks may scrap ideas, rules or features and rebuild whole components when that serves the goal better than a small fix; the smallest-change rule still holds for code inside the chosen design, and user data is still never broken. Design tasks propose the bold options alongside the small ones.
 
 ---
 
