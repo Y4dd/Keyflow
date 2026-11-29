@@ -88,3 +88,29 @@ test('due reviews come first; after the session, jam with its scale', async ({ p
   await expect(groove.getByRole('combobox', { name: 'Scale' })).toHaveValue('minor pentatonic')
   await expect(page.getByTestId('session-done')).toHaveCount(0)
 })
+
+test('two sessions in a row: once nothing is due, the second is Practice more', async ({
+  page,
+}) => {
+  // every white key unlocked, so nothing new opens yet (the next units need 7-day stability)
+  const twoDaysAgo = Date.now() - 2 * 86_400_000
+  await page.evaluate(async (at) => {
+    const api = (window as DevWindow).__keyflow!.items
+    const good = { ms: 800, hintLevel: 0, wrongNotes: 0 }
+    for (const n of ['C', 'D', 'E', 'F', 'G', 'A']) await api.record(`geo:${n}`, 3, good)
+    await api.record('geo:B', 1, { ms: null, hintLevel: 0, wrongNotes: 0 }, at) // due now
+  }, twoDaysAgo)
+  await page.reload() // the start row reads the items on load
+
+  await card(page).getByRole('button', { name: 'Start today’s session' }).click()
+  await expect(page.getByTestId('session-count')).toHaveText('Session: 1 of 1')
+  await expect(item(page)).toHaveAttribute('data-item', 'geo:B')
+  await tap(page, 71)
+  await expect(page.getByTestId('session-done')).toContainText('That’s today’s session.')
+  await page.getByRole('button', { name: 'Back to progress' }).click()
+
+  await expect(card(page)).toContainText('Nothing is due')
+  await card(page).getByRole('button', { name: 'Practice more' }).click()
+  await expect(page.getByTestId('session-count')).toHaveText(/^Session: 1 of [1-9]/)
+  await expect(item(page)).toHaveAttribute('data-item', /^geo:/)
+})

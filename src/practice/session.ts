@@ -28,6 +28,8 @@ export const SESSION = {
   low: 0.7,
   /** New items per session at a low, normal and high rate: learning-design.md allows 2 to 4. */
   newItems: { low: 2, normal: UNLOCK.perSession, high: 4 },
+  /** Drills in a Practice more session (P2-T22), about two minutes, since it's on top. */
+  extra: 8,
 }
 
 /** How many new items this session gets, from the latest ratings (any order). */
@@ -113,6 +115,53 @@ export function buildSession(
     ...first.map((id) => drillFor(id, false)!),
     ...interleave(fresh, first.at(-1) ?? previous).map((id) => drillFor(id, true)!),
   ]
+}
+
+export interface Plan {
+  /** core: today's session; more: it would be empty, so the least-known items, early (P2-T22). */
+  kind: 'core' | 'more'
+  drills: Drill[]
+  /** Unlocked items due by now, and when the first one after now comes due (null: none). */
+  due: number
+  nextDue: Date | null
+}
+
+/**
+ * What Start plays: today's core session, or, once nothing is due and no new item opens, a
+ * Practice more session of the least-known items (lowest FSRS stability first, at most
+ * SESSION.extra), interleaved. It never adds new items, so the core's cap stands.
+ */
+export function planSession(
+  items: readonly Item[],
+  ratings: readonly Grade[],
+  now: Date,
+  previous: string | null = null,
+): Plan {
+  const open = items.filter((i) => i.unlocked && drillFor(i.id, false))
+  const later = open.filter((i) => i.card.dueAt > now).map((i) => i.card.dueAt.getTime())
+  const due = open.length - later.length
+  const nextDue = later.length ? new Date(Math.min(...later)) : null
+  const core = buildSession(items, ratings, now, previous)
+  if (core.length) return { kind: 'core', drills: core, due, nextDue }
+  const least = open
+    .sort((a, b) => a.card.stability - b.card.stability)
+    .slice(0, SESSION.extra)
+    .map((i) => i.id)
+  const drills = interleave(least, previous).map((id) => drillFor(id, false)!)
+  return { kind: 'more', drills, due, nextDue }
+}
+
+const dayOf = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
+
+/** When `next` comes, said from `now` in local days: "in 20 minutes", "in 3 hours", "tomorrow". */
+export function dueWhen(next: Date, now: Date): string {
+  const days = Math.round((dayOf(next) - dayOf(now)) / 86_400_000)
+  const plural = (n: number, unit: string) => `in ${n} ${unit}${n === 1 ? '' : 's'}`
+  const ms = next.getTime() - now.getTime()
+  if (days > 1) return plural(days, 'day')
+  if (days === 1) return 'tomorrow'
+  if (ms < 3_600_000) return plural(Math.max(1, Math.round(ms / 60_000)), 'minute')
+  return plural(Math.round(ms / 3_600_000), 'hour')
 }
 
 // scale item qualities (learning-design.md's vocabulary) as the grooves' solo scales

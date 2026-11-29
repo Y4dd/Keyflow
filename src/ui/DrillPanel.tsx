@@ -2,11 +2,16 @@ import { useEffect, useState } from 'react'
 import { GROOVES } from '../grooves/library.ts'
 import { isTextEntry } from '../input/computer/keyboard.ts'
 import { pretty } from '../music/spelling.ts'
-import { loadItems } from '../storage/db.ts'
 import { useCalibrationStore } from '../state/calibration.ts'
 import { BEATS, drills, useDrillStore } from '../state/drills.ts'
 import { useShellStore } from '../state/route.ts'
-import { session, summary, useDrillStage, useSessionStore } from '../state/session.ts'
+import {
+  session,
+  summary,
+  useDrillStage,
+  useSessionStore,
+  type StartPlan,
+} from '../state/session.ts'
 
 const check = (
   <svg viewBox="0 0 16 16" aria-hidden="true">
@@ -60,22 +65,26 @@ function onKey(e: KeyboardEvent) {
 
 const Key = ({ k }: { k: string }) => <kbd aria-hidden="true">{k}</kbd>
 
-/** Due reviews right now, for the start row; null until read (or if the database is out). */
-function useDue() {
-  const [due, setDue] = useState<number | null>(null)
+/**
+ * What Start would play, for the start row; null until read. Read again each time the row shows,
+ * so it follows the session just done; start() builds afresh, so a stale row never plays stale.
+ * shortcut: the row can lag a give-up still being saved (Close mid-drill) or the clock ("in 20
+ * minutes" stays once it's due); re-read on each save (liveQuery) if the mismatch is ever seen.
+ */
+function usePlan(showing: boolean) {
+  const [plan, setPlan] = useState<StartPlan | null>(null)
   useEffect(() => {
+    if (!showing) return
     let live = true
-    const now = new Date()
-    loadItems()
-      .then(
-        (items) => live && setDue(items.filter((i) => i.unlocked && i.card.dueAt <= now).length),
-      )
-      .catch(() => undefined)
+    session
+      .plan()
+      .then((p) => live && setPlan(p))
+      .catch(() => undefined) // a chunk gone after a deploy: Start says so when pressed
     return () => {
       live = false
     }
-  }, [])
-  return due
+  }, [showing])
+  return plan
 }
 
 /**
@@ -89,9 +98,10 @@ function useDue() {
 export function DrillPanel() {
   const { drill, done, ms, say, hint, beat } = useDrillStore()
   const calibrated = useCalibrationStore((s) => s.offsetMs != null)
-  const { status, at, total, jam, tally } = useSessionStore()
+  const { status, at, total, extra, jam, tally } = useSessionStore()
   const stage = useDrillStage()
-  const due = useDue()
+  const plan = usePlan(!stage && status === 'off')
+  const more = plan?.kind === 'more'
   const inSession = status === 'on'
 
   useEffect(() => {
@@ -113,13 +123,23 @@ export function DrillPanel() {
             aria-keyshortcuts={status === 'failed' ? undefined : 'Enter'}
             onClick={() => void session.start()}
           >
-            Start today’s session {status !== 'failed' && <Key k="Enter" />}
+            {more ? 'Practice more' : 'Start today’s session'}{' '}
+            {status !== 'failed' && <Key k="Enter" />}
           </button>
-          <p className="drills-what">
-            About five minutes{due ? `, ${due} due` : ''}: what’s due, then a few new things. Answer
-            on the keys; a right answer moves on by itself, or press Enter or tap the pedal. To
-            drill one chord or scale, find it in <a href="#/learn">Learn</a>.
-          </p>
+          {more ? (
+            <p className="drills-what">
+              Nothing is due
+              {plan.when && `; the next review is ${plan.when}`}. Practice more goes over the ones
+              you know least, about two minutes. To drill one chord or scale, find it in{' '}
+              <a href="#/learn">Learn</a>.
+            </p>
+          ) : (
+            <p className="drills-what">
+              About five minutes{plan?.due ? `, ${plan.due} due` : ''}: what’s due, then a few new
+              things. Answer on the keys; a right answer moves on by itself, or press Enter or tap
+              the pedal. To drill one chord or scale, find it in <a href="#/learn">Learn</a>.
+            </p>
+          )}
         </div>
         {status === 'failed' && (
           <div className="drills-failed" role="alert" data-testid="session-failed">
@@ -197,7 +217,11 @@ export function DrillPanel() {
       {ended ? (
         <div className="drill" data-testid="session-done">
           <p className="drill-prompt">
-            {total === 0 ? 'Nothing is due right now.' : 'That’s today’s session.'}
+            {total === 0
+              ? 'Nothing is due right now.'
+              : extra
+                ? 'That’s the extra round.'
+                : 'That’s today’s session.'}
           </p>
           <p className="drill-detail" data-testid="session-summary">
             {total === 0 ? 'New items come as the ones you have settle in.' : summary(tally)}

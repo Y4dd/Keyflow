@@ -3,7 +3,15 @@ import { describe, expect, it } from 'vitest'
 import { GROOVES } from '../grooves/library.ts'
 import { CURRICULUM } from './curriculum.ts'
 import { newItem, review, type Item } from './items.ts'
-import { buildSession, interleave, jamOf, newItemCap, SESSION } from './session.ts'
+import {
+  buildSession,
+  dueWhen,
+  interleave,
+  jamOf,
+  newItemCap,
+  planSession,
+  SESSION,
+} from './session.ts'
 
 const NOW = new Date('2026-11-27T12:00:00Z')
 const daysAgo = (d: number) => new Date(NOW.getTime() - d * 86_400_000)
@@ -141,4 +149,63 @@ describe('jamOf', () => {
     })
     expect(jam()).toBeNull()
   })
+})
+
+describe('planSession', () => {
+  // every white key unlocked, so no new item opens until they are stable for a week
+  const white = ['C', 'D', 'E', 'F', 'G', 'A', 'B'].map((n) => fresh(`geo:${n}`))
+  const good = (id: string, rating: Grade) =>
+    review(due(id, 3), rating, { ms: 900, hintLevel: 0, wrongNotes: 0 }, NOW).item
+
+  it('plays today’s session while it has drills', () => {
+    const plan = planSession([...white.slice(1), due('geo:C')], [], NOW)
+    expect(plan.kind).toBe('core')
+    expect(plan.drills.map((d) => d.item)).toEqual(['geo:C'])
+    expect(plan.due).toBe(1)
+  })
+
+  it('a new learner still gets new items', () => {
+    const plan = planSession([], [], NOW)
+    expect(plan.kind).toBe('core')
+    expect(plan.drills.map((d) => d.item)).toEqual(['geo:C', 'geo:D', 'geo:E'])
+    expect(plan.nextDue).toBeNull()
+  })
+
+  it('once nothing is due or new: the least known first, capped, interleaved, no new ones', () => {
+    const roots = ['D', 'Eb', 'Db', 'F', 'A', 'E', 'G', 'C', 'Bb', 'Ab']
+    const items = [
+      ...white.map((i) =>
+        i.id === 'geo:G' ? good('geo:G', 4) : i.id === 'geo:D' ? good('geo:D', 2) : i,
+      ),
+      ...roots.map((r) => fresh(`chord:${r}:min:root`)),
+    ]
+    const plan = planSession(items, [], NOW)
+    expect(plan.kind).toBe('more')
+    const ids = plan.drills.map((d) => d.item)
+    expect(ids).toHaveLength(SESSION.extra)
+    expect(ids[0]).toBe('geo:D') // the Hard one
+    expect(type(ids[1]!)).toBe('chord') // interleaved
+    expect(ids).not.toContain('geo:G') // the Easy one is the best known
+    expect(plan.drills.some((d) => d.kind === 'build')).toBe(false) // reviews, not new items
+    expect(plan.due).toBe(0)
+    expect(plan.nextDue!.getTime()).toBeGreaterThan(NOW.getTime())
+  })
+
+  it('never opens a Practice more session with the item just shown', () => {
+    const plan = planSession(white, [], NOW, 'geo:C')
+    expect(plan.kind).toBe('more')
+    expect(plan.drills[0]!.item).not.toBe('geo:C')
+  })
+})
+
+describe('dueWhen', () => {
+  const now = new Date(2026, 10, 29, 9, 0)
+  it.each([
+    [new Date(2026, 10, 29, 9, 0, 20), 'in 1 minute'],
+    [new Date(2026, 10, 29, 9, 20), 'in 20 minutes'],
+    [new Date(2026, 10, 29, 10, 10), 'in 1 hour'],
+    [new Date(2026, 10, 29, 21, 0), 'in 12 hours'],
+    [new Date(2026, 10, 30, 1, 0), 'tomorrow'],
+    [new Date(2026, 11, 3, 8, 0), 'in 4 days'],
+  ])('%s', (next, said) => expect(dueWhen(next, now)).toBe(said))
 })
