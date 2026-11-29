@@ -57,7 +57,7 @@ Each phase file stands alone: goal, scope, tasks with IDs and acceptance criteri
 |---|---|---|---|
 | 0 | Foundation: hardware check, MIDI, synth, split, pedal, latency | Done (2026-11-25) | [phase-0-foundation.md](docs/phases/phase-0-foundation.md) |
 | 1 | Jam mode: grooves, highlighting, record and replay | Done (2026-11-27) | [phase-1-jam-mode.md](docs/phases/phase-1-jam-mode.md) |
-| 2 | Drills and curriculum: spaced review, soloing scales, chords | In progress (P2-T1 to P2-T18, P2-T20, P2-T21 done; P2-T19 built, its check waits for P2-T22; P2-T22 building, then P2-T23 layout re-evaluation, then P2-T14) | [phase-2-drills-curriculum.md](docs/phases/phase-2-drills-curriculum.md) |
+| 2 | Drills and curriculum: spaced review, soloing scales, chords | In progress (P2-T1 to P2-T18 and P2-T20 to P2-T22 done; P2-T19 built, manual check pending; P2-T23 layout re-evaluation building, then its fixes, then P2-T14) | [phase-2-drills-curriculum.md](docs/phases/phase-2-drills-curriculum.md) |
 | 3 | Comping mode | Not started | [phase-3-comping.md](docs/phases/phase-3-comping.md) |
 | 4 | Solo coaching and ear training | Not started | [phase-4-solo-coaching-ear-training.md](docs/phases/phase-4-solo-coaching-ear-training.md) |
 | 5 | Song import | Not started | [phase-5-song-import.md](docs/phases/phase-5-song-import.md) |
@@ -73,7 +73,7 @@ Checks only the user can do (hands, ears, the real YPT-380). Work carries on pas
 
 | Task | Must-pass steps | Taste steps | Blocks | Browsers | Minutes |
 |---|---|---|---|---|---|
-| [P2-T19](docs/manual-tests/P2-T19.md) (after P2-T22) | 1, 2 | 3 | none | Chrome | 5 |
+| [P2-T19](docs/manual-tests/P2-T19.md) | 1, 2 | 3 | none | Chrome | 5 |
 
 ---
 
@@ -116,6 +116,7 @@ Newest last. Format: `YYYY-MM-DD: decision. Reason.` This log holds the current 
 - 2026-11-29: **P2-T16 and P2-T18 checks.** Both pass as improvements; the roll's contrast reads better and "Landed on a tag" stays. The user hates that the view in the middle scrolls, and the roll inside it: every view should fit the screen exactly, with a larger keyboard and tighter components. P2-T19's check couldn't be finished, because after one session Practice leaves nothing to do; P2-T22 fixes that, then the check runs again.
 - 2026-11-29: **Space is a design-document problem too** (the user's question). `DESIGN.md` has the view scroll on its own, with 48px between cards and 48px gutters, so screens were built to scroll. P2-T23 re-evaluates `DESIGN.md`'s layout with the Impeccable skill against the real screens, aiming for no view scrolling at 1280×720 and 1536×730 and a larger keyboard, and proposes the rule changes (the user's call) and the fix tasks. The layout settles before P2-T14's theme round. P2-T22 ends Practice's dead end after a session: once nothing is due, Practice more runs a short extra session of the least-known items (the Main Agent's choice, open to change).
 - 2026-11-29: **Bold moves are welcome while the app is still an experiment** (the user). Tasks may scrap ideas, rules or features and rebuild whole components when that serves the goal better than a small fix; the smallest-change rule still holds for code inside the chosen design, and user data is still never broken. Design tasks propose the bold options alongside the small ones.
+- 2026-11-29: **P2-T22 Practice more.** Once the core session would be empty (nothing due, no new item open), Start plays a Practice more session: up to SESSION.extra (8) unlocked items, lowest FSRS stability first, interleaved, rated and scheduled as usual, never new items. The new-item cap stays per session, not per day (there was no daily cap), so repeat Starts still unlock new items until the open units run out. Early reviews are massed practice against learning-design.md's spacing; it is accepted since it is optional and offered only once nothing is due. Extra-round ratings also count toward newItemCap's 20-rating window.
 
 ---
 
