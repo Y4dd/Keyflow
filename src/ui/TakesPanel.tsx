@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
+import { useEffect, useId, useMemo, useRef, type RefObject } from 'react'
 import {
   blueNote,
   evidence,
+  landed,
   noteMarks,
   suggest,
   takeStats,
@@ -20,7 +21,7 @@ import type { StoredTake } from '../storage/db.ts'
 import { useAudioStore } from '../state/audio.ts'
 import { groove, grooveOf } from '../state/groove.ts'
 import { canReplay, takes, useTakesStore } from '../state/takes.ts'
-import { drawRoll, ROLL_LOOKS, type RollFocus, type RollLook } from './canvas/roll.ts'
+import { drawRoll, noteLabel, rollHeight, type RollFocus } from './canvas/roll.ts'
 
 const clock = (ms: number) => {
   const s = Math.round(ms / 1000)
@@ -85,15 +86,14 @@ function analyse(take: StoredTake): Analysis {
   return { shown, names, marks, stats, suggestion, evidence: evidence(suggestion, take, marks) }
 }
 
-/** What the roll reads each frame: the stat in focus and the marking look. */
+/** What the roll reads each frame: the stat in focus. */
 interface RollState {
   focus: RollFocus
-  look: RollLook
 }
 
 /**
- * The chosen take's piano roll. It reads the focus, the look and its size each frame and redraws
- * only when one changed, so hovering a stat re-renders nothing.
+ * The chosen take's piano roll. It reads the focus and its size each frame and redraws only when
+ * one changed, so hovering a stat re-renders nothing.
  */
 function Roll({ take, a, state }: { take: StoredTake; a: Analysis; state: RefObject<RollState> }) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
@@ -107,8 +107,8 @@ function Roll({ take, a, state }: { take: StoredTake; a: Analysis; state: RefObj
       frame = requestAnimationFrame(tick)
       const { width, height } = canvas.getBoundingClientRect()
       const dpr = window.devicePixelRatio || 1
-      const { focus, look } = state.current
-      const key = `${width}x${height}@${dpr} ${focus} ${look}`
+      const { focus } = state.current
+      const key = `${width}x${height}@${dpr} ${focus}`
       if (key === drawn || width === 0) return
       drawn = key
       canvas.width = Math.round(width * dpr)
@@ -124,7 +124,6 @@ function Roll({ take, a, state }: { take: StoredTake; a: Analysis; state: RefObj
         stats: a.stats,
         evidence: a.evidence,
         focus,
-        look,
         names: a.names,
       })
     }
@@ -140,12 +139,13 @@ function Roll({ take, a, state }: { take: StoredTake; a: Analysis; state: RefObj
       <canvas
         ref={canvasRef}
         className="roll-canvas"
+        style={{ height: rollHeight(marks.map((m) => m.note)) }}
         role="img"
         data-in-scale={marks.length - out}
         data-out={out}
         data-strong={strong}
         data-chord-tones={chordTones}
-        aria-label={`Piano roll: ${marks.length} notes over ${grooveName(take)}, ${clock(take.lengthMs)} long; ${marks.length - out} in the scale, ${out} outside it${canReplay(take) ? `; ${chordTones} of ${strong} on beats 1 and 3 are chord tones` : ''}`}
+        aria-label={`Piano roll: ${marks.length} notes over ${grooveName(take)}, ${clock(take.lengthMs)} long; ${marks.length - out} in the scale, ${out} outside it${canReplay(take) ? `; ${chordTones} of ${strong} on beats 1 and 3 landed on a chord tone` : ''}`}
       />
     </div>
   )
@@ -182,10 +182,23 @@ function suggestionText(s: Suggestion, take: Take, names: readonly string[]): st
   }
 }
 
-/** What the chosen take holds, and one thing to try next. No score. */
-function Stats({ take, a, state }: { take: StoredTake; a: Analysis; state: RefObject<RollState> }) {
+/**
+ * What the chosen take holds, in one row above the roll. No score. A stat that can be pointed at
+ * has a dotted underline; pointing at it lights the notes it counts.
+ */
+function Stats({
+  take,
+  a,
+  state,
+  why,
+}: {
+  take: StoredTake
+  a: Analysis
+  state: RefObject<RollState>
+  /** The id of the line that says what Landed on a tag counts. */
+  why: string
+}) {
   const { stats, names } = a
-  const tip = suggestionText(a.suggestion, take, names)
   // Hover (a mouse) or focus (a tap or Tab) lights the notes a stat counts on the roll.
   const point = (focus: RollFocus) => ({
     tabIndex: 0,
@@ -199,99 +212,73 @@ function Stats({ take, a, state }: { take: StoredTake; a: Analysis; state: RefOb
         state.current.focus = null
     },
   })
-  // C♭ belongs to the octave above its key, B♯ to the one below.
-  const name = (n: number) => {
-    const s = names[pc(n)]!
-    return `${s}${Math.floor(n / 12) - 1 + (s === 'C♭' ? 1 : s === 'B♯' ? -1 : 0)}`
-  }
+  const name = (n: number) => noteLabel(n, names)
   const { lowest, highest, inScale, strongBeats, longestRestMs } = stats
   return (
-    <div className="take-stats" data-testid="take-stats">
-      <dl>
-        <div>
-          <dt>Notes</dt>
-          <dd>{stats.notes}</dd>
+    <dl className="take-stats" data-testid="take-stats">
+      <div>
+        <dt>Notes</dt>
+        <dd>{stats.notes}</dd>
+      </div>
+      {lowest !== null && highest !== null && (
+        <div {...point('range')}>
+          <dt>Range</dt>
+          <dd>{lowest === highest ? name(lowest) : `${name(lowest)} to ${name(highest)}`}</dd>
         </div>
-        {lowest !== null && highest !== null && (
-          <div {...point('range')}>
-            <dt>Range</dt>
-            <dd>{lowest === highest ? name(lowest) : `${name(lowest)} to ${name(highest)}`}</dd>
-          </div>
-        )}
-        {inScale !== null && (
-          <div {...point('inScale')}>
-            <dt>In the scale</dt>
-            <dd>{percent(inScale)}</dd>
-          </div>
-        )}
-        {strongBeats && stats.notes > 0 && (
-          <div {...point('strong')}>
-            <dt>Chord tones on 1 and 3</dt>
-            <dd>
-              {strongBeats.notes === 0
-                ? 'No notes on 1 or 3'
-                : `${percent(strongBeats.chordTones / strongBeats.notes)} (${strongBeats.chordTones} of ${strongBeats.notes})`}
-            </dd>
-          </div>
-        )}
-        {longestRestMs !== null && (
-          <div {...point('rest')}>
-            <dt>Longest rest</dt>
-            <dd>{restLength(longestRestMs, take.bpm)}</dd>
-          </div>
-        )}
-      </dl>
-      <p className="take-tip">{tip}</p>
-    </div>
+      )}
+      {inScale !== null && (
+        <div {...point('inScale')}>
+          <dt>In the scale</dt>
+          <dd>{percent(inScale)}</dd>
+        </div>
+      )}
+      {strongBeats && stats.notes > 0 && (
+        <div {...point('strong')} className="take-landed" aria-describedby={why}>
+          <dt>Landed on a tag</dt>
+          <dd>{landed(strongBeats)}</dd>
+        </div>
+      )}
+      {longestRestMs !== null && (
+        <div {...point('rest')}>
+          <dt>Longest rest</dt>
+          <dd>{restLength(longestRestMs, take.bpm)}</dd>
+        </div>
+      )}
+    </dl>
   )
 }
 
-/**
- * The marking look, a temporary choice for the P2-T11 taste check; the pick becomes the only look.
- * shortcut: kept for the visit only, not saved; the chips go once the look is picked.
- */
-function LookChips({ state }: { state: RefObject<RollState> }) {
-  const [look, setLook] = useState(state.current.look)
-  return (
-    <div className="chips roll-looks" role="radiogroup" aria-label="Roll marks">
-      {ROLL_LOOKS.map((l) => (
-        <label key={l} className="chip">
-          <input
-            type="radio"
-            name="roll-look"
-            value={l}
-            checked={l === look}
-            onChange={() => {
-              state.current.look = l
-              setLook(l)
-            }}
-          />
-          {l[0]!.toUpperCase() + l.slice(1)}
-        </label>
-      ))}
-    </div>
-  )
-}
-
-/** The chosen take: its roll, stats and actions. */
+/** The chosen take: which take, its actions, its stats over its roll, and one thing to try next. */
 function TakeView({
+  list,
   take,
   running,
   recording,
 }: {
+  list: readonly StoredTake[]
   take: StoredTake
   running: boolean
   recording: boolean
 }) {
   const a = useMemo(() => analyse(take), [take])
-  const state = useRef<RollState>({ focus: null, look: 'fill' })
+  const state = useRef<RollState>({ focus: null })
   const isReplaying = useTakesStore((s) => s.replaying === take.id)
+  const why = useId()
   return (
     <div className="take-view">
-      <Roll take={take} a={a} state={state} />
-      <LookChips state={state} />
-      <Stats take={take} a={a} state={state} />
-      <div className="actions">
+      <div className="take-head">
+        {/* A select, not a list beside the roll, so the roll has the card's width (audit C). */}
+        <label className="take-pick">
+          Take
+          <select value={take.id} onChange={(e) => takes.select(Number(e.target.value))}>
+            {list.map((t) => (
+              <option key={t.id} value={t.id}>
+                {grooveName(t)} · {keyOf(t)} · {Math.round(t.bpm)} BPM · {clock(t.lengthMs)} ·{' '}
+                {when(t.createdAt)}
+              </option>
+            ))}
+          </select>
+        </label>
         <button
           type="button"
           aria-pressed={isReplaying}
@@ -311,6 +298,14 @@ function TakeView({
               : 'Turn sound on to replay.'}
         </span>
       </div>
+      <Stats take={take} a={a} state={state} why={why} />
+      <Roll take={take} a={a} state={state} />
+      <p className="take-tip">{suggestionText(a.suggestion, take, a.names)}</p>
+      {/* Takes the tip's place while Landed on a tag is pointed at, so nothing moves. */}
+      <p className="take-tip take-why" id={why}>
+        Notes on beats 1 and 3 that were in the chord playing then. Landing there makes a solo
+        follow the changes.
+      </p>
     </div>
   )
 }
@@ -339,25 +334,7 @@ export function TakesPanel() {
           file.
         </p>
       ) : (
-        <div className="takes-body">
-          <div className="take-list" role="radiogroup" aria-label="Takes">
-            {list.map((t) => (
-              <label key={t.id} className="take">
-                <input
-                  type="radio"
-                  name="take"
-                  checked={t.id === take.id}
-                  onChange={() => takes.select(t.id)}
-                />
-                <span className="take-name">{grooveName(t)}</span>
-                <span className="take-meta">
-                  {keyOf(t)} · {Math.round(t.bpm)} BPM · {clock(t.lengthMs)} · {when(t.createdAt)}
-                </span>
-              </label>
-            ))}
-          </div>
-          <TakeView take={take} running={running} recording={recording} />
-        </div>
+        <TakeView list={list} take={take} running={running} recording={recording} />
       )}
     </section>
   )

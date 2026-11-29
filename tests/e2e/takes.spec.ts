@@ -32,6 +32,10 @@ const openTakes = (page: Page) =>
 const options = (page: Page) =>
   page.locator('.groove-options').evaluate((d) => ((d as HTMLDetailsElement).open = true))
 
+// The take list is a select (P2-T18).
+const takeOptions = (page: Page) =>
+  page.getByRole('combobox', { name: 'Take', exact: true }).locator('option')
+
 async function open(page: Page) {
   await page.goto('/#/jam')
   await page.waitForFunction(() => (window as DevWindow).__keyflow !== undefined)
@@ -92,7 +96,7 @@ async function recordTake(page: Page, played = PLAYED) {
   await page.evaluate((events) => (window as DevWindow).__keyflow!.inject(events), played)
   await groove.getByRole('button', { name: 'Save take' }).click()
   await expect(groove.getByRole('combobox', { name: 'Groove' })).toBeEnabled()
-  await expect(page.getByRole('radiogroup', { name: 'Takes' }).getByRole('radio')).toHaveCount(1)
+  await expect(takeOptions(page)).toHaveCount(1)
 }
 
 test('a take is saved, and replays over its groove with identical events', async ({ page }) => {
@@ -113,7 +117,9 @@ test('a take is saved, and replays over its groove with identical events', async
   await expect(stats).toContainText('Notes3')
   await expect(stats).toContainText('RangeD4 to A4')
   await expect(stats).toContainText('In the scale100%')
-  await expect(stats.locator('.take-tip')).toHaveText(/^Play a little longer next time/)
+  await expect(page.getByTestId('takes').locator('.take-tip').first()).toHaveText(
+    /^Play a little longer next time/,
+  )
 
   const [take] = await storedTakes(page)
   expect(take!.events.map(strip)).toEqual(PLAYED.map(strip))
@@ -150,7 +156,7 @@ test('a take is saved, and replays over its groove with identical events', async
   // Saved: it's still listed after a reload.
   await page.reload()
   await openTakes(page)
-  await expect(page.getByRole('radiogroup', { name: 'Takes' }).getByRole('radio')).toHaveCount(1)
+  await expect(takeOptions(page)).toHaveCount(1)
 })
 
 test('stopping a replay mid-take releases its notes, pedal and bend, and puts Loop back', async ({
@@ -217,7 +223,7 @@ test('notes land at their transport positions, in the count-in and after it', as
   const inBar2 = await pressAfter(900, 64) // early in groove bar 2 (768 ticks a bar)
   expect(inCountIn).toBeLessThan(0)
   await groove.getByRole('button', { name: 'Save take' }).click()
-  await expect(page.getByRole('radiogroup', { name: 'Takes' }).getByRole('radio')).toHaveCount(1)
+  await expect(takeOptions(page)).toHaveCount(1)
 
   const [take] = await storedTakes(page)
   const ons = take!.events.filter((e) => e.kind === 'noteOn')
@@ -256,17 +262,64 @@ test('the roll marks each note under the category the stats count it in', async 
   await expect(stats).toContainText('In the scale75%')
   const strong = await roll.getAttribute('data-strong')
   const chordTones = await roll.getAttribute('data-chord-tones')
-  await expect(stats).toContainText(
-    strong === '0' ? 'No notes on 1 or 3' : `(${chordTones} of ${strong})`,
+  // Landed on a tag (P2-T18): a count, or no number below four notes on 1 and 3.
+  await expect(stats.locator('.take-landed dd')).toHaveText(
+    Number(strong) < 4
+      ? 'Too few notes on 1 and 3 yet'
+      : `${chordTones} of ${strong} notes on beats 1 and 3`,
   )
-  // A stat in focus redraws the roll, and the look chips switch it, with nothing thrown.
+  // Pointing at it says what it counts in the tip's place, and redraws the roll with nothing thrown.
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(e.message))
-  await stats.locator('dl > div').filter({ hasText: 'In the scale' }).focus()
-  await page.getByRole('radio', { name: 'Dot' }).check()
-  await expect(page.getByRole('radio', { name: 'Dot' })).toBeChecked()
+  const tip = page.getByTestId('takes').locator('.take-tip:not(.take-why)')
+  const why = page.getByTestId('takes').locator('.take-why')
+  await expect(why).toBeHidden()
+  await stats.locator('.take-landed').focus()
+  await expect(why).toBeVisible()
+  await expect(tip).toBeHidden()
+  await expect(stats.locator('.take-landed')).toHaveAccessibleDescription(/^Notes on beats 1 and 3/)
+  await stats.locator('div').filter({ hasText: 'In the scale' }).focus()
+  await expect(tip).toBeVisible()
   expect(errors).toEqual([])
 })
+
+for (const [width, height] of [
+  [1280, 720],
+  [1536, 730],
+] as const) {
+  test(`at ${width}×${height} the stats and the roll fit Jam's view together`, async ({ page }) => {
+    // P2-T18 (audit C): a one-octave take, its stats in one row over its roll and the tip under
+    // it, all on screen above the dock once the tip is scrolled into view, with Landed on a tag
+    // pointed at (its line swaps in for the tip).
+    await page.setViewportSize({ width, height })
+    await open(page)
+    await startSound(page)
+    await recordTake(page, [
+      ...PLAYED,
+      { kind: 'noteOn', note: 74, velocity: 0.7, at: 1100 },
+      { kind: 'noteOff', note: 74, at: 1300 },
+    ])
+    await page.getByTestId('take-stats').locator('.take-landed').focus()
+    const why = page.getByTestId('takes').locator('.take-why')
+    await expect(why).toBeVisible()
+    await why.evaluate((r) => r.scrollIntoView({ block: 'end' }))
+    const box = (s: string) => page.locator(s).evaluate((e) => e.getBoundingClientRect().toJSON())
+    const [view, stats, roll, line, dock] = await Promise.all(
+      ['.view', '[data-testid=take-stats]', '.roll', '.take-why', '.dock'].map(box),
+    )
+    expect(stats.top).toBeGreaterThanOrEqual(view.top)
+    expect(roll.bottom).toBeLessThanOrEqual(line.top)
+    expect(line.bottom).toBeLessThanOrEqual(dock.top)
+    // The roll doesn't scroll for a one-octave take, so it all shows.
+    expect(await page.locator('.roll').evaluate((r) => r.scrollHeight <= r.clientHeight)).toBe(true)
+    // One row of stats.
+    const tops = await page
+      .getByTestId('take-stats')
+      .locator('dt')
+      .evaluateAll((dts) => dts.map((d) => d.getBoundingClientRect().top))
+    expect(new Set(tops).size).toBe(1)
+  })
+}
 
 test('a take exports as a MIDI file of the notes played', async ({ page }) => {
   await open(page)

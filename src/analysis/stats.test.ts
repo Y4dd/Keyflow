@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { ELECTRO_FUNK_VAMP } from '../grooves/library.ts'
-import { evidence, noteMarks, suggest, takeStats, type TakeStats } from './stats.ts'
+import { evidence, landed, noteMarks, suggest, takeStats, type TakeStats } from './stats.ts'
 import { TAKE_FORMAT, type Take, type TakeEvent } from './take.ts'
 
 // D minor, i7 (D F A C) for two bars then IV7 (G B D F); at 120 BPM a beat is 500 ms.
@@ -127,6 +127,15 @@ const stats = (over: Partial<TakeStats>): TakeStats => ({
   lengthBeats: 32,
   pitchClasses: new Set([2, 5, 7, 8, 9, 0]),
   ...over,
+})
+
+describe('landed', () => {
+  it('counts the tags landed, and gives no number below four notes on 1 and 3', () => {
+    expect(landed({ notes: 8, chordTones: 6 })).toBe('6 of 8 notes on beats 1 and 3')
+    expect(landed({ notes: 4, chordTones: 0 })).toBe('0 of 4 notes on beats 1 and 3')
+    expect(landed({ notes: 3, chordTones: 3 })).toBe('Too few notes on 1 and 3 yet')
+    expect(landed({ notes: 0, chordTones: 0 })).toBe('Too few notes on 1 and 3 yet')
+  })
 })
 
 describe('suggest', () => {

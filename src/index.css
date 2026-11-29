@@ -1258,7 +1258,9 @@ kbd {
   cursor: default;
 }
 
-/* Takes (P1-T7): the list beside the chosen take's piano roll, which sits in a well like the keys. */
+/* Takes (P1-T7, P2-T18): which take and its actions on one row, then its stats in one row over
+   its piano roll, which sits in a well like the keys, so the stats and the roll fit Jam's view
+   together (1280×720 and 1536×730). */
 
 .takes {
   margin-top: 48px;
@@ -1270,89 +1272,32 @@ kbd {
   font-size: 16px;
 }
 
-.takes-body {
-  display: grid;
-  grid-template-columns: minmax(240px, 320px) minmax(0, 1fr);
-  gap: 24px 32px;
-  align-items: start;
+.take-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
 }
 
-@media (max-width: 900px) {
-  .takes-body {
-    grid-template-columns: minmax(0, 1fr);
-  }
+.take-pick {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
 }
 
-.take-list {
-  display: grid;
-  gap: 4px;
-  max-height: 300px;
-  overflow-y: auto;
-}
-
-.take {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  column-gap: 10px;
-  padding: 8px 12px;
-  border-radius: 6px;
-  cursor: pointer;
-  transition: background-color 160ms var(--ease);
-}
-
-.take:hover {
-  background: var(--card-raised);
-}
-
-.take:has(input:checked) {
-  background: var(--card-raised);
-  outline: 2px solid var(--bone);
-  outline-offset: -2px;
-}
-
-.take:has(input:focus-visible) {
-  outline: 2px solid var(--now);
-  outline-offset: -2px;
-}
-
-.take input {
-  margin: 4px 0 0;
-}
-
-.take-name {
-  font-weight: 650;
-}
-
-.take-meta {
-  grid-column: 2;
-  font-size: 14px;
-  color: var(--bone-muted);
+.take-pick select {
+  min-width: 0;
+  max-width: 100%;
   font-variant-numeric: tabular-nums;
 }
 
-.roll {
-  padding: 8px;
-  border-radius: 6px;
-  background: var(--well);
-}
-
-.roll-canvas {
-  display: block;
-  width: 100%;
-  height: 260px;
-}
-
-/* Take stats (P1-T8): plain label-over-value pairs at body size (no big numbers, no score),
-   then the one suggestion as an ordinary sentence. */
+/* Take stats (P1-T8): plain label-over-value pairs at body size (no big numbers, no score). */
 .take-stats {
-  margin-top: 16px;
-}
-
-.take-stats dl {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px 32px;
-  margin: 0;
+  gap: 8px 32px;
+  margin: 20px 0 8px;
 }
 
 .take-stats dt {
@@ -1360,15 +1305,18 @@ kbd {
   color: var(--bone-muted);
 }
 
-/* Pointing at a stat lights its notes on the roll (P2-T11); its label brightens to say so. */
-.take-stats dl > div:hover dt,
-.take-stats dl > div:focus dt {
-  color: var(--bone);
+/* A stat that can be pointed at says so with a dotted underline; pointing at it lights its notes
+   on the roll (P2-T11) and brightens its label. */
+.take-stats [tabindex] dt {
+  text-decoration: underline dotted var(--line);
+  text-underline-offset: 4px;
+  cursor: default;
 }
 
-/* shortcut: the P2-T11 taste chips; they go once the look is picked. */
-.roll-looks {
-  margin-top: 12px;
+.take-stats [tabindex]:hover dt,
+.take-stats [tabindex]:focus dt {
+  color: var(--bone);
+  text-decoration-color: var(--bone);
 }
 
 .take-stats dd {
@@ -1377,13 +1325,37 @@ kbd {
   font-variant-numeric: tabular-nums;
 }
 
-.take-tip {
-  max-width: 80ch;
-  margin: 12px 0 0;
+/* A take wider than the rows' room (ROLL_MAX_BODY, 189px) scrolls in its well rather than
+   squeezing its rows under 12px: 24px strip + 189px rows + 12px padding. */
+.roll {
+  max-height: 225px;
+  overflow-y: auto;
+  padding: 6px;
+  border-radius: 6px;
+  background: var(--well);
 }
 
-.take-view .actions {
-  margin-top: 16px;
+/* Its height comes from the rows played (rollHeight, set inline). */
+.roll-canvas {
+  display: block;
+  width: 100%;
+}
+
+/* The one suggestion, a plain sentence (not a yellow hint: it isn't a setup step). While Landed
+   on a tag is pointed at, the line saying what it counts takes the tip's place. */
+/* The card's full width, so the tip and the line that swaps in for it stay one line at laptop
+   sizes and fit on screen with the stats and the roll. */
+.take-tip {
+  margin: 8px 0 0;
+}
+
+.take-why,
+.take-view:has(.take-landed:is(:hover, :focus)) .take-tip:not(.take-why) {
+  display: none;
+}
+
+.take-view:has(.take-landed:is(:hover, :focus)) .take-why {
+  display: block;
 }
 
 /* Mix (P1-T6): four rows (a level and a mute each) at a readable width, and "you play bass" with

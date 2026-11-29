@@ -1,9 +1,10 @@
 // The piano roll for a take (P1-T7): the keys you pressed as bars over the groove's chord
-// timeline, a strip of chord symbols along the top. No notation: chord symbols and C-octave
-// names only. Notes are marked by what the take's stats count (P2-T11, the flags from
-// noteMarks): chord tones on beats 1 and 3 brightest, scale tones filled, notes outside the
-// scale hollow and dimmed toward the well, never red. Bar lines and beats 1 and 3 sit behind
-// the notes, the longest rest is shaded, and the suggestion's evidence is drawn in dashed bone.
+// timeline, a strip of chord symbols along the top. No notation: chord symbols and note names
+// only. Notes are marked by shape as well as tone (P2-T18), by what the take's stats count (the
+// flags from noteMarks): a chord tone on beat 1 or 3 is a bone bar in a ring, another scale tone
+// a solid bone-muted bar, a note outside the scale a hollow outline (dimmed, never red). Bar lines
+// and beats 1 and 3 sit behind the notes, the longest rest is shaded, and the suggestion's
+// evidence is drawn in dashed bone.
 // The caller reads state each frame and calls this only when something changed. Colours are
 // the theme's (src/index.css).
 //
@@ -11,7 +12,6 @@
 // playhead during replay (the keyboard lights the replayed keys); add scrolling and a playhead
 // if takes run long.
 
-import { Note } from 'tonal'
 import { heard, type Evidence, type NoteMark, type TakeStats } from '../../analysis/stats.ts'
 import { tickAt, type Take, type TakeNote } from '../../analysis/take.ts'
 import { BEATS_PER_BAR, harmonyAt, PPQ, stepIndexAt, type Groove } from '../../grooves/groove.ts'
@@ -23,8 +23,14 @@ import { chordSymbol } from '../../music/spelling.ts'
 export const ROLL_STRIP = 24
 export const ROLL_GUTTER = 34
 
-/** Rows the roll shows at least, so a few notes don't fill it. */
-const MIN_ROWS = 25
+/** Rows the roll shows at least (an octave), so a few notes don't fill it. */
+const MIN_ROWS = 13
+/** A row's height, CSS px, while the rows fit ROLL_MAX_BODY (a one-octave take, 15 rows, gets 12.6). */
+const ROW_PX = 13
+/** The rows never get thinner than this, CSS px; past ROLL_MAX_BODY the roll scrolls instead. */
+const MIN_ROW_PX = 12
+/** The rows' room, CSS px, so the stats, the roll and the tip fit Jam's view together. */
+export const ROLL_MAX_BODY = 189
 
 const WELL = '#120d0b'
 const BIN = '#1c1512'
@@ -34,15 +40,15 @@ const RULE = '#3d2f26'
 const LINE = '#8a7462'
 const BONE = '#f1e8da'
 const BONE_MUTED = '#bfb09c'
-const KRAFT = '#c8a271'
 const LABEL_FONT = '600 13px system-ui, sans-serif'
 const SMALL_FONT = '600 11px system-ui, sans-serif'
+const ROW_FONT = '600 12px system-ui, sans-serif'
 
-/** The pitches shown, low to high inclusive: the notes played and a little room, MIN_ROWS at least. */
+/** The pitches shown, low to high inclusive: the notes played and a row each side, MIN_ROWS at least. */
 export function pitchRange(notes: readonly TakeNote[]): [number, number] {
-  if (notes.length === 0) return [48, 48 + MIN_ROWS - 1]
-  let lo = Math.min(...notes.map((n) => n.note)) - 2
-  let hi = Math.max(...notes.map((n) => n.note)) + 2
+  if (notes.length === 0) return [60, 60 + MIN_ROWS - 1]
+  let lo = Math.min(...notes.map((n) => n.note)) - 1
+  let hi = Math.max(...notes.map((n) => n.note)) + 1
   const short = MIN_ROWS - (hi - lo + 1)
   if (short > 0) {
     lo -= Math.floor(short / 2)
@@ -50,6 +56,23 @@ export function pitchRange(notes: readonly TakeNote[]): [number, number] {
   }
   const shift = lo < 0 ? -lo : hi > 127 ? 127 - hi : 0
   return [Math.max(0, lo + shift), Math.min(127, hi + shift)]
+}
+
+/**
+ * The canvas's height for these notes, CSS px: the chord strip and ROW_PX a row, squeezed to fit
+ * ROLL_MAX_BODY but never under MIN_ROW_PX, so a take wider than 16 rows scrolls in its well.
+ * shortcut: the chord strip scrolls away with the rows; draw it apart if wide takes are common.
+ */
+export function rollHeight(notes: readonly TakeNote[]) {
+  const [lo, hi] = pitchRange(notes)
+  const rows = hi - lo + 1
+  return ROLL_STRIP + Math.max(rows * MIN_ROW_PX, Math.min(rows * ROW_PX, ROLL_MAX_BODY))
+}
+
+/** "D4", spelled by the key: C♭ belongs to the octave above its key, B♯ to the one below. */
+export function noteLabel(n: number, names: readonly string[]) {
+  const s = names[n % 12]!
+  return `${s}${Math.floor(n / 12) - 1 + (s === 'C♭' ? 1 : s === 'B♯' ? -1 : 0)}`
 }
 
 /** One progression step across [start, end) groove ticks. */
@@ -81,14 +104,6 @@ export function chordSpans(groove: Groove, from: number, to: number): ChordSpan[
   return spans
 }
 
-/**
- * How strong-beat chord tones are marked (P2-T11 taste candidates; the pick stays, the rest go):
- * fill (brightest bone), dot (a dot over the note's head: filled for a chord tone, a ring for
- * another note on 1 or 3), ring (bone outline with a gap), kraft (the tabs' tan).
- */
-export const ROLL_LOOKS = ['fill', 'dot', 'ring', 'kraft'] as const
-export type RollLook = (typeof ROLL_LOOKS)[number]
-
 /** Which stat is hovered or focused: its notes stay lit, the rest fade. */
 export type RollFocus = 'range' | 'inScale' | 'strong' | 'rest' | null
 
@@ -104,7 +119,6 @@ export interface RollView {
   stats: TakeStats
   evidence: Evidence | null
   focus: RollFocus
-  look: RollLook
   /** Note names by pitch class, spelled by the scale and key (noteNames). */
   names: readonly string[]
 }
@@ -128,7 +142,7 @@ function counted(focus: RollFocus, m: NoteMark, s: TakeStats) {
 }
 
 export function drawRoll(ctx: CanvasRenderingContext2D, v: RollView) {
-  const { width, height, take, stats, focus, look } = v
+  const { width, height, take, stats, focus } = v
   const notes = v.marks.map((m) => m.note)
   const [lo, hi] = pitchRange(notes)
   const rowH = (height - ROLL_STRIP) / (hi - lo + 1)
@@ -191,14 +205,19 @@ export function drawRoll(ctx: CanvasRenderingContext2D, v: RollView) {
     fitText(ctx, symbol, left + 6, ROLL_STRIP / 2, right - left - 8)
   })
 
-  // C rows named in the gutter, with a hairline under each C.
-  ctx.font = SMALL_FONT
+  // Every row played named in the gutter (spelled by the key), and each C with its octave under
+  // a hairline, so the roll reads without counting rows.
+  const played = new Set(notes.map((n) => n.note))
+  ctx.font = ROW_FONT
   for (let n = lo; n <= hi; n++) {
-    if (n % 12 !== 0) continue
-    ctx.fillStyle = RULE
-    ctx.fillRect(ROLL_GUTTER, Math.round(y(n) + rowH) - 1, width - ROLL_GUTTER, 1)
-    ctx.fillStyle = BONE_MUTED
-    ctx.fillText(Note.fromMidi(n), 4, y(n) + rowH / 2)
+    const c = n % 12 === 0
+    if (c) {
+      ctx.fillStyle = RULE
+      ctx.fillRect(ROLL_GUTTER, Math.round(y(n) + rowH) - 1, width - ROLL_GUTTER, 1)
+    }
+    if (!c && !played.has(n)) continue
+    ctx.fillStyle = played.has(n) ? BONE : BONE_MUTED
+    ctx.fillText(c ? noteLabel(n, v.names) : v.names[n % 12]!, 4, y(n) + rowH / 2)
   }
 
   // The suggestion's evidence, under the notes: the busiest bar bracketed under the strip.
@@ -212,55 +231,40 @@ export function drawRoll(ctx: CanvasRenderingContext2D, v: RollView) {
     ctx.strokeRect(left + 1, ROLL_STRIP + 1, right - left - 2, bodyH - 2)
   }
 
-  // Notes: shape and brightness by their flags, softer when played softly.
+  // Notes, by shape as well as tone; velocity isn't drawn, so a soft chord tone never looks like
+  // a lesser note.
   const box = (n: TakeNote) => {
     const left = xHeard(n.start)
-    return [left, y(n.note) + 1, Math.max(3, xHeard(n.end) - left), Math.max(2, rowH - 2)] as const
+    return [left, y(n.note) + 1, Math.max(4, xHeard(n.end) - left), Math.max(2, rowH - 2)] as const
   }
   ctx.setLineDash([])
   for (const m of v.marks) {
     const n = m.note
     if (n.note < lo || n.note > hi) continue
     const [bx, by, bw, bh] = box(n)
-    const lit = counted(focus, m, stats)
-    const alpha = (0.55 + 0.45 * n.velocity) * (lit ? 1 : 0.18)
-    ctx.globalAlpha = alpha
+    ctx.globalAlpha = counted(focus, m, stats) ? 1 : 0.18
     ctx.beginPath()
-    // Fill and kraft draw a chord tone on 1 or 3 taller too, so it isn't told by colour alone.
-    const tall = m.chordTone && (look === 'fill' || look === 'kraft') ? 2 : 0
-    ctx.roundRect(bx, by - tall, bw, bh + 2 * tall, 2)
-    if (!m.inScale && !m.chordTone) {
-      // Outside the scale: a hollow outline, dimmed.
-      ctx.strokeStyle = LINE
+    if (m.chordTone) {
+      // A chord tone on 1 or 3 (a tag landed): a bone bar in a ring with a gap.
+      ctx.roundRect(bx, by, bw, bh, 2)
+      ctx.fillStyle = BONE
+      ctx.fill()
+      ctx.beginPath()
+      ctx.roundRect(bx - 3, by - 3, bw + 6, bh + 6, 4)
+      ctx.strokeStyle = BONE
       ctx.lineWidth = 1.5
       ctx.stroke()
-    } else {
-      const bright = m.chordTone && look !== 'dot'
-      ctx.fillStyle = bright ? (look === 'kraft' ? KRAFT : BONE) : BONE_MUTED
+    } else if (m.inScale) {
+      ctx.roundRect(bx, by, bw, bh, 2)
+      ctx.fillStyle = BONE_MUTED
       ctx.fill()
-      if (m.chordTone && look === 'ring') {
-        ctx.beginPath()
-        ctx.roundRect(bx - 2.5, by - 2.5, bw + 5, bh + 5, 3)
-        ctx.strokeStyle = BONE
-        ctx.lineWidth = 1
-        ctx.stroke()
-      }
-    }
-    // Every note on 1 or 3 gets a head mark: a notch, or in the dot look a dot over the head
-    // (filled for a chord tone, a ring for another note).
-    if (m.strong) {
-      ctx.fillStyle = BONE
-      if (look === 'dot') {
-        const r = Math.max(2, Math.min(4, rowH / 2))
-        ctx.beginPath()
-        ctx.arc(bx + r, by - r - 1, r, 0, Math.PI * 2)
-        if (m.chordTone) ctx.fill()
-        else {
-          ctx.strokeStyle = BONE
-          ctx.lineWidth = 1
-          ctx.stroke()
-        }
-      } else if (!m.chordTone) ctx.fillRect(bx, by - 2, 2, bh + 4)
+    } else {
+      // Outside the scale: a 2px hollow outline inside the bar's box, dimmed; 8px wide at least,
+      // so a short note keeps its hole.
+      ctx.roundRect(bx + 1, by + 1, Math.max(8, bw) - 2, bh - 2, 2)
+      ctx.strokeStyle = LINE
+      ctx.lineWidth = 2
+      ctx.stroke()
     }
   }
   ctx.globalAlpha = 1

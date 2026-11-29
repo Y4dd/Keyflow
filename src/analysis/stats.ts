@@ -133,6 +133,15 @@ export function takeStats(
   }
 }
 
+/**
+ * "Landed on a tag" (P2-T18): a count, and no number below SUGGEST.minStrongBeatNotes, since a
+ * share of three notes swings from 0% to 100% on timing alone (audit 2026-11-28, section 6).
+ */
+export const landed = (s: { notes: number; chordTones: number }) =>
+  s.notes < SUGGEST.minStrongBeatNotes
+    ? 'Too few notes on 1 and 3 yet'
+    : `${s.chordTones} of ${s.notes} notes on beats 1 and 3`
+
 /** One thing to try next; the Takes card words it. */
 export type Suggestion = 'longer' | 'space' | 'blueNote' | 'land' | 'range' | 'scale' | 'repeat'
 
