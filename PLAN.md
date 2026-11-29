@@ -57,7 +57,7 @@ Each phase file stands alone: goal, scope, tasks with IDs and acceptance criteri
 |---|---|---|---|
 | 0 | Foundation: hardware check, MIDI, synth, split, pedal, latency | Done (2026-11-25) | [phase-0-foundation.md](docs/phases/phase-0-foundation.md) |
 | 1 | Jam mode: grooves, highlighting, record and replay | Done (2026-11-27) | [phase-1-jam-mode.md](docs/phases/phase-1-jam-mode.md) |
-| 2 | Drills and curriculum: spaced review, soloing scales, chords | In progress (P2-T1 to P2-T18 and P2-T20 to P2-T23 done; P2-T19 built, manual check pending; the fit P2-T24 to P2-T27 building, then P2-T28 Impeccable polish, then P2-T14) | [phase-2-drills-curriculum.md](docs/phases/phase-2-drills-curriculum.md) |
+| 2 | Drills and curriculum: spaced review, soloing scales, chords | In progress (P2-T1 to P2-T18 and P2-T20 to P2-T23 done; P2-T19, P2-T24, P2-T25 built, manual checks pending; P2-T26, P2-T27 building, then P2-T28 Impeccable polish, then P2-T14) | [phase-2-drills-curriculum.md](docs/phases/phase-2-drills-curriculum.md) |
 | 3 | Comping mode | Not started | [phase-3-comping.md](docs/phases/phase-3-comping.md) |
 | 4 | Solo coaching and ear training | Not started | [phase-4-solo-coaching-ear-training.md](docs/phases/phase-4-solo-coaching-ear-training.md) |
 | 5 | Song import | Not started | [phase-5-song-import.md](docs/phases/phase-5-song-import.md) |
@@ -74,6 +74,8 @@ Checks only the user can do (hands, ears, the real YPT-380). Work carries on pas
 | Task | Must-pass steps | Taste steps | Blocks | Browsers | Minutes |
 |---|---|---|---|---|---|
 | [P2-T19](docs/manual-tests/P2-T19.md) | 1, 2 | 3 | none | Chrome | 5 |
+| [P2-T24](docs/manual-tests/P2-T24.md) | none | 1 | none | Chrome | 5 |
+| [P2-T25](docs/manual-tests/P2-T25.md) | 1, 2 | none | none | Chrome | 5 |
 
 ---
 
@@ -119,6 +121,8 @@ Newest last. Format: `YYYY-MM-DD: decision. Reason.` This log holds the current 
 - 2026-11-29: **P2-T22 Practice more.** Once the core session would be empty (nothing due, no new item open), Start plays a Practice more session: up to SESSION.extra (8) unlocked items, lowest FSRS stability first, interleaved, rated and scheduled as usual, never new items. The new-item cap stays per session, not per day (there was no daily cap), so repeat Starts still unlock new items until the open units run out. Early reviews are massed practice against learning-design.md's spacing; it is accepted since it is optional and offered only once nothing is due. Extra-round ratings also count toward newItemCap's 20-rating window.
 - 2026-11-29 (P2-T23): [`docs/design/space-2026-11-29.md`](docs/design/space-2026-11-29.md) proposes that no view scrolls at 1280×720 or larger, a 200/220/240px keyboard taste round, tighter tabs, cards and chrome, and five fix tasks (S1, then S2–S5); its nine decisions in section 6 go to the user before the fix tasks are written.
 - 2026-11-29: **P2-T23's nine decisions, all as recommended (the user).** (1) No view scrolls at 1280×720 or larger; under 540px tall the page still scrolls as a whole. (2) The roll's rows scale to fit the panel, with a Full roll overlay at 12px rows or more (option a); the 12px floor holds only there. (3) Notes and Range leave the take stats. (4) Jam's top line moves into the top bar, and the Takes · Mix chips replace the panel's tab. (5) Setup's sound crate goes; sounds are chosen only in the sound drawer. (6) Card tabs shrink (18px), and a one-card view drops its tab. (7) The keyboard's height is a taste round of 200, 220 or 240px. (8) The 1360px content cap goes. (9) The heatmap stays on Practice's start, rebuilt by track with only the rows that have something open (option a). Tasks: P2-T24 (S1 and S5, plus the two-yellows fix), then P2-T25 (S2), P2-T26 (S3, plus the hint line) and P2-T27 (S4) at once, then P2-T28: the Impeccable skill again, to diagnose and polish, at the user's request.
+- 2026-11-29 (P2-T24): The frame follows the space doc's S1 and S5 rules: the keyboard is the `--keys-height` token (220px until the taste pick, on temporary unsaved chips in Setup's Computer keys card); the setup sticker drops its ring wherever the dock's Start audio is the yellow step; `tests/e2e/fit.ts` is the shared no-scroll check, run at both sizes and all three keyboard heights; `.view` keeps its scroll as a marked shortcut until P2-T25 to P2-T27 fit Jam's takes, the heatmap and Setup.
+- 2026-11-29 · P2-T25: the take's roll draws only the scale's rows plus outside notes played, squeezed to any height, with no row minimum; Full roll is a native modal dialog styled like the sound drawer, rows up to 24px; Replay's note is now its description (tooltip), so the "groove no longer in the app" note shows only on hover.
 
 ---
 
