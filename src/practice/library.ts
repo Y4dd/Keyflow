@@ -5,7 +5,7 @@
 import { ChordType, Interval, Note, Scale } from 'tonal'
 import { chord, sequence, type SimEvent } from '../input/sim/script.ts'
 import { chordOf, pc, type KeyMode } from '../music/harmony.ts'
-import { pretty } from '../music/spelling.ts'
+import { keyName, pretty } from '../music/spelling.ts'
 import { CURRICULUM } from './curriculum.ts'
 import { CHORDS, drillOf, formulaOf, SCALES } from './drills.ts'
 
@@ -42,6 +42,13 @@ export interface Pick {
   inversion: number
 }
 
+/** The key Learn browses, its own state (P2-T20): its seven chords stay while you pick one. */
+export interface LibraryKey {
+  /** Any spelling, like Pick's root. */
+  tonic: string
+  mode: KeyMode
+}
+
 export interface Tone {
   note: number
   name: string
@@ -69,8 +76,8 @@ export interface Entry {
   tones: Tone[]
   /** How many inversions the chord has (its tone count); 0 for a scale. */
   inversions: number
-  /** The key this lives in ("E♭ minor") and its diatonic triads by Roman numeral. */
-  key: { name: string; chords: Diatonic[] }
+  /** The key ("E♭ minor"), its diatonic triads by Roman numeral, and which one is shown (-1). */
+  key: { name: string; chords: Diatonic[]; shown: number }
   /** Hear it: a chord block then broken, a scale up and down; times from HEAR_BPM. */
   hear: SimEvent[]
 }
@@ -79,7 +86,6 @@ export interface Entry {
 export const HEAR_BPM = 100
 const STEP = 60000 / HEAR_BPM / 2
 
-const MINOR = new Set(['min', 'm7', 'minPent', 'blues', 'dorian'])
 const NUMERALS: Record<KeyMode, string[]> = {
   major: ['I', 'ii', 'iii', 'IV', 'V', 'vi', 'vii°'],
   minor: ['i', 'ii°', 'bIII', 'iv', 'v', 'bVI', 'bVII'],
@@ -101,7 +107,9 @@ const plain = (name: string) => name.replace('♭', 'b').replace('♯', '#')
 /** The curriculum's spelling of a root's pitch class. */
 export const idRoot = (root: string) => ROOTS[Note.chroma(root)!]!
 
-function keyOf(root: string, mode: KeyMode): Entry['key'] {
+/** A key's name and seven triads, its tonic spelled as Jam spells it (C♯ minor, not D♭ minor). */
+export function keyOf(tonic: string, mode: KeyMode): Omit<Entry['key'], 'shown'> {
+  const root = plain(keyName({ tonic: Note.chroma(tonic)!, mode }))
   return {
     name: pretty(root) + (mode === 'minor' ? ' minor' : ' major'),
     chords: NUMERALS[mode].map((numeral) => {
@@ -118,8 +126,13 @@ function keyOf(root: string, mode: KeyMode): Entry['key'] {
   }
 }
 
-export function libraryEntry({ root, type, quality, inversion }: Pick): Entry {
-  const key = keyOf(root, MINOR.has(quality) ? 'minor' : 'major')
+export function libraryEntry({ root, type, quality, inversion }: Pick, k: LibraryKey): Entry {
+  const { name, chords } = keyOf(k.tonic, k.mode)
+  const shown =
+    type === 'chord'
+      ? chords.findIndex((c) => idRoot(c.pick.root) === idRoot(root) && c.pick.quality === quality)
+      : -1
+  const key = { name, chords, shown }
   if (type === 'scale') {
     const s = SCALES[quality as keyof typeof SCALES]
     const d = drillOf(`scale:${root}:${quality}:updown1`)
@@ -148,9 +161,15 @@ export function libraryEntry({ root, type, quality, inversion }: Pick): Entry {
   const item = `chord:${idRoot(root)}:${quality}:${variant}`
   const d = drillOf(`chord:${root}:${quality}:${variant}`)
   if (d.kind !== 'chord') throw new Error('unreachable')
+  const inKey = chords[shown]
   return {
     item,
-    title: inversion === 0 ? d.chordName : d.prompt,
+    // "Fm, the iv chord in C minor": the key's own symbol, then the inversion the prompt names
+    title: inKey
+      ? `${inKey.symbol}${inversion === 0 ? '' : d.prompt.slice(d.chordName.length)}, the ${inKey.numeral} chord in ${name}`
+      : inversion === 0
+        ? d.chordName
+        : d.prompt,
     formula: `${q.word}: ${d.formula}`,
     tones: d.answer.map((note) => ({
       note,

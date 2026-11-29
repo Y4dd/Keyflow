@@ -1,28 +1,54 @@
 import { useEffect, useMemo } from 'react'
 import { pretty } from '../music/spelling.ts'
 import { drillOf, qualityWord, SCALE_BPM } from '../practice/drills.ts'
-import { idRoot, LIBRARY, libraryEntry, ROOTS, type Pick } from '../practice/library.ts'
+import {
+  idRoot,
+  keyOf,
+  LIBRARY,
+  libraryEntry,
+  ROOTS,
+  type LibraryKey,
+  type Pick,
+} from '../practice/library.ts'
 import { drills } from '../state/drills.ts'
 import { useAudioStore } from '../state/audio.ts'
+import { grooveOf, useGrooveStore } from '../state/groove.ts'
 import { library, useLibraryStore } from '../state/library.ts'
 
 const INVERSIONS = ['Root', '1st', '2nd', '3rd']
+const MODES = ['major', 'minor'] as const
 const word = (type: Pick['type'], q: string) => {
   const w = qualityWord(type, q)!
   return w[0]!.toUpperCase() + w.slice(1)
 }
+const home = (k: LibraryKey): Pick => ({
+  root: k.tonic,
+  type: 'chord',
+  quality: k.mode === 'minor' ? 'min' : 'maj',
+  inversion: 0,
+})
 
 /**
- * The chord and scale library (P2-T10): pick a root and a chord or scale, see it on the pinned
- * keyboard (names over degrees) with each inversion, its formula and its key's chords, hear it,
- * and drill it. Renders on a pick, never per note.
+ * The chord and scale library (P2-T10): pick a key and a chord or scale, see it on the pinned
+ * keyboard (names over degrees) with each inversion, its formula and the key's chords, hear it,
+ * and drill it. The key is Learn's own (P2-T20): choosing one of its chords changes only what's
+ * shown. Renders on a pick, never per note.
  */
 export function LearnPanel() {
-  const pick = useLibraryStore((s) => s.pick)
-  const setPick = (p: Pick) => useLibraryStore.setState({ pick: p })
+  const stored = useLibraryStore((s) => s.key)
+  const storedPick = useLibraryStore((s) => s.pick)
+  const grooveTonic = useGrooveStore((s) => s.tonic)
+  const grooveMode = useGrooveStore((s) => grooveOf(s.grooveId).key.mode)
+  // the groove's key until one is picked here
+  const key = useMemo(
+    () => stored ?? { tonic: ROOTS[grooveTonic]!, mode: grooveMode },
+    [stored, grooveTonic, grooveMode],
+  )
+  const pick = useMemo(() => storedPick ?? home(key), [storedPick, key])
+  const show = (p: Pick, k: LibraryKey = key) => useLibraryStore.setState({ key: k, pick: p })
   const { split, splitNote } = useAudioStore((s) => s.layout)
   const entry = useMemo(() => {
-    const e = libraryEntry(pick)
+    const e = libraryEntry(pick, key)
     // up by octaves above the split, so the main sound plays it and the bass zone stays clear
     // shortcut: a split above about C6 lifts a scale's top past the keyboard; clamp if anyone does that
     const lift = split ? 12 * Math.max(0, Math.ceil((splitNote - e.tones[0]!.note) / 12)) : 0
@@ -31,9 +57,14 @@ export function LearnPanel() {
       tones: e.tones.map((t) => ({ ...t, note: t.note + lift })),
       hear: e.hear.map((x) => ('note' in x ? { ...x, note: x.note + lift } : x)),
     }
-  }, [pick, split, splitNote])
+  }, [pick, key, split, splitNote])
   const hearing = useLibraryStore((s) => s.hearing)
-  const set = (patch: Partial<Pick>) => setPick({ ...pick, ...patch })
+  const set = (patch: Partial<Pick>) => show({ ...pick, ...patch })
+  // a new key keeps the degree shown (iv stays iv, inversion too); anything else takes `other`
+  const rekey = (k: LibraryKey, other: Pick) => {
+    const c = keyOf(k.tonic, k.mode).chords[entry.key.shown]
+    show(c ? { ...c.pick, inversion: pick.inversion } : other, k)
+  }
 
   useEffect(() => {
     library.stop()
@@ -55,18 +86,33 @@ export function LearnPanel() {
         Learn
       </h2>
       <div className="learn-pick">
-        <div className="chips learn-roots" role="radiogroup" aria-label="Root">
-          {ROOTS.map((r) => (
-            <label key={r} className="chip">
-              <input
-                type="radio"
-                name="learn-root"
-                checked={idRoot(pick.root) === r}
-                onChange={() => set({ root: r })}
-              />
-              {pretty(r)}
-            </label>
-          ))}
+        <div className="learn-key-set">
+          <div className="chips learn-roots" role="radiogroup" aria-label="Key">
+            {ROOTS.map((r) => (
+              <label key={r} className="chip">
+                <input
+                  type="radio"
+                  name="learn-root"
+                  checked={idRoot(key.tonic) === r}
+                  onChange={() => rekey({ ...key, tonic: r }, { ...pick, root: r })}
+                />
+                {pretty(r)}
+              </label>
+            ))}
+          </div>
+          <div className="chips" role="radiogroup" aria-label="Mode">
+            {MODES.map((mode) => (
+              <label key={mode} className="chip">
+                <input
+                  type="radio"
+                  name="learn-mode"
+                  checked={key.mode === mode}
+                  onChange={() => rekey({ ...key, mode }, pick)}
+                />
+                {mode === 'major' ? 'Major' : 'Minor'}
+              </label>
+            ))}
+          </div>
         </div>
         <label className="field">
           Chord or scale
@@ -74,7 +120,8 @@ export function LearnPanel() {
             value={`${pick.type}:${pick.quality}`}
             onChange={(e) => {
               const [type, quality] = e.target.value.split(':') as [Pick['type'], string]
-              set({ type, quality, inversion: 0 })
+              // a scale is the key's own, so the key's chips always say where it sits
+              set({ type, quality, inversion: 0, ...(type === 'scale' && { root: key.tonic }) })
             }}
           >
             {LIBRARY.map((g) => (
@@ -103,29 +150,40 @@ export function LearnPanel() {
             ))}
           </div>
         )}
-        <div className="learn-key">
-          <span className="muted">In {entry.key.name}</span>
-          <ul className="chips">
-            {entry.key.chords.map((c) => {
-              const on =
-                pick.type === 'chord' &&
-                idRoot(pick.root) === idRoot(c.pick.root) &&
-                pick.quality === c.pick.quality
-              return (
-                <li key={c.numeral}>
-                  <button
-                    type="button"
-                    className="chip"
-                    aria-pressed={on}
-                    onClick={() => setPick(c.pick)}
-                  >
-                    {c.numeral} <span className="learn-symbol">{c.symbol}</span>
-                  </button>
-                </li>
-              )
-            })}
-          </ul>
-        </div>
+        {pick.type === 'chord' && (
+          <div className="learn-key">
+            <span className="muted" id="learn-key-name">
+              In {entry.key.name}
+            </span>
+            <div
+              className="chips"
+              role="radiogroup"
+              aria-labelledby="learn-key-name"
+              // digits pick by degree; arrows walk them natively
+              onKeyDown={(e) => {
+                if (e.ctrlKey || e.metaKey || e.altKey) return // Ctrl+1 and Alt+1 are the browser's
+                const n = Number(e.key)
+                const radio = n >= 1 ? e.currentTarget.querySelectorAll('input')[n - 1] : undefined
+                if (!radio) return
+                radio.focus()
+                radio.click()
+              }}
+            >
+              {entry.key.chords.map((c, i) => (
+                <label key={c.numeral} className="chip">
+                  <input
+                    type="radio"
+                    name="learn-degree"
+                    aria-keyshortcuts={String(i + 1)}
+                    checked={entry.key.shown === i}
+                    onChange={() => show(c.pick)}
+                  />
+                  {c.numeral} <span className="learn-symbol">{c.symbol}</span>
+                </label>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
       <div className="learn-shown">
         <p className="learn-title" data-testid="learn-title">

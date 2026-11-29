@@ -1644,14 +1644,10 @@ input[type='range']:disabled {
   font-size: 18px;
 }
 
-.learn-tones,
-.learn-key ul {
+.learn-tones {
   margin: 0;
   padding: 0;
   list-style: none;
-}
-
-.learn-tones {
   display: flex;
   flex-wrap: wrap;
   gap: 4px 20px;
@@ -1664,6 +1660,12 @@ input[type='range']:disabled {
   font-weight: 650;
 }
 
+.learn-key-set {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+}
+
 .learn-key {
   display: flex;
   flex-wrap: wrap;
@@ -1671,23 +1673,11 @@ input[type='range']:disabled {
   gap: 8px 12px;
 }
 
-button.chip {
-  padding: 6px 14px;
-  font-weight: 400;
-}
-
-button.chip[aria-pressed='true'] {
-  border-color: var(--bone);
-  background: var(--bone);
-  color: var(--bin);
-  font-weight: 650;
-}
-
 .learn-symbol {
   color: var(--bone-muted);
 }
 
-[aria-pressed='true'] > .learn-symbol {
+.chip:has(input:checked) > .learn-symbol {
   color: inherit;
 }
 

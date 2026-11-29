@@ -228,11 +228,12 @@ Added 2026-11-28 from the P2-T11 and P2-T12 checks: the user wants the `impeccab
 - The user's decisions (2026-11-28): after a right answer the next drill comes on its own after a short beat that shows the result, and Enter or a pedal tap moves on sooner; a session pauses when you leave Practice and resumes when you return (reverses the 2026-11-27 "Leaving a view ends its modes" for Practice); the grade pill goes (the rating still schedules, unseen). Hints never mark a chord across the split.
 - **Manual check:** as the audit's task D states it.
 
-### P2-T20: Learn keeps its key (audit E)
+### P2-T20: Learn keeps its key (audit E) [done 2026-11-28]
 **Depends on:** none. **Model:** Opus.
 
 - **Spec:** audit task E in [`docs/design/audit-2026-11-28.md`](../design/audit-2026-11-28.md) (section 5), with the findings it cites, its owned files, `index.css` selectors, `DESIGN.md` sections and e2e specs, and the hard rules listed there. Design with the `impeccable` skill in the current Crate Dig theme; colours and surfaces the audit defers belong to P2-T14.
 - **Manual check:** as the audit's task E states it.
+- **Built:** 2026-11-28. Learn holds its own key (`key` in `src/state/library.ts`): the groove's key until one is picked, then kept across views. `libraryEntry(pick, key)` (`src/practice/library.ts`, pure) gives the key's seven triads and which one is shown, the tonic spelled as Jam spells it (C♯ minor, not D♭ minor); a chord of the key is titled "Fm, the iv chord in C minor", anything else keeps its own name. The root chips and Major/Minor chips set the key, and a new key keeps the degree shown (iv stays iv, inversion too); a chord outside the key moves to the new root, and a scale sits on the key's tonic, so the key's chips always say where it is. The key's chords are native radio chips under "In C minor", so arrows walk them, and digits 1–7 pick by degree while the row has focus; choosing one changes only what's shown. A scale shows no key-chords row (F28). "Show what I play" was left out (optional). Unit tests: the key kept while its chords are chosen, the inversion title, chords outside the key, and all seven chords of all 24 keys as curriculum items. e2e (`learn.spec.ts`): iv in C minor keeps the key and its seven chords, arrows and digits, a key change keeping the degree, a scale on the tonic with no row, Drill this opens the curriculum's item. No manual check (audit: none).
 
 ### P2-T21: Setup and the first visit (audit F)
 **Depends on:** none. **Model:** Opus.

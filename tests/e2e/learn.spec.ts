@@ -28,27 +28,72 @@ test.beforeEach(async ({ page }) => {
 
 test('a chord, its inversions and its key’s chords, with the keys in view', async ({ page }) => {
   const c = card(page)
-  await expect(page.getByTestId('learn-title')).toHaveText('D minor')
+  // the groove's key until one is picked here, showing its home chord
+  await expect(page.getByTestId('learn-title')).toHaveText('Dm, the i chord in D minor')
   await c.getByRole('radio', { name: 'E', exact: true }).check()
   // its bass would be E3, under the default split: lifted an octave to the main sound
   expect(await marked(page)).toEqual([64, 67, 71])
   await c.getByRole('radio', { name: 'E♭' }).check()
-  await c.getByLabel('Chord or scale').selectOption({ label: 'Minor' })
-  await expect(page.getByTestId('learn-title')).toHaveText('E♭ minor')
+  await expect(page.getByTestId('learn-title')).toHaveText('E♭m, the i chord in E♭ minor')
   expect(await marked(page)).toEqual([63, 66, 70])
   await c.getByRole('radio', { name: '1st' }).check()
-  await expect(page.getByTestId('learn-title')).toHaveText('E♭ minor, 1st inversion')
+  await expect(page.getByTestId('learn-title')).toHaveText(
+    'E♭m, 1st inversion, the i chord in E♭ minor',
+  )
   expect((await marked(page)).map((n) => n % 12)).toEqual([6, 10, 3]) // G♭ in the bass
   await c.getByRole('radio', { name: '2nd' }).press('ArrowLeft') // native radios step with arrows
   await expect(c.getByRole('radio', { name: '1st' })).toBeChecked()
   await expect(c.getByRole('radio', { name: '3rd' })).toHaveCount(0) // a triad has three
-
-  await c.getByRole('button', { name: /^iv / }).click()
-  await expect(page.getByTestId('learn-title')).toHaveText('A♭ minor')
-  await expect(c.getByText('In A♭ minor')).toBeVisible()
+  await c.getByLabel('Chord or scale').selectOption({ label: 'Major' })
+  await expect(page.getByTestId('learn-title')).toHaveText('E♭ major') // not in E♭ minor
 
   await expect(c.getByRole('button', { name: 'Drill this' })).toBeInViewport({ ratio: 1 })
   await expect(page.locator('canvas.piano-canvas')).toBeInViewport({ ratio: 1 })
+})
+
+test('the key stays while you walk its chords', async ({ page }) => {
+  const c = card(page)
+  const title = page.getByTestId('learn-title')
+  // toHaveText, not allTextContents(): that read, then the row unmounting for a scale, crashed
+  // the Firefox page under Playwright every run (not the app's CSS; the clicks alone pass)
+  const chords = c.getByRole('radiogroup', { name: 'In C minor' }).locator('label')
+  await c.getByRole('radio', { name: 'C', exact: true }).check()
+  await expect(title).toHaveText('Cm, the i chord in C minor')
+  const seven = ['i Cm', 'ii° D°', '♭III E♭', 'iv Fm', 'v Gm', '♭VI A♭', '♭VII B♭']
+  await expect(chords).toHaveText(seven)
+
+  await c.getByRole('radio', { name: /^iv / }).check()
+  await expect(title).toHaveText('Fm, the iv chord in C minor')
+  expect((await marked(page)).map((n) => n % 12)).toEqual([5, 8, 0])
+  await expect(c.getByRole('radio', { name: 'C', exact: true })).toBeChecked()
+  await expect(c.getByRole('radio', { name: 'Minor' })).toBeChecked()
+  await expect(chords).toHaveText(seven)
+
+  await c.getByRole('radio', { name: /^iv / }).press('ArrowRight')
+  await expect(title).toHaveText('Gm, the v chord in C minor')
+  await c.getByRole('radio', { name: /^v / }).press('7')
+  await expect(title).toHaveText('B♭, the ♭VII chord in C minor')
+  await expect(c.getByRole('radio', { name: /^♭VII / })).toBeFocused()
+  await c.getByRole('radio', { name: /^♭VII / }).press('1')
+  await expect(title).toHaveText('Cm, the i chord in C minor')
+
+  // a new key keeps the degree shown; a scale sits on the key's tonic and shows no key chords
+  await c.getByRole('radio', { name: /^iv / }).check()
+  await c.getByRole('radio', { name: 'Major' }).check()
+  await expect(title).toHaveText('F, the IV chord in C major')
+  await c.getByRole('radio', { name: 'D', exact: true }).check()
+  await expect(title).toHaveText('G, the IV chord in D major')
+  await c.getByLabel('Chord or scale').selectOption({ label: 'Major pentatonic' })
+  await expect(title).toHaveText('D major pentatonic')
+  await expect(c.getByText('In D major')).toHaveCount(0)
+
+  // Drill this still opens the curriculum's item for what's shown
+  await c.getByLabel('Chord or scale').selectOption({ label: 'Minor' })
+  await expect(title).toHaveText('D minor') // not one of D major's chords
+  await c.getByRole('radio', { name: /^vi / }).check()
+  await expect(title).toHaveText('Bm, the vi chord in D major')
+  await c.getByRole('button', { name: 'Drill this' }).click()
+  await expect(page.locator('[data-item]')).toHaveAttribute('data-item', 'chord:B:min:root')
 })
 
 test('Hear it plays the chord block then broken, and leaving stops it', async ({ page }) => {

@@ -6,17 +6,20 @@ import { create } from 'zustand'
 import { inputBus } from '../input/bus.ts'
 import { createSimPlayer, type SimPlayer } from '../input/sim/player.ts'
 import type { SimEvent } from '../input/sim/script.ts'
-import type { Pick } from '../practice/library.ts'
+import type { LibraryKey, Pick } from '../practice/library.ts'
 import { audio } from './audio.ts'
 
 export const useLibraryStore = create<{
-  /** What Learn shows; kept here so it's still there after Drill this and back. */
-  pick: Pick
+  /** Learn's key, null until one is picked (then the groove's key); kept across views. */
+  key: LibraryKey | null
+  /** What Learn shows, null for the key's home chord; kept so it's there after Drill this and back. */
+  pick: Pick | null
   /** Keys to mark (note → label, a note name over its degree), or null outside Learn. */
   marks: ReadonlyMap<number, string> | null
   hearing: boolean
 }>(() => ({
-  pick: { root: 'D', type: 'chord', quality: 'min', inversion: 0 },
+  key: null,
+  pick: null,
   marks: null,
   hearing: false,
 }))
