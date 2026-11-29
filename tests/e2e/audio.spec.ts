@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { sound } from './sound.ts'
 
 // Dev tools are on in the e2e build (see playwright.config.ts). Browsers are muted there.
 // The basses play an octave lower in the shared passages below.
@@ -50,7 +51,7 @@ interface DevApi {
 }
 type DevWindow = Window & { __keyflow?: DevApi }
 
-// Setup holds the Sound card and the sound crate (P2-T12); the keyboard is in every view.
+// Setup holds the Sound card (P2-T12); the keyboard and its sound drawer are in every view.
 async function open(page: Page) {
   await page.goto('/#/setup')
   await page.waitForFunction(() => (window as DevWindow).__keyflow !== undefined)
@@ -62,8 +63,6 @@ const heldByZone = (page: Page) =>
   page.evaluate(() => (window as DevWindow).__keyflow!.audio.heldByZone())
 const inject = (page: Page, events: { kind: 'noteOn' | 'noteOff'; note: number }[]) =>
   page.evaluate((e) => (window as DevWindow).__keyflow!.inject(e), events)
-const zone = (page: Page, title: 'Main sound' | 'Left sound') =>
-  page.getByRole('group', { name: new RegExp(`^${title}`) })
 const render = (page: Page, spec: RenderSpec) =>
   page.evaluate((s) => (window as DevWindow).__keyflow!.render(s), spec)
 
@@ -96,9 +95,7 @@ test('sound starts on a click, reads the output latency, and plays injected note
 
   // Notes reach the engine: three held on EP Keys (poly), released by stop(). They're above the
   // split point, so the main sound plays them.
-  await zone(page, 'Main sound')
-    .getByLabel(/EP Keys/)
-    .check()
+  await (await sound(page, 'Main sound')).getByLabel(/EP Keys/).check()
   await page.evaluate(() =>
     (window as DevWindow).__keyflow!.inject([
       { kind: 'noteOn', note: 60 },
@@ -111,9 +108,7 @@ test('sound starts on a click, reads the output latency, and plays injected note
   expect(await held(page)).toBe(0)
 
   // Funk Lead (mono) holds a stack of keys and releases them all.
-  await zone(page, 'Main sound')
-    .getByLabel(/Funk Lead/)
-    .check()
+  await (await sound(page, 'Main sound')).getByLabel(/Funk Lead/).check()
   await page.evaluate(() =>
     (window as DevWindow).__keyflow!.inject([
       { kind: 'noteOn', note: 60 },
@@ -132,8 +127,8 @@ test('the split keyboard plays each hand on its own sound, and no note sticks', 
   await page.getByRole('button', { name: 'Start audio' }).click()
   await expect(status(page)).toHaveAttribute('data-status', 'running')
   await expect(page.getByTestId('split-summary')).toHaveText(/^Keys below G3 play the left sound/)
-  await expect(zone(page, 'Left sound').getByLabel(/Round Bass/)).toBeChecked()
-  await expect(zone(page, 'Main sound').getByLabel(/Funk Lead/)).toBeChecked()
+  await expect((await sound(page, 'Left sound')).getByLabel(/Round Bass/)).toBeChecked()
+  await expect((await sound(page, 'Main sound')).getByLabel(/Funk Lead/)).toBeChecked()
 
   // F#3 is the left sound's top key and G3 the main sound's lowest.
   await inject(page, [
@@ -149,7 +144,9 @@ test('the split keyboard plays each hand on its own sound, and no note sticks', 
   await page.getByLabel('Split point').selectOption({ label: 'C3' })
   // The menu lets go of focus, so the computer keys play again instead of picking a note.
   await expect(page.getByLabel('Split point')).not.toBeFocused()
-  await zone(page, 'Main sound')
+  await (
+    await sound(page, 'Main sound')
+  )
     .getByRole('combobox', { name: /^Octave/ })
     .selectOption('1')
   await inject(page, [{ kind: 'noteOn', note: 50 }]) // D3: now the main sound's
@@ -161,9 +158,7 @@ test('the split keyboard plays each hand on its own sound, and no note sticks', 
   expect(await heldByZone(page)).toEqual({ left: 1, main: 2 })
 
   // Changing one zone's preset releases that zone only.
-  await zone(page, 'Left sound')
-    .getByLabel(/EP Keys/)
-    .check()
+  await (await sound(page, 'Left sound')).getByLabel(/EP Keys/).check()
   expect(await heldByZone(page)).toEqual({ left: 0, main: 2 })
   await page.evaluate(() => (window as DevWindow).__keyflow!.stop())
   expect(await heldByZone(page)).toEqual({ left: 0, main: 0 })
@@ -180,7 +175,7 @@ test('the split keyboard plays each hand on its own sound, and no note sticks', 
 
   // With the split off, the main sound covers every key.
   await page.getByLabel('Split keyboard').uncheck()
-  await expect(zone(page, 'Left sound')).toHaveCount(0)
+  await expect(page.locator('.zone-button').filter({ hasText: 'Left:' })).toHaveCount(0)
   await inject(page, [{ kind: 'noteOn', note: 40 }])
   expect(await heldByZone(page)).toEqual({ left: 0, main: 1 })
   await page.evaluate(() => (window as DevWindow).__keyflow!.stop())

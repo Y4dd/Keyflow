@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { expectViewFits, expectViewFitsEverywhere, setKeysHeight } from './fit.ts'
 
 // Setup and the first visit (P2-T21, audit task F).
 type DevWindow = Window & { __keyflow?: { flushSettings(): Promise<void> } }
@@ -86,9 +87,7 @@ const yellow = (page: Page) =>
     }
   })
 
-test('a finished Setup folds its set-once cards and fits in about two screens', async ({
-  page,
-}) => {
+test('a finished Setup folds its set-once cards and fits the view', async ({ page }) => {
   await fakeMidi(page, 'keyboard')
   await page.setViewportSize({ width: 1280, height: 720 })
   await page.goto('/#/setup')
@@ -104,21 +103,26 @@ test('a finished Setup folds its set-once cards and fits in about two screens', 
   await expect(page.getByText('Split at G3')).toBeVisible()
   await expect(page.getByText('Letters and chord names on', { exact: true })).toBeVisible()
   await expect(page.getByText('Only in this browser', { exact: true })).toBeVisible()
-  for (const hidden of ['Split point', 'Show the computer-key letters on the keys']) {
+  await expect(page.getByText('Sustain · Space bends a scale step')).toBeVisible()
+  for (const hidden of [
+    'Split point',
+    'Show the computer-key letters on the keys',
+    'Bend amount',
+  ]) {
     await expect(page.getByLabel(hidden)).toBeHidden()
   }
   await expect(page.getByRole('button', { name: 'Export backup' })).toBeHidden()
   await expect(timing.getByRole('button', { name: 'Calibrate' })).toBeHidden()
 
-  // From the first card's top to the last card's bottom, the dev Inspector left out.
-  const span = await page.evaluate(() => {
-    const cards = [...document.querySelectorAll('.view .grid > *')]
-    return (
-      Math.max(...cards.map((c) => c.getBoundingClientRect().bottom)) -
-      Math.min(...cards.map((c) => c.getBoundingClientRect().top))
-    )
-  })
-  expect(span).toBeLessThan(1200)
+  // No sound crate (P2-T27): the sounds are in the drawer, from the dock's pills here too.
+  await expect(page.getByRole('group', { name: /^Main sound/ })).toHaveCount(0)
+  // Nothing scrolls at both sizes and every keyboard height, the dev Inspector left out (it's in
+  // the e2e build only).
+  await page.locator('.panel.dev').evaluate((d) => ((d as HTMLElement).style.display = 'none'))
+  await expectViewFitsEverywhere(page, 'on a settled Setup')
+  await page.locator('.zone-button').filter({ hasText: 'Main:' }).click()
+  await expect(page.getByRole('region', { name: 'Main sound' }).getByLabel(/EP Keys/)).toBeVisible()
+  await page.keyboard.press('Escape')
 
   // Change opens the same controls, and they still work.
   const split = page.getByRole('region', { name: 'Split' })
@@ -126,6 +130,19 @@ test('a finished Setup folds its set-once cards and fits in about two screens', 
   await page.getByLabel('Split point').selectOption({ label: 'C3' })
   await expect(split.getByText('Split at C3')).toBeVisible()
   await expect(page.getByLabel('Split point')).toBeVisible() // still open while you work in it
+  await split.getByText('Change').click()
+
+  // Pedal & bend's longest state line still fits, its controls closed again (P2-T27).
+  const pedal = page.getByRole('region', { name: 'Pedal & bend' })
+  await pedal.getByText('Change').click()
+  await pedal.getByLabel('Glide-hold').check()
+  await pedal.getByLabel(/Invert pedal/).check()
+  await pedal.getByLabel('Bend amount').selectOption('2')
+  await pedal.getByLabel('Bend key').selectOption({ label: 'Off' })
+  await pedal.getByText('Change').click()
+  await expect(pedal.getByText('Glide-hold, inverted · bend 2 semitones, no key')).toBeVisible()
+  await setKeysHeight(page, 240)
+  await expectViewFits(page, 'with the longest pedal state line')
 })
 
 test('one yellow action at a time on Setup while the keyboard is next', async ({ page }) => {

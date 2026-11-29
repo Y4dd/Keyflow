@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { sound } from './sound.ts'
 
 // Settings persistence (P0-T9) through the real IndexedDB, in both browsers. Each test gets a
 // fresh browser context, so storage starts empty; a reload keeps it.
@@ -13,8 +14,6 @@ async function open(page: Page) {
   await page.waitForFunction(() => (window as DevWindow).__keyflow !== undefined)
 }
 const status = (page: Page) => page.getByTestId('audio-status')
-const zone = (page: Page, title: 'Main sound' | 'Left sound') =>
-  page.getByRole('group', { name: new RegExp(`^${title}`) })
 const pedal = (page: Page) => page.getByRole('radiogroup', { name: 'Pedal' })
 // Settings live in Setup, the help on the keys in Jam (P2-T12).
 async function go(page: Page, view: 'Jam' | 'Setup') {
@@ -36,15 +35,13 @@ test('settings survive a reload and reach the sound', async ({ page }) => {
   await expect(status(page)).toHaveAttribute('data-status', 'running')
 
   await page.getByLabel('Split point').selectOption({ label: 'C3' })
-  await zone(page, 'Main sound')
-    .getByLabel(/EP Keys/)
-    .check()
-  await zone(page, 'Left sound')
+  await (await sound(page, 'Main sound')).getByLabel(/EP Keys/).check()
+  await (
+    await sound(page, 'Left sound')
+  )
     .getByRole('combobox', { name: /^Octave/ })
     .selectOption('-1')
-  await zone(page, 'Main sound')
-    .getByLabel(/Brightness/)
-    .fill('200')
+  await (await sound(page, 'Main sound')).getByLabel(/Brightness/).fill('200')
   await pedal(page).getByLabel(/Bend/).check()
   await page.getByLabel('Bend amount').selectOption('1')
   await page.getByLabel(/Bend time/).fill('250')
@@ -94,12 +91,10 @@ test('settings survive a reload and reach the sound', async ({ page }) => {
 
   await page.reload()
   await open(page)
+  // Sound ran last time: the page says a click brings it back (it can't start by itself).
+  await expect(status(page)).toHaveAttribute('data-status', 'off')
+  await expect(status(page)).toContainText('Your sound settings are back')
   await expect(page.getByLabel('Split point')).toHaveValue('48')
-  await expect(zone(page, 'Main sound').getByLabel(/EP Keys/)).toBeChecked()
-  await expect(zone(page, 'Left sound').getByRole('combobox', { name: /^Octave/ })).toHaveValue(
-    '-1',
-  )
-  await expect(zone(page, 'Main sound').locator('output')).toHaveText('20%')
   await expect(pedal(page).getByLabel(/Bend/)).toBeChecked()
   await expect(page.getByLabel('Bend amount')).toHaveValue('1')
   await expect(page.getByLabel(/Bend time/)).toHaveValue('250')
@@ -108,13 +103,16 @@ test('settings survive a reload and reach the sound', async ({ page }) => {
   await expect(page.getByLabel('Show the computer-key letters on the keys')).not.toBeChecked()
   await expect(page.getByLabel(/Name the chord/)).not.toBeChecked()
   await expect(page.getByTestId('chord-name')).toBeHidden()
-  // Sound ran last time: the page says a click brings it back (it can't start by itself).
-  await expect(status(page)).toHaveAttribute('data-status', 'off')
-  await expect(status(page)).toContainText('Your sound settings are back')
 
   // The engine built after the reload uses the restored split (C3): B2 is the left sound's.
   await page.getByRole('button', { name: 'Start audio' }).click()
   await expect(status(page)).toHaveAttribute('data-status', 'running')
+  // The sounds, in the drawer (its pill is a click, so only once sound is on).
+  await expect((await sound(page, 'Main sound')).getByLabel(/EP Keys/)).toBeChecked()
+  await expect((await sound(page, 'Main sound')).locator('output')).toHaveText('20%')
+  await expect(
+    (await sound(page, 'Left sound')).getByRole('combobox', { name: /^Octave/ }),
+  ).toHaveValue('-1')
   await page.evaluate(() =>
     (window as DevWindow).__keyflow!.inject([
       { kind: 'noteOn', note: 47 },
@@ -155,6 +153,6 @@ test('damaged stored settings fall back to defaults, and the app still works', a
   await page.reload()
   await open(page)
   await expect(page.getByLabel('Split point')).toHaveValue('55')
-  await expect(zone(page, 'Main sound').getByLabel(/Funk Lead/)).toBeChecked()
+  await expect((await sound(page, 'Main sound')).getByLabel(/Funk Lead/)).toBeChecked()
   await expect(pedal(page).getByLabel(/Sustain/)).toBeChecked()
 })

@@ -639,18 +639,13 @@ strong {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 480px), 1fr));
 }
 
-/* Setup's sound crate: three columns once they fit (1224px wide), else two. */
-.crate {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
-}
-
-/* The set-once shelf: once setup is done its cards fold to a state line, four to a row. A card
-   opened to change it, or still to do, takes two columns where there are four. */
+/* The set-once shelf: once setup is done its five cards fold to a state line, five to a row from
+   1208px. A card opened to change it, or still to do, takes two columns where there are five. */
 .shelf.settled {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 216px), 1fr));
 }
 
-/* 1208px for four columns, plus slack for the view's own scrollbar. */
+/* 1208px for five columns, plus slack for the view's own scrollbar. */
 @media (min-width: 1228px) {
   .shelf.settled > .card:is(:not([data-folded]), :has(> .fold[open])) {
     grid-column: span 2;
@@ -665,7 +660,8 @@ strong {
 }
 
 .card[data-folded] > .title {
-  margin-bottom: 20px;
+  margin-bottom: 12px;
+  text-wrap: balance;
 }
 
 .shelf:not(:has(> .card:not([data-folded]), .fold[open])) > .card > .fold {

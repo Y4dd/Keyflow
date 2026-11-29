@@ -13,7 +13,7 @@ import { GrooveNote, Mix, StopGroove } from './ui/GroovePanel.tsx'
 import { KeysHelp } from './ui/KeysHelp.tsx'
 import { MidiPanel } from './ui/MidiPanel.tsx'
 import { Fold, SetupSticker } from './ui/SetupSteps.tsx'
-import { SoundCrate, SoundStatus, SplitControls } from './ui/SoundPanel.tsx'
+import { PedalCard, SoundStatus, SplitControls } from './ui/SoundPanel.tsx'
 import { TakesPanel } from './ui/TakesPanel.tsx'
 import { Welcome } from './ui/Welcome.tsx'
 
@@ -172,8 +172,8 @@ function SplitCard() {
   )
 }
 
-// The keyboard and sound status, then the set-once shelf (folded once setup is done), then the
-// sound crate. Three crate columns from 1224px wide keep a finished Setup about two screens tall.
+// The keyboard and sound status, then the set-once shelf, folded once setup is done so a finished
+// Setup fits the view. There's no sound crate: sounds are chosen in the dock's drawer (P2-T27).
 function SetupView() {
   const settled = useSettled()
   return (
@@ -186,10 +186,8 @@ function SetupView() {
         <SplitCard />
         <KeysHelp />
         <CalibrationPanel />
+        <PedalCard />
         <DataPanel />
-      </div>
-      <div className="grid crate">
-        <SoundCrate />
       </div>
       {Inspector && (
         <Suspense fallback={null}>

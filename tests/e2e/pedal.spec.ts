@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { sound } from './sound.ts'
 
 // Pedal modes and bend substitutes (P0-T7), through the sim source and the real controls.
 // Dev tools are on in the e2e build (see playwright.config.ts). Browsers are muted there.
@@ -65,10 +66,7 @@ test('EP Keys: a sustained note whose voice was stolen can be pressed again and 
   page,
 }) => {
   await start(page)
-  await page
-    .getByRole('group', { name: /^Main sound/ })
-    .getByLabel(/EP Keys/)
-    .check()
+  await (await sound(page, 'Main sound')).getByLabel(/EP Keys/).check()
   // Eleven sustained notes on ten voices: the first one's voice is stolen.
   const notes = Array.from({ length: 11 }, (_, i) => 60 + i)
   await inject(page, [

@@ -68,13 +68,17 @@ export function Dock({ inert }: { inert: boolean }) {
   const split = useAudioStore((s) => s.layout.split)
   const drawer = useShellStore((s) => s.drawer)
   const drawerSound = useAudioStore((s) => (drawer ? s.layout[drawer].presetId : null))
-  const setup = route === 'setup' // Setup shows the full sound cards and the Sound card itself
+  const setup = route === 'setup' // Setup's Sound card has its own Start audio
   const dockRef = useRef<HTMLElement>(null)
 
   // The sound drawer belongs to the view it was opened over; closed before the new view paints.
   useLayoutEffect(() => {
     useShellStore.setState({ drawer: null })
   }, [route])
+  // Split turned off from the keyboard (no press outside the dock) leaves no left sound to show.
+  useLayoutEffect(() => {
+    if (!split) useShellStore.setState((s) => (s.drawer === 'left' ? { drawer: null } : s))
+  }, [split])
 
   // Done and Escape close it. Focus inside the drawer would be lost with it, so it goes back to
   // the pill that opened it.
@@ -109,7 +113,7 @@ export function Dock({ inert }: { inert: boolean }) {
 
   return (
     <footer ref={dockRef} className="dock" inert={inert}>
-      {drawer && drawerSound && !setup && (
+      {drawer && drawerSound && (
         <div
           className="sound-drawer"
           role="region"
@@ -129,12 +133,10 @@ export function Dock({ inert }: { inert: boolean }) {
       <div className="readout">
         {!setup && <SoundOff jam={route === 'jam'} />}
         <LiveInput />
-        {!setup && (
-          <div className="zone-buttons">
-            {split && <ZoneButton zone="left" />}
-            <ZoneButton zone="main" />
-          </div>
-        )}
+        <div className="zone-buttons">
+          {split && <ZoneButton zone="left" />}
+          <ZoneButton zone="main" />
+        </div>
       </div>
       <OnscreenPiano baseNote={base} jam={route === 'jam'} />
     </footer>

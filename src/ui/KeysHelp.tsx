@@ -95,8 +95,8 @@ export function KeysHelp() {
           />
           Name the chord or interval you play, above the keys
         </label>
+        <KeysHeight />
       </Fold>
-      <KeysHeight />
     </section>
   )
 }

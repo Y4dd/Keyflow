@@ -10,8 +10,8 @@ import { BEND_KEYS } from '../input/computer/bend.ts'
 import { audio, useAudioStore } from '../state/audio.ts'
 import { laptopBend } from '../state/input.ts'
 import { midi, useMidiStore } from '../state/midi.ts'
-import { useSetupSteps } from '../state/setup.ts'
-import { StepAction } from './SetupSteps.tsx'
+import { useSettled, useSetupSteps } from '../state/setup.ts'
+import { Fold, StepAction } from './SetupSteps.tsx'
 import { SleeveArt } from './Sleeve.tsx'
 
 const SLIDER_STEPS = 1000
@@ -254,7 +254,7 @@ function Knobs({ presetId }: { presetId: PresetId }) {
 const OCTAVES: number[] = []
 for (let o = MIN_OCTAVE; o <= MAX_OCTAVE; o++) OCTAVES.push(o)
 
-/** A zone's sleeves, octave and knobs: in Setup's crate, and in the drawer over the keys. */
+/** A zone's sleeves, octave and knobs, in the sound drawer over the keys (from any view). */
 export function ZoneControls({ zone }: { zone: ZoneId }) {
   const title = zone === 'left' ? 'Left sound' : 'Main sound'
   const split = useAudioStore((s) => s.layout.split)
@@ -323,113 +323,116 @@ const PEDAL_MODES: { mode: PedalMode; label: string; text: string }[] = [
   },
 ]
 
-function PedalControls() {
+/** Setup's Pedal & bend card, on the shelf: folded to its state line once setup is done. */
+export function PedalCard() {
   const { pedalMode, bendSemitones, bendTimeMs } = useAudioStore((s) => s.expression)
   const invert = useMidiStore((s) => s.invertPedal)
   const bendKey = useSyncExternalStore(laptopBend.subscribe, laptopBend.getKey)
   const current = PEDAL_MODES.find((m) => m.mode === pedalMode)
+  const folded = useSettled()
+  // Two Title lines in a five-to-a-row shelf card, so a settled Setup fits at 1280×720.
+  const amount =
+    bendSemitones === 'scale'
+      ? 'a scale step'
+      : `${bendSemitones} semitone${bendSemitones === 1 ? '' : 's'}`
+  const key = BEND_KEYS.find((k) => k.code === bendKey)
+  const state = `${current?.label ?? 'Sustain'}${invert ? ', inverted' : ''} · ${
+    key ? `${key.label} bends ${amount}` : `bend ${amount}, no key`
+  }`
 
   return (
-    <fieldset className="card">
-      <legend className="tab">Pedal &amp; bend</legend>
-      <div className="chips" role="radiogroup" aria-label="Pedal">
-        {PEDAL_MODES.map(({ mode, label }) => (
-          <label key={mode} className="chip">
-            <input
-              type="radio"
-              name="pedal-mode"
-              value={mode}
-              checked={mode === pedalMode}
-              onChange={() => audio.setExpression({ pedalMode: mode })}
-            />
-            {label}
-          </label>
-        ))}
-      </div>
-      {current && (
-        <p className="blurb">
-          {current.label} {current.text}
-        </p>
-      )}
-      <label className="check" style={{ marginTop: 16 }}>
-        <input
-          type="checkbox"
-          checked={invert}
-          onChange={(e) => midi.setInvertPedal(e.target.checked)}
-        />
-        <span>
-          Invert pedal{' '}
-          <span className="muted small">
-            (if the readout over the keys shows it down when it's up)
-          </span>
-        </span>
-      </label>
-      <div className="fields">
-        <label className="field">
-          Bend amount
-          <select
-            value={bendSemitones}
-            onChange={(e) => {
-              const v = e.target.value
-              audio.setExpression({ bendSemitones: v === 'scale' ? 'scale' : v === '1' ? 1 : 2 })
-              blur(e)
-            }}
-          >
-            <option value={1}>1 semitone</option>
-            <option value={2}>2 semitones</option>
-            <option value="scale">To next scale tone</option>
-          </select>
-        </label>
-        <label className="field">
-          Bend key
-          <select
-            value={bendKey ?? ''}
-            onChange={(e) => {
-              laptopBend.setKey(e.target.value || null, performance.now())
-              blur(e)
-            }}
-          >
-            {BEND_KEYS.map((k) => (
-              <option key={k.code} value={k.code}>
-                {k.label}
-              </option>
-            ))}
-            <option value="">Off</option>
-          </select>
-        </label>
-      </div>
-      <div className="knobs">
-        <label className="knob">
-          <span>Bend time</span>
+    <section className="card" aria-labelledby="pedal-tab" data-folded={folded || undefined}>
+      <h2 className="tab" id="pedal-tab">
+        Pedal &amp; bend
+      </h2>
+      <Fold folded={folded} name="pedal and bend" state={state}>
+        <div className="chips" role="radiogroup" aria-label="Pedal">
+          {PEDAL_MODES.map(({ mode, label }) => (
+            <label key={mode} className="chip">
+              <input
+                type="radio"
+                name="pedal-mode"
+                value={mode}
+                checked={mode === pedalMode}
+                onChange={() => audio.setExpression({ pedalMode: mode })}
+              />
+              {label}
+            </label>
+          ))}
+        </div>
+        {current && (
+          <p className="blurb">
+            {current.label} {current.text}
+          </p>
+        )}
+        <label className="check" style={{ marginTop: 16 }}>
           <input
-            type="range"
-            min={0}
-            max={MAX_BEND_TIME_MS}
-            step={10}
-            value={bendTimeMs}
-            onChange={(e) => audio.setExpression({ bendTimeMs: Number(e.target.value) })}
+            type="checkbox"
+            checked={invert}
+            onChange={(e) => midi.setInvertPedal(e.target.checked)}
           />
-          <output>{bendTimeMs} ms</output>
+          <span>
+            Invert pedal{' '}
+            <span className="muted small">
+              (if the readout over the keys shows it down when it's up)
+            </span>
+          </span>
         </label>
-      </div>
-      <p className="muted small" style={{ marginTop: 16 }}>
-        Bends move the main sound. Hold the bend key, or scroll over the on-screen keys for a bend
-        that springs back when you stop.
-        {bendSemitones === 'scale' &&
-          ' To next scale tone bends each note to the next note of Jam’s scale, 1 to 3 semitones up (scrolling down goes to the one below).'}
-      </p>
-    </fieldset>
-  )
-}
-
-/** The crate's sound cards: left sound (when split), main sound, pedal and bend. */
-export function SoundCrate() {
-  const split = useAudioStore((s) => s.layout.split)
-  return (
-    <>
-      {split && <ZoneControls zone="left" />}
-      <ZoneControls zone="main" />
-      <PedalControls />
-    </>
+        <div className="fields">
+          <label className="field">
+            Bend amount
+            <select
+              value={bendSemitones}
+              onChange={(e) => {
+                const v = e.target.value
+                audio.setExpression({ bendSemitones: v === 'scale' ? 'scale' : v === '1' ? 1 : 2 })
+                blur(e)
+              }}
+            >
+              <option value={1}>1 semitone</option>
+              <option value={2}>2 semitones</option>
+              <option value="scale">To next scale tone</option>
+            </select>
+          </label>
+          <label className="field">
+            Bend key
+            <select
+              value={bendKey ?? ''}
+              onChange={(e) => {
+                laptopBend.setKey(e.target.value || null, performance.now())
+                blur(e)
+              }}
+            >
+              {BEND_KEYS.map((k) => (
+                <option key={k.code} value={k.code}>
+                  {k.label}
+                </option>
+              ))}
+              <option value="">Off</option>
+            </select>
+          </label>
+        </div>
+        <div className="knobs">
+          <label className="knob">
+            <span>Bend time</span>
+            <input
+              type="range"
+              min={0}
+              max={MAX_BEND_TIME_MS}
+              step={10}
+              value={bendTimeMs}
+              onChange={(e) => audio.setExpression({ bendTimeMs: Number(e.target.value) })}
+            />
+            <output>{bendTimeMs} ms</output>
+          </label>
+        </div>
+        <p className="muted small" style={{ marginTop: 16 }}>
+          Bends move the main sound. Hold the bend key, or scroll over the on-screen keys for a bend
+          that springs back when you stop.
+          {bendSemitones === 'scale' &&
+            ' To next scale tone bends each note to the next note of Jam’s scale, 1 to 3 semitones up (scrolling down goes to the one below).'}
+        </p>
+      </Fold>
+    </section>
   )
 }

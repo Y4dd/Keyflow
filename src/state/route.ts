@@ -39,8 +39,6 @@ function leave(from: Route | null, to: Route | null) {
     audio.learnSplit(false)
     calibration.cancel()
   }
-  // The sound drawer and Setup's sound cards never show the same zone twice.
-  if (to === 'setup' || from === 'setup') useShellStore.setState({ drawer: null })
 }
 
 window.addEventListener('hashchange', () => {
