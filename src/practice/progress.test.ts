@@ -1,6 +1,14 @@
 import { describe, expect, test } from 'vitest'
 import { CURRICULUM, UNLOCK } from './curriculum.ts'
-import { daysRunning, heatmap, KEYS, levelOf, practiceDays, type Level } from './progress.ts'
+import {
+  daysRunning,
+  heatmap,
+  KEYS,
+  levelOf,
+  openRows,
+  practiceDays,
+  type Level,
+} from './progress.ts'
 import { newItem, review, type Item } from './items.ts'
 
 const DAY0 = new Date(2026, 10, 1, 9)
@@ -81,6 +89,31 @@ describe('heatmap', () => {
       level: 'cold',
     })
     expect(minor.cells[KEYS.indexOf('D')]!.level).toBe('locked')
+  })
+})
+
+describe('openRows', () => {
+  const total = heatmap([]).flatMap((g) => g.rows).length
+
+  test('nothing open: no tracks, every type still to open', () => {
+    expect(openRows(heatmap([]))).toEqual({ groups: [], rest: total })
+  })
+
+  test('keeps only rows with an open cell, and only tracks with such a row', () => {
+    const { groups, rest } = openRows(
+      heatmap([
+        newItem('chord:E:min:root', DAY0, DAY0),
+        withStability('chord:D:min:root', 30),
+        newItem('scale:A:minPent:asc1', DAY0, DAY0),
+        newItem('chord:C:maj:root', DAY0), // locked: its row stays hidden
+      ]),
+    )
+    expect(groups.map((g) => [g.track, g.rows.map((r) => r.label)])).toEqual([
+      ['scales', ['Minor pentatonic']],
+      ['triads', ['Minor']],
+    ])
+    expect(groups[1]!.rows[0]!.cells.filter(Boolean)).toHaveLength(12) // a shown row keeps all keys
+    expect(rest).toBe(total - 2)
   })
 })
 

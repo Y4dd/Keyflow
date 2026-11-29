@@ -1567,7 +1567,7 @@ a:hover {
   text-decoration-color: var(--bone);
 }
 
-/* The start row (P2-T19): Start and what a session is side by side, so Progress's grid shows
+/* The start row (P2-T19): Start and what a session is side by side, so Progress's heatmap shows
    without scrolling. */
 .drills-row {
   display: flex;
@@ -1638,15 +1638,17 @@ a:hover {
   color: var(--bone);
 }
 
-/* The hint (P2-T4): one line held open so the card doesn't jump when it appears. */
+/* The hint (P2-T4): one line held open so the card doesn't jump when it appears. Read from the
+   stand, so it is the result line's 18px in bone (P2-T26); only its step label stays kraft. */
 .drill-hint {
   min-height: 1.5em;
   margin-top: 8px;
   font-size: 18px;
-  color: var(--kraft);
+  color: var(--bone);
 }
 
 .drill-step {
+  color: var(--kraft);
   font-size: 14px;
   font-weight: 700;
   text-transform: uppercase;
@@ -1755,27 +1757,51 @@ a:hover {
   border: 3px solid var(--bone);
 }
 
-/* Progress (P2-T7): practice days, then the keys × types heatmap. Bone ramp only, every state
-   also a shape: dashed = not open yet, outline = new, part filled = shaky, solid = known cold. */
+/* Practice's start (P2-T26): one card without a tab, the Drills row then Progress. It shrinks to
+   the view (a column), and only the heatmaps give way, by fitting their cells. */
 
-.progress,
-.progress + .card {
-  margin-top: 48px;
+.view[data-view='practice']:has(> .practice-start) {
+  padding-top: 16px;
 }
 
-.progress-days p {
+.practice-start {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding-top: 18px;
+}
+
+/* Progress (P2-T7, P2-T26): the practice days and the legend in one row, then the keys × types
+   heatmap, a table per track side by side. Bone ramp only, every state also a shape: dashed = not
+   open yet, outline = new, part filled = shaky, solid = known cold. */
+
+.progress {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  margin-top: 20px;
+}
+
+.progress-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+.progress-head > p {
   color: var(--bone-muted);
 }
 
 .progress-empty {
-  margin-top: 24px;
+  margin-top: 16px;
   max-width: 60ch;
 }
 
 .days {
   display: flex;
   gap: 8px;
-  margin: 12px 0 0;
+  margin: 0;
   padding: 0;
   list-style: none;
 }
@@ -1792,20 +1818,11 @@ a:hover {
   background: var(--bone);
 }
 
-.progress-key {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px 32px;
-  margin-top: 24px;
-}
-
 .legend {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 24px;
-  margin: 0;
+  gap: 8px 20px;
+  margin: 0 0 0 auto;
   padding: 0;
   list-style: none;
   font-size: 14px;
@@ -1818,50 +1835,121 @@ a:hover {
   gap: 8px;
 }
 
+.legend .mark {
+  width: 18px;
+  height: 18px;
+}
+
+.legend .mark svg {
+  width: 10px;
+  height: 10px;
+}
+
 .legend .count {
   color: var(--bone);
   font-weight: 650;
   font-variant-numeric: tabular-nums;
 }
 
-.heatmap-scroll {
+/* The heatmaps fit the room left: their box asks for 30px cells and shrinks with the view, and
+   --cell is whatever fits its height (the tallest track, the header, the count line) and its width
+   (every track's label column and 12 keys), between 16 and 30px. --rows, --tracks and --more come
+   from ProgressPanel. This holds from 1208×720 up; smaller windows get the fallback below. */
+.heatmaps {
+  --label: 160px;
+  --head: 24px;
+  --more-line: 28px;
+  flex: 0 1 auto;
+  min-height: 0;
+  height: calc(var(--head) + var(--rows) * 30px + var(--more) * var(--more-line));
   margin-top: 16px;
-  overflow-x: auto;
+  container-type: size;
+}
+
+.heatmaps-row {
+  --cell: clamp(
+    16px,
+    min(
+      (100cqh - var(--head) - var(--more) * var(--more-line)) / var(--rows),
+      (100cqw - 1px - var(--tracks) * var(--label) - (var(--tracks) - 1) * 32px) /
+        (12 * var(--tracks))
+    ),
+    30px
+  );
+  display: flex;
+  align-items: flex-start;
+  gap: 32px;
 }
 
 .heatmap {
+  table-layout: fixed;
+  width: calc(var(--label) + 12 * var(--cell));
   border-collapse: collapse;
-  font-size: 16px;
+  font-size: 15px;
 }
 
 .heatmap thead th {
-  padding: 0 0 8px;
+  height: var(--head);
+  padding: 0;
+  vertical-align: top;
   color: var(--bone-muted);
+  font-size: 14px;
   font-weight: 650;
-}
-
-.heatmap th[scope='row'] {
-  position: sticky;
-  left: 0;
-  padding-right: 16px;
-  background: var(--card);
-  font-weight: 400;
-  text-align: left;
+  line-height: 18px;
   white-space: nowrap;
 }
 
-.heatmap th.group {
-  padding: 16px 0 6px;
-  color: var(--bone-muted);
-  font-weight: 650;
+.heatmap th.track {
+  width: var(--label);
   text-align: left;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.heatmap th[scope='row'] {
+  padding: 0 12px 0 0;
+  font-weight: 400;
+  line-height: 1;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .heatmap td {
-  width: 40px;
-  height: 40px;
+  height: var(--cell);
   padding: 0;
+  line-height: 0;
   text-align: center;
+}
+
+.heatmap-more {
+  height: var(--more-line);
+  padding-top: 8px;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--bone-muted);
+}
+
+/* Below the size the fit is promised for (DESIGN.md Layout: 1280×720), where 16px cells may not
+   hold every row (under 720px tall) or three tracks (under 1208px wide: 3 × (160 + 12 × 16) plus
+   the gaps, gutters and padding), nothing is fitted: 30px cells, the tracks wrap, the card stays
+   whole and the view scrolls, as it may there. */
+@media (max-height: 719px), (max-width: 1207px) {
+  .practice-start,
+  .progress {
+    flex-shrink: 0;
+  }
+
+  .heatmaps {
+    height: auto;
+    container-type: normal;
+  }
+
+  .heatmaps-row {
+    --cell: 30px;
+    flex-wrap: wrap;
+  }
 }
 
 /* The mark: Fill (a square filling up), Stickers (a ring growing a dot), Tint (a tile's tone). */
@@ -1905,6 +1993,17 @@ a:hover {
 .mark[data-level='cold'] {
   border-color: var(--bone);
   background: var(--bone);
+}
+
+/* In the heatmap a mark is its cell less 8px: 22px at the full 30px. */
+.heatmap .mark {
+  width: calc(var(--cell) - 8px);
+  height: calc(var(--cell) - 8px);
+}
+
+.heatmap .mark svg {
+  width: 60%;
+  height: 60%;
 }
 
 /* The library (P2-T10): what to show on the left, what it is on the right, over the pinned keys.

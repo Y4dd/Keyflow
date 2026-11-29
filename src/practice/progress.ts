@@ -76,6 +76,20 @@ export function heatmap(items: readonly Progress[]): Group[] {
   return [...groups].map(([track, rows]) => ({ track, rows: [...rows.values()] }))
 }
 
+/**
+ * The heatmap as Practice shows it (P2-T26): only rows with an open cell, only tracks with such a
+ * row, and how many types (rows) are still to open.
+ */
+export function openRows(groups: readonly Group[]): { groups: Group[]; rest: number } {
+  let rest = 0
+  const open = groups.flatMap((g) => {
+    const rows = g.rows.filter((r) => r.cells.some((c) => c && c.level !== 'locked'))
+    rest += g.rows.length - rows.length
+    return rows.length ? [{ ...g, rows }] : []
+  })
+  return { groups: open, rest }
+}
+
 /** Midnight starting the local day `back` days before `now`. */
 export function dayStart(now: Date, back = 0): Date {
   const d = new Date(now)

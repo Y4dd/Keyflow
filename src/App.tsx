@@ -128,17 +128,17 @@ function JamView() {
 }
 
 function PracticeView() {
-  // The start screen (Drills, then Progress), or the drill alone at the bottom, over the keys.
+  // The start screen (Drills, then Progress, in one card without a tab, P2-T26), or the drill
+  // alone at the bottom, over the keys.
   const stage = useDrillStage()
+  if (stage) return <DrillPanel />
   return (
-    <>
+    <div className="card practice-start">
       <DrillPanel />
-      {!stage && (
-        <Suspense fallback={null}>
-          <ProgressPanel />
-        </Suspense>
-      )}
-    </>
+      <Suspense fallback={null}>
+        <ProgressPanel />
+      </Suspense>
+    </div>
   )
 }
 

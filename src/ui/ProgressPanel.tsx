@@ -5,6 +5,7 @@ import {
   daysRunning,
   heatmap,
   KEYS,
+  openRows,
   practiceDays,
   type Level,
 } from '../practice/progress.ts'
@@ -41,8 +42,10 @@ const Mark = ({ level, fill }: { level: Level; fill: number }) => (
 )
 
 /**
- * Progress (P2-T7): which chords and scales you know cold in which keys, and which recent days
- * you practised. Re-reads the database after each write (watchProgress), never per note.
+ * Progress (P2-T7, P2-T26): which recent days you practised, then which chords and scales you
+ * know cold in which keys, a table per track with only the rows that have something open. It sits
+ * in Practice's start card under the Drills row. Re-reads the database after each write
+ * (watchProgress), never per note.
  */
 export function ProgressPanel() {
   const [items, setItems] = useState<Item[]>([])
@@ -62,31 +65,34 @@ export function ProgressPanel() {
     [now],
   )
 
-  const groups = useMemo(() => heatmap(items), [items])
+  const all = useMemo(() => heatmap(items), [items])
+  const { groups, rest } = useMemo(() => openRows(all), [all])
   const days = useMemo(() => practiceDays(times, now, DAYS), [times, now])
+  // over the whole grid, so the legend still counts what isn't open yet
   const counts = useMemo(() => {
     const c: Record<Level, number> = { cold: 0, shaky: 0, new: 0, locked: 0 }
-    for (const g of groups)
+    for (const g of all)
       for (const r of g.rows) for (const cell of r.cells) if (cell) c[cell.level]++
     return c
-  }, [groups])
+  }, [all])
 
-  const opened = counts.new + counts.shaky + counts.cold > 0
+  const opened = groups.length > 0
   const practised = days.filter(Boolean).length
   const run = daysRunning(days)
+  // The tracks share one row, so the cells are sized to fit the tallest (index.css, .heatmaps).
+  const fit = {
+    '--rows': Math.max(0, ...groups.map((g) => g.rows.length)),
+    '--tracks': groups.length,
+    '--more': rest > 0 ? 1 : 0,
+  } as CSSProperties
 
   return (
-    <section className="card progress" aria-labelledby="progress-tab" data-testid="progress">
-      <h2 className="tab" id="progress-tab">
+    <section className="progress" aria-labelledby="progress-tab" data-testid="progress">
+      <h2 className="visually-hidden" id="progress-tab">
         Progress
       </h2>
 
-      <div className="progress-days">
-        <p data-testid="progress-days">
-          {practised === 0
-            ? 'Your practice days show here.'
-            : `You practised on ${practised} of the last ${DAYS} days${run > 1 ? `, ${run} days in a row` : ''}.`}
-        </p>
+      <div className="progress-head">
         <ol className="days" aria-label={`The last ${DAYS} days`}>
           {days.map((on, i) => {
             const d = dayStart(now, DAYS - 1 - i)
@@ -100,6 +106,21 @@ export function ProgressPanel() {
             )
           })}
         </ol>
+        <p data-testid="progress-days">
+          {practised === 0
+            ? 'Your practice days show here.'
+            : `You practised on ${practised} of the last ${DAYS} days${run > 1 ? `, ${run} days in a row` : ''}.`}
+        </p>
+        {opened && (
+          <ul className="legend">
+            {LEVELS.map(({ level, word }) => (
+              <li key={level}>
+                <Mark level={level} fill={level === 'shaky' ? 0.5 : level === 'cold' ? 1 : 0} />
+                {word} <span className="count">{counts[level]}</span>
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
 
       {loaded && !opened && (
@@ -109,40 +130,28 @@ export function ProgressPanel() {
         </p>
       )}
       {opened && (
-        <>
-          <div className="progress-key">
-            <ul className="legend">
-              {LEVELS.map(({ level, word }) => (
-                <li key={level}>
-                  <Mark level={level} fill={level === 'shaky' ? 0.5 : level === 'cold' ? 1 : 0} />
-                  {word} <span className="count">{counts[level]}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          <div className="heatmap-scroll">
-            <table className="heatmap">
-              <thead>
-                <tr>
-                  <td />
-                  {KEYS.map((k) => (
-                    <th key={k} scope="col">
-                      {pretty(k)}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              {groups.map((g) => (
-                <tbody key={g.track}>
+        <div className="heatmaps" style={fit}>
+          <div className="heatmaps-row">
+            {groups.map((g) => (
+              <table key={g.track} className="heatmap" aria-label={TRACKS[g.track] ?? g.track}>
+                <thead>
                   <tr>
-                    <th scope="rowgroup" colSpan={KEYS.length + 1} className="group">
+                    <th scope="col" className="track">
                       {TRACKS[g.track] ?? g.track}
                     </th>
+                    {KEYS.map((k) => (
+                      <th key={k} scope="col">
+                        {pretty(k)}
+                      </th>
+                    ))}
                   </tr>
+                </thead>
+                <tbody>
                   {g.rows.map((r) => (
                     <tr key={r.label}>
-                      <th scope="row">{r.label}</th>
+                      <th scope="row" title={r.label}>
+                        {r.label}
+                      </th>
                       {r.cells.map((cell, k) => (
                         <td key={k} data-item={cell?.item}>
                           {cell && (
@@ -156,10 +165,15 @@ export function ProgressPanel() {
                     </tr>
                   ))}
                 </tbody>
-              ))}
-            </table>
+              </table>
+            ))}
           </div>
-        </>
+          {rest > 0 && (
+            <p className="heatmap-more" data-testid="progress-more">
+              {rest === 1 ? '1 more type opens' : `${rest} more types open`} as you go.
+            </p>
+          )}
+        </div>
       )}
     </section>
   )

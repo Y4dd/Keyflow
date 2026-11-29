@@ -111,8 +111,8 @@ export function DrillPanel() {
 
   if (!stage)
     return (
-      <section className="card drills" aria-labelledby="drills-tab" data-testid="drills">
-        <h2 className="tab" id="drills-tab">
+      <section className="drills" aria-labelledby="drills-tab" data-testid="drills">
+        <h2 className="visually-hidden" id="drills-tab">
           Drills
         </h2>
         <div className="drills-row">

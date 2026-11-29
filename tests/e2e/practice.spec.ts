@@ -1,5 +1,11 @@
 import { expect, test, type Page } from '@playwright/test'
-import { expectViewFits, expectViewFitsEverywhere } from './fit.ts'
+import {
+  expectViewFits,
+  expectViewFitsEverywhere,
+  FIT_SIZES,
+  KEYS_HEIGHTS,
+  setKeysHeight,
+} from './fit.ts'
 
 // The Practice screen (P2-T13): a start screen with one Start, then each drill on a stage right
 // above the pinned keyboard, so the prompt and the keys its hints mark are on screen together.
@@ -14,6 +20,7 @@ interface DevApi {
       id: string,
       rating: number,
       attempt: { ms: number | null; hintLevel: number; wrongNotes: number },
+      now?: number,
     ): Promise<unknown>
   }
 }
@@ -107,6 +114,10 @@ test('the tallest stage keeps the prompt, the hint and the marked keys on screen
   await toLevel('3')
   // level 3's keys are drawn marked on the keyboard
   expect(await canvasHash(page)).not.toBe(before)
+  // read from the stand: the result line's size and bone (P2-T26)
+  const style = (id: string) =>
+    page.getByTestId(id).evaluate((e) => [getComputedStyle(e).fontSize, getComputedStyle(e).color])
+  expect(await style('drill-hint')).toEqual(await style('drill-result'))
   for (const size of SIZES) {
     await page.setViewportSize(size)
     for (const id of ['drill-prompt', 'drill-hint', 'timing-offer'])
@@ -192,18 +203,103 @@ test('a chord’s hint marks sit above the split, so one sound plays the whole c
   await expect(hint).toHaveAttribute('data-keys', '64 67 71')
 })
 
-test('with one item practised, the start row leaves the grid on screen at 1280×720', async ({
+/**
+ * The start fits (P2-T26) at both sizes and every keyboard height: the view doesn't scroll, and
+ * no table spills out of the fitted heatmap box, down or sideways (which the view's own padding
+ * could hide from expectViewFits).
+ */
+async function expectStartFits(page: Page, what: string) {
+  for (const size of FIT_SIZES) {
+    await page.setViewportSize(size)
+    for (const h of KEYS_HEIGHTS) {
+      await setKeysHeight(page, h)
+      const where = `at ${size.width}×${size.height}, ${h}px keys ${what}`
+      await expectViewFits(page, where)
+      const spill = await page.locator('.heatmaps').evaluate((box) => {
+        const bottom = box.getBoundingClientRect().bottom
+        const row = box.querySelector('.heatmaps-row')!
+        const tables = [...box.querySelectorAll('table')].map((t) => t.getBoundingClientRect())
+        return {
+          down: Math.max(...tables.map((t) => t.bottom - bottom)),
+          across: row.scrollWidth - row.clientWidth,
+        }
+      })
+      expect(
+        spill.down,
+        `a table spills ${spill.down}px below the heatmaps ${where}`,
+      ).toBeLessThanOrEqual(0.5)
+      expect(
+        spill.across,
+        `the tables spill ${spill.across}px sideways ${where}`,
+      ).toBeLessThanOrEqual(0)
+    }
+  }
+  await page.setViewportSize(FIT_SIZES[0])
+  await setKeysHeight(page, 220)
+}
+
+// The start screen fits (P2-T26): the heatmap shows only rows with something open, a table per
+// track side by side, and its cells shrink to the room left, so nothing scrolls even with every
+// chord and scale type open.
+test('the whole Practice start fits: 16 items, every triad and scale, every type', async ({
   page,
 }) => {
   await open(page)
-  await page.evaluate(() =>
-    (window as DevWindow).__keyflow!.items.record('chord:E:min:root', 3, {
-      ms: 1500,
-      hintLevel: 0,
-      wrongNotes: 0,
-    }),
-  )
-  await page.reload()
+  const record = (id: string, daysAgo = 0) =>
+    page.evaluate(
+      ([id, now]) =>
+        (window as DevWindow).__keyflow!.items.record(
+          id,
+          3,
+          { ms: 1500, hintLevel: 0, wrongNotes: 0 },
+          now,
+        ),
+      [id, Date.now() - daysAgo * 86_400_000] as const,
+    )
+  const row = (id: string) => page.locator(`td[data-item="${id}"] .mark[data-level="shaky"]`)
+  const cell = () =>
+    page
+      .locator('.heatmap td')
+      .first()
+      .evaluate((td) => (td as HTMLElement).offsetHeight)
+
+  // a first week: minor triads and minor pentatonic in six keys, four major triads
+  for (const k of ['C', 'D', 'E', 'F', 'G', 'A']) {
+    await record(`chord:${k}:min:root`)
+    await record(`scale:${k}:minPent:asc1`)
+  }
+  for (const k of ['C', 'D', 'E', 'G']) await record(`chord:${k}:maj:root`)
+  await expect(row('chord:G:maj:root')).toBeVisible()
+  await expect(page.locator('table.heatmap')).toHaveCount(2) // no 7ths open: no 7ths table
+  await expectStartFits(page, 'with 16 items')
   await expect(start(page)).toBeInViewport({ ratio: 1 })
-  await expect(page.locator('table.heatmap')).toBeInViewport()
+  expect(await cell()).toBe(30) // room to spare, so the cells are the full 30px
+
+  // every scale and triad type, 7ths still to open: the tallest track and the count line, with
+  // nine days in a row so the days line is at its longest
+  const rest = [
+    'scale:C:blues:asc1',
+    'scale:C:dorian:asc1',
+    'scale:C:majPent:asc1',
+    'scale:C:mixolydian:asc1',
+    'chord:C:dim:root',
+    'chord:C:sus2:root',
+    'chord:C:sus4:root',
+    'chord:C:maj:inv1',
+    'chord:C:min:inv1',
+    'chord:C:maj:inv2',
+    'chord:C:min:inv2',
+  ]
+  for (const [i, id] of rest.entries()) await record(id, i % 9)
+  await expect(row('chord:C:min:inv2')).toBeVisible()
+  await expect(page.getByTestId('progress-days')).toContainText('9 days in a row')
+  await expect(page.getByTestId('progress-more')).toHaveText('3 more types open as you go.')
+  await expectStartFits(page, 'with every triad and scale open')
+
+  // one item of each of the 17 types: three tracks, every row
+  for (const id of ['chord:C:m7:any', 'chord:C:7:any', 'chord:C:maj7:any']) await record(id)
+  await expect(row('chord:C:maj7:any')).toBeVisible()
+  await expect(page.locator('table.heatmap')).toHaveCount(3)
+  await expect(page.getByTestId('progress-more')).toHaveCount(0) // nothing left to open
+  await expectStartFits(page, 'with every type open')
 })
