@@ -323,6 +323,13 @@ test('the sound drawer takes focus when opened from the keyboard', async ({ page
   await expect(drawer(page).getByRole('button', { name: 'Done' })).toBeFocused()
   await page.keyboard.press('Escape')
   await expect(mainPill(page)).toBeFocused()
+  // Enter held on the pill: its repeats land on Done, which must not take them as a press
+  await page.keyboard.down('Enter')
+  await page.keyboard.down('Enter')
+  await page.keyboard.up('Enter')
+  await expect(drawer(page).getByRole('button', { name: 'Done' })).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(mainPill(page)).toBeFocused()
   await mainPill(page).click()
   await expect(drawer(page)).toBeVisible()
   await expect(drawer(page).getByRole('button', { name: 'Done' })).not.toBeFocused()

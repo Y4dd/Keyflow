@@ -140,7 +140,7 @@ export function Dock({ inert }: { inert: boolean }) {
               type="button"
               onClick={closeDrawer}
               // Enter held on the pill repeats onto Done once it takes focus: not a press of Done
-              onKeyDown={(e) => e.repeat && e.preventDefault()}
+              onKeyDown={(e) => e.key === 'Enter' && e.repeat && e.preventDefault()}
             >
               Done
             </button>
