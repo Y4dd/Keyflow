@@ -25,13 +25,17 @@ type DevWindow = Window & { __keyflow?: DevApi; __heard?: Heard[] }
 // Opened without a pointer: a click on the page would start sound (attachAudioUnlock).
 const openTakes = (page: Page) =>
   page
-    .locator('details', { has: page.locator('summary', { hasText: 'Takes' }) })
-    .evaluate((d) => ((d as HTMLDetailsElement).open = true))
+    .getByRole('radio', { name: 'Takes', exact: true })
+    .evaluate((r) => (r as HTMLElement).click())
+// Scale, Help on the keys, Loop and Count-in sit behind Groove options (P2-T17). Opened without a
+// pointer: a click on the page would start sound (attachAudioUnlock); a later press elsewhere closes it.
+const options = (page: Page) =>
+  page.locator('.groove-options').evaluate((d) => ((d as HTMLDetailsElement).open = true))
 
 async function open(page: Page) {
   await page.goto('/#/jam')
   await page.waitForFunction(() => (window as DevWindow).__keyflow !== undefined)
-  await openTakes(page) // Jam's Takes drawer (P2-T12)
+  await openTakes(page) // Jam's Takes panel (P2-T17)
 }
 
 async function startSound(page: Page) {
@@ -76,6 +80,7 @@ const strip = ({ at: _at, time: _time, source: _source, ...rest }: Record<string
 
 async function recordTake(page: Page, played = PLAYED) {
   const groove = page.getByTestId('groove')
+  await options(page)
   await groove.getByLabel('Count-in').uncheck() // one bar less to wait for
   await groove.getByRole('button', { name: 'Record', exact: true }).click()
   // A take keeps one groove, key and tempo.
@@ -94,7 +99,13 @@ test('a take is saved, and replays over its groove with identical events', async
   await open(page)
   await startSound(page)
   await expect(page.getByTestId('takes')).toContainText('No takes yet')
+  // Recorded with the Mix panel showing, the saved take brings Takes back (P2-T17).
+  await page
+    .getByRole('radio', { name: 'Mix', exact: true })
+    .evaluate((r) => (r as HTMLElement).click())
+  await expect(page.getByTestId('mix')).toBeVisible()
   await recordTake(page)
+  await expect(page.getByRole('radio', { name: 'Takes', exact: true })).toBeChecked()
 
   // P1-T8: its stats (D, F and A in D minor pentatonic) and one suggestion. The strong-beat
   // count depends on when the injection landed, so it's unit-tested (src/analysis/stats.test.ts).
@@ -148,6 +159,7 @@ test('stopping a replay mid-take releases its notes, pedal and bend, and puts Lo
   await open(page)
   await startSound(page)
   const groove = page.getByTestId('groove')
+  await options(page)
   await groove.getByLabel('Loop').uncheck()
   // A note, the pedal and a full bend (one scale step), all held for 2 s.
   await recordTake(page, [

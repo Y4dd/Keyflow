@@ -1,9 +1,10 @@
-import { lazy, Suspense, type ComponentType } from 'react'
+import { lazy, Suspense, useEffect, useState, type ComponentType } from 'react'
 import { Note } from 'tonal'
 import { useAudioStore } from './state/audio.ts'
 import { useRoute, type Route } from './state/route.ts'
 import { useDrillStage } from './state/session.ts'
 import { useSettled } from './state/setup.ts'
+import { useTakesStore } from './state/takes.ts'
 import { CalibrationPanel } from './ui/CalibrationPanel.tsx'
 import { DataPanel } from './ui/DataPanel.tsx'
 import { Dock } from './ui/Dock.tsx'
@@ -87,22 +88,41 @@ function TopBar({ route, inert }: { route: Route | null; inert: boolean }) {
   )
 }
 
+const PANELS = [
+  { id: 'takes', label: 'Takes' },
+  { id: 'mix', label: 'Mix' },
+] as const
+
+// The top line beside one Takes · Mix switcher, then the chosen panel filling the view.
 function JamView() {
+  const [panel, setPanel] = useState<'takes' | 'mix'>('takes')
+  // A recording that ends is saved, so show it.
+  useEffect(
+    () =>
+      useTakesStore.subscribe((s, prev) => {
+        if (prev.recording && !s.recording) setPanel('takes')
+      }),
+    [],
+  )
   return (
     <>
-      <div className="jam-note">
+      <div className="jam-head">
         <GrooveNote />
+        <div className="chips" role="radiogroup" aria-label="Panel">
+          {PANELS.map((p) => (
+            <label key={p.id} className="chip">
+              <input
+                type="radio"
+                name="jam-panel"
+                checked={panel === p.id}
+                onChange={() => setPanel(p.id)}
+              />
+              {p.label}
+            </label>
+          ))}
+        </div>
       </div>
-      <div className="drawers">
-        <details className="drawer">
-          <summary>Mix</summary>
-          <Mix />
-        </details>
-        <details className="drawer">
-          <summary>Takes</summary>
-          <TakesPanel />
-        </details>
-      </div>
+      {panel === 'takes' ? <TakesPanel /> : <Mix />}
     </>
   )
 }

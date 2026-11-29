@@ -28,10 +28,16 @@ async function open(page: Page) {
 const key = (page: Page, note: number) =>
   page.evaluate((n) => (window as DevWindow).__keyflow!.pianoKey(n)!, note)
 const card = (page: Page) => page.getByTestId('groove')
+// Scale, Help on the keys, Loop and Count-in sit behind Groove options (P2-T17). Opened without a
+// pointer: a click on the page would start sound (attachAudioUnlock); a later press elsewhere closes it.
+const options = (page: Page) =>
+  page.locator('.groove-options').evaluate((d) => ((d as HTMLDetailsElement).open = true))
 const LOOKS = ['Tags', 'Spotlight']
 // "Help on the keys" (P2-T12) sets the training-wheels level and the look in one menu.
-const help = (page: Page, label: string) =>
-  card(page).getByRole('combobox', { name: 'Help on the keys' }).selectOption({ label })
+async function help(page: Page, label: string) {
+  await options(page)
+  await card(page).getByRole('combobox', { name: 'Help on the keys' }).selectOption({ label })
+}
 const lookIs = (page: Page, look: string) => help(page, `${look} with names`)
 const WHEELS: Record<string, (look: string) => string> = {
   Names: (look) => `${look} with names`,
@@ -121,6 +127,7 @@ for (const look of LOOKS) {
     await page.getByRole('button', { name: 'Start audio' }).click()
     await expect(page.getByTestId('audio-status')).toHaveAttribute('data-status', 'running')
     await lookIs(page, look) // after Start audio: the first click anywhere turns sound on
+    await options(page)
     await card(page).getByLabel('Count-in').uncheck()
     await card(page).getByRole('button', { name: 'Play' }).click()
 

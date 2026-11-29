@@ -85,6 +85,7 @@ test('due reviews come first; after the session, jam with its scale', async ({ p
   const groove = page.getByTestId('groove')
   await expect(groove.getByRole('combobox', { name: 'Groove' })).toHaveValue('electro-funk-vamp')
   await expect(groove.getByRole('combobox', { name: /^Key/ })).toHaveValue('2')
+  await groove.locator('.groove-options').evaluate((d) => ((d as HTMLDetailsElement).open = true))
   await expect(groove.getByRole('combobox', { name: 'Scale' })).toHaveValue('minor pentatonic')
   await expect(page.getByTestId('session-done')).toHaveCount(0)
 })

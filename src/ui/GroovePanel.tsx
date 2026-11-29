@@ -1,4 +1,4 @@
-import { Fragment, type ChangeEvent } from 'react'
+import { Fragment, useEffect, useRef, type ChangeEvent } from 'react'
 import { MAX_LEVEL_DB, MIN_LEVEL_DB, type Channel } from '../audio/mixer.ts'
 import type { PresetId } from '../audio/presets/types.ts'
 import { audio, useAudioStore } from '../state/audio.ts'
@@ -7,6 +7,7 @@ import type { ScaleId } from '../music/harmony.ts'
 import type { Wheels } from '../music/highlight.ts'
 import { keyName } from '../music/spelling.ts'
 import { groove, grooveOf, scalesOf, tempoRange, useGrooveStore } from '../state/groove.ts'
+import { useRoute, useShellStore } from '../state/route.ts'
 import { takes, useTakesStore } from '../state/takes.ts'
 import { useViewStore, view } from '../state/view.ts'
 import type { Look } from './canvas/keys.ts'
@@ -17,6 +18,16 @@ const SCALE_NAMES: Record<ScaleId, string> = {
   dorian: 'Dorian',
   'major pentatonic': 'Major pentatonic',
   major: 'Major',
+  mixolydian: 'Mixolydian',
+}
+
+/** As Jam's top line says it after the tonic: "D minor pentatonic", "D Dorian". */
+const SCALE_PHRASE: Record<ScaleId, string> = {
+  'minor pentatonic': 'minor pentatonic',
+  'minor blues': 'blues',
+  dorian: 'Dorian',
+  'major pentatonic': 'major pentatonic',
+  major: 'major',
   mixolydian: 'Mixolydian',
 }
 
@@ -83,10 +94,12 @@ function RecordIcon() {
   )
 }
 
-/** The top bar's small stop button: shown while a groove (or a replay) plays, in every view. */
+/** The top bar's small stop button: shown while a groove (or a replay) plays, outside Jam, whose
+ *  transport has its own Stop. */
 export function StopGroove() {
   const playing = useGrooveStore((s) => s.playing)
-  if (!playing) return null
+  const jam = useRoute() === 'jam'
+  if (!playing || jam) return null
   return (
     <button type="button" className="stop-groove" onClick={groove.stop}>
       <TransportIcon playing />
@@ -106,13 +119,17 @@ const MIX_ROWS: { channel: Channel; label: string; sound?: PresetId }[] = [
 
 const signedDb = (db: number) => `${db > 0 ? '+' : db < 0 ? '−' : ''}${Math.abs(db)} dB`
 
-/** Levels and mutes for the groove's parts and your synth, and "you play bass" (P1-T6). */
+/** Jam's Mix panel: levels and mutes for the groove's parts and your synth, then "you play bass"
+ *  (P1-T6) with its note on a line under it. */
 export function Mix() {
   const { channels, youPlayBass } = useAudioStore((s) => s.mixer)
   const split = useAudioStore((s) => s.layout.split)
   const bassYours = youPlayBass && split
   return (
-    <div className="mix" data-testid="mix">
+    <section className="card mix" aria-labelledby="mix-tab" data-testid="mix">
+      <h2 className="tab" id="mix-tab">
+        Mix
+      </h2>
       <div className="knobs mix-rows">
         {MIX_ROWS.map(({ channel, label, sound }) => {
           const { db, muted } = channels[channel]
@@ -146,60 +163,92 @@ export function Mix() {
           )
         })}
       </div>
-      <label className="check mix-bass">
-        <input
-          type="checkbox"
-          checked={youPlayBass}
-          onChange={(e) => audio.setYouPlayBass(e.target.checked)}
-        />
-        <span>
-          You play bass{' '}
-          <span className="muted small">
-            {split
-              ? '(mutes the groove’s bass while the split is on, so your left hand is the bass)'
-              : '(mutes the groove’s bass once you turn on Split keyboard in Setup)'}
-          </span>
-        </span>
-      </label>
-    </div>
+      <div className="mix-bass">
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={youPlayBass}
+            aria-describedby="mix-bass-note"
+            onChange={(e) => audio.setYouPlayBass(e.target.checked)}
+          />
+          You play bass
+        </label>
+        <p className="mix-note" id="mix-bass-note">
+          {split
+            ? 'Mutes the groove’s bass while the split is on, so your left hand is the bass.'
+            : 'Mutes the groove’s bass once you turn on Split keyboard in Setup.'}
+        </p>
+      </div>
+    </section>
   )
 }
 
-/** Jam's two lines of guidance: what the help on the keys shows, and what the transport does. */
+/** Jam's top line: what is playing, or the one next step. */
 export function GrooveNote() {
-  const { grooveId, loop, countIn } = useGrooveStore()
+  const { grooveId, tonic, scale, playing } = useGrooveStore()
   const running = useAudioStore((s) => s.status === 'running')
   const recording = useTakesStore((s) => s.recording)
   const replaying = useTakesStore((s) => s.replaying !== null)
   const g = grooveOf(grooveId)
-  const { help } = useHelp()
+  const root = keyName({ tonic, mode: g.key.mode })
+  const solo = `solo in ${root} ${SCALE_PHRASE[scale]}`
   return (
-    <>
-      <p className="blurb">{help.text}</p>
-      <p className="muted small transport-note">
-        {recording
-          ? 'Recording: play over the groove, then Save take (or Stop) to keep it. The groove, key and tempo stay as they are until then.'
-          : replaying
-            ? 'Replaying a take over its groove, key and tempo. Stop ends it.'
-            : running
-              ? `${g.name}: drums, Round Bass and EP Keys${countIn ? ', after one bar of clicks' : ''}. ${loop ? 'Loops until you stop it' : `Plays its ${g.bars} bars once`}.`
-              : 'Turn sound on to play the groove.'}
-      </p>
-    </>
+    <p className="jam-line" data-testid="jam-line">
+      {recording
+        ? 'Recording: play over the groove, then Save take to keep it.'
+        : replaying
+          ? 'Replaying a take over its groove, key and tempo.'
+          : !running
+            ? `Start audio, then press Play and ${solo}.`
+            : playing
+              ? `${g.name} in ${root} ${g.key.mode}: ${solo}.`
+              : `Press Play, then ${solo}.`}
+    </p>
   )
 }
 
-/** Jam's transport strip, over the keys: play and record, groove, key, tempo, scale, help. */
+/**
+ * Jam's transport, one row over the keys: play and record, groove, key and tempo, then the
+ * set-once Groove options (scale, help on the keys, loop, count-in), which rise over the view.
+ */
 export function Transport() {
   const { grooveId, tonic, bpm, loop, countIn, playing, scale } = useGrooveStore()
   const running = useAudioStore((s) => s.status === 'running')
   const g = grooveOf(grooveId)
   const [min, max] = tempoRange(g)
-  const { value: helpNow } = useHelp()
+  const { value: helpNow, help } = useHelp()
   const recording = useTakesStore((s) => s.recording)
   const replaying = useTakesStore((s) => s.replaying !== null)
   // A take keeps one groove, key and tempo (src/analysis/take.ts), and a replay plays the take's.
   const locked = recording || replaying
+  const options = useRef<HTMLDetailsElement>(null)
+
+  // Like the sound drawer, open options close on Escape or a press outside them, and give way to
+  // the drawer however it opens (a zone pill reached by keyboard makes no press outside).
+  useEffect(() => {
+    const d = options.current!
+    const close = () => {
+      if (!d.open) return
+      if (d.contains(document.activeElement)) d.querySelector('summary')!.focus()
+      d.open = false
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') close()
+    }
+    const onDown = (e: PointerEvent) => {
+      if (!d.contains(e.target as Node)) close()
+    }
+    window.addEventListener('keydown', onKey)
+    window.addEventListener('pointerdown', onDown)
+    const unsubscribe = useShellStore.subscribe((s) => {
+      if (s.drawer) d.open = false
+    })
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      window.removeEventListener('pointerdown', onDown)
+      unsubscribe()
+    }
+  }, [])
 
   return (
     <div className="transport" role="group" aria-label="Groove" data-testid="groove">
@@ -270,52 +319,72 @@ export function Transport() {
         />
         <output>{bpm} BPM</output>
       </label>
-      <label className="field">
-        Scale
-        <select
-          value={scale}
-          onChange={(e) => {
-            groove.setScale(e.target.value as ScaleId)
-            blur(e)
-          }}
-        >
-          {scalesOf(g).map((id) => (
-            <option key={id} value={id}>
-              {SCALE_NAMES[id]}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className="field">
-        Help on the keys
-        <select
-          value={helpNow}
-          onChange={(e) => {
-            const h = HELP.find((x) => helpValue(x.wheels, x.look) === e.target.value)!
-            groove.setWheels(h.wheels)
-            if (h.look) view.setLook(h.look)
-            blur(e)
-          }}
-        >
-          {HELP.map((h) => (
-            <option key={h.label} value={helpValue(h.wheels, h.look)}>
-              {h.label}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className="check">
-        <input type="checkbox" checked={loop} onChange={(e) => groove.setLoop(e.target.checked)} />
-        Loop
-      </label>
-      <label className="check">
-        <input
-          type="checkbox"
-          checked={countIn}
-          onChange={(e) => groove.setCountIn(e.target.checked)}
-        />
-        Count-in
-      </label>
+      <details
+        ref={options}
+        className="drawer groove-options"
+        onToggle={(e) => {
+          // One panel over the view at a time.
+          if (e.currentTarget.open) useShellStore.setState({ drawer: null })
+        }}
+      >
+        <summary>Groove options</summary>
+        <div className="groove-options-body">
+          <label className="field">
+            Scale
+            <select
+              value={scale}
+              onChange={(e) => {
+                groove.setScale(e.target.value as ScaleId)
+                blur(e)
+              }}
+            >
+              {scalesOf(g).map((id) => (
+                <option key={id} value={id}>
+                  {SCALE_NAMES[id]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="field">
+            Help on the keys
+            <select
+              value={helpNow}
+              aria-describedby="help-text"
+              onChange={(e) => {
+                const h = HELP.find((x) => helpValue(x.wheels, x.look) === e.target.value)!
+                groove.setWheels(h.wheels)
+                if (h.look) view.setLook(h.look)
+                blur(e)
+              }}
+            >
+              {HELP.map((h) => (
+                <option key={h.label} value={helpValue(h.wheels, h.look)}>
+                  {h.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <p className="help-text" id="help-text">
+            {help.text}
+          </p>
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={loop}
+              onChange={(e) => groove.setLoop(e.target.checked)}
+            />
+            Loop
+          </label>
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={countIn}
+              onChange={(e) => groove.setCountIn(e.target.checked)}
+            />
+            Count-in
+          </label>
+        </div>
+      </details>
     </div>
   )
 }

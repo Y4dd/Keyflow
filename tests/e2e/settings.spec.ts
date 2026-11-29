@@ -23,6 +23,10 @@ async function go(page: Page, view: 'Jam' | 'Setup') {
   await expect(link).toHaveAttribute('aria-current', 'page') // the old view is gone
 }
 const help = (page: Page) => page.getByRole('combobox', { name: 'Help on the keys' })
+// Scale, Help on the keys, Loop and Count-in sit behind Groove options (P2-T17). Opened without a
+// pointer: a click on the page would start sound (attachAudioUnlock); a later press elsewhere closes it.
+const options = (page: Page) =>
+  page.locator('.groove-options').evaluate((d) => ((d as HTMLDetailsElement).open = true))
 
 test('settings survive a reload and reach the sound', async ({ page }) => {
   await page.goto('/#/setup')
@@ -49,6 +53,7 @@ test('settings survive a reload and reach the sound', async ({ page }) => {
   await page.getByLabel('Show the computer-key letters on the keys').uncheck()
   await page.getByLabel(/Name the chord/).uncheck()
   await go(page, 'Jam')
+  await options(page)
   await help(page).selectOption({ label: 'Spotlight with names' })
   await go(page, 'Setup')
   await page.evaluate(() => (window as DevWindow).__keyflow!.flushSettings())
@@ -120,6 +125,7 @@ test('settings survive a reload and reach the sound', async ({ page }) => {
     .poll(() => page.evaluate(() => (window as DevWindow).__keyflow!.audio.heldByZone()))
     .toEqual({ left: 1, main: 1 })
   await go(page, 'Jam') // a click: so only once sound is on
+  await options(page)
   await expect(help(page).locator('option:checked')).toHaveText('Spotlight with names')
 })
 

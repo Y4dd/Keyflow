@@ -22,6 +22,10 @@ const ticks = (page: Page) => page.evaluate(() => (window as DevWindow).__keyflo
 const held = (page: Page) =>
   page.evaluate(() => (window as DevWindow).__keyflow!.groove.heldCount())
 const card = (page: Page) => page.getByTestId('groove')
+// Scale, Help on the keys, Loop and Count-in sit behind Groove options (P2-T17). Opened without a
+// pointer: a click on the page would start sound (attachAudioUnlock); a later press elsewhere closes it.
+const options = (page: Page) =>
+  page.locator('.groove-options').evaluate((d) => ((d as HTMLDetailsElement).open = true))
 
 async function startSound(page: Page) {
   await page.getByRole('button', { name: 'Start audio' }).click()
@@ -34,7 +38,7 @@ test('plays after a count-in, follows key and tempo changes, and Stop leaves not
   await open(page)
   const play = card(page).getByRole('button', { name: 'Play' })
   await expect(play).toBeDisabled()
-  await expect(page.getByText('Turn sound on to play the groove.')).toBeVisible()
+  await expect(page.getByTestId('jam-line')).toHaveText(/^Start audio, then press Play/)
   await startSound(page)
 
   await play.click()
@@ -80,6 +84,7 @@ test('plays after a count-in, follows key and tempo changes, and Stop leaves not
 test('with Loop off it plays its bars once and stops by itself', async ({ page }) => {
   await open(page)
   await startSound(page)
+  await options(page)
   await card(page).getByLabel('Loop').uncheck()
   await card(page).getByLabel('Count-in').uncheck()
   await card(page).getByLabel('Tempo').fill('140') // 4 bars ≈ 6.9 s
@@ -138,6 +143,7 @@ test('Wobble sync ties the wobble rate to the tempo', async ({ page }) => {
 test('every groove in the menu plays at its own key and tempo', async ({ page }) => {
   await open(page)
   await startSound(page)
+  await options(page)
   await card(page).getByLabel('Count-in').uncheck()
   await card(page).getByRole('button', { name: 'Play' }).click()
   const menu = card(page).getByRole('combobox', { name: 'Groove' })
@@ -183,3 +189,48 @@ test('every groove renders clear of the safety clip, with no dropouts', async ({
     expect(dropouts, groove).toBe(0)
   }
 })
+
+// P2-T17: the transport keeps one row at 1280 px, idle, playing and recording, and Takes or Mix
+// shows its first row with no scroll; the set-once Groove options close on Escape.
+const oneRow = (page: Page) =>
+  card(page).evaluate(
+    (t) =>
+      t.getBoundingClientRect().height <=
+      Math.max(...[...t.children].map((c) => c.getBoundingClientRect().height)) + 1,
+  )
+for (const [width, height] of [
+  [1280, 720],
+  [1536, 730],
+] as const) {
+  test(`at ${width}×${height} the transport is one row and Takes and Mix need no scroll`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height })
+    await open(page)
+    expect(await oneRow(page)).toBe(true)
+    await startSound(page)
+    await card(page).getByRole('button', { name: 'Play' }).click()
+    expect(await oneRow(page)).toBe(true)
+    await card(page).getByRole('button', { name: 'Record', exact: true }).click()
+    await expect(card(page).getByRole('button', { name: 'Save take' })).toBeVisible()
+    expect(await oneRow(page)).toBe(true)
+    await card(page).getByRole('button', { name: 'Save take' }).click()
+
+    const view = page.locator('main.view')
+    await expect(page.getByTestId('takes').getByText(/^No takes yet/)).toBeInViewport({ ratio: 1 })
+    await page.getByRole('radio', { name: 'Mix', exact: true }).check()
+    await expect(page.getByTestId('mix').getByRole('slider').first()).toBeInViewport({ ratio: 1 })
+    expect(await view.evaluate((v) => v.scrollTop)).toBe(0)
+
+    const options = card(page).locator('.groove-options')
+    await options.getByText('Groove options').click()
+    await expect(options.getByRole('combobox', { name: 'Scale' })).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(options).not.toHaveAttribute('open')
+    // A sound drawer opened from the keyboard (no press outside) still takes their place.
+    await options.getByText('Groove options').click()
+    await page.getByRole('button', { name: /^Main:/ }).press('Enter')
+    await expect(page.getByRole('region', { name: 'Main sound' })).toBeVisible()
+    await expect(options).not.toHaveAttribute('open')
+  })
+}

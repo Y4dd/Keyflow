@@ -207,12 +207,20 @@ Added 2026-11-28 from the P2-T11 and P2-T12 checks: the user wants the `impeccab
   - **Tests:** e2e in `views.spec.ts` (the drawer fits, it closes, highlighting shows only in Jam, 640×360) and `input.spec.ts` (the dock keeps its height with the sound-off line and ten held notes).
   - **Manual:** [`docs/manual-tests/P2-T16.md`](../manual-tests/P2-T16.md).
 
-### P2-T17: Jam transport and one Takes · Mix switcher (audit B)
+### P2-T17: Jam transport and one Takes · Mix switcher (audit B) [done 2026-11-28]
 **Depends on:** P2-T16 (the dock budget), P2-T21 (both change `settings.spec.ts`). **Model:** Opus.
 
 - **Spec:** audit task B in [`docs/design/audit-2026-11-28.md`](../design/audit-2026-11-28.md) (section 5), with the findings it cites, its owned files, `index.css` selectors, `DESIGN.md` sections and e2e specs, and the hard rules listed there. Design with the `impeccable` skill in the current Crate Dig theme; colours and surfaces the audit defers belong to P2-T14.
 - The user's decision (2026-11-28): one Takes · Mix switcher replaces P2-T12's two drawers.
 - **Manual check:** as the audit's task B states it.
+- **Built:** 2026-11-28. Covers F1 (the transport's share), F7, F15 and F30.
+  - **Transport:** one row from 1280px wide, idle, playing and recording: Play, Record, Groove, Key, then Tempo, whose value sits beside the slider and whose slider takes what the row leaves. A "Groove options" pill at the right end is a native `details` holding Scale, Help on the keys (its description beside it), Loop and Count-in. Open, they rise over the view from the dock's top edge like the sound drawer. They close on Escape, on a press outside, or when a sound drawer opens. The dock is 336px in Jam at 1280×720, down from 382, and the view is 321px, up from 275.
+  - **Switcher:** the Jam view's top line, with Takes · Mix at its right as native radio chips. Under them one panel, a divider card filling the rest of the view, so neither pushes the other and the chips never move. Takes shows first and again when a recording ends; the choice isn't saved. Mix is a card with a tab: four rows, with You play bass and its note on a plain line beside them (under them on a narrow window), so Mix fits without a scroll at both sizes.
+  - **Top line:** one ellipsised line naming what's playing ("Electro-funk vamp in D minor: solo in D minor pentatonic.") or the next step ("Press Play, then…", "Start audio, then press Play and…").
+  - **Stop groove** in the top bar hides in Jam, since the transport has its own Stop.
+  - **Tests:** e2e in `groove.spec.ts`: one row idle, playing and recording; the first row of Takes and of Mix in view with no scroll, at 1280×720 and 1536×730; Escape and a keyboard-opened sound drawer close the options. `takes.spec.ts`: a take recorded from Mix brings Takes back. `mixer`, `highlight`, `settings`, `takes`, `views` and `session` specs open Groove options (or pick a panel) without a pointer. `views.spec.ts` now expects no Stop groove in Jam.
+  - **DESIGN.md:** Views → Jam and Takes → Record, plus one-phrase fixes to Top bar (Stop groove), Mix rows, Drawers, Help on the keys and Takes card.
+  - No manual check (audit: none beyond A's).
 
 ### P2-T18: The take's roll and the landing stat (audit C)
 **Depends on:** P2-T17 (its Jam panel). **Model:** Opus.

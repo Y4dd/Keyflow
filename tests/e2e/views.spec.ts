@@ -32,7 +32,9 @@ test('every view keeps the one keyboard on screen, and a playing groove plays on
   const groove = page.getByTestId('groove')
   await expect(groove).toBeInViewport({ ratio: 1 })
   await groove.getByRole('button', { name: 'Play' }).click()
-  await expect(page.getByRole('button', { name: 'Stop groove' })).toBeVisible()
+  // The top bar's Stop groove shows outside Jam only: Jam's transport has its own Stop (P2-T17).
+  await expect(groove.getByRole('button', { name: 'Stop' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Stop groove' })).toHaveCount(0)
 
   for (const view of ['Practice', 'Learn', 'Setup', 'Jam']) {
     await go(page, view)
@@ -174,6 +176,8 @@ const image = (page: Page) =>
 test("Jam's highlighting shows only in Jam", async ({ page }) => {
   await page.goto('/#/jam')
   await ready(page)
+  // Behind Groove options (P2-T17); opened without a pointer, which would start sound.
+  await page.locator('.groove-options').evaluate((d) => ((d as HTMLDetailsElement).open = true))
   const help = page.getByRole('combobox', { name: 'Help on the keys' })
   await expect(help).toHaveValue(/./)
   const tags = await image(page) // the default, Tags with names

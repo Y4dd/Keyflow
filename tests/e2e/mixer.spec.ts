@@ -18,7 +18,7 @@ interface DevApi {
 }
 type DevWindow = Window & { __keyflow?: DevApi }
 
-// The Mix is a drawer in Jam, the split a setting in Setup (P2-T12).
+// The Mix is a panel in Jam (P2-T17), the split a setting in Setup (P2-T12).
 async function go(page: Page, view: 'Jam' | 'Setup') {
   const link = page.locator('.topbar').getByRole('link', { name: view, exact: true })
   await link.click()
@@ -26,9 +26,7 @@ async function go(page: Page, view: 'Jam' | 'Setup') {
 }
 // Opened without a pointer: a click on the page would start sound (attachAudioUnlock).
 const openMix = (page: Page) =>
-  page
-    .locator('details', { has: page.locator('summary', { hasText: 'Mix' }) })
-    .evaluate((d) => ((d as HTMLDetailsElement).open = true))
+  page.getByRole('radio', { name: 'Mix', exact: true }).evaluate((r) => (r as HTMLElement).click())
 async function setSplit(page: Page, on: boolean) {
   await go(page, 'Setup')
   await page.getByLabel('Split keyboard').setChecked(on)
