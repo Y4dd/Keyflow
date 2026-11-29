@@ -1,10 +1,12 @@
 import { useEffect, useRef } from 'react'
+import { Note } from 'tonal'
 import { createHeldNotes, nameHeld } from '../analysis/recognize.ts'
 import { inputBus } from '../input/bus.ts'
 import { noteNames, spellNote } from '../music/spelling.ts'
 import { useAudioStore } from '../state/audio.ts'
 import { useDrillStore } from '../state/drills.ts'
 import { grooveOf, useGrooveStore } from '../state/groove.ts'
+import { useLibraryStore } from '../state/library.ts'
 import { useViewStore } from '../state/view.ts'
 
 // Shows what is played (P2-T9), the held notes and the pedal as received from the input bus.
@@ -12,8 +14,8 @@ import { useViewStore } from '../state/view.ts'
 // state (hot-path rule 4).
 // shortcut: the chord name follows a key, groove, scale, pedal-mode or drill open/close change at
 // the next input event, not at once; subscribe to those stores if a stale name ever shows.
-// shortcut: held notes and the chord name are spelled by the groove's key in every view, also in
-// Learn and in a drill with a key of its own; spell by the shown key there if a name reads wrong.
+// Spelled as the screen spells (P2-T28): by an open drill's own names, by Learn's key while Learn
+// shows, else by the groove's key and scale.
 export function LiveInput() {
   const chordOn = useViewStore((s) => s.chordName)
   const chordRef = useRef<HTMLElement>(null)
@@ -32,24 +34,30 @@ export function LiveInput() {
     const render = () => {
       frame = 0
       const { tonic, scale, grooveId } = useGrooveStore.getState()
-      const key = { tonic, mode: grooveOf(grooveId).key.mode }
-      if (namesFor !== `${tonic} ${key.mode} ${scale}`) {
-        names = noteNames(key, scale)
-        namesFor = `${tonic} ${key.mode} ${scale}`
+      const groove = { tonic, mode: grooveOf(grooveId).key.mode }
+      const learn = useLibraryStore.getState() // its marks are set only while Learn shows
+      const key =
+        learn.marks && learn.key
+          ? { tonic: Note.chroma(learn.key.tonic)!, mode: learn.key.mode }
+          : groove
+      // Learn's key has no solo scale: its own pentatonic adds no names the key doesn't have.
+      const keyScale =
+        key === groove ? scale : key.mode === 'major' ? 'major pentatonic' : 'minor pentatonic'
+      if (namesFor !== `${key.tonic} ${key.mode} ${keyScale}`) {
+        names = noteNames(key, keyScale)
+        namesFor = `${key.tonic} ${key.mode} ${keyScale}`
       }
+      const drill = useDrillStore.getState().drill
+      const spelled = drill ? drill.names : names
       if (chordRef.current) {
-        // an open drill has its own key, so no numeral in the groove's
-        const { name, numeral } = nameHeld(
-          sounding.notes(),
-          names,
-          useDrillStore.getState().drill ? null : key,
-        )
+        // an open drill has its own key, so no numeral in another key
+        const { name, numeral } = nameHeld(sounding.notes(), spelled, drill ? null : key)
         chordRef.current.textContent = numeral ? `${name} · ${numeral}` : name || '–'
       }
       if (notesRef.current) {
         const notes = [...held].sort((a, b) => a - b)
         notesRef.current.textContent =
-          notes.length === 0 ? 'none' : notes.map((n) => spellNote(n, names)).join(' ')
+          notes.length === 0 ? 'none' : notes.map((n) => spellNote(n, spelled)).join(' ')
       }
       if (pedalRef.current) {
         pedalRef.current.textContent = pedal === null ? 'not used yet' : pedal ? 'down' : 'up'

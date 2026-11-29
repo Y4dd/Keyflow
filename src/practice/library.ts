@@ -7,7 +7,7 @@ import { chord, sequence, type SimEvent } from '../input/sim/script.ts'
 import { chordOf, pc, type KeyMode } from '../music/harmony.ts'
 import { keyName, pretty } from '../music/spelling.ts'
 import { CURRICULUM } from './curriculum.ts'
-import { CHORDS, drillOf, formulaOf, SCALES } from './drills.ts'
+import { CHORDS, drillOf, SCALES } from './drills.ts'
 
 /** The curriculum's root spellings, so a library item is the curriculum's own item ID. */
 export const ROOTS = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B']
@@ -142,8 +142,12 @@ export function libraryEntry({ root, type, quality, inversion }: Pick, k: Librar
     return {
       item: `scale:${idRoot(root)}:${quality}:asc1`,
       title: `${pretty(root)} ${s.word}`,
-      // the top root closes the octave, so the last step is the one back up to it
-      formula: `${s.word[0]!.toUpperCase() + s.word.slice(1)}: ${formulaOf(up.map(pc))}`,
+      // the top root closes the octave, so the last step is the one back up to it; steps listed
+      // bare, as the scale hint says them, so a seven-note scale stays on one line (P2-T28)
+      formula: `${s.word[0]!.toUpperCase() + s.word.slice(1)}: root, ${up
+        .slice(1)
+        .map((n, i) => `+${n - up[i]!}`)
+        .join(', ')} half-steps`,
       tones: up.map((note, i) => ({
         note,
         name: d.names[pc(note)]!,

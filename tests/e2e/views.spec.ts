@@ -312,3 +312,18 @@ for (const size of FIT_SIZES) {
     }
   })
 }
+
+// Opened from the keyboard, the drawer takes focus so Tab walks its controls next (P2-T28); a click
+// leaves focus where it was, so Space keeps its bend job.
+test('the sound drawer takes focus when opened from the keyboard', async ({ page }) => {
+  await page.goto('/#/jam')
+  await ready(page)
+  await mainPill(page).focus()
+  await page.keyboard.press('Enter')
+  await expect(drawer(page).getByRole('button', { name: 'Done' })).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(mainPill(page)).toBeFocused()
+  await mainPill(page).click()
+  await expect(drawer(page)).toBeVisible()
+  await expect(drawer(page).getByRole('button', { name: 'Done' })).not.toBeFocused()
+})

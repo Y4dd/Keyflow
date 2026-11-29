@@ -142,3 +142,17 @@ test('a quick answer is graded and saved; a skip after trying counts as Again', 
   await expect.poll(() => logs(page, 'geo:Ab')).toMatchObject([{ rating: 1, ms: null }])
   expect(await logs(page, 'geo:Eb')).toHaveLength(1) // the finished drill isn't logged again
 })
+
+// The readout spells as the drill does (P2-T28): E major held in an E minor drill has G♯, not
+// the groove's A♭.
+test('the readout spells held notes by the open drill', async ({ page }) => {
+  await drill(page, 'chord:E:min:root')
+  await page.evaluate(() =>
+    (window as DevWindow).__keyflow!.inject([
+      { kind: 'noteOn', note: 64, velocity: 0.8 },
+      { kind: 'noteOn', note: 68, velocity: 0.8 },
+      { kind: 'noteOn', note: 71, velocity: 0.8 },
+    ]),
+  )
+  await expect(page.getByTestId('held-notes')).toHaveText('E4 G♯4 B4')
+})

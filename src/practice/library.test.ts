@@ -95,9 +95,7 @@ describe('libraryEntry, scales', () => {
       'G ♭7',
       'A R',
     ])
-    expect(e.formula).toBe(
-      'Blues: root, +3 half-steps, +2 half-steps, +1 half-steps, +1 half-steps, +3 half-steps, +2 half-steps',
-    )
+    expect(e.formula).toBe('Blues: root, +3, +2, +1, +1, +3, +2 half-steps')
     const ons = e.hear.flatMap((x) => (x.kind === 'noteOn' ? [x.note] : []))
     const up = e.tones.map((t) => t.note)
     expect(ons).toEqual([...up, ...up.slice(0, -1).reverse()])

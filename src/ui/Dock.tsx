@@ -39,6 +39,10 @@ function SoundOff({ jam }: { jam: boolean }) {
   )
 }
 
+// Opened from the keyboard (Enter or Space on its pill), the drawer takes focus, so Tab walks its
+// controls next (P2-T28); opened by a click, focus stays put and Space keeps its bend job.
+let openedByKey = false
+
 /** A button per zone naming its sound; it opens that zone's sounds in the drawer. */
 function ZoneButton({ zone }: { zone: ZoneId }) {
   const presetId = useAudioStore((s) => s.layout[zone].presetId)
@@ -49,7 +53,10 @@ function ZoneButton({ zone }: { zone: ZoneId }) {
       className="zone-button"
       data-sound={presetId}
       aria-expanded={open}
-      onClick={() => toggleDrawer(zone)}
+      onClick={(e) => {
+        openedByKey = e.detail === 0 // a click from a key press has no pointer clicks
+        toggleDrawer(zone)
+      }}
     >
       <span className="zone-swatch" aria-hidden="true" />
       {zone === 'left' ? 'Left' : 'Main'}: {getPreset(presetId).name}
@@ -70,6 +77,7 @@ export function Dock({ inert }: { inert: boolean }) {
   const drawerSound = useAudioStore((s) => (drawer ? s.layout[drawer].presetId : null))
   const setup = route === 'setup' // Setup's Sound card has its own Start audio
   const dockRef = useRef<HTMLElement>(null)
+  const doneRef = useRef<HTMLButtonElement>(null)
 
   // The sound drawer belongs to the view it was opened over; closed before the new view paints.
   useLayoutEffect(() => {
@@ -79,6 +87,11 @@ export function Dock({ inert }: { inert: boolean }) {
   useLayoutEffect(() => {
     if (!split) useShellStore.setState((s) => (s.drawer === 'left' ? { drawer: null } : s))
   }, [split])
+
+  useEffect(() => {
+    if (drawer && openedByKey) doneRef.current?.focus()
+    openedByKey = false
+  }, [drawer])
 
   // Done and Escape close it. Focus inside the drawer would be lost with it, so it goes back to
   // the pill that opened it.
@@ -122,7 +135,13 @@ export function Dock({ inert }: { inert: boolean }) {
           <div className="sound-drawer-top" data-sound={drawerSound}>
             <span className="zone-swatch" aria-hidden="true" />
             {getPreset(drawerSound).name}
-            <button type="button" onClick={closeDrawer}>
+            <button
+              ref={doneRef}
+              type="button"
+              onClick={closeDrawer}
+              // Enter held on the pill repeats onto Done once it takes focus: not a press of Done
+              onKeyDown={(e) => e.repeat && e.preventDefault()}
+            >
               Done
             </button>
           </div>

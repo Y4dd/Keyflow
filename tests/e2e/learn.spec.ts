@@ -172,3 +172,20 @@ test('Learn fits the view with a triad and a 7th, its card named but untabbed', 
   await c.getByRole('radio', { name: '3rd' }).check()
   await expectViewFitsEverywhere(page, 'with a 7th')
 })
+
+// The readout spells by Learn's key while Learn shows (P2-T28): G♭ in E♭ minor, where the groove's
+// D minor would say F♯, and the numeral is in Learn's key.
+test('the readout spells by Learn’s key', async ({ page }) => {
+  await card(page).getByRole('radio', { name: 'E♭' }).check()
+  await page.evaluate(() =>
+    (
+      window as Window & { __keyflow?: { inject(e: Record<string, unknown>[]): Promise<void> } }
+    ).__keyflow!.inject([
+      { kind: 'noteOn', note: 63, velocity: 0.8 },
+      { kind: 'noteOn', note: 66, velocity: 0.8 },
+      { kind: 'noteOn', note: 70, velocity: 0.8 },
+    ]),
+  )
+  await expect(page.getByTestId('held-notes')).toHaveText('E♭4 G♭4 B♭4')
+  await expect(page.getByTestId('chord-name')).toHaveText('E♭m · i')
+})
