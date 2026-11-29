@@ -93,6 +93,8 @@ test('a finished Setup folds its set-once cards and fits the view', async ({ pag
   await page.goto('/#/setup')
   await ready(page)
   await saveCalibration(page)
+  // A wide text font, as Linux CI's fallback is (it has no Segoe UI), so a Windows run catches it.
+  await page.evaluate(() => document.documentElement.style.setProperty('--text', 'Verdana'))
   await startAudio(page)
   await expect(page.getByRole('region', { name: 'Keyboard' }).getByRole('heading')).toHaveText(
     'Keyboard connected',
@@ -140,7 +142,7 @@ test('a finished Setup folds its set-once cards and fits the view', async ({ pag
   await pedal.getByLabel('Bend amount').selectOption('2')
   await pedal.getByLabel('Bend key').selectOption({ label: 'Off' })
   await pedal.getByText('Change').click()
-  await expect(pedal.getByText('Glide-hold, inverted · bend 2 semitones, no key')).toBeVisible()
+  await expect(pedal.getByText('Glide-hold · bend 2 semitones, no key')).toBeVisible()
   await setKeysHeight(page, 240)
   await expectViewFits(page, 'with the longest pedal state line')
 })

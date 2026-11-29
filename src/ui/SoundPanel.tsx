@@ -330,13 +330,15 @@ export function PedalCard() {
   const bendKey = useSyncExternalStore(laptopBend.subscribe, laptopBend.getKey)
   const current = PEDAL_MODES.find((m) => m.mode === pedalMode)
   const folded = useSettled()
-  // Two Title lines in a five-to-a-row shelf card, so a settled Setup fits at 1280×720.
+  // Short enough for a five-to-a-row shelf card, so a settled Setup fits at 1280×720 even in a
+  // wide fallback font (Linux CI has no Segoe UI). Invert pedal is left out: a one-time fix for
+  // the hardware, and the readout shows the pedal's state live.
   const amount =
     bendSemitones === 'scale'
       ? 'a scale step'
       : `${bendSemitones} semitone${bendSemitones === 1 ? '' : 's'}`
   const key = BEND_KEYS.find((k) => k.code === bendKey)
-  const state = `${current?.label ?? 'Sustain'}${invert ? ', inverted' : ''} · ${
+  const state = `${current?.label ?? 'Sustain'} · ${
     key ? `${key.label} bends ${amount}` : `bend ${amount}, no key`
   }`
 
