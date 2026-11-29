@@ -1,0 +1,193 @@
+/* P2-T23 prototype: the proposed layout rules, injected over the shipped CSS for the after shots.
+   Not product code. --kh is the keyboard height under test. */
+
+/* Gutters: 24px at every width, no 1360px cap; the dock (the instrument) runs nearly edge to edge. */
+.shell {
+  --gutter: 24px;
+}
+.dock {
+  padding: 8px 16px 10px;
+}
+.dock > .transport {
+  margin-bottom: 6px;
+}
+.readout {
+  height: 36px;
+  margin-bottom: 6px;
+}
+.piano-canvas {
+  height: var(--kh, 220px);
+}
+
+/* Top bar: 44px. The wordmark and view tabs are read at the laptop, not from the stand. */
+.topbar {
+  padding: 4px var(--gutter);
+}
+.topbar .wordmark {
+  font-size: 24px;
+}
+.views a {
+  padding: 4px 14px 1px;
+  font-size: 20px;
+}
+.gear {
+  width: 36px;
+  height: 36px;
+}
+
+/* Cards: tabs stand 14px proud at 18px, so cards need 28px between them, not 48. */
+.view {
+  padding: 30px var(--gutter) 16px;
+}
+.view > * + *,
+.grid,
+.progress,
+.progress + .card,
+.takes {
+  margin-top: 28px;
+}
+.grid {
+  gap: 28px 16px;
+}
+.card,
+.panel {
+  padding: 26px 20px 18px;
+}
+.tab {
+  top: -14px;
+  left: 12px;
+  padding: 3px 12px 0;
+  font-size: 18px;
+}
+
+/* Jam: the Takes · Mix chips are the panel's tab; the card's own tab goes. */
+.view[data-view='jam'] {
+  padding-top: 12px;
+  padding-bottom: 12px;
+}
+.view[data-view='jam'] > .card {
+  margin-top: 10px;
+  padding-top: 16px;
+}
+.view[data-view='jam'] > .card > .tab {
+  display: none;
+}
+
+/* Takes: the stats stand in a column beside the roll; the replay note goes. */
+.take-view {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 230px;
+  column-gap: 24px;
+  align-items: start;
+}
+.take-head,
+.take-tip {
+  grid-column: 1 / -1;
+}
+.take-head .muted.small {
+  display: none;
+}
+.take-stats {
+  grid-column: 2;
+  grid-row: 2;
+  flex-direction: column;
+  gap: 10px;
+  margin: 12px 0 0;
+}
+.roll {
+  grid-column: 1;
+  grid-row: 2;
+  margin-top: 12px;
+  max-height: none;
+}
+
+/* Practice: the drill stage keeps its own rules; the start screen tightens. */
+.view[data-view='practice']:has(> .drill-stage) {
+  padding-block: 16px 16px;
+}
+/* Progress: only rows with something open; 28px cells. */
+.heatmap tbody tr:not(:has(.mark:not([data-level='locked']))):not(:has(th.group)) {
+  display: none;
+}
+.heatmap td {
+  width: 30px;
+  height: 30px;
+}
+.heatmap .mark {
+  width: 22px;
+  height: 22px;
+}
+.heatmap th.group {
+  padding: 8px 0 2px;
+}
+.progress-key {
+  margin-top: 12px;
+}
+.heatmap-scroll {
+  margin-top: 8px;
+}
+
+/* Setup: the sound drawer is where sounds are chosen; the crate keeps only Pedal & bend. */
+.grid.crate > :not(:last-child) {
+  display: none;
+}
+
+/* Transport: Play at button height (it is clicked, not read from the stand), so the row is 44px. */
+.transport-play {
+  padding: 6px 22px;
+}
+
+/* Jam: the top line moves into the top bar's empty middle; the Takes · Mix chips sit at the right of
+   the panel's head row, so Jam spends no row of its own above the panel. (Prototype: positioned.) */
+.view[data-view='jam'] {
+  position: relative;
+}
+.view[data-view='jam'] > .card {
+  margin-top: 0;
+}
+.jam-head {
+  position: absolute;
+  top: 28px;
+  right: calc(var(--gutter) + 20px);
+  z-index: 1;
+}
+.jam-head .jam-line {
+  position: fixed;
+  top: 0;
+  left: 400px;
+  right: 120px;
+  height: 45px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 17px;
+}
+.take-head {
+  padding-right: 190px;
+}
+
+/* Setup: Pedal & bend folds into the shelf like the other set-once cards (prototype: hidden). */
+.grid.crate {
+  display: none;
+}
+
+/* Takes: Notes and Range go (the roll shows both), so three stats stand beside the roll. */
+.take-stats > :nth-child(-n + 2) {
+  display: none;
+}
+/* The roll fills the room left: today's drawRoll already squeezes rows to the canvas's height.
+   330px = top bar 45 + dock less keys 127 + view 24 + card 34 + head 44 + gap 12 + tip 32 + well 12. */
+.roll-canvas {
+  height: calc(100vh - 330px - var(--kh)) !important;
+}
+
+/* A view with one card drops the card's tab: the top bar's view tab already names it (Learn). */
+.view[data-view='learn'] {
+  padding-top: 16px;
+}
+.view[data-view='learn'] > .card {
+  padding-top: 18px;
+}
+.view[data-view='learn'] > .card > .tab {
+  display: none;
+}
