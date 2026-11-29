@@ -124,7 +124,7 @@ for (const [width, height] of [
   })
 }
 
-test('the sound drawer closes on Escape, a view switch, a press in the view, and Done', async ({
+test('the sound drawer closes on Escape, a view switch, a press outside the dock, and Done', async ({
   page,
 }) => {
   await page.goto('/#/jam')
@@ -144,7 +144,8 @@ test('the sound drawer closes on Escape, a view switch, a press in the view, and
 
   await mainPill(page).click()
   await expect(drawer(page)).toBeVisible()
-  await page.locator('main.view').click({ position: { x: 5, y: 5 } })
+  // The drawer may cover the whole view, so press in the top bar's gutter.
+  await page.locator('.topbar').click({ position: { x: 5, y: 5 } })
   await expect(drawer(page)).toHaveCount(0)
 
   await mainPill(page).click()
