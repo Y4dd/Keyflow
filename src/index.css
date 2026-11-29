@@ -1172,7 +1172,7 @@ kbd {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px 20px;
+  gap: 10px 16px;
 }
 
 .transport-play {
@@ -1197,12 +1197,13 @@ kbd {
 }
 
 /* The value sits beside its slider, in a fixed width so the row never shifts as it changes. The
-   slider takes what the row leaves, so the transport stays one row from 1280px wide. */
+   slider takes what the row leaves, so the transport stays one row from 1280px wide, even in a
+   wide fallback font (Linux CI has no Segoe UI). */
 .tempo {
-  flex: 1 1 260px;
+  flex: 1 1 0; /* wraps only at its least, not at a preferred width */
   max-width: 380px;
   display: grid;
-  grid-template-columns: max-content minmax(80px, 1fr) 4.6em;
+  grid-template-columns: max-content minmax(64px, 1fr) 4.6em;
   gap: 12px;
   align-items: center;
   font-variant-numeric: tabular-nums;
