@@ -57,7 +57,7 @@ Each phase file stands alone: goal, scope, tasks with IDs and acceptance criteri
 |---|---|---|---|
 | 0 | Foundation: hardware check, MIDI, synth, split, pedal, latency | Done (2026-11-25) | [phase-0-foundation.md](docs/phases/phase-0-foundation.md) |
 | 1 | Jam mode: grooves, highlighting, record and replay | Done (2026-11-27) | [phase-1-jam-mode.md](docs/phases/phase-1-jam-mode.md) |
-| 2 | Drills and curriculum: spaced review, soloing scales, chords | In progress (P2-T1 to P2-T18, P2-T20 to P2-T23, P2-T25 to P2-T31 done; P2-T32 dropped; P2-T19 failed its check, P2-T24 built, manual checks pending; P2-T33 and P2-T34 building, then P2-T35 the last Impeccable run; then its fixes and P2-T14 as the user decides) | [phase-2-drills-curriculum.md](docs/phases/phase-2-drills-curriculum.md) |
+| 2 | Drills and curriculum: spaced review, soloing scales, chords | In progress (P2-T1 to P2-T18, P2-T20 to P2-T23, P2-T25 to P2-T31 and P2-T34 done; P2-T32 dropped; P2-T19 failed its check, P2-T24 built, manual checks pending; P2-T33 building, then P2-T35 the last Impeccable run; then its fixes and P2-T14 as the user decides) | [phase-2-drills-curriculum.md](docs/phases/phase-2-drills-curriculum.md) |
 | 3 | Comping mode | Not started | [phase-3-comping.md](docs/phases/phase-3-comping.md) |
 | 4 | Solo coaching and ear training | Not started | [phase-4-solo-coaching-ear-training.md](docs/phases/phase-4-solo-coaching-ear-training.md) |
 | 5 | Song import | Not started | [phase-5-song-import.md](docs/phases/phase-5-song-import.md) |
@@ -138,6 +138,7 @@ Newest last. Format: `YYYY-MM-DD: decision. Reason.` This log holds the current 
 - 2026-11-29 — P2-T31: deleting a take asks inline on the Takes head row (Delete / Keep), not with window.confirm, which blocks the page's scripts while it's open; the take goes from storage before it leaves the list, so a refused delete keeps it.
 - 2026-11-29: **Checks: P2-T29 and P2-T25 pass, P2-T19 fails.** P2-T29 passes. P2-T25's roll reads from the stand, and since it fits the screen the Full roll is useless: P2-T34 scraps it, and P2-T32 (folding empty octaves) is dropped. A slider to scrub a replay is an idea for later. P2-T19: the pedal does nothing in Practice; P2-T33 reproduces it through the simulated source and fixes it, and centres the drill, which sits too low. P2-T24's height chips are still in Setup → Computer keys → Change, but weren't found there, which is part of the user's complaint about Setup's Change folds.
 - 2026-11-29: **One last Impeccable run, then finish the phase** (the user). P2-T35 runs `/impeccable doctor` and `/impeccable document`, then critiques the whole app and each view in turn: Jam, Practice with its drills, Learn, and most deeply the bottom piano with its settings. It answers two of the user's findings: buttons lack context (Skip looks like Close drills), and Setup's Change folds are awkward. The user worries that Phase 2 will never end, so every fix is tagged MVP or later, P2-T14 included, and the MVP set stays small.
+- 2026-11-29: Full roll scrapped (P2-T34): the Takes panel's roll fits the screen, so the overlay is gone.
 
 ---
 
