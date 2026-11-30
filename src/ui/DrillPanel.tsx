@@ -89,8 +89,8 @@ function usePlan(showing: boolean) {
 
 /**
  * Drills: today's session (P2-T6), or one item from the library's Drill this (P2-T10). With nothing open, a row with the one Start; with a
- * drill open, the stage: its top row pinned to the view's top (polish D3), the drill at the
- * bottom, right over the pinned keys (P2-T13). Answer the
+ * drill open, the stage: its top row pinned to the view's top (polish D3), the drill centred in
+ * the room between it and the pinned keys (P2-T13, P2-T33). Answer the
  * prompt on the keys. A stalled answer gets hints in steps (the keys they mark are on the canvas
  * keyboard). A right answer moves on by Enter, a pedal tap or, in a session, by itself after a
  * beat (P2-T19). Re-renders on a new drill, a new feedback line, a hint or the right answer,
@@ -255,8 +255,8 @@ export function DrillPanel() {
             {drill.prompt}
           </p>
           {drill.detail && <p className="drill-detail">{drill.detail}</p>}
-          {drill.kind === 'scale' && drill.bpm !== null && !calibrated && !done && (
-            <p className="hint" data-testid="timing-offer">
+          {drill.kind === 'scale' && drill.bpm !== null && !calibrated && (
+            <p className="hint timing-offer" data-testid="timing-offer">
               This one is in time. For fair timing, <a href="#/setup">calibrate Timing in Setup</a>{' '}
               first; it takes one short tap test{inSession && ', and this drill waits'}.
             </p>

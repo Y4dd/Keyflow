@@ -51,8 +51,12 @@ export interface DrillState {
 
 /** The taste round's beats (P2-T19). shortcut: temporary chips; the pick becomes the only one. */
 export const BEATS = [600, 1000, 1500]
-/** A pedal press and release within this long, with no key down, means Next. */
-const TAP_MS = 400
+/**
+ * A pedal pressed after the answer and lifted within this long, with every key up by the lift,
+ * means Next. Judged at the lift, since a foot often lands before the last finger lifts (P2-T33).
+ * shortcut: 600 ms is a guess (no real taps recorded); tune it from a dev-inspector fixture.
+ */
+const TAP_MS = 600
 
 const CLOSED = {
   drill: null,
@@ -83,7 +87,7 @@ let said: string | null = null
 // after a right answer: the session's next drill; null for a one-off from Learn
 let onNext: (() => void) | null = null
 let advance = 0 // the beat's timer
-let tapAt: number | null = null // when a pedal press began, once the answer was right
+let tapAt: number | null = null // when the pedal went down, once the answer was right
 // while Practice is hidden: the store as it was, and since when
 let paused: DrillState | null = null
 let pausedAt = 0
@@ -145,15 +149,17 @@ function end() {
 export const drills = {
   /** The input-bus listener, subscribed in main.tsx after the audio engine's. */
   handle(e: InputEvent) {
-    const idle = held.notes().length === 0 // before this event: a tap is with no key down
     held.apply(e)
     if (!attempt || paused || e.kind === 'bend') return
     const s = useDrillStore.getState()
     if (s.done) {
       // input after the answer changes nothing, but a quick pedal tap moves on
+      if (e.kind === 'noteOn') tapAt = null // a note played under the pedal isn't a tap
       if (e.kind === 'pedal') {
-        if (e.down) tapAt = idle ? e.time : null
-        else if (tapAt !== null && e.time - tapAt <= TAP_MS) return drills.next()
+        // after the lift, held notes are only keys down: the pedal no longer sustains any
+        if (e.down) tapAt = e.time
+        else if (tapAt !== null && e.time - tapAt <= TAP_MS && !held.notes().length)
+          return drills.next()
       }
       return arm() // a key down holds the beat; all up starts it again
     }

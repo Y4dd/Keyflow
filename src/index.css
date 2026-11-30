@@ -1661,8 +1661,7 @@ a:hover {
 
 /* The drill stage (P2-T13): an open drill replaces the start screen and fills the view. Its top
    row is pinned to the top (polish D3), so Skip and Close hold still between drills, and the
-   drill sits at the bottom, so the prompt reads right above the keys its hints mark. margin-top:
-   auto, not justify-content, so a stage taller than a short screen still scrolls from its top. */
+   drill stands centred in the room below it (P2-T33). */
 
 .view[data-view='practice'] {
   display: flex;
@@ -1704,9 +1703,16 @@ a:hover {
   color: var(--bone);
 }
 
+/* Centred in the room under the top row (P2-T33): margin-block auto, so a stage taller than a
+   short screen still scrolls from its top. */
 .drill-stage .drill {
-  margin-top: auto;
+  margin-block: auto;
   padding-top: 16px;
+}
+
+/* Answered, the timing offer keeps its room, so the centred prompt doesn't drop. */
+.drill[data-state='done'] .timing-offer {
+  visibility: hidden;
 }
 
 .drill-stage .drill-result {

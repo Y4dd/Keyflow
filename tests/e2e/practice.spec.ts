@@ -126,7 +126,7 @@ test('the tallest stage keeps the prompt, the hint and the marked keys on screen
 })
 
 // Polish D3: the stage's top row is pinned to the view's top, so Skip and Close never move
-// between a one-line drill and the tallest one; the prompt still stacks down to the keys.
+// between a one-line drill and the tallest one.
 test('the stage’s top row holds still across drills of different heights', async ({ page }) => {
   await open(page)
   const row = page.getByRole('button', { name: /^(Back to Learn|Close drills)/ })
@@ -148,11 +148,55 @@ test('the stage’s top row holds still across drills of different heights', asy
     )
     await expect(page.getByTestId('timing-offer')).toBeVisible()
     expect(await where()).toEqual(short)
-    // the prompt still sits over the keys, its detail and hint lines below it
-    const prompt = (await page.getByTestId('drill-prompt').boundingBox())!
-    const keys = (await canvas(page).boundingBox())!
-    expect(keys.y - (prompt.y + prompt.height)).toBeLessThan(260)
   }
+})
+
+// P2-T33: the drill stands centred in the room between the pinned top row and the stage's foot
+// (the dock and keys below), for a one-line drill and the tallest one, at every
+// size and keyboard height; answered, the tallest one doesn't move.
+test('the drill sits centred between the top row and the keys', async ({ page }) => {
+  await open(page)
+  const offCentre = (what: string) =>
+    page.evaluate((what) => {
+      const box = (s: string) => document.querySelector(s)!.getBoundingClientRect()
+      const bar = box('.stage-bar')
+      const stage = box('.drill-stage')
+      const drill = box('.drill-stage .drill')
+      const room = (bar.bottom + stage.bottom) / 2
+      return { what, off: Math.round((drill.top + drill.bottom) / 2 - room) }
+    }, what)
+  const centred = async (what: string) => {
+    for (const size of SIZES) {
+      await page.setViewportSize(size)
+      for (const h of KEYS_HEIGHTS) {
+        await setKeysHeight(page, h)
+        const at = `${what} at ${size.width}×${size.height}, ${h}px keys`
+        expect(Math.abs((await offCentre(at)).off), at).toBeLessThanOrEqual(2)
+      }
+    }
+    await page.setViewportSize(SIZES[0])
+    await setKeysHeight(page, 220)
+  }
+  await page.evaluate(() => (window as DevWindow).__keyflow!.drill('geo:F#'))
+  await expect(page.getByTestId('drill-prompt')).toHaveText('The note F♯')
+  await centred('a one-line drill')
+
+  await page.evaluate(() =>
+    (window as DevWindow).__keyflow!.drill('scale:D:minPent:asc1', { bpm: 70 }),
+  )
+  await expect(page.getByTestId('timing-offer')).toBeVisible()
+  await centred('the tallest drill')
+  const before = (await page.getByTestId('drill-prompt').boundingBox())!.y
+  await page.evaluate(() =>
+    (window as DevWindow).__keyflow!.inject(
+      [62, 65, 67, 69, 72, 74].flatMap((note, i) => [
+        { kind: 'noteOn', note, velocity: 0.8, at: i * 857 },
+        { kind: 'noteOff', note, at: i * 857 + 400 },
+      ]),
+    ),
+  )
+  await expect(page.getByTestId('drill-result')).toContainText('Right')
+  expect((await page.getByTestId('drill-prompt').boundingBox())!.y).toBe(before)
 })
 
 // Hands on the keys (P2-T19): with no mouse after Start, Enter and a pedal tap each move on only
