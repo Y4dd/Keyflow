@@ -160,25 +160,42 @@ test('one yellow action at a time on Setup while the keyboard is next', async ({
   await expect(page.locator('.step-link .step')).toHaveCSS('box-shadow', /rgb/)
 })
 
-// P2-T24: in Jam with sound off the dock's Start audio is the yellow step, so the top bar's
-// sticker drops its ring, whichever step it names; once sound runs, the ring comes back.
+// In Jam with sound off the dock's Start audio is the yellow step, so the top bar's sticker hides,
+// whichever step it names (P2-T29, D4). Once sound runs, Play is the yellow step, so the sticker
+// shows without its ring (P2-T29, D1); while the groove plays, the ring comes back.
 for (const outcome of ['keyboard', 'refused'] as const) {
   test(`one yellow in Jam with sound off (MIDI: ${outcome})`, async ({ page }) => {
     await fakeMidi(page, outcome)
     await page.goto('/#/jam')
     await ready(page)
-    await expect(page.locator('.step-link')).toHaveAccessibleName(
-      outcome === 'keyboard' ? 'Setup: Turn sound on' : 'Setup: Connect keyboard',
-    )
     await expect(page.locator('.dock-sound .primary')).toHaveText('Start audio')
+    await expect(page.locator('.step-link')).toBeHidden()
     await expect.poll(() => yellow(page)).toEqual({ fills: 1, rings: 0 })
-    if (outcome === 'refused') {
-      await startAudio(page)
-      await expect(page.locator('.step-link .step')).toHaveCSS('box-shadow', /rgb/)
-      await expect.poll(async () => (await yellow(page)).rings).toBe(1)
+    await startAudio(page)
+    await expect(page.locator('.transport-play.primary')).toBeVisible()
+    if (outcome === 'keyboard') {
+      await expect(page.locator('.step-link')).toHaveCount(0) // both steps done
+      await expect.poll(() => yellow(page)).toEqual({ fills: 1, rings: 0 })
+      return
     }
+    await expect(page.locator('.step-link')).toHaveAccessibleName('Setup: Connect keyboard')
+    await expect.poll(() => yellow(page)).toEqual({ fills: 1, rings: 0 })
+    await page.keyboard.press('Enter')
+    await expect(page.locator('.transport-play')).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.locator('.step-link .step')).toHaveCSS('box-shadow', /rgb/)
+    await expect.poll(() => yellow(page)).toEqual({ fills: 0, rings: 1 })
+    await page.keyboard.press('Enter')
   })
 }
+
+// On Setup the Sound card's Start audio is the step the sticker would name, so it hides (D4).
+test('the setup sticker hides on Setup while sound is the step', async ({ page }) => {
+  await fakeMidi(page, 'keyboard')
+  await page.goto('/#/setup')
+  await ready(page)
+  await expect(page.locator('#sound')).toHaveAttribute('data-state', 'now')
+  await expect(page.locator('.step-link')).toHaveCount(0)
+})
 
 test('one yellow action at a time when sound or timing is next', async ({ page }) => {
   await fakeMidi(page, 'keyboard')

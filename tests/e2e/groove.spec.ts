@@ -96,6 +96,55 @@ test('with Loop off it plays its bars once and stops by itself', async ({ page }
   expect(await held(page)).toBe(0)
 })
 
+// P2-T29: Enter takes Jam's yellow step (D1), and while the groove plays the readout names its
+// chord and the next, written once per chord change (D2).
+test('Enter plays and stops, and the readout names the groove chord once per chord', async ({
+  page,
+}) => {
+  await open(page)
+  const play = card(page).locator('.transport-play')
+  const chord = page.locator('.groove-chord')
+  // With sound off the press only starts sound; Play is then the yellow step.
+  await page.keyboard.press('Enter')
+  await expect(page.getByTestId('audio-status')).toHaveAttribute('data-status', 'running')
+  await expect(play).toHaveAttribute('aria-pressed', 'false')
+  await expect(play).toHaveClass(/primary/)
+  await expect(chord.locator('.groove-chord-label')).toBeHidden()
+
+  // The soul groove changes chord every bar; at its top tempo a bar is about 2.2 s.
+  await card(page).getByRole('combobox', { name: 'Groove' }).selectOption({ label: 'Soul groove' })
+  await card(page).getByLabel('Tempo').fill('109')
+  await chord.evaluate((el) => {
+    const w = window as Window & { chords?: string[] }
+    w.chords = []
+    new MutationObserver(() => {
+      const now = el.querySelector('[data-testid="groove-chord"]')!.textContent
+      const next = el.querySelector('[data-testid="groove-chord-next"]')!.textContent
+      w.chords!.push(`${now} ${next}`)
+    }).observe(el, { subtree: true, childList: true, characterData: true })
+  })
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+  await page.keyboard.press('Enter')
+  await expect(play).toHaveAttribute('aria-pressed', 'true')
+  await expect(play).not.toHaveClass(/primary/)
+  await expect(chord.locator('.groove-chord-label')).toBeVisible()
+  // Each chord is written once (both names in one frame), in order, wrapping round.
+  const log = () =>
+    page.evaluate(() => (window as Window & { chords?: string[] }).chords!.filter((c) => c !== ' '))
+  await expect.poll(async () => (await log()).length, { timeout: 15_000 }).toBeGreaterThanOrEqual(3)
+  const seen = await log()
+  const order = ['E♭maj7 Cm7', 'Cm7 Fm7', 'Fm7 B♭7', 'B♭7 E♭maj7']
+  const first = order.indexOf(seen[0]!)
+  expect(first).toBe(0)
+  expect(seen).toEqual(seen.map((_, i) => order[(first + i) % 4]))
+
+  await page.keyboard.press('Enter')
+  await expect(play).toHaveAttribute('aria-pressed', 'false')
+  await expect(chord.locator('.groove-chord-label')).toBeHidden()
+  await expect(page.getByTestId('groove-chord')).toHaveText('')
+  expect(await held(page)).toBe(0)
+})
+
 // Offline renders: the synced wobble runs at the tempo's 8ths or 16ths. Rendered through the
 // same voice with the same start, a synced LFO and a free one at the same rate match window
 // for window; another rate doesn't.

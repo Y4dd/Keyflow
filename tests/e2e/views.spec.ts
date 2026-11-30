@@ -302,8 +302,13 @@ for (const size of FIT_SIZES) {
             readout: r.height,
             dock: box('footer.dock').height,
             outside: outside.length,
+            // P2-T29 (D7): the readout starts at the cards' 24px, the keys keep their width
+            left: r.left,
+            keys: box('canvas.piano-canvas').width,
           }
         })
+        expect(m.left, view).toBe(24)
+        expect(m.keys, view).toBe(size.width - 48)
         expect(m.top, view).toBeLessThanOrEqual(49)
         expect(m.readout, view).toBe(36)
         expect(m.dock, `${view} at ${h}px`).toBeCloseTo(chrome + h, 0)

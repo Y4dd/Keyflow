@@ -5,8 +5,18 @@ import { audio, useAudioStore } from '../state/audio.ts'
 import { GROOVES } from '../grooves/library.ts'
 import type { ScaleId } from '../music/harmony.ts'
 import type { Wheels } from '../music/highlight.ts'
-import { keyName } from '../music/spelling.ts'
-import { groove, grooveOf, scalesOf, tempoRange, useGrooveStore } from '../state/groove.ts'
+import { harmonyAt, nextChangeAt, stepIndexAt } from '../grooves/groove.ts'
+import { isTextEntry } from '../input/computer/keyboard.ts'
+import { chordSymbol, keyName, noteNames } from '../music/spelling.ts'
+import {
+  groove,
+  grooveOf,
+  scalesOf,
+  shownGroove,
+  shownTick,
+  tempoRange,
+  useGrooveStore,
+} from '../state/groove.ts'
 import { useRoute, useShellStore } from '../state/route.ts'
 import { takes, useTakesStore } from '../state/takes.ts'
 import { useViewStore, view } from '../state/view.ts'
@@ -205,6 +215,60 @@ export function GrooveNote() {
 }
 
 /**
+ * The groove's chord and the next one ("Dm7 → G7") in the readout while it plays (P2-T29): what
+ * a soloist plays over, with the keyboard's tags (half a beat ahead, as they are). While playing,
+ * one step lookup a frame, as the keyboard does; the DOM is written only when the chord moves on,
+ * never through React, so a screen reader hears each chord once.
+ */
+export function GrooveChord() {
+  const boxRef = useRef<HTMLParagraphElement>(null)
+  const nowRef = useRef<HTMLSpanElement>(null)
+  const nextRef = useRef<HTMLSpanElement>(null)
+
+  useEffect(() => {
+    let frame = 0
+    let shown = ''
+    const follow = () => {
+      frame = 0
+      const { playing, grooveId, tonic, scale } = useGrooveStore.getState()
+      const g = shownGroove()
+      const tick = shownTick()
+      const at = playing ? `${grooveId} ${tonic} ${scale} ${stepIndexAt(g, tick)}` : ''
+      if (at !== shown) {
+        shown = at
+        const names = playing ? noteNames({ tonic, mode: g.key.mode }, scale) : []
+        boxRef.current!.toggleAttribute('data-playing', playing)
+        nowRef.current!.textContent = playing ? chordSymbol(harmonyAt(g, tick, scale), names) : ''
+        nextRef.current!.textContent = playing
+          ? chordSymbol(harmonyAt(g, nextChangeAt(g, tick), scale), names)
+          : ''
+      }
+      if (playing) frame = requestAnimationFrame(follow)
+    }
+    follow()
+    const unsubscribe = useGrooveStore.subscribe(() => {
+      if (frame === 0) frame = requestAnimationFrame(follow)
+    })
+    return () => {
+      unsubscribe()
+      cancelAnimationFrame(frame)
+    }
+  }, [])
+
+  return (
+    <p ref={boxRef} className="groove-chord" aria-live="polite" aria-atomic="true">
+      <span className="groove-chord-label">Groove</span>
+      <span ref={nowRef} className="groove-chord-now" data-testid="groove-chord" />
+      <span className="groove-chord-next">
+        <span aria-hidden="true">→</span>
+        <span className="visually-hidden">, then</span>{' '}
+        <span ref={nextRef} data-testid="groove-chord-next" />
+      </span>
+    </p>
+  )
+}
+
+/**
  * Jam's transport, one row over the keys: play and record, groove, key and tempo, then the
  * set-once Groove options (scale, help on the keys, loop, count-in), which rise over the view.
  */
@@ -235,13 +299,27 @@ export function Transport() {
     const onDown = (e: PointerEvent) => {
       if (!d.contains(e.target as Node)) close()
     }
+    // Enter plays and stops (P2-T29), so the hands stay on the keys. A focused link, button or
+    // disclosure keeps its own Enter (a focused Play presses itself), and so does a field.
+    const onEnter = (e: KeyboardEvent) => {
+      if (e.key !== 'Enter' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return
+      if (isTextEntry(e.target) || (e.target as Element).closest?.('a, button, summary')) return
+      if (useShellStore.getState().drawer !== null) return // as in Practice: tuning a sound
+      // With sound off, the press only starts it (attachAudioUnlock): Play comes next.
+      if (useAudioStore.getState().status !== 'running') return
+      e.preventDefault()
+      if (useGrooveStore.getState().playing) groove.stop()
+      else groove.play()
+    }
     window.addEventListener('keydown', onKey)
+    window.addEventListener('keydown', onEnter)
     window.addEventListener('pointerdown', onDown)
     const unsubscribe = useShellStore.subscribe((s) => {
       if (s.drawer) d.open = false
     })
     return () => {
       window.removeEventListener('keydown', onKey)
+      window.removeEventListener('keydown', onEnter)
       window.removeEventListener('pointerdown', onDown)
       unsubscribe()
     }
@@ -249,15 +327,18 @@ export function Transport() {
 
   return (
     <div className="transport" role="group" aria-label="Groove" data-testid="groove">
+      {/* Jam's one next step once sound is on, yellow while stopped (P2-T29). */}
       <button
         type="button"
-        className="transport-play"
+        className={running && !playing ? 'transport-play primary' : 'transport-play'}
         aria-pressed={playing}
+        aria-keyshortcuts="Enter"
         disabled={!running}
         onClick={playing ? groove.stop : groove.play}
       >
         <TransportIcon playing={playing} />
         {playing ? 'Stop' : 'Play'}
+        <kbd aria-hidden="true">Enter</kbd>
       </button>
       <button
         type="button"

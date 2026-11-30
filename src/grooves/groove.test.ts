@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   BEATS_PER_BAR,
   harmonyAt,
+  nextChangeAt,
   previewTick,
   PPQ,
   scaleTempo,
@@ -107,6 +108,18 @@ describe('harmonyAt', () => {
     expect([0, 5, 6, 7, 8, 12, 15].map((b) => harmonyAt(g, beat(b)).chordRoot)).toEqual([
       7, 7, 4, 4, 9, 2, 2,
     ])
+  })
+})
+
+describe('nextChangeAt', () => {
+  it('is where the chord playing gives way to the next, wrapping round the progression', () => {
+    expect(nextChangeAt(vamp, 0)).toBe(beat(8))
+    expect(nextChangeAt(vamp, beat(8) - 1)).toBe(beat(8))
+    expect(nextChangeAt(vamp, beat(8))).toBe(beat(16))
+    expect(harmonyAt(vamp, nextChangeAt(vamp, beat(15))).rn).toBe('i7')
+    // later passes, and the count-in's negative ticks
+    expect(nextChangeAt(vamp, beat(16 * 3 + 9))).toBe(beat(16 * 4))
+    expect(nextChangeAt(vamp, -1)).toBe(0)
   })
 })
 

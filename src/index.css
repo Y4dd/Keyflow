@@ -173,7 +173,7 @@ strong {
 .topbar-line {
   flex: 1;
   min-width: 0;
-  font-size: 17px;
+  font-size: 18px;
   font-weight: 600;
   text-align: center;
   white-space: nowrap;
@@ -206,11 +206,25 @@ strong {
   background: color-mix(in srgb, var(--card-raised), var(--bone) 8%);
 }
 
-/* On Setup the sticker links to where you are: the card carries the one yellow ring. Wherever
-   the dock's Start audio is the yellow step (Jam with sound off), that is the one. */
+/* On Setup the sticker links to where you are: the card carries the one yellow ring. In Jam the
+   dock's yellow step is the one: Start audio hides the sticker, the same step (P2-T29); Play takes
+   its ring. */
 .step-link[aria-current='page'] .step,
-.shell:has(.dock-sound .primary) .step-link .step {
+.shell:has(.dock .primary) .step-link .step {
   box-shadow: none;
+}
+
+/* Hidden in place, so the top bar keeps its height and its line doesn't move as sound starts. */
+.shell:has(.dock-sound .primary) .step-link {
+  visibility: hidden;
+}
+
+/* Under Play's yellow (no keyboard yet) the sticker reads as a step to do later, not a second
+   yellow; it keeps its place, so the top bar's line never moves on Play or Stop. */
+.shell:has(.dock .primary) .step-link [data-state='now'] > .sticker {
+  border: 2px dashed var(--line);
+  background: none;
+  color: var(--bone-muted);
 }
 
 .gear {
@@ -257,7 +271,7 @@ strong {
 .dock {
   position: relative;
   flex: none;
-  padding: 8px 16px 10px;
+  padding: 8px var(--gutter) 10px; /* the view's sides, so the dock lines up with the cards (P2-T29) */
   border-top: 1px solid var(--line);
   background: var(--card);
 }
@@ -348,14 +362,52 @@ strong {
 
 /* What is played (P2-T9) leads the readout at the largest size: it is read from the stand. */
 .readout .live .chord-name {
+  flex: none; /* held notes give way (ellipsised), so a long name never runs into them */
   min-width: 9ch;
   font-size: 22px;
   font-weight: 700;
   line-height: 1.2;
 }
 
+/* The groove's chord and the next (P2-T29) in the readout's middle, at the readout chord's size.
+   A fixed width, so a chord change moves nothing; the label shows only while it plays. */
+.groove-chord {
+  flex: none;
+  width: 16.5em;
+  margin: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+
+.groove-chord-label {
+  margin-right: 12px;
+  color: var(--bone-muted);
+}
+
+.groove-chord-now,
+.groove-chord-next {
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.groove-chord-now {
+  margin-right: 10px;
+}
+
+.groove-chord-next {
+  color: var(--bone-muted);
+}
+
+.groove-chord:not([data-playing]) > * {
+  visibility: hidden;
+}
+
 /* The waiting line takes the live items' place instead of wrapping beside them. */
-.readout:has(.dock-sound .hint) .live {
+.readout:has(.dock-sound .hint) .live,
+.readout:has(.dock-sound .hint) .groove-chord {
   display: none;
 }
 
@@ -879,7 +931,7 @@ button.primary:hover:not(:disabled) {
 }
 
 button:disabled {
-  opacity: 0.45;
+  opacity: 0.55;
   cursor: default;
 }
 
@@ -1113,8 +1165,9 @@ input[type='range'] {
 
 /* Play: the keyboard well, the split, and the live readout. */
 
+/* Pulled out 8px each side of the dock's 24px, so the keys keep their width (P2-T29). */
 .piano {
-  margin: 0;
+  margin: 0 -8px;
   padding: 8px;
   border-radius: 6px;
   background: var(--well);
@@ -1236,6 +1289,16 @@ kbd {
   font-size: 18px;
 }
 
+/* Its key, as on Practice's buttons: quiet on the outline and on Stop's bone, ink on yellow. */
+.transport-play kbd {
+  margin: 0 0 0 -2px;
+  padding: 0 6px;
+  border-color: currentColor;
+  background: none;
+  font-weight: 600;
+  opacity: 0.75;
+}
+
 .transport-play[aria-pressed='true'] {
   border-color: var(--bone);
   background: var(--bone);
@@ -1305,7 +1368,7 @@ kbd {
 }
 
 .transport select:disabled {
-  opacity: 0.45;
+  opacity: 0.55;
   cursor: default;
 }
 
@@ -1545,7 +1608,7 @@ kbd {
 }
 
 input[type='range']:disabled {
-  opacity: 0.45;
+  opacity: 0.55;
   cursor: default;
 }
 

@@ -84,6 +84,18 @@ export function stepIndexAt(groove: Groove, ticks: number): number {
   return 0 // unreachable: t < total
 }
 
+/** The tick where the chord at a transport position gives way to the next one (it wraps). */
+export function nextChangeAt(groove: Groove, ticks: number): number {
+  const total = groove.progression.reduce((sum, c) => sum + c.beats, 0) * PPQ
+  const t = ((ticks % total) + total) % total
+  let end = 0
+  for (const step of groove.progression) {
+    end += step.beats * PPQ
+    if (t < end) return ticks - t + end
+  }
+  return ticks + total // unreachable: t < total
+}
+
 /** The harmony at a transport position (unswung ticks); negative ticks wrap from the end. */
 export function harmonyAt(groove: Groove, ticks: number, scale = groove.soloScale): HarmonyAt {
   const { tonic, mode } = groove.key

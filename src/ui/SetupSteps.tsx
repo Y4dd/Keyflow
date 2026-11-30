@@ -68,7 +68,9 @@ export function Step({ id, current }: { id: StepId; current?: boolean }) {
 export function SetupSticker({ here }: { here: boolean }) {
   const states = useSetupSteps()
   const next = (['keyboard', 'sound'] as const).find((id) => states[id] !== 'done')
-  if (!next) return null
+  // Hidden while a Start audio on screen is the yellow step (P2-T29): the dock's in Jam (CSS, as
+  // `.dock-sound .primary` says it), or Setup's Sound card, which is the same step.
+  if (!next || (here && states.sound === 'now')) return null
   // On Setup it links to where you are, so it drops its yellow ring: the card keeps the one.
   return (
     <a

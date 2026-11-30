@@ -4,7 +4,7 @@ import type { ZoneId } from '../audio/zones.ts'
 import { audio, useAudioStore } from '../state/audio.ts'
 import { computerKeyboard } from '../state/input.ts'
 import { toggleDrawer, useRoute, useShellStore } from '../state/route.ts'
-import { Transport } from './GroovePanel.tsx'
+import { GrooveChord, Transport } from './GroovePanel.tsx'
 import { LiveInput } from './LiveInput.tsx'
 import { OnscreenPiano } from './OnscreenPiano.tsx'
 import { ZoneControls } from './SoundPanel.tsx'
@@ -66,7 +66,8 @@ function ZoneButton({ zone }: { zone: ZoneId }) {
 
 /**
  * Pinned at the bottom of every view and mounted once, so the canvas is never remounted: Jam's
- * transport, one readout line (sound, held notes, pedal, the zones' sounds) and the keyboard.
+ * transport, one readout line (sound, held notes, pedal, Jam's groove chord, the zones' sounds)
+ * and the keyboard.
  */
 export function Dock({ inert }: { inert: boolean }) {
   const route = useRoute()
@@ -152,6 +153,7 @@ export function Dock({ inert }: { inert: boolean }) {
       <div className="readout">
         {!setup && <SoundOff jam={route === 'jam'} />}
         <LiveInput />
+        {route === 'jam' && <GrooveChord />}
         <div className="zone-buttons">
           {split && <ZoneButton zone="left" />}
           <ZoneButton zone="main" />
