@@ -405,7 +405,7 @@ Added 2026-11-29 from P2-T25's check: the panel's roll already fits the screen, 
 - **Automated:** the remaining `takes.spec.ts` checks stay green. **Manual:** none.
 - **Built:** 2026-11-29. Gone: the button, the `dialog`, its state and effect and `FULL_ROW_MAX` in `TakesPanel.tsx`, the `.full-roll*` rules in `index.css`, the Full roll test in `takes.spec.ts`, and `DESIGN.md`'s Full roll entry and mentions. `Roll`, `Stats` and `Tip` keep their one shared focus. No decisions-log line needed.
 
-### P2-T35: One last Impeccable run: the whole app, each view, and the piano
+### P2-T35: One last Impeccable run: the whole app, each view, and the piano [done 2026-11-30]
 **Depends on:** P2-T33 and P2-T34 (it judges the app as it will ship). **Model:** Opus.
 
 Added 2026-11-29 at the user's request: one last, targeted Impeccable run before the phase closes.
@@ -421,6 +421,7 @@ Added 2026-11-29 at the user's request: one last, targeted Impeccable run before
 - **Finish the phase:** the user wants Phase 2 to end. Tag every fix **MVP** (Phase 2 can't close without it) or **later** (a later phase), and say the same of P2-T14 (the theme round) and anything else still open in this phase. Keep the MVP set small.
 - **Output:** `docs/design/review-2026-11-29.md` with the findings by run, the decisions for the user (each with a recommendation), and fix tasks grouped by the files they touch so they can run in parallel; screenshots under `docs/design/review-2026-11-29/` (JPEG, about 150 KB at most). No product code: the fixes are the user's call, then the Main Agent writes the tasks. The doctor and document outputs are committed.
 - **Automated / manual:** none.
+- **Built:** 2026-11-30. `docs/design/review-2026-11-29.md` (scores 26–30/40, audit 16/20, no P0), 17 JPEGs, a refreshed `.impeccable/design.json`. MVP: three fix tasks, R1 buttons and labels with R3 letters and the saved Help level beside it, then R2 the keyboard's settings at the piano; P2-T14 tagged later. Decisions D1–D11 wait for the user.
 
 ---
 

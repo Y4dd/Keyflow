@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-11-26T03:29:10.385Z",
+  "generatedAt": "2026-11-30T03:03:37.015Z",
   "title": "Design System: Keyflow",
   "extensions": {
     "colorMeta": {
@@ -243,6 +243,36 @@
           "#a3d8b2",
           "#d9f8e1"
         ]
+      },
+      "round": {
+        "role": "tertiary",
+        "displayName": "Round Violet",
+        "canonical": "oklch(70.7% 0.166 291)",
+        "tonalRamp": [
+          "#0e002a",
+          "#26164f",
+          "#413177",
+          "#5f4da1",
+          "#826dd2",
+          "#a68fff",
+          "#cbb9ff",
+          "#eedfff"
+        ]
+      },
+      "tines": {
+        "role": "tertiary",
+        "displayName": "Tine Teal",
+        "canonical": "oklch(77.6% 0.121 185)",
+        "tonalRamp": [
+          "#00110e",
+          "#002d28",
+          "#004c45",
+          "#006d64",
+          "#149488",
+          "#32bcae",
+          "#64e3d4",
+          "#9afff7"
+        ]
       }
     },
     "typographyMeta": {
@@ -251,8 +281,12 @@
         "purpose": "The KEYFLOW wordmark only."
       },
       "headline": {
+        "displayName": "View Tab",
+        "purpose": "The view tabs in the top bar (Jam, Practice, Learn)."
+      },
+      "headline-tab": {
         "displayName": "Divider Tab",
-        "purpose": "Divider-tab names only."
+        "purpose": "Divider-tab names on cards."
       },
       "title": {
         "displayName": "State Line",
@@ -260,11 +294,11 @@
       },
       "body": {
         "displayName": "Body",
-        "purpose": "Everything else."
+        "purpose": "Everything else; long help text caps at 80ch."
       },
       "label": {
-        "displayName": "Small",
-        "purpose": "Secondary notes, units, kbd keys; the DOM text floor."
+        "displayName": "Label",
+        "purpose": "Secondary notes, units, kbd keys; the DOM text floor (14px)."
       }
     },
     "shadows": [
@@ -293,12 +327,24 @@
     ],
     "breakpoints": [
       {
+        "name": "short",
+        "value": "540px tall (the page scrolls as a whole)"
+      },
+      {
         "name": "narrow",
         "value": "720px"
       },
       {
-        "name": "timing-span",
-        "value": "1240px"
+        "name": "readout-wraps",
+        "value": "960px"
+      },
+      {
+        "name": "shelf-five",
+        "value": "1208px (Setup shelf five to a row; heatmap fits from 1208×720)"
+      },
+      {
+        "name": "fit",
+        "value": "1280×720 (no view scrolls)"
       }
     ]
   },
@@ -307,31 +353,31 @@
       "name": "Button",
       "kind": "button",
       "refersTo": "button",
-      "description": "Default native button: an outlined pill.",
-      "html": "<button class=\"ds-btn\">Calibrate</button>",
-      "css": ".ds-btn{font:600 16px/1.5 'Segoe UI Variable Text','Segoe UI',system-ui,sans-serif;padding:8px 20px;border:2px solid var(--line,#8a7462);border-radius:999px;background:transparent;color:var(--bone,#f1e8da);cursor:pointer;transition:background-color 160ms var(--ease,ease-out),border-color 160ms var(--ease,ease-out)}.ds-btn:focus-visible{outline:2px solid var(--now,#ffd25a);outline-offset:2px}.ds-btn:disabled{opacity:.45;cursor:default}.ds-btn:hover:not(:disabled){border-color:var(--bone-muted,#bfb09c);background:var(--card-raised,#352920)}"
+      "description": "Every action: a native button as an outlined pill; a key that also presses it shows as a kbd inside.",
+      "html": "<button class=\"ds-btn\">Close drills<kbd>Esc</kbd></button> <button class=\"ds-btn\" disabled>Record</button>",
+      "css": ".ds-btn{font:600 16px/1.5 'Segoe UI Variable Text','Segoe UI',system-ui,sans-serif;padding:8px 20px;border:2px solid var(--line,#8a7462);border-radius:999px;background:transparent;color:var(--bone,#f1e8da);cursor:pointer;transition:background-color 160ms var(--ease,ease-out),border-color 160ms var(--ease,ease-out)}.ds-btn:focus-visible{outline:2px solid var(--now,#ffd25a);outline-offset:2px}.ds-btn:disabled{opacity:.55;cursor:default}.ds-btn:hover:not(:disabled){border-color:var(--bone-muted,#bfb09c);background:var(--card-raised,#352920)}.ds-btn kbd{margin-left:8px;font-size:14px;padding:0 6px;border:1px solid currentColor;border-radius:4px}"
     },
     {
       "name": "Primary Button",
       "kind": "button",
       "refersTo": "button-primary",
-      "description": "The one next-step action, only on the card whose setup step is now.",
-      "html": "<button class=\"ds-btn ds-btn-primary\">Turn sound on</button>",
-      "css": ".ds-btn{font:600 16px/1.5 'Segoe UI Variable Text','Segoe UI',system-ui,sans-serif;padding:8px 20px;border:2px solid var(--line,#8a7462);border-radius:999px;background:transparent;color:var(--bone,#f1e8da);cursor:pointer;transition:background-color 160ms var(--ease,ease-out),border-color 160ms var(--ease,ease-out)}.ds-btn:focus-visible{outline:2px solid var(--now,#ffd25a);outline-offset:2px}.ds-btn:disabled{opacity:.45;cursor:default}.ds-btn-primary{border-color:var(--now,#ffd25a);background:var(--now,#ffd25a);color:var(--bin,#1c1512);font-weight:700}.ds-btn-primary:hover:not(:disabled){border-color:color-mix(in srgb,var(--now,#ffd25a),var(--bone,#f1e8da) 35%);background:color-mix(in srgb,var(--now,#ffd25a),var(--bone,#f1e8da) 35%)}"
+      "description": "The view's one next step (Jam's Play, Practice's Start, the setup card that is now); one per view.",
+      "html": "<button class=\"ds-btn ds-btn-primary\">Play<kbd>Enter</kbd></button>",
+      "css": ".ds-btn{font:600 16px/1.5 'Segoe UI Variable Text','Segoe UI',system-ui,sans-serif;padding:8px 20px;border:2px solid var(--line,#8a7462);border-radius:999px;background:transparent;color:var(--bone,#f1e8da);cursor:pointer;transition:background-color 160ms var(--ease,ease-out),border-color 160ms var(--ease,ease-out)}.ds-btn:focus-visible{outline:2px solid var(--now,#ffd25a);outline-offset:2px}.ds-btn:disabled{opacity:.55;cursor:default}.ds-btn:hover:not(:disabled){border-color:var(--bone-muted,#bfb09c);background:var(--card-raised,#352920)}.ds-btn kbd{margin-left:8px;font-size:14px;padding:0 6px;border:1px solid currentColor;border-radius:4px}.ds-btn-primary{border-color:var(--now,#ffd25a);background:var(--now,#ffd25a);color:var(--bin,#1c1512);font-weight:700}.ds-btn-primary:hover:not(:disabled){border-color:color-mix(in srgb,var(--now,#ffd25a),var(--bone,#f1e8da) 35%);background:color-mix(in srgb,var(--now,#ffd25a),var(--bone,#f1e8da) 35%)}"
     },
     {
       "name": "Divider Card",
       "kind": "card",
       "refersTo": "card",
-      "description": "Every panel: a flat card with a kraft tab on its top edge; ringed in yellow when its step is now.",
+      "description": "Every panel: a flat card with an 18px kraft tab on its top edge; ringed in yellow when its setup step is now. A one-card view drops the tab.",
       "html": "<section class=\"ds-card ds-card-now\"><span class=\"ds-tab\">Keyboard</span><p class=\"ds-title\">Connect your keyboard</p><p class=\"ds-muted\">Plug it in by USB, then connect.</p></section>",
-      "css": ".ds-card{position:relative;margin-top:24px;padding:36px 24px 24px;border-radius:4px;background:var(--card,#2a201a);color:var(--bone,#f1e8da);font:400 16px/1.5 'Segoe UI Variable Text','Segoe UI',system-ui,sans-serif}.ds-card-now{box-shadow:inset 0 0 0 2px var(--now,#ffd25a)}.ds-tab{position:absolute;top:-20px;left:16px;padding:4px 14px 1px;border-radius:6px 6px 0 0;background:var(--kraft,#c8a271);color:var(--bin,#1c1512);font:800 22px/1.15 'Big Shoulders Display','Arial Narrow',sans-serif;text-transform:uppercase;letter-spacing:.02em}.ds-title{margin:0 0 8px;font-size:20px;font-weight:650;line-height:1.3}.ds-muted{margin:0;color:var(--bone-muted,#bfb09c)}"
+      "css": ".ds-card{position:relative;margin-top:20px;padding:26px 20px 18px;border-radius:4px;background:var(--card,#2a201a);color:var(--bone,#f1e8da);font:400 16px/1.5 'Segoe UI Variable Text','Segoe UI',system-ui,sans-serif}.ds-card-now{box-shadow:inset 0 0 0 2px var(--now,#ffd25a)}.ds-tab{position:absolute;top:-14px;left:12px;padding:3px 12px 0;border-radius:6px 6px 0 0;background:var(--kraft,#c8a271);color:var(--bin,#1c1512);font:800 18px/1.15 'Big Shoulders Display','Arial Narrow',sans-serif;text-transform:uppercase;letter-spacing:.02em}.ds-title{margin:0 0 8px;font-size:20px;font-weight:650;line-height:1.3}.ds-muted{margin:0;color:var(--bone-muted,#bfb09c)}"
     },
     {
-      "name": "Pedal Chips",
+      "name": "Chips",
       "kind": "chip",
       "refersTo": "chip",
-      "description": "Native radios hidden under pill labels; the chosen one fills with bone.",
+      "description": "Native radios hidden under pill labels (pedal mode, Takes · Mix, Learn's key); the chosen one fills with bone.",
       "html": "<div class=\"ds-chips\" role=\"radiogroup\"><label class=\"ds-chip\"><input type=\"radio\" name=\"ds-pedal\" checked>Sustain</label><label class=\"ds-chip\"><input type=\"radio\" name=\"ds-pedal\">Bend</label><label class=\"ds-chip\"><input type=\"radio\" name=\"ds-pedal\">Glide-hold</label></div>",
       "css": ".ds-chips{display:flex;flex-wrap:wrap;gap:8px;font:400 16px/1.5 'Segoe UI Variable Text','Segoe UI',system-ui,sans-serif;color:var(--bone,#f1e8da)}.ds-chip{position:relative;padding:6px 16px;border:2px solid var(--line,#8a7462);border-radius:999px;cursor:pointer}.ds-chip input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}.ds-chip:has(input:checked){border-color:var(--bone,#f1e8da);background:var(--bone,#f1e8da);color:var(--bin,#1c1512);font-weight:650}.ds-chip:has(input:focus-visible){outline:2px solid var(--now,#ffd25a);outline-offset:2px}"
     },
@@ -344,11 +390,19 @@
       "css": ".ds-select{font:400 16px/1.5 'Segoe UI Variable Text','Segoe UI',system-ui,sans-serif;padding:6px 10px;border:1px solid var(--line,#8a7462);border-radius:6px;background:var(--card-raised,#352920);color:var(--bone,#f1e8da);color-scheme:dark;cursor:pointer}.ds-select:focus-visible{outline:2px solid var(--now,#ffd25a);outline-offset:2px}"
     },
     {
-      "name": "Setup Steps",
+      "name": "Zone Pill",
+      "kind": "button",
+      "refersTo": "button",
+      "description": "The readout's pill per zone, naming its sound with a dot in the sound's colour; opens that zone's sound drawer.",
+      "html": "<button class=\"ds-zone\" aria-expanded=\"false\"><span class=\"ds-dot\" style=\"background:#ff7b2e\"></span>Main: Funk Lead</button>",
+      "css": ".ds-zone{display:inline-flex;align-items:center;gap:8px;padding:4px 14px;font:600 15px/1.5 'Segoe UI Variable Text','Segoe UI',system-ui,sans-serif;border:2px solid var(--line,#8a7462);border-radius:999px;background:transparent;color:var(--bone,#f1e8da);cursor:pointer}.ds-zone:hover{border-color:var(--bone-muted,#bfb09c);background:var(--card-raised,#352920)}.ds-zone[aria-expanded=true]{border-color:var(--bone,#f1e8da)}.ds-zone:focus-visible{outline:2px solid var(--now,#ffd25a);outline-offset:2px}.ds-dot{width:12px;height:12px;border-radius:50%}"
+    },
+    {
+      "name": "Setup Sticker",
       "kind": "nav",
       "refersTo": "step",
-      "description": "Header stickers for Keyboard, Sound and Timing: done, now, to do.",
-      "html": "<ol class=\"ds-steps\"><li><a class=\"ds-step\" data-state=\"done\" href=\"#\"><span class=\"ds-sticker\"><svg viewBox=\"0 0 16 16\" width=\"16\" height=\"16\"><path d=\"M3 8.5l3.2 3L13 4.5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.4\"/></svg></span>Keyboard connected</a></li><li><a class=\"ds-step\" data-state=\"now\" href=\"#\"><span class=\"ds-sticker\">2</span>Turn sound on</a></li><li><a class=\"ds-step\" data-state=\"todo\" href=\"#\"><span class=\"ds-sticker\">3</span>Calibrate timing</a></li></ol>",
+      "description": "A step pill: done, now or to do, by shape as well as colour (Keyboard and Sound; the top bar shows the next one).",
+      "html": "<ol class=\"ds-steps\"><li><a class=\"ds-step\" data-state=\"done\" href=\"#\"><span class=\"ds-sticker\"><svg viewBox=\"0 0 16 16\" width=\"16\" height=\"16\"><path d=\"M3 8.5l3.2 3L13 4.5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.4\"/></svg></span>Keyboard connected</a></li><li><a class=\"ds-step\" data-state=\"now\" href=\"#\"><span class=\"ds-sticker\">2</span>Start audio</a></li></ol>",
       "css": ".ds-steps{display:flex;flex-wrap:wrap;gap:10px;margin:0;padding:0;list-style:none;font:400 15px/1.5 'Segoe UI Variable Text','Segoe UI',system-ui,sans-serif}.ds-step{display:flex;align-items:center;gap:10px;padding:5px 16px 5px 5px;border-radius:999px;background:var(--card-raised,#352920);color:var(--bone,#f1e8da);text-decoration:none}.ds-step:hover{background:color-mix(in srgb,var(--card-raised,#352920),var(--bone,#f1e8da) 8%)}.ds-step:focus-visible{outline:2px solid var(--now,#ffd25a);outline-offset:2px}.ds-step[data-state=now]{box-shadow:inset 0 0 0 2px var(--now,#ffd25a)}.ds-sticker{box-sizing:border-box;display:grid;place-items:center;width:30px;height:30px;border-radius:50%;font-weight:800;font-size:14px;color:var(--bin,#1c1512)}[data-state=done]>.ds-sticker{background:var(--done,#7fd49b)}[data-state=now]>.ds-sticker{background:var(--now,#ffd25a)}[data-state=todo]>.ds-sticker{border:2px dashed var(--line,#8a7462);color:var(--bone-muted,#bfb09c)}"
     },
     {
@@ -370,7 +424,7 @@
   ],
   "narrative": {
     "northStar": "Crate Dig",
-    "overview": "A neighbourhood record shop after closing: warm dark wood bins, kraft divider cards lettered in condensed capitals, a few bright price stickers, and the record you are about to play pulled up out of the crate. The app is played in a dim room from a stand's distance, so it is dark only, roomy, and set in text large enough to read from there.\n\nThe world lends colour, type, density and one signature move (the lifted sleeve), and nothing else. Controls stay ordinary native web controls styled in the palette; the page stays a plain single column. There are no crate graphics, wood grain or paper textures, no gradients outside sleeve art, and no shadow except the lifted sleeve's floor. Nothing moves while you play except the canvas keyboard.\n\nIt must never read as childish or gamified (badges, mascots, confetti, scores), as intimidating pro gear (DAW, rack, bezel, VU meters), or as generic SaaS (floating cards, gradients, a blue button).",
+    "overview": "A neighbourhood record shop after closing: warm dark wood bins, kraft divider cards lettered in condensed capitals, a few bright price stickers, and the record you are about to play pulled up out of the crate. The app is played in a dim room from a stand's distance, so it is dark only, roomy, and set in text large enough to read from there.\n\nThe world lends colour, type, density and one signature move (the lifted sleeve), and nothing else. Controls stay ordinary native web controls styled in the palette; the page stays a plain single column. There are no crate graphics, wood grain or paper textures, no gradients outside sleeve art, and no shadow except the lifted sleeve's floor. Nothing moves while you play except the canvas keyboard, and in Jam the groove's chord in the readout, once per chord (P2-T29).\n\nIt must never read as childish or gamified (badges, mascots, confetti, scores), as intimidating pro gear (DAW, rack, bezel, VU meters), or as generic SaaS (floating cards, gradients, a blue button).",
     "keyCharacteristics": [
       "Flat walnut-black ground with flat brown cards, each topped by a kraft tab.",
       "Each sound owns one colour everywhere: sleeve, zone strip, lit keys, its sliders.",
@@ -387,7 +441,7 @@
       },
       {
         "name": "The Next Step Rule",
-        "body": "Yellow means the next step. At most one yellow button and one yellow ring show at a time: a button gets the primary style only on the card whose setup step is \"now\", and loses it once that step is done. Yellow's only other jobs are the ON sticker, hints and the focus outline.",
+        "body": "Yellow means the view's one next step. At most one yellow button and one yellow ring show at a time: a button gets the primary style only as that step (the card whose setup step is \"now\", Practice's Start today's session, Jam's Play while the groove is stopped and sound is on; P2-T29), and loses it once the step is taken. Yellow's only other jobs are the ON sticker, hints and the focus outline.",
         "section": "colors"
       },
       {
@@ -397,7 +451,7 @@
       },
       {
         "name": "The Shape Too Rule",
-        "body": "Meaning never rides on colour alone: a done step shows a check mark, the current step a solid ring, a step to do a dashed outline; a chosen sleeve is raised and wears an ON sticker; a disabled control is dimmed to 45%.",
+        "body": "Meaning never rides on colour alone: a done step shows a check mark, the current step a solid ring, a step to do a dashed outline; a chosen sleeve is raised and wears an ON sticker; a disabled control is dimmed to 55% (about 4.6:1, read from the stand; P2-T29).",
         "section": "colors"
       },
       {
@@ -407,7 +461,7 @@
       },
       {
         "name": "The Tab-Only Display Rule",
-        "body": "Big Shoulders appears on the wordmark and the divider tabs and nowhere else.",
+        "body": "Big Shoulders appears on the wordmark, the divider tabs and the view tabs in the top bar, and nowhere else.",
         "section": "typography"
       },
       {
@@ -432,19 +486,20 @@
       },
       {
         "name": "The Redraw On Change Rule",
-        "body": "The canvas keyboard and the live readout redraw in one animation frame scheduled only after a change, never per note through React, and nothing else on screen moves while you play.",
+        "body": "The canvas keyboard and the live readout redraw in one animation frame scheduled only after a change, never per note through React, and nothing else on screen moves while you play. While a groove plays, the keyboard and Jam's groove chord check each frame whether the shown chord moved on and redraw only when it did.",
         "section": "components"
       }
     ],
     "dos": [
       "Do give every new sound its own colour and use it on its sleeve, zone strip, lit keys and sliders.",
-      "Do keep exactly one yellow action on screen: the next step.",
+      "Do keep exactly one yellow action on screen: the view's one next step.",
       "Do show state in shape as well as colour (check mark, solid ring, dashed outline, raised sleeve, dimming).",
       "Do use native controls (button, select, checkbox, radio, range) restyled with the tokens.",
       "Do redraw the canvas keyboard only in an animation frame after a change.",
       "Do dim out-of-scale notes toward `well` in jam mode.",
       "Do put text on stickers, tabs and the primary button in `bin`, never white.",
-      "Do self-host every font and list it in `src/assets/LICENSES.md`."
+      "Do self-host every font and list it in `src/assets/LICENSES.md`.",
+      "Do give height back: a change that adds to a view says where its height comes from, against the budget in Layout."
     ],
     "donts": [
       "Don't use red anywhere, for errors, wrong notes or anything else.",
@@ -452,10 +507,11 @@
       "Don't replace native controls with custom widgets, knobs or faders.",
       "Don't use yellow for decoration, emphasis or a second action; its jobs are the next step, the ON sticker, hints and focus.",
       "Don't add a light theme.",
-      "Don't add shadows, gradients, borders on cards, wood grain or paper textures.",
-      "Don't animate anything during play except the canvas keyboard.",
+      "Don't add shadows, gradients, borders on cards, wood grain or paper textures. The dock's and the sound drawer's top edge is the one structural border.",
+      "Don't animate anything during play except the canvas keyboard (and Jam's groove chord, which changes once per chord).",
       "Don't use Big Shoulders outside the wordmark and tabs, or set new DOM text below 14px.",
-      "Don't add badges, mascots, confetti or scores, or a DAW, rack or VU-meter look."
+      "Don't add badges, mascots, confetti or scores, or a DAW, rack or VU-meter look.",
+      "Don't let a view, a card or a canvas scroll at 1280×720 or larger; fold it, fit it, or open it over the dock. Setup alone may, while a card is opened to change it or before it is settled (P2-T27); in Jam, Practice and Learn an overflow is a test failure (`tests/e2e/fit.ts`), and the view keeps its scroll only as a net, so a missed one never clips a control out of reach."
     ]
   }
 }
