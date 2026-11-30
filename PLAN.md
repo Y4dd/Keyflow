@@ -57,7 +57,7 @@ Each phase file stands alone: goal, scope, tasks with IDs and acceptance criteri
 |---|---|---|---|
 | 0 | Foundation: hardware check, MIDI, synth, split, pedal, latency | Done (2026-11-25) | [phase-0-foundation.md](docs/phases/phase-0-foundation.md) |
 | 1 | Jam mode: grooves, highlighting, record and replay | Done (2026-11-27) | [phase-1-jam-mode.md](docs/phases/phase-1-jam-mode.md) |
-| 2 | Drills and curriculum: spaced review, soloing scales, chords | In progress (P2-T1 to P2-T18, P2-T20 to P2-T23, P2-T26 to P2-T28 and P2-T30 done; P2-T19, P2-T24, P2-T25 built, manual checks pending; P2-T29 and P2-T31 building; P2-T32 after P2-T25's check; then P2-T14) | [phase-2-drills-curriculum.md](docs/phases/phase-2-drills-curriculum.md) |
+| 2 | Drills and curriculum: spaced review, soloing scales, chords | In progress (P2-T1 to P2-T18, P2-T20 to P2-T23, P2-T26 to P2-T28, P2-T30 and P2-T31 done; P2-T19, P2-T24, P2-T25, P2-T29 built, manual checks pending; P2-T32 after P2-T25's check; then P2-T14) | [phase-2-drills-curriculum.md](docs/phases/phase-2-drills-curriculum.md) |
 | 3 | Comping mode | Not started | [phase-3-comping.md](docs/phases/phase-3-comping.md) |
 | 4 | Solo coaching and ear training | Not started | [phase-4-solo-coaching-ear-training.md](docs/phases/phase-4-solo-coaching-ear-training.md) |
 | 5 | Song import | Not started | [phase-5-song-import.md](docs/phases/phase-5-song-import.md) |
@@ -76,6 +76,7 @@ Checks only the user can do (hands, ears, the real YPT-380). Work carries on pas
 | [P2-T19](docs/manual-tests/P2-T19.md) | 1, 2 | 3 | none | Chrome | 5 |
 | [P2-T24](docs/manual-tests/P2-T24.md) | none | 1 | none | Chrome | 5 |
 | [P2-T25](docs/manual-tests/P2-T25.md) | 1, 2 | none | none | Chrome | 5 |
+| [P2-T29](docs/manual-tests/P2-T29.md) | 1, 2 | none | none | Chrome | 5 |
 
 ---
 
@@ -133,6 +134,10 @@ Newest last. Format: `YYYY-MM-DD: decision. Reason.` This log holds the current 
 - 2026-11-29: **P2-T28's thirteen decisions, all as recommended (the user).** D1 Play is Jam's yellow next step and Enter plays and stops; the Next Step Rule reads "the view's one next step". D2 the readout names the groove's current chord, the one exception to "nothing moves while you play". D3 the drill stage's top row is pinned. D4 the setup sticker hides while the dock's Start audio is the step. D5 the idle room counts in P2-T24's keyboard pick (240px fits every view), decided from the stand after P2-T25's check. D6 very wide takes fold empty octaves in the panel's roll, after P2-T25's check. D7 the dock's sides are 24px. D8 disabled controls at 55%. D9 "You played E major." D10 the type ramp's named steps. D11 Takes · Mix as kraft tabs, decided in P2-T14. D12 a Delete pill for takes, with a confirm. D13 the piano canvas's accessibility policy written down. Tasks: P2-T29 (D1, D2, D4, D7, D8, D10, D13), P2-T30 (D3, D9), P2-T31 (D12), P2-T32 (D6).
 - 2026-11-29: **P2-T30.** A held chord's feedback spells triads as prompts do ("You played E major.", "C diminished"), other chords keep their symbol ("Cmaj7"), and a slash chord reads "C major over E" (it read "C/E"); the readout keeps the bare symbol.
 - 2026-11-29: **CI.** Firefox's PulseAudio fallback installs with `--fix-broken`: on runner image drift the cached .debs' `dpkg -i` fails half-way, and plain `apt-get install` refused the broken state. The cache key is unchanged, so until the image version changes each Firefox run takes the slower apt path.
+- 2026-11-29: Jam's Enter plays and stops the groove, except when a link, button, disclosure or field has focus (it keeps its own Enter) or the sound drawer is open (as in Practice); with sound off the press only starts sound (attachAudioUnlock), and Play is the next step. Reason: polish D1, with no double toggle on a focused Play and no surprise while tuning a sound.
+- 2026-11-29: under Jam's yellow Play, the setup sticker (no keyboard connected) keeps its place but drops its ring, and its yellow disc takes the dashed "to do" look; while a Start audio is the step it hides in place in Jam, and on Setup while sound is the step. Reason: one yellow per view (D1 and D4) without the top bar's line moving on Play, Stop or sound starting.
+- 2026-11-29: the readout chord no longer shrinks in the one-line readout; held notes cut off with "…" first. Reason: the 16.5em groove chord box (D2) left a long held-chord name running into "Held notes".
+- 2026-11-29 — P2-T31: deleting a take asks inline on the Takes head row (Delete / Keep), not with window.confirm, which blocks the page's scripts while it's open; the take goes from storage before it leaves the list, so a refused delete keeps it.
 
 ---
 
