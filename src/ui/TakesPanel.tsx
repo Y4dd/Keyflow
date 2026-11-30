@@ -307,6 +307,23 @@ function TakeView({
   const fullTitle = useId()
   const [full, setFull] = useState(false)
   const dialog = useRef<HTMLDialogElement>(null)
+  // The take Delete asked about, by id: a recording landing or another pick drops the question.
+  const [asking, setAsking] = useState<number | null>(null)
+  const askTitle = useId()
+  const askedByKey = useRef(false)
+  const keepRef = useRef<HTMLButtonElement>(null)
+  const deleteRef = useRef<HTMLButtonElement>(null)
+  const closeAsk = () => setAsking(null)
+  if (asking !== null && asking !== take.id) setAsking(null) // another take is showing
+  // Asked from the keyboard, focus lands on Keep, the safe side. Answered, focus that went with
+  // the question comes back to Delete (the next take's, after a delete), never from elsewhere.
+  const wasAsking = useRef(false)
+  useEffect(() => {
+    if (asking !== null && askedByKey.current) keepRef.current?.focus()
+    else if (asking === null && wasAsking.current && document.activeElement === document.body)
+      deleteRef.current?.focus()
+    wasAsking.current = asking !== null
+  }, [asking])
   useEffect(() => {
     if (!full) return
     const d = dialog.current!
@@ -339,27 +356,74 @@ function TakeView({
             ))}
           </select>
         </label>
-        <button
-          type="button"
-          aria-pressed={isReplaying}
-          disabled={!running || recording || !canReplay(take)}
-          title={
-            !canReplay(take)
-              ? 'Its groove isn’t in the app any more, so it can’t replay; the export still works.'
-              : running
-                ? 'Replays over its groove, through the sounds set now.'
-                : 'Turn sound on to replay.'
-          }
-          onClick={isReplaying ? groove.stop : () => takes.replay(take.id)}
-        >
-          {isReplaying ? 'Stop replay' : 'Replay'}
-        </button>
-        <button type="button" onClick={() => download(take)}>
-          Export .mid
-        </button>
-        <button type="button" onClick={openFull}>
-          Full roll
-        </button>
+        {asking === take.id ? (
+          // Inline, not window.confirm, which blocks the page's scripts while it's open.
+          <div
+            className="take-confirm"
+            role="group"
+            aria-labelledby={askTitle}
+            onKeyDown={(e) => {
+              // Enter held on Delete repeats onto Keep once it takes focus: not a press of Keep
+              if (e.key === 'Enter' && e.repeat) e.preventDefault()
+              if (e.key !== 'Escape') return
+              e.stopPropagation() // before Groove options' own Escape
+              closeAsk()
+            }}
+          >
+            <span id={askTitle}>Delete this take for good?</span>
+            <button
+              type="button"
+              disabled={recording}
+              onClick={() => {
+                closeAsk()
+                void takes.remove(take.id)
+              }}
+            >
+              Delete
+            </button>
+            <button type="button" ref={keepRef} onClick={closeAsk}>
+              Keep
+            </button>
+          </div>
+        ) : (
+          <>
+            <button
+              type="button"
+              aria-pressed={isReplaying}
+              disabled={!running || recording || !canReplay(take)}
+              title={
+                !canReplay(take)
+                  ? 'Its groove isn’t in the app any more, so it can’t replay; the export still works.'
+                  : running
+                    ? 'Replays over its groove, through the sounds set now.'
+                    : 'Turn sound on to replay.'
+              }
+              onClick={isReplaying ? groove.stop : () => takes.replay(take.id)}
+            >
+              {isReplaying ? 'Stop replay' : 'Replay'}
+            </button>
+            <button type="button" onClick={() => download(take)}>
+              Export .mid
+            </button>
+            <button type="button" onClick={openFull}>
+              Full roll
+            </button>
+            {/* No shortcut: a take goes only by this pill and its confirm (polish D12). */}
+            <button
+              type="button"
+              ref={deleteRef}
+              disabled={recording || isReplaying}
+              // Enter held through an answer repeats onto this pill once it has focus again: not a new ask
+              onKeyDown={(e) => e.key === 'Enter' && e.repeat && e.preventDefault()}
+              onClick={(e) => {
+                askedByKey.current = e.detail === 0 // a click from a key press has no pointer clicks
+                setAsking(take.id)
+              }}
+            >
+              Delete
+            </button>
+          </>
+        )}
       </div>
       <div className="take-body">
         <Roll take={take} a={a} state={state} />

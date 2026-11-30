@@ -55,9 +55,14 @@ export async function saveTake(take: Take): Promise<number> {
   return db.takes.add(take as StoredTake)
 }
 
+/** Deletes one take (P2-T31); an id that isn't stored is a no-op. */
+export async function deleteTake(id: number): Promise<void> {
+  await db.takes.delete(id)
+}
+
 /**
  * The newest takes first, checked by parseTake (one that can't be read is left out).
- * shortcut: the latest `limit` only, and no delete; add both once a long list gets in the way.
+ * shortcut: the latest `limit` only; page through older ones once a long list gets in the way.
  */
 export async function loadTakes(limit: number): Promise<StoredTake[]> {
   const rows = await db.takes.reverse().limit(limit).toArray()

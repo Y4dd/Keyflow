@@ -380,6 +380,86 @@ test('Full roll reads a 36–96 take at 12px rows, over the drawer and options, 
   await expect(dialog).toBeHidden()
 })
 
+test('a take is deleted only once confirmed, then the next one shows, and it stays gone', async ({
+  page,
+}) => {
+  // P2-T31 (polish D12).
+  await open(page)
+  await startSound(page)
+  await recordTake(page, PLAYED, 1) // 3 notes
+  await recordTake(page, OCTAVE, 2) // 4 notes, newest, so it shows
+  const takes = page.getByTestId('takes')
+  const roll = takes.locator('.roll-canvas')
+  const ask = takes.getByRole('group', { name: 'Delete this take for good?' })
+  const del = takes.getByRole('button', { name: 'Delete', exact: true })
+  await expect(roll).toHaveAccessibleName(/^Piano roll: 4 notes/)
+
+  // Keep keeps it, in the list and in storage.
+  await del.click()
+  await expect(ask).toBeVisible()
+  await expect(takes.getByRole('button', { name: 'Replay', exact: true })).toBeHidden()
+  await expectViewFitsEverywhere(page, 'with the delete question')
+  await ask.getByRole('button', { name: 'Keep' }).click()
+  await expect(ask).toBeHidden()
+  await expect(takeOptions(page)).toHaveCount(2)
+  expect(await storedTakes(page)).toHaveLength(2)
+
+  // Storage refusing the delete leaves the take listed, and says so.
+  await page.evaluate(() => {
+    const w = window as DevWindow & { __idbDelete?: unknown }
+    w.__idbDelete = IDBObjectStore.prototype.delete
+    IDBObjectStore.prototype.delete = () => {
+      throw new DOMException('refused', 'UnknownError')
+    }
+  })
+  await del.click()
+  await ask.getByRole('button', { name: 'Delete', exact: true }).click()
+  await expect(takes).toContainText('couldn’t be deleted')
+  await expect(takeOptions(page)).toHaveCount(2)
+  await page.evaluate(() => {
+    const w = window as DevWindow & { __idbDelete?: IDBObjectStore['delete'] }
+    IDBObjectStore.prototype.delete = w.__idbDelete!
+  })
+  expect(await storedTakes(page)).toHaveLength(2)
+
+  // Delete takes the newest one only; the other shows.
+  await del.click()
+  await ask.getByRole('button', { name: 'Delete', exact: true }).click()
+  await expect(takeOptions(page)).toHaveCount(1)
+  await expect(roll).toHaveAccessibleName(/^Piano roll: 3 notes/)
+  await expect(takes).not.toContainText('couldn’t be deleted') // the retry's success cleared it
+  const left = await storedTakes(page)
+  expect(left).toHaveLength(1)
+  expect(left[0]!.events.map(strip)).toEqual(PLAYED.map(strip))
+
+  await page.reload()
+  await openTakes(page)
+  await expect(takeOptions(page)).toHaveCount(1)
+  await expect(roll).toHaveAccessibleName(/^Piano roll: 3 notes/)
+
+  // From the keyboard: Enter asks with Keep focused, Escape answers Keep, focus back on Delete.
+  await del.focus()
+  await page.keyboard.press('Enter')
+  await expect(ask.getByRole('button', { name: 'Keep' })).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(ask).toBeHidden()
+  await expect(del).toBeFocused()
+  // Enter held through Keep doesn't ask again once focus is back on Delete.
+  await page.keyboard.press('Enter')
+  await expect(ask.getByRole('button', { name: 'Keep' })).toBeFocused()
+  await page.keyboard.down('Enter')
+  await expect(del).toBeFocused()
+  await page.keyboard.down('Enter') // a repeat
+  await page.keyboard.up('Enter')
+  await expect(ask).toBeHidden()
+  // The last take deleted, the empty state shows, and storage is empty.
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('Shift+Tab')
+  await page.keyboard.press('Enter')
+  await expect(takes).toContainText('No takes yet')
+  expect(await storedTakes(page)).toEqual([])
+})
+
 test('a take exports as a MIDI file of the notes played', async ({ page }) => {
   await open(page)
   await startSound(page)

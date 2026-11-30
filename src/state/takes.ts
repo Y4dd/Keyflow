@@ -17,7 +17,7 @@ import { contextToPerfMs } from '../audio/latency.ts'
 import { GROOVES } from '../grooves/library.ts'
 import { inputBus } from '../input/bus.ts'
 import { createSimPlayer } from '../input/sim/player.ts'
-import { loadTakes, saveTake, type StoredTake } from '../storage/db.ts'
+import { deleteTake, loadTakes, saveTake, type StoredTake } from '../storage/db.ts'
 import { audio } from './audio.ts'
 import { useCalibrationStore } from './calibration.ts'
 import { groove, useGrooveStore } from './groove.ts'
@@ -119,6 +119,8 @@ function endReplay() {
   restoreLoop()
 }
 
+const DELETE_FAILED = 'That take couldn’t be deleted from the browser, so it’s still here.'
+
 export const takes = {
   /** Reads the saved takes, newest first. */
   async load() {
@@ -188,6 +190,28 @@ export const takes = {
   },
 
   select: (id: number) => set({ selected: id }),
+
+  /**
+   * Deletes a take from storage, then shows the one after it in the list (the one before, if it
+   * was last). Not while recording or while it replays. If storage refuses, it stays listed.
+   */
+  async remove(id: number) {
+    if (recording || get().replaying === id) return
+    try {
+      if (id > 0) await deleteTake(id) // a take that couldn't be saved (negative id) lives only here
+    } catch {
+      set({ error: DELETE_FAILED })
+      return
+    }
+    set((s) => {
+      const i = s.takes.findIndex((t) => t.id === id)
+      const rest = s.takes.filter((t) => t.id !== id)
+      const next = s.selected === id ? ((rest[i] ?? rest[i - 1])?.id ?? null) : s.selected
+      // Only a failed delete's own message goes: another one still holds.
+      return { takes: rest, selected: next, error: s.error === DELETE_FAILED ? null : s.error }
+    })
+    await takes.load() // a take past the list's limit moves up into it
+  },
 }
 
 // The groove stopping, however it stops, ends a recording (saving it) and a replay.

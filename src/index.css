@@ -1406,6 +1406,15 @@ kbd {
   flex: none;
 }
 
+/* Delete's question takes the action pills' place on the same row (P2-T31). */
+.take-confirm {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 16px;
+  font-weight: 600;
+}
+
 .take-pick {
   display: flex;
   flex: 0 1 auto;
