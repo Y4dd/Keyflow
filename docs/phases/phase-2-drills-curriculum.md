@@ -397,11 +397,12 @@ Added 2026-11-29 from P2-T19's check: on the YPT-380 a pedal tap did nothing in 
 - **Automated:** the repro test, and e2e: the stage's centre sits near the room's centre for drills of different heights.
 - **Manual:** P2-T19's check runs again (its file stays, updated if the steps change).
 
-### P2-T34: Scrap the Full roll
+### P2-T34: Scrap the Full roll [done 2026-11-29]
 **Depends on:** none. **Model:** Sonnet.
 
 Added 2026-11-29 from P2-T25's check: the panel's roll already fits the screen, so the Full roll overlay is useless. Remove its button, dialog, styles and tests, and `DESIGN.md`'s Full roll lines; keep everything the panel's roll and the stats use (one shared focus stays for the one roll). Every view keeps fitting.
 - **Automated:** the remaining `takes.spec.ts` checks stay green. **Manual:** none.
+- **Built:** 2026-11-29. Gone: the button, the `dialog`, its state and effect and `FULL_ROW_MAX` in `TakesPanel.tsx`, the `.full-roll*` rules in `index.css`, the Full roll test in `takes.spec.ts`, and `DESIGN.md`'s Full roll entry and mentions. `Roll`, `Stats` and `Tip` keep their one shared focus. No decisions-log line needed.
 
 ### P2-T35: One last Impeccable run: the whole app, each view, and the piano
 **Depends on:** P2-T33 and P2-T34 (it judges the app as it will ship). **Model:** Opus.

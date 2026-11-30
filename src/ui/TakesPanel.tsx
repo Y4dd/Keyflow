@@ -1,12 +1,4 @@
-import {
-  useEffect,
-  useId,
-  useMemo,
-  useRef,
-  useState,
-  type CSSProperties,
-  type RefObject,
-} from 'react'
+import { useEffect, useId, useMemo, useRef, useState, type RefObject } from 'react'
 import {
   blueNote,
   evidence,
@@ -27,13 +19,9 @@ import { GROOVES } from '../grooves/library.ts'
 import { keyName, noteNames } from '../music/spelling.ts'
 import type { StoredTake } from '../storage/db.ts'
 import { useAudioStore } from '../state/audio.ts'
-import { useShellStore } from '../state/route.ts'
 import { groove, grooveOf } from '../state/groove.ts'
 import { canReplay, takes, useTakesStore } from '../state/takes.ts'
-import { drawRoll, noteLabel, ROLL_STRIP, takeRows, type RollFocus } from './canvas/roll.ts'
-
-/** The Full roll's rows stop growing here, CSS px, so a short take isn't drawn in slabs. */
-const FULL_ROW_MAX = 24
+import { drawRoll, noteLabel, type RollFocus } from './canvas/roll.ts'
 
 const clock = (ms: number) => {
   const s = Math.round(ms / 1000)
@@ -84,8 +72,6 @@ interface Analysis {
   stats: TakeStats
   suggestion: Suggestion
   evidence: Evidence | null
-  /** The roll's row count (takeRows), for its data attribute and the Full roll's height. */
-  rows: number
 }
 
 function analyse(take: StoredTake): Analysis {
@@ -105,7 +91,6 @@ function analyse(take: StoredTake): Analysis {
     stats,
     suggestion,
     evidence: ev,
-    rows: takeRows(take, marks, ev).length,
   }
 }
 
@@ -175,7 +160,6 @@ function Roll({ take, a, state }: { take: StoredTake; a: Analysis; state: RefObj
         data-out={out}
         data-strong={strong}
         data-chord-tones={chordTones}
-        data-rows={a.rows}
         aria-label={`Piano roll: ${marks.length} notes${range} over ${grooveName(take)}, ${clock(take.lengthMs)} long; ${marks.length - out} in the scale, ${out} outside it${canReplay(take) ? `; ${chordTones} of ${strong} on beats 1 and 3 landed on a chord tone` : ''}`}
       />
     </div>
@@ -285,8 +269,7 @@ function Tip({ take, a, why }: { take: StoredTake; a: Analysis; why: string }) {
 
 /**
  * The chosen take: which take and its actions, its roll with the stats beside it, and one thing
- * to try next, all fitted to the panel (P2-T25). Full roll opens the same take over the view and
- * the dock, its rows tall enough to read note by note.
+ * to try next, all fitted to the panel (P2-T25).
  */
 function TakeView({
   list,
@@ -303,10 +286,6 @@ function TakeView({
   const state = useRef<RollState>({ focus: null })
   const isReplaying = useTakesStore((s) => s.replaying === take.id)
   const why = useId()
-  const fullWhy = useId()
-  const fullTitle = useId()
-  const [full, setFull] = useState(false)
-  const dialog = useRef<HTMLDialogElement>(null)
   // The take Delete asked about, by id: a recording landing or another pick drops the question.
   const [asking, setAsking] = useState<number | null>(null)
   const askTitle = useId()
@@ -324,23 +303,6 @@ function TakeView({
       deleteRef.current?.focus()
     wasAsking.current = asking !== null
   }, [asking])
-  useEffect(() => {
-    if (!full) return
-    const d = dialog.current!
-    // It rises to the top bar's foot, which the bar's own content sets.
-    const top = document.querySelector('.topbar')?.getBoundingClientRect().bottom ?? 0
-    d.style.setProperty('--full-roll-top', `${top}px`)
-    d.showModal()
-  }, [full])
-  const openFull = () => {
-    // One panel over the view at a time: the sound drawer and Groove options close.
-    useShellStore.setState({ drawer: null })
-    document.querySelector<HTMLDetailsElement>('.groove-options')?.removeAttribute('open')
-    setFull(true)
-  }
-  // The strip, the rows and the well's 6px padding each side.
-  const fullRollPx = ROLL_STRIP + a.rows * FULL_ROW_MAX + 12
-  const summary = `${grooveName(take)} · ${keyOf(take)} · ${Math.round(take.bpm)} BPM · ${clock(take.lengthMs)}`
   return (
     <div className="take-view">
       <div className="take-head">
@@ -405,9 +367,6 @@ function TakeView({
             <button type="button" onClick={() => download(take)}>
               Export .mid
             </button>
-            <button type="button" onClick={openFull}>
-              Full roll
-            </button>
             {/* No shortcut: a take goes only by this pill and its confirm (polish D12). */}
             <button
               type="button"
@@ -430,41 +389,6 @@ function TakeView({
         <Stats take={take} a={a} state={state} why={why} />
         <Tip take={take} a={a} why={why} />
       </div>
-      {/* Over the view and the dock like the sound drawer; Escape, Done or a press outside close it. */}
-      <dialog
-        ref={dialog}
-        className="full-roll"
-        aria-labelledby={fullTitle}
-        onClose={() => {
-          // Its stats unmount with it, so a stat hovered there would never be left.
-          state.current.focus = null
-          setFull(false)
-        }}
-        onPointerDown={(e) => {
-          if (e.target === e.currentTarget) e.currentTarget.close()
-        }}
-      >
-        {full && (
-          <div className="full-roll-inner">
-            {/* Like the sound drawer: a kraft tab at the left, what's shown and Done at the right. */}
-            <h2 className="tab" id={fullTitle}>
-              Full roll
-            </h2>
-            <div className="full-roll-head">
-              <span>{summary}</span>
-              <button type="button" onClick={() => dialog.current!.close()}>
-                Done
-              </button>
-            </div>
-            {/* The roll's track grows to FULL_ROW_MAX rows and squeezes under it, never scrolls. */}
-            <div className="take-body" style={{ '--roll-max': `${fullRollPx}px` } as CSSProperties}>
-              <Roll take={take} a={a} state={state} />
-              <Stats take={take} a={a} state={state} why={fullWhy} />
-              <Tip take={take} a={a} why={fullWhy} />
-            </div>
-          </div>
-        )}
-      </dialog>
     </div>
   )
 }

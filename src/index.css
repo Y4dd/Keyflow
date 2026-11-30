@@ -1372,7 +1372,7 @@ kbd {
   cursor: default;
 }
 
-/* Takes (P1-T7, P2-T18, P2-T25): a head row (the take, Replay, Export .mid, Full roll; Jam's
+/* Takes (P1-T7, P2-T18, P2-T25): a head row (the take, Replay, Export .mid; Jam's
    Takes · Mix chips at its right), then the roll filling what the panel leaves with the three
    stats in a column beside it, then the tip across. Nothing scrolls, for any take. */
 
@@ -1509,76 +1509,6 @@ kbd {
 
 .take-body:has(.take-landed:is(:hover, :focus)) .take-why {
   display: block;
-}
-
-/* Full roll (P2-T25): the take over the view and the dock, from under the top bar to the window's
-   foot, with its own `line` edge like the sound drawer. A modal dialog, so the page under it is
-   inert; its backdrop is the press outside that closes it. */
-.full-roll {
-  position: fixed;
-  inset: var(--full-roll-top, 0px) 0 0;
-  width: auto;
-  height: auto;
-  max-width: none;
-  max-height: none;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  border-top: 1px solid var(--line);
-  background: var(--card);
-  color: var(--bone);
-}
-
-.full-roll::backdrop {
-  background: rgb(18 13 11 / 0.6);
-}
-
-/* Fills the dialog, so a press on the dialog itself is a press on its backdrop. */
-.full-roll-inner {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-  padding: 46px var(--gutter) 18px;
-}
-
-/* The tab hangs from the overlay's `line` edge, as the sound drawer's does. */
-.full-roll .tab {
-  top: 10px;
-  left: var(--gutter);
-}
-
-.full-roll-head {
-  position: absolute;
-  top: 8px;
-  right: var(--gutter);
-  left: calc(var(--gutter) + 160px);
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 16px;
-  font-size: 15px;
-  color: var(--bone-muted);
-}
-
-.full-roll-head span {
-  min-width: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.full-roll-head button {
-  flex: none;
-  padding: 4px 18px;
-}
-
-/* The roll's track grows to its rows at FULL_ROW_MAX (--roll-max, set inline) and shrinks to the
-   room under that; the tip stays under it. */
-.full-roll .take-body {
-  grid-template-rows: minmax(0, var(--roll-max)) auto;
-  align-content: start;
-  margin-top: 0;
 }
 
 /* Mix (P1-T6): four rows (a level and a mute each) at a readable width, and "you play bass" with

@@ -6,7 +6,7 @@
 // and beats 1 and 3 sit behind the notes, the longest rest is shaded, and the suggestion's
 // evidence is drawn in dashed bone.
 // Rows are the scale's notes plus any outside note played (P2-T25), squeezed to whatever height
-// the canvas is given: the roll never scrolls, and the Full roll overlay is the same drawing taller.
+// the canvas is given: the roll never scrolls.
 // The caller reads state each frame and calls this only when something changed. Colours are
 // the theme's (src/index.css).
 //
@@ -22,7 +22,7 @@ import { scalePcs, type ScaleId } from '../../music/harmony.ts'
 import { chordSymbol } from '../../music/spelling.ts'
 
 /** The chord strip's height and the left gutter for octave names, CSS px. */
-export const ROLL_STRIP = 24
+const ROLL_STRIP = 24
 export const ROLL_GUTTER = 34
 
 /** Semitones the roll spans at least (an octave), so a few notes don't fill it. */

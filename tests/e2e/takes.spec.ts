@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import tonejsMidi from '@tonejs/midi'
 import { expect, test, type Page } from '@playwright/test'
-import { expectViewFitsEverywhere, FIT_SIZES } from './fit.ts'
+import { expectViewFitsEverywhere } from './fit.ts'
 
 // Takes (P1-T7): record over the groove through the simulated source, save to IndexedDB,
 // replay (the replayed events must equal the recorded ones), export as .mid, and the database
@@ -333,51 +333,6 @@ test('any take fits Jam with nothing scrolled, three stats in a column beside th
     expect(lefts).toHaveLength(3)
     expect(new Set(lefts).size).toBe(1)
   }
-})
-
-test('Full roll reads a 36–96 take at 12px rows, over the drawer and options, and closes', async ({
-  page,
-}) => {
-  await open(page)
-  await startSound(page)
-  await recordTake(page, WIDE)
-  const full = page.getByTestId('takes').getByRole('button', { name: 'Full roll' })
-  const dialog = page.getByRole('dialog', { name: 'Full roll' })
-  // It never opens with the sound drawer or Groove options, even reached from the keyboard.
-  await page.getByRole('button', { name: /^Main:/ }).click()
-  await expect(page.getByRole('region', { name: 'Main sound' })).toBeVisible()
-  await options(page)
-  await full.press('Enter')
-  await expect(dialog).toBeVisible()
-  await expect(page.getByRole('region', { name: 'Main sound' })).toBeHidden()
-  await expect(page.locator('.groove-options')).not.toHaveAttribute('open')
-
-  for (const size of FIT_SIZES) {
-    await page.setViewportSize(size)
-    const canvas = dialog.locator('.roll-canvas')
-    await expect
-      .poll(() =>
-        canvas.evaluate((c) => (c.clientHeight - 24) / Number((c as HTMLElement).dataset.rows)),
-      )
-      .toBeGreaterThanOrEqual(12)
-    expect(await dialog.evaluate((d) => d.scrollHeight <= d.clientHeight)).toBe(true)
-  }
-  // Its stats light the notes in both rolls; they're the overlay's own while it's open.
-  await expect(dialog.getByTestId('take-stats').locator('dt')).toHaveCount(3)
-
-  await page.keyboard.press('Escape')
-  await expect(dialog).toBeHidden()
-  await expect(full).toBeFocused()
-  await full.click()
-  // Opened by a click, Space keeps its bend job: it doesn't press the focused Done.
-  await page.keyboard.down('Space')
-  await page.keyboard.up('Space')
-  await expect(dialog).toBeVisible()
-  await dialog.getByRole('button', { name: 'Done' }).click()
-  await expect(dialog).toBeHidden()
-  await full.click()
-  await page.mouse.click(640, 10) // the top bar, outside it
-  await expect(dialog).toBeHidden()
 })
 
 test('a take is deleted only once confirmed, then the next one shows, and it stays gone', async ({
