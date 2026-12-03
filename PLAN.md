@@ -57,7 +57,7 @@ Each phase file stands alone: goal, scope, tasks with IDs and acceptance criteri
 |---|---|---|---|
 | 0 | Foundation: hardware check, MIDI, synth, split, pedal, latency | Done (2026-11-25) | [phase-0-foundation.md](docs/phases/phase-0-foundation.md) |
 | 1 | Jam mode: grooves, highlighting, record and replay | Done (2026-11-27) | [phase-1-jam-mode.md](docs/phases/phase-1-jam-mode.md) |
-| 2 | Drills and curriculum: spaced review, soloing scales, chords | In progress (P2-T1 to P2-T13, P2-T15 to P2-T18, P2-T20 to P2-T31, P2-T34 to P2-T37 done; P2-T32 dropped; P2-T14 moved after Phase 3; P2-T19 and P2-T33 built, manual check pending; the last MVP fix P2-T38 building; then Phase 2 closes) | [phase-2-drills-curriculum.md](docs/phases/phase-2-drills-curriculum.md) |
+| 2 | Drills and curriculum: spaced review, soloing scales, chords | In progress (P2-T1 to P2-T13, P2-T15 to P2-T18, P2-T20 to P2-T31, P2-T34 to P2-T37 done; P2-T32 dropped; P2-T14 moved after Phase 3; P2-T19, P2-T33 and P2-T38 built, manual checks pending; Phase 2 closes when they pass) | [phase-2-drills-curriculum.md](docs/phases/phase-2-drills-curriculum.md) |
 | 3 | Comping mode | Not started | [phase-3-comping.md](docs/phases/phase-3-comping.md) |
 | 4 | Solo coaching and ear training | Not started | [phase-4-solo-coaching-ear-training.md](docs/phases/phase-4-solo-coaching-ear-training.md) |
 | 5 | Song import | Not started | [phase-5-song-import.md](docs/phases/phase-5-song-import.md) |
@@ -74,6 +74,7 @@ Checks only the user can do (hands, ears, the real YPT-380). Work carries on pas
 | Task | Must-pass steps | Taste steps | Blocks | Browsers | Minutes |
 |---|---|---|---|---|---|
 | [P2-T19](docs/manual-tests/P2-T19.md) (re-run after P2-T33) | 1, 2, 3 | 4 | none | Chrome | 6 |
+| [P2-T38](docs/manual-tests/P2-T38.md) | 1, 2, 3, 4 | none | none | Chrome | 4 |
 
 ---
 
@@ -147,6 +148,7 @@ Newest last. Format: `YYYY-MM-DD: decision. Reason.` This log holds the current 
 - 2026-12-03 (P2-T37, D6): The computer-key letters show only while no MIDI keyboard is connected (`keyboardConnected` in `src/state/midi.ts`); the Setup checkbox can still hide them but can't force them on with a keyboard connected (a `shortcut:` comment; P2-T38 can make it auto / on / off). The Help on the keys level is the settings row `wheels` (default 3, values outside 0–3 fall back to it), saved only when it changes; no Dexie version.
 - 2026-12-03 (P2-T36): Buttons get roles by shape (D1): Leave (`leave`: no outline, × or ←, last in its row, pushed right), Remove (`remove`: trash, 24px gap), Do unchanged, yellow on top of any role; the Role Shape Rule is in `DESIGN.md`. The drill stage has one exit (D3). The renames and Keep-first question are in (D4). The setup sticker goes dashed under any yellow step in a view, Setup and Practice included.
 - 2026-12-03 (P2-T36): Calibration's running-test button keeps its label "Stop" and takes the Leave shape. The walk-through's Next now comes first, with × Skip setup or ← Back pushed right. Both follow the Leave placement rule.
+- 2026-12-03 (P2-T38, D2/D5): The drawer over the keys holds a zone's sounds or the pedal, one at a time; the split sits in a zone drawer's top row and any close stops setting it by a key; the Pedal pill's dot is written per frame as the dock's `data-pedal`. Setup is Keyboard (two checkboxes, reworded to one line each), Sound, Timing and Your data in one row from 1208px, with no folds (`Fold` and `useSettled` deleted). A drawer pill clicked with the mouse lets go of focus, and focus goes back to it only after a keyboard open, so Enter keeps Play and Next. The keyboard is fixed at 220px and `fit.ts` checks both sizes only.
 
 ---
 
