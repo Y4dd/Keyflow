@@ -461,5 +461,5 @@ test('the database upgrade to version 2 keeps version 1 settings', async ({ page
   await expect(page.getByTestId('takes')).toContainText('No takes yet')
   expect(await storedTakes(page)).toEqual([])
   await page.getByRole('link', { name: 'Setup', exact: true }).click()
-  await expect(page.getByLabel('Show the computer-key letters on the keys')).not.toBeChecked()
+  await expect(page.getByLabel('Computer-key letters without a keyboard')).not.toBeChecked()
 })

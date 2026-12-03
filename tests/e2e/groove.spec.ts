@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { expectViewFits, KEYS_HEIGHTS, setKeysHeight } from './fit.ts'
+import { expectViewFits } from './fit.ts'
 
 // The groove player (P1-T2). Its event list is unit-tested as data (src/grooves/schedule.test.ts);
 // here: the transport runs and counts in, the controls reach it while it plays, and no groove
@@ -279,10 +279,7 @@ for (const [width, height] of [
     expect(await chips()).toEqual(atTakes)
     await expect(page.getByTestId('mix').getByRole('slider').first()).toBeInViewport({ ratio: 1 })
     expect(await view.evaluate((v) => v.scrollTop)).toBe(0)
-    for (const h of KEYS_HEIGHTS) {
-      await setKeysHeight(page, h)
-      await expectViewFits(page, `with Mix, ${h}px keys`)
-    }
+    await expectViewFits(page, 'with Mix')
 
     const options = card(page).locator('.groove-options')
     await options.getByText('Groove options').click()

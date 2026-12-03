@@ -36,53 +36,63 @@ function Panel({ children }: { children: ReactNode }) {
   )
 }
 
-export function MidiPanel() {
+/** The Keyboard card: how to connect, or what is connected; Setup adds its settings as children. */
+export function MidiPanel({ children }: { children?: ReactNode }) {
+  return (
+    <Panel>
+      <Connection />
+      {children}
+    </Panel>
+  )
+}
+
+function Connection() {
   const { checking, status, inputs, selectedId, noInputYet, error } = useMidiStore()
   const connect = () => void midi.request()
 
   if (checking && status !== 'waitingForAddon') {
     return (
-      <Panel>
+      <>
         <p className="muted">Looking for MIDI access...</p>
-      </Panel>
+      </>
     )
   }
 
   switch (status) {
     case 'unsupported':
       return (
-        <Panel>
+        <>
           <h2 className="title">This browser can't use MIDI keyboards</h2>
           <p>Open Keyflow in Firefox or Chrome on a computer.</p>
-        </Panel>
+        </>
       )
 
     case 'needsPermission':
       return (
-        <Panel>
+        <>
           <h2 className="title">Connect your keyboard</h2>
           <p>Plug the keyboard in over USB and switch it on, then press Connect.</p>
           <p>{PERMISSION_COPY[browser]}</p>
           <p className="muted small">{CLOSE_OTHER_APPS}</p>
           <StepAction step="keyboard" label="Connect" onClick={connect} />
-        </Panel>
+        </>
       )
 
     case 'waitingForAddon':
       return (
-        <Panel>
+        <>
           <h2 className="title">Waiting for {browserName}</h2>
           <p>
             {browser === 'firefox'
               ? 'Look for the prompt near the address bar and add the site permission.'
               : 'Look for the prompt near the address bar and allow MIDI access.'}
           </p>
-        </Panel>
+        </>
       )
 
     case 'denied':
       return (
-        <Panel>
+        <>
           <h2 className="title">MIDI access was refused</h2>
           <p>
             Keyflow needs MIDI access to hear your keyboard. Press Try again. If no prompt appears,{' '}
@@ -96,12 +106,12 @@ export function MidiPanel() {
               <p>{error}</p>
             </details>
           )}
-        </Panel>
+        </>
       )
 
     case 'noDevices':
       return (
-        <Panel>
+        <>
           <h2 className="title">No keyboard found</h2>
           <p>
             MIDI access is on, but no MIDI input is connected. Plug the keyboard in and switch it
@@ -111,12 +121,12 @@ export function MidiPanel() {
             If it's plugged in and still missing, another app may be using it: close music apps and
             other browsers, then unplug it and plug it back in.
           </p>
-        </Panel>
+        </>
       )
 
     case 'granted':
       return (
-        <Panel>
+        <>
           <h2 className="title">Keyboard connected</h2>
           {inputs.length === 1 ? (
             <p className="muted">{inputs[0].name}</p>
@@ -143,7 +153,7 @@ export function MidiPanel() {
               browsers, then unplug the keyboard and plug it back in.
             </p>
           )}
-        </Panel>
+        </>
       )
   }
 }

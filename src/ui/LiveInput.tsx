@@ -7,9 +7,13 @@ import { useAudioStore } from '../state/audio.ts'
 import { useDrillStore } from '../state/drills.ts'
 import { grooveOf, useGrooveStore } from '../state/groove.ts'
 import { useLibraryStore } from '../state/library.ts'
+import { toggleDrawer, useShellStore } from '../state/route.ts'
 import { useViewStore } from '../state/view.ts'
+import { PedalModeName } from './SoundPanel.tsx'
 
 // Shows what is played (P2-T9), the held notes and the pedal as received from the input bus.
+// The pedal is the Pedal pill (P2-T38): its dot is dashed before first use, a ring when up and
+// filled when down, written as `data-pedal` on the dock so the pedal drawer's dot follows too.
 // Updated by writing to the DOM once per animation frame after an input event, not through React
 // state (hot-path rule 4).
 // shortcut: the chord name follows a key, groove, scale, pedal-mode or drill open/close change at
@@ -18,6 +22,8 @@ import { useViewStore } from '../state/view.ts'
 // shows, else by the groove's key and scale.
 export function LiveInput() {
   const chordOn = useViewStore((s) => s.chordName)
+  const pedalMode = useAudioStore((s) => s.expression.pedalMode)
+  const pedalOpen = useShellStore((s) => s.drawer === 'pedal')
   const chordRef = useRef<HTMLElement>(null)
   const notesRef = useRef<HTMLElement>(null)
   const pedalRef = useRef<HTMLElement>(null)
@@ -61,6 +67,8 @@ export function LiveInput() {
       }
       if (pedalRef.current) {
         pedalRef.current.textContent = pedal === null ? 'not used yet' : pedal ? 'down' : 'up'
+        const dock = pedalRef.current.closest<HTMLElement>('.dock')
+        if (dock) dock.dataset.pedal = pedal === null ? 'unused' : pedal ? 'down' : 'up'
       }
     }
     render()
@@ -79,13 +87,26 @@ export function LiveInput() {
   }, [])
 
   return (
-    <dl className="live">
-      <dt hidden={!chordOn}>Playing</dt>
-      <dd ref={chordRef} className="chord-name" data-testid="chord-name" hidden={!chordOn} />
-      <dt>Held notes</dt>
-      <dd ref={notesRef} className="held" data-testid="held-notes" />
-      <dt>Pedal</dt>
-      <dd ref={pedalRef} data-testid="pedal" />
-    </dl>
+    <>
+      <dl className="live">
+        <dt hidden={!chordOn}>Playing</dt>
+        <dd ref={chordRef} className="chord-name" data-testid="chord-name" hidden={!chordOn} />
+        <dt>Held notes</dt>
+        <dd ref={notesRef} className="held" data-testid="held-notes" />
+      </dl>
+      <button
+        type="button"
+        className="zone-button pedal-button"
+        aria-expanded={pedalOpen}
+        // a click from a key press has no pointer clicks
+        onClick={(e) => toggleDrawer('pedal', e.detail === 0)}
+      >
+        <span className="pedal-dot" aria-hidden="true" />
+        Pedal: <PedalModeName mode={pedalMode} />
+        <span className="visually-hidden">
+          , <span ref={pedalRef} data-testid="pedal" />
+        </span>
+      </button>
+    </>
   )
 }

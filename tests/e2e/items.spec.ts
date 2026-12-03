@@ -106,7 +106,7 @@ test('the database upgrade to version 3 keeps settings and takes', async ({ page
   )
   await page.reload()
   await page.getByRole('link', { name: 'Setup', exact: true }).click()
-  await expect(page.getByLabel('Show the computer-key letters on the keys')).not.toBeChecked()
+  await expect(page.getByLabel('Computer-key letters without a keyboard')).not.toBeChecked()
   await page.waitForFunction(() => (window as DevWindow).__keyflow !== undefined)
   expect(
     await page.evaluate(() => (window as DevWindow).__keyflow!.items.get('geo:F#')),

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { pedalDrawer } from './sound.ts'
 
 // A pedal tap moves a right answer on (P2-T19, P2-T33), with the pedal as the YPT-380 sends it:
 // raw bytes through the real MIDI parser, CC64 on channels 1 to 3 with channel 3 always 0, and
@@ -96,7 +97,15 @@ async function startAudio(page: Page, mode: 'Sustain' | 'Bend') {
   await page.waitForFunction(() => (window as DevWindow).__keyflow !== undefined)
   await page.getByRole('button', { name: 'Start audio' }).click()
   await expect(page.getByTestId('audio-status')).toHaveAttribute('data-status', 'running')
-  await page.getByRole('radiogroup', { name: 'Pedal' }).getByLabel(new RegExp(mode)).check()
+  await (
+    await pedalDrawer(page)
+  )
+    .getByRole('radiogroup', { name: 'Pedal', exact: true })
+    .getByLabel(new RegExp(mode))
+    .check()
+  // Escape gives focus back to the pill, which would keep Enter for itself; let it go.
+  await page.keyboard.press('Escape')
+  await page.locator('.pedal-button').blur()
 }
 const hash = (page: Page) => page.evaluate(() => location.hash)
 

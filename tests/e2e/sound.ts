@@ -14,3 +14,19 @@ export async function sound(page: Page, title: 'Main sound' | 'Left sound') {
       .click()
   return drawer
 }
+
+/** The split's checkbox, in the top row of a zone's drawer (P2-T38); opens the Main drawer. */
+export async function splitBox(page: Page) {
+  const drawer = page.getByRole('region', { name: /^(Main|Left) sound$/ })
+  return ((await drawer.isVisible()) ? drawer : await sound(page, 'Main sound')).getByRole(
+    'checkbox',
+    { name: /^Split/ },
+  )
+}
+
+/** The pedal's drawer (P2-T38), opened from the readout's Pedal pill unless it's already open. */
+export async function pedalDrawer(page: Page) {
+  const drawer = page.getByRole('region', { name: 'Pedal', exact: true })
+  if (!(await drawer.isVisible())) await page.locator('.pedal-button').click()
+  return drawer
+}

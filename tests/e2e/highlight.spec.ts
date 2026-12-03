@@ -167,7 +167,7 @@ test('the computer-key letters can be hidden, and only they leave the drawing', 
   await wheels(page, 'Off')
   await shows(page, E, null) // E was dimmed: now redrawn without highlighting
   await page.getByRole('link', { name: 'Setup', exact: true }).click() // the letters are a setting
-  const toggle = page.getByLabel('Show the computer-key letters on the keys')
+  const toggle = page.getByLabel('Computer-key letters without a keyboard')
   // Two drawings in a row that match: nothing else is still changing the canvas.
   let withLetters = ''
   await expect.poll(async () => withLetters === (withLetters = await image(page))).toBe(true)
@@ -220,7 +220,7 @@ test('the computer-key letters show only while no MIDI keyboard is connected (D6
   await page.waitForFunction(() => (window as DevWindow).__keyflow !== undefined)
   await page.getByRole('button', { name: 'Start audio' }).click()
   await expect(page.getByTestId('audio-status')).toHaveAttribute('data-status', 'running')
-  const toggle = page.getByLabel('Show the computer-key letters on the keys')
+  const toggle = page.getByLabel('Computer-key letters without a keyboard')
   await expect(toggle).toBeChecked() // the setting is on; the keyboard hides them
   await expect(page.getByRole('heading', { name: 'Keyboard connected' })).toBeVisible()
   let connected = ''

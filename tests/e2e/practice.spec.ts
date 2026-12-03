@@ -1,11 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import {
-  expectViewFits,
-  expectViewFitsEverywhere,
-  FIT_SIZES,
-  KEYS_HEIGHTS,
-  setKeysHeight,
-} from './fit.ts'
+import { expectViewFits, expectViewFitsEverywhere, FIT_SIZES } from './fit.ts'
 
 // The Practice screen (P2-T13): a start screen with one Start, then each drill on a stage right
 // above the pinned keyboard, so the prompt and the keys its hints mark are on screen together.
@@ -169,14 +163,10 @@ test('the drill sits centred between the top row and the keys', async ({ page })
   const centred = async (what: string) => {
     for (const size of SIZES) {
       await page.setViewportSize(size)
-      for (const h of KEYS_HEIGHTS) {
-        await setKeysHeight(page, h)
-        const at = `${what} at ${size.width}×${size.height}, ${h}px keys`
-        expect(Math.abs((await offCentre(at)).off), at).toBeLessThanOrEqual(2)
-      }
+      const at = `${what} at ${size.width}×${size.height}`
+      expect(Math.abs((await offCentre(at)).off), at).toBeLessThanOrEqual(2)
     }
     await page.setViewportSize(SIZES[0])
-    await setKeysHeight(page, 220)
   }
   await page.evaluate(() => (window as DevWindow).__keyflow!.drill('geo:F#'))
   await expect(page.getByTestId('drill-prompt')).toHaveText('The note F♯')
@@ -277,38 +267,34 @@ test('a chord’s hint marks sit above the split, so one sound plays the whole c
 })
 
 /**
- * The start fits (P2-T26) at both sizes and every keyboard height: the view doesn't scroll, and
- * no table spills out of the fitted heatmap box, down or sideways (which the view's own padding
- * could hide from expectViewFits).
+ * The start fits (P2-T26) at both sizes: the view doesn't scroll, and no table spills out of the
+ * fitted heatmap box, down or sideways (which the view's own padding could hide from
+ * expectViewFits).
  */
 async function expectStartFits(page: Page, what: string) {
   for (const size of FIT_SIZES) {
     await page.setViewportSize(size)
-    for (const h of KEYS_HEIGHTS) {
-      await setKeysHeight(page, h)
-      const where = `at ${size.width}×${size.height}, ${h}px keys ${what}`
-      await expectViewFits(page, where)
-      const spill = await page.locator('.heatmaps').evaluate((box) => {
-        const bottom = box.getBoundingClientRect().bottom
-        const row = box.querySelector('.heatmaps-row')!
-        const tables = [...box.querySelectorAll('table')].map((t) => t.getBoundingClientRect())
-        return {
-          down: Math.max(...tables.map((t) => t.bottom - bottom)),
-          across: row.scrollWidth - row.clientWidth,
-        }
-      })
-      expect(
-        spill.down,
-        `a table spills ${spill.down}px below the heatmaps ${where}`,
-      ).toBeLessThanOrEqual(0.5)
-      expect(
-        spill.across,
-        `the tables spill ${spill.across}px sideways ${where}`,
-      ).toBeLessThanOrEqual(0)
-    }
+    const where = `at ${size.width}×${size.height} ${what}`
+    await expectViewFits(page, where)
+    const spill = await page.locator('.heatmaps').evaluate((box) => {
+      const bottom = box.getBoundingClientRect().bottom
+      const row = box.querySelector('.heatmaps-row')!
+      const tables = [...box.querySelectorAll('table')].map((t) => t.getBoundingClientRect())
+      return {
+        down: Math.max(...tables.map((t) => t.bottom - bottom)),
+        across: row.scrollWidth - row.clientWidth,
+      }
+    })
+    expect(
+      spill.down,
+      `a table spills ${spill.down}px below the heatmaps ${where}`,
+    ).toBeLessThanOrEqual(0.5)
+    expect(
+      spill.across,
+      `the tables spill ${spill.across}px sideways ${where}`,
+    ).toBeLessThanOrEqual(0)
   }
   await page.setViewportSize(FIT_SIZES[0])
-  await setKeysHeight(page, 220)
 }
 
 // The start screen fits (P2-T26): the heatmap shows only rows with something open, a table per

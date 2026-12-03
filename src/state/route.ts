@@ -4,7 +4,7 @@
 import { useSyncExternalStore } from 'react'
 import { create } from 'zustand'
 import type { ZoneId } from '../audio/zones.ts'
-import { audio, useAudioStore } from './audio.ts'
+import { useAudioStore } from './audio.ts'
 import { calibration } from './calibration.ts'
 import { drills } from './drills.ts'
 import { session, useSessionStore } from './session.ts'
@@ -35,10 +35,7 @@ function leave(from: Route | null, to: Route | null) {
   // Back to the paused drill. If none is waiting (Learn's Drill this replaced it), the session ends.
   if (to === 'practice' && !drills.resume() && useSessionStore.getState().status === 'on')
     session.leave()
-  if (from === 'setup') {
-    audio.learnSplit(false)
-    calibration.cancel()
-  }
+  if (from === 'setup') calibration.cancel()
 }
 
 window.addEventListener('hashchange', () => {
@@ -67,8 +64,17 @@ export function startRoute() {
   location.replace(s.startedBefore || s.status === 'running' ? '#/jam' : '#/welcome')
 }
 
-export const useShellStore = create<{ drawer: ZoneId | null }>(() => ({ drawer: null }))
+/** What the drawer over the keys holds: a zone's sounds, or the pedal (P2-T38). One at a time. */
+export type Drawer = ZoneId | 'pedal'
 
-/** Opens a zone's sounds in the drawer over the keys, or closes it if it's already open. */
-export const toggleDrawer = (zone: ZoneId) =>
-  useShellStore.setState((s) => ({ drawer: s.drawer === zone ? null : zone }))
+export const useShellStore = create<{ drawer: Drawer | null; byKey: boolean }>(() => ({
+  drawer: null,
+  byKey: false,
+}))
+
+/**
+ * Opens a drawer over the keys, or closes it if it's already open. `byKey`: opened from the
+ * keyboard (Enter or Space on its pill), so it takes focus (P2-T28).
+ */
+export const toggleDrawer = (drawer: Drawer, byKey = false) =>
+  useShellStore.setState((s) => ({ drawer: s.drawer === drawer ? null : drawer, byKey }))

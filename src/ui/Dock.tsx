@@ -8,7 +8,7 @@ import { GrooveChord, Transport } from './GroovePanel.tsx'
 import { LiveInput } from './LiveInput.tsx'
 import { CloseIcon } from './icons.tsx'
 import { OnscreenPiano } from './OnscreenPiano.tsx'
-import { ZoneControls } from './SoundPanel.tsx'
+import { PedalControls, SplitRow, ZoneControls } from './SoundPanel.tsx'
 
 /**
  * Sound off: the Start audio button in the readout (Setup's Sound card has its own). It is the
@@ -40,10 +40,6 @@ function SoundOff({ jam }: { jam: boolean }) {
   )
 }
 
-// Opened from the keyboard (Enter or Space on its pill), the drawer takes focus, so Tab walks its
-// controls next (P2-T28); opened by a click, focus stays put and Space keeps its bend job.
-let openedByKey = false
-
 /** A button per zone naming its sound; it opens that zone's sounds in the drawer. */
 function ZoneButton({ zone }: { zone: ZoneId }) {
   const presetId = useAudioStore((s) => s.layout[zone].presetId)
@@ -54,10 +50,8 @@ function ZoneButton({ zone }: { zone: ZoneId }) {
       className="zone-button"
       data-sound={presetId}
       aria-expanded={open}
-      onClick={(e) => {
-        openedByKey = e.detail === 0 // a click from a key press has no pointer clicks
-        toggleDrawer(zone)
-      }}
+      // a click from a key press has no pointer clicks
+      onClick={(e) => toggleDrawer(zone, e.detail === 0)}
     >
       <span className="zone-swatch" aria-hidden="true" />
       {zone === 'left' ? 'Left' : 'Main'}: {getPreset(presetId).name}
@@ -65,9 +59,11 @@ function ZoneButton({ zone }: { zone: ZoneId }) {
   )
 }
 
+const DRAWER_NAMES = { left: 'Left sound', main: 'Main sound', pedal: 'Pedal' } as const
+
 /**
  * Pinned at the bottom of every view and mounted once, so the canvas is never remounted: Jam's
- * transport, one readout line (sound, held notes, pedal, Jam's groove chord, the zones' sounds)
+ * transport, one readout line (sound, held notes, the Pedal pill, Jam's groove chord, the zones' sounds)
  * and the keyboard.
  */
 export function Dock({ inert }: { inert: boolean }) {
@@ -76,31 +72,39 @@ export function Dock({ inert }: { inert: boolean }) {
   const base = useSyncExternalStore(computerKeyboard.subscribe, computerKeyboard.getBaseNote)
   const split = useAudioStore((s) => s.layout.split)
   const drawer = useShellStore((s) => s.drawer)
-  const drawerSound = useAudioStore((s) => (drawer ? s.layout[drawer].presetId : null))
+  const zone = drawer === 'pedal' ? null : drawer
+  const drawerSound = useAudioStore((s) => (zone ? s.layout[zone].presetId : null))
   const setup = route === 'setup' // Setup's Sound card has its own Start audio
   const dockRef = useRef<HTMLElement>(null)
   const doneRef = useRef<HTMLButtonElement>(null)
 
-  // The sound drawer belongs to the view it was opened over; closed before the new view paints.
+  // A drawer belongs to the view it was opened over; closed before the new view paints.
   useLayoutEffect(() => {
     useShellStore.setState({ drawer: null })
   }, [route])
-  // Split turned off from the keyboard (no press outside the dock) leaves no left sound to show.
+  // Split turned off (in the Left drawer's own top row, P2-T38) leaves no left sound to show, so
+  // the drawer moves to the main one rather than vanishing under the pointer.
   useLayoutEffect(() => {
-    if (!split) useShellStore.setState((s) => (s.drawer === 'left' ? { drawer: null } : s))
+    if (!split) useShellStore.setState((s) => (s.drawer === 'left' ? { drawer: 'main' } : s))
   }, [split])
 
+  // Opened from the keyboard (Enter or Space on its pill), a drawer takes focus, so Tab walks its
+  // controls next (P2-T28); opened by a click, focus stays put and Space keeps its bend job.
   useEffect(() => {
-    if (drawer && openedByKey) doneRef.current?.focus()
-    openedByKey = false
+    if (drawer && useShellStore.getState().byKey) doneRef.current?.focus()
   }, [drawer])
+  // Setting the split by a key listens only while its row shows: any close (Done, Escape, a press
+  // outside, a view switch, Groove options, the pedal's drawer) cancels it.
+  useEffect(() => {
+    if (zone === null) audio.learnSplit(false)
+  }, [zone])
 
   // Done and Escape close it. Focus inside the drawer would be lost with it, so it goes back to
   // the pill that opened it.
   const closeDrawer = () => {
     const dock = dockRef.current
     const back = dock?.querySelector('.sound-drawer')?.contains(document.activeElement)
-      ? dock.querySelector<HTMLElement>('.zone-button[aria-expanded="true"]')
+      ? dock.querySelector<HTMLElement>('.readout [aria-expanded="true"]')
       : null
     useShellStore.setState({ drawer: null })
     back?.focus()
@@ -128,20 +132,21 @@ export function Dock({ inert }: { inert: boolean }) {
 
   return (
     <footer ref={dockRef} className="dock" inert={inert}>
-      {drawer && drawerSound && (
-        <div
-          className="sound-drawer"
-          role="region"
-          aria-label={drawer === 'left' ? 'Left sound' : 'Main sound'}
-        >
-          <div className="sound-drawer-top" data-sound={drawerSound}>
-            <span className="zone-swatch" aria-hidden="true" />
-            {getPreset(drawerSound).name}
+      {drawer && (
+        <div className="sound-drawer" role="region" aria-label={DRAWER_NAMES[drawer]}>
+          <div className="sound-drawer-top" data-sound={drawerSound ?? undefined}>
+            {zone && <SplitRow />}
+            {drawerSound && (
+              <span className="drawer-sound">
+                <span className="zone-swatch" aria-hidden="true" />
+                {getPreset(drawerSound).name}
+              </span>
+            )}
             <button
               ref={doneRef}
               type="button"
               className="leave"
-              aria-label={drawer === 'left' ? 'Done with Left sound' : 'Done with Main sound'}
+              aria-label={`Done with ${DRAWER_NAMES[drawer]}`}
               onClick={closeDrawer}
               // Enter held on the pill repeats onto Done once it takes focus: not a press of Done
               onKeyDown={(e) => e.key === 'Enter' && e.repeat && e.preventDefault()}
@@ -150,7 +155,7 @@ export function Dock({ inert }: { inert: boolean }) {
               Done
             </button>
           </div>
-          <ZoneControls zone={drawer} />
+          {zone ? <ZoneControls zone={zone} /> : <PedalControls />}
         </div>
       )}
       {route === 'jam' && <Transport />}

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { sound } from './sound.ts'
+import { pedalDrawer, sound } from './sound.ts'
 
 // Pedal modes and bend substitutes (P0-T7), through the sim source and the real controls.
 // Dev tools are on in the e2e build (see playwright.config.ts). Browsers are muted there.
@@ -24,7 +24,7 @@ interface DevApi {
 }
 type DevWindow = Window & { __keyflow?: DevApi }
 
-// Setup holds the pedal and sound controls (P2-T12).
+// The pedal's controls are in its drawer, from the readout's Pedal pill in any view (P2-T38).
 async function start(page: Page) {
   await page.goto('/#/setup')
   await page.waitForFunction(() => (window as DevWindow).__keyflow !== undefined)
@@ -38,13 +38,15 @@ const heldByZone = (page: Page) =>
   page.evaluate(() => (window as DevWindow).__keyflow!.audio.heldByZone())
 const targets = (page: Page) =>
   page.evaluate(() => (window as DevWindow).__keyflow!.audio.expression())
-const pedal = (page: Page) => page.getByRole('radiogroup', { name: 'Pedal' })
+const radios = async (page: Page, name: string) =>
+  (await pedalDrawer(page)).getByRole('radiogroup', { name, exact: true })
+const pedal = (page: Page) => radios(page, 'Pedal')
 const bendScale = (page: Page) =>
   page.evaluate(() => (window as DevWindow).__keyflow!.audio.bendScale())
 
 test('sustain holds both sounds until the pedal lifts', async ({ page }) => {
   await start(page)
-  await expect(pedal(page).getByLabel(/Sustain/)).toBeChecked()
+  await expect((await pedal(page)).getByLabel(/Sustain/)).toBeChecked()
   await inject(page, [
     { kind: 'pedal', down: true },
     { kind: 'noteOn', note: 40 },
@@ -87,7 +89,7 @@ test('bend and glide-hold modes: the pedal bends or forces glide instead of sust
   page,
 }) => {
   await start(page)
-  await pedal(page).getByLabel(/Bend/).check()
+  await (await pedal(page)).getByLabel(/Bend/).check()
   await inject(page, [
     { kind: 'noteOn', note: 72 },
     { kind: 'pedal', down: true },
@@ -95,18 +97,16 @@ test('bend and glide-hold modes: the pedal bends or forces glide instead of sust
   ])
   expect(await targets(page)).toEqual({ sustain: false, glideHold: false, bend: 1 }) // default: one scale step
   expect(await heldByZone(page)).toEqual({ left: 0, main: 0 }) // no sustain in this mode
-  await page.getByLabel('Bend amount').selectOption('2')
+  await (await radios(page, 'Bend amount')).getByLabel('2 semitones').check()
   expect((await targets(page))?.bend).toBe(2)
-  await page.getByLabel('Bend amount').selectOption('1')
+  await (await radios(page, 'Bend amount')).getByLabel('1 semitone').check()
   expect((await targets(page))?.bend).toBe(1)
   await inject(page, [{ kind: 'pedal', down: false }])
   expect((await targets(page))?.bend).toBe(0)
 
   // Switching mode with the pedal down leaves the old mode as if the pedal lifted.
   await inject(page, [{ kind: 'pedal', down: true }])
-  await pedal(page)
-    .getByLabel(/Glide-hold/)
-    .check()
+  await (await pedal(page)).getByLabel(/Glide-hold/).check()
   expect(await targets(page)).toEqual({ sustain: false, glideHold: true, bend: 0 })
   await inject(page, [{ kind: 'pedal', down: false }])
   expect((await targets(page))?.glideHold).toBe(false)
@@ -116,7 +116,7 @@ test('the bend key bends while held, and Space still works on a control reached 
   page,
 }) => {
   await start(page)
-  const invert = page.getByLabel(/Invert pedal/)
+  const invert = (await pedalDrawer(page)).getByLabel(/Invert pedal/)
   await invert.click() // focused by a click: Space bends instead of toggling it
   await expect(invert).toBeChecked()
   await page.keyboard.down('Space')
@@ -126,22 +126,21 @@ test('the bend key bends while held, and Space still works on a control reached 
   await expect(invert).toBeChecked()
 
   // Reached from the keyboard, the checkbox keeps Space for itself.
-  await pedal(page)
-    .getByLabel(/Sustain/)
-    .click()
+  await (await pedal(page)).getByLabel(/Sustain/).click()
   await page.keyboard.press('Tab')
   await expect(invert).toBeFocused()
   await page.keyboard.press('Space')
   await expect(invert).not.toBeChecked()
   expect((await targets(page))?.bend).toBe(0)
 
-  // Another key, or none. (Clicking the heading moves focus off the Tab-focused checkbox.)
+  // Another key, or none. (Clicking the heading moves focus off the Tab-focused checkbox, and
+  // closes the drawer.)
   await page.getByRole('heading', { name: 'Keyflow' }).click()
-  await page.getByLabel('Bend key').selectOption({ label: '\\' })
+  await (await radios(page, 'Bend key')).getByLabel('\\').check()
   await page.keyboard.down('Backslash')
   expect((await targets(page))?.bend).toBe(1)
   await page.keyboard.up('Backslash')
-  await page.getByLabel('Bend key').selectOption({ label: 'Off' })
+  await (await radios(page, 'Bend key')).getByLabel('Off').check()
   await page.keyboard.down('Backslash')
   expect((await targets(page))?.bend).toBe(0)
   await page.keyboard.up('Backslash')
@@ -189,9 +188,8 @@ test('to next scale tone: the main sound bends in steps of the shown solo scale'
   page,
 }) => {
   await start(page)
-  await pedal(page).getByLabel(/Bend/).check()
-  const amount = page.getByLabel('Bend amount')
-  await expect(amount).toHaveValue('scale') // the default
+  await (await pedal(page)).getByLabel(/Bend/).check()
+  await expect((await radios(page, 'Bend amount')).getByLabel('Next scale tone')).toBeChecked() // the default
   // The vamp opens in D minor over D minor pentatonic: D F G A C.
   expect(await bendScale(page)).toEqual([2, 5, 7, 9, 0])
   await inject(page, [
@@ -205,8 +203,7 @@ test('to next scale tone: the main sound bends in steps of the shown solo scale'
     .getByRole('combobox', { name: /^Key/ })
     .selectOption({ label: 'F minor' })
   expect(await bendScale(page)).toEqual([5, 8, 10, 0, 3])
-  await page.getByRole('link', { name: 'Setup', exact: true }).click()
-  await amount.selectOption('2')
+  await (await radios(page, 'Bend amount')).getByLabel('2 semitones').check() // from Jam
   expect(await bendScale(page)).toBeNull()
   expect((await targets(page))?.bend).toBe(2)
   await inject(page, [

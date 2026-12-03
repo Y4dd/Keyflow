@@ -405,6 +405,11 @@ strong {
   visibility: hidden;
 }
 
+/* The groove's chord can't play before sound does, so its box gives Start audio the room (P2-T38). */
+.readout:has(.dock-sound button) .groove-chord {
+  display: none;
+}
+
 /* The waiting line takes the live items' place instead of wrapping beside them. */
 .readout:has(.dock-sound .hint) .live,
 .readout:has(.dock-sound .hint) .groove-chord {
@@ -481,10 +486,31 @@ strong {
   background: var(--sound);
 }
 
-/* Disclosures: native details opened from a pill (Groove options, the computer-key help), and the
-   sound drawer over the readout. */
-.drawer > summary,
-.keys-help > summary {
+/* The Pedal pill (P2-T38): the zone pills' size, its dot the pedal's state by shape as well as
+   tone, written as the dock's `data-pedal` by the readout's frame, so the pedal drawer's dot
+   follows too: dashed before first use, a ring when up, filled when down. */
+.pedal-button {
+  flex: none;
+}
+
+.pedal-dot {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border: 2px dashed var(--line);
+  border-radius: 50%;
+}
+
+.dock:is([data-pedal='up'], [data-pedal='down']) .pedal-dot {
+  border: 2px solid var(--bone);
+}
+
+.dock[data-pedal='down'] .pedal-dot {
+  background: var(--bone);
+}
+
+/* Disclosures: native details opened from a pill (Groove options). */
+.drawer > summary {
   display: inline-block;
   padding: 6px 18px;
   border: 2px solid var(--line);
@@ -497,41 +523,23 @@ strong {
     border-color 160ms var(--ease);
 }
 
-.drawer > summary::-webkit-details-marker,
-.keys-help > summary::-webkit-details-marker {
+.drawer > summary::-webkit-details-marker {
   display: none;
 }
 
-.drawer > summary:hover,
-.keys-help > summary:hover {
+.drawer > summary:hover {
   border-color: var(--bone-muted);
   background: var(--card-raised);
 }
 
-.drawer[open] > summary,
-.keys-help[open] > summary {
+.drawer[open] > summary {
   border-color: var(--bone);
 }
 
-.keys-help p {
-  margin-top: 12px;
-}
-
-/* shortcut: the keyboard-height taste chips (P2-T24); they go once the user picks. */
-.keys-height {
-  align-items: center;
-  margin-top: 16px;
-  color: var(--bone-muted);
-}
-
-.keys-height .chip {
-  padding: 2px 12px;
-  color: var(--bone);
-}
-
-/* Over the view, so opening it never moves the keys; with its own `line` edge like the dock's. The
-   zone's tab and its top row (swatch, sound, Done) over the sleeves on the left and Octave and the
-   knobs on the right, so it fits without scrolling at 1280×720 in Jam. */
+/* Over the view, so opening it never moves the keys; with its own `line` edge like the dock's. A
+   zone's tab and its top row (the split, the sound, Done) over the sleeves on the left and Octave
+   and the knobs on the right, so it fits without scrolling at 1280×720 in Jam. The pedal's drawer
+   (P2-T38) is the same shape: its mode on the left, the bends on the right. */
 .sound-drawer {
   position: absolute;
   inset: auto 0 100%;
@@ -557,6 +565,39 @@ strong {
 
 .sound-drawer-top button {
   padding: 4px 18px;
+}
+
+.drawer-sound {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* The split, first in a zone's top row (P2-T38): one 35px line like the pills beside it, set
+   apart from the sound it splits by a wider gap. While a key sets it, its hint and Cancel take the
+   button's place. */
+/* shortcut: the row stands right-aligned over the drawer and assumes the window is wide enough
+   for the tab, the split and the sound side by side (it is from about 1100px, learning included);
+   give it its own row if narrow windows matter. */
+.split {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-right: 22px;
+  color: var(--bone);
+}
+
+.split select {
+  padding: 4px 8px;
+}
+
+.split .leave {
+  margin-left: 0;
+}
+
+.split .hint {
+  padding: 4px 12px;
+  white-space: nowrap;
 }
 
 .sound-drawer > .card {
@@ -621,6 +662,61 @@ strong {
   .sound-drawer .knobs {
     grid-template-columns: max-content minmax(0, 1fr) 4.5em;
   }
+}
+
+/* The pedal's drawer (P2-T38): the mode, its blurb and Invert with the live dot on the left; the
+   bend amount and key as chips (a focused select would take the computer keys), the bend time and
+   the scroll note on the right. Chip rows as compact as the zone pills. */
+.sound-drawer > .pedal-card {
+  grid-template: none / minmax(0, 480px) minmax(0, 1fr);
+  align-items: start;
+}
+
+.pedal-mode,
+.pedal-bend {
+  display: grid;
+  gap: 12px;
+  align-content: start;
+}
+
+.sound-drawer .pedal-card :is(.blurb, .knobs) {
+  grid-area: auto;
+  margin: 0;
+}
+
+.sound-drawer .pedal-card .knobs {
+  grid-template-columns: max-content minmax(0, 1fr) 4.5em;
+}
+
+.chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.pedal-card .chips-label {
+  min-width: 6.5em;
+}
+
+.pedal-card .chips {
+  gap: 6px;
+}
+
+.pedal-card .chip {
+  padding: 4px 14px;
+  font-size: 15px;
+}
+
+.pedal-invert {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.pedal-invert .check {
+  margin-right: 4px;
 }
 
 @media (max-width: 860px) {
@@ -692,69 +788,17 @@ strong {
   margin-top: 28px;
 }
 
+/* Setup keeps only setup (P2-T38): Keyboard, Sound, Timing and Your data, each with its action
+   inline. From 1208px they share one row, the Keyboard card twice as wide for its settings, so a
+   settled Setup fits the view at 1280×720 even in a wide fallback font. */
 .setup {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 480px), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr));
 }
 
-/* The set-once shelf: once setup is done its five cards fold to a state line, five to a row from
-   1208px. A card opened to change it, or still to do, takes two columns where there are five. */
-.shelf.settled {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 216px), 1fr));
-}
-
-/* 1208px for five columns, plus slack for the view's own scrollbar. */
-@media (min-width: 1228px) {
-  .shelf.settled > .card:is(:not([data-folded]), :has(> .fold[open])) {
-    grid-column: span 2;
+@media (min-width: 1208px) {
+  .setup {
+    grid-template-columns: 2fr repeat(3, 1fr);
   }
-}
-
-/* Folded, a card's pill sits at its foot so the shelf's pills line up, but only while the
-   whole shelf is folded: beside a taller open card it stays under its state line. */
-.card[data-folded] {
-  display: flex;
-  flex-direction: column;
-}
-
-.card[data-folded] > .title {
-  margin-bottom: 12px;
-  text-wrap: balance;
-}
-
-.shelf:not(:has(> .card:not([data-folded]), .fold[open])) > .card > .fold {
-  margin-top: auto;
-}
-
-.fold > summary {
-  display: inline-block;
-  padding: 6px 18px;
-  border: 2px solid var(--line);
-  border-radius: 999px;
-  font-weight: 600;
-  list-style: none;
-  cursor: pointer;
-  transition:
-    background-color 160ms var(--ease),
-    border-color 160ms var(--ease);
-}
-
-/* Unfolded, the same details holds the card's controls with no pill. */
-.fold > summary[hidden] {
-  display: none;
-}
-
-.fold > summary::-webkit-details-marker {
-  display: none;
-}
-
-.fold > summary:hover {
-  border-color: var(--bone-muted);
-  background: var(--card-raised);
-}
-
-.fold[open] > summary {
-  margin-bottom: 20px;
-  border-color: var(--bone);
 }
 
 /* The browser's own error, for whoever needs it, behind its native disclosure triangle. */
@@ -1203,13 +1247,6 @@ input[type='range'] {
   cursor: pointer;
 }
 
-.split {
-  margin: 0;
-  padding: 0;
-  border: 0;
-  min-width: 0;
-}
-
 .live {
   display: grid;
   grid-template-columns: max-content minmax(12ch, 1fr);
@@ -1226,12 +1263,12 @@ input[type='range'] {
   overflow-wrap: anywhere;
 }
 
-.keys-letters {
-  margin-top: 12px;
-}
-
+/* The Keyboard card's settings (P2-T38): the computer-key help, then its two checkboxes. */
 .keys-help {
+  display: grid;
+  gap: 8px;
   max-width: 80ch;
+  margin-top: 16px;
 }
 
 kbd {

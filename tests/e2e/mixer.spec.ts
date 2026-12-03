@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { splitBox } from './sound.ts'
 
 // The mixer (P1-T6). Its gain math is unit-tested (src/audio/mixer.test.ts); here: the Mix
 // controls reach the engine's channel buses and are saved, "you play bass" follows the split,
@@ -18,20 +19,13 @@ interface DevApi {
 }
 type DevWindow = Window & { __keyflow?: DevApi }
 
-// The Mix is a panel in Jam (P2-T17), the split a setting in Setup (P2-T12).
-async function go(page: Page, view: 'Jam' | 'Setup') {
-  const link = page.locator('.topbar').getByRole('link', { name: view, exact: true })
-  await link.click()
-  await expect(link).toHaveAttribute('aria-current', 'page') // the old view is gone
-}
+// The Mix is a panel in Jam (P2-T17), the split in the sound drawer's top row (P2-T38).
 // Opened without a pointer: a click on the page would start sound (attachAudioUnlock).
 const openMix = (page: Page) =>
   page.getByRole('radio', { name: 'Mix', exact: true }).evaluate((r) => (r as HTMLElement).click())
 async function setSplit(page: Page, on: boolean) {
-  await go(page, 'Setup')
-  await page.getByLabel('Split keyboard').setChecked(on)
-  await go(page, 'Jam')
-  await openMix(page)
+  await (await splitBox(page)).setChecked(on)
+  await page.keyboard.press('Escape')
 }
 
 async function open(page: Page) {

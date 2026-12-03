@@ -1,7 +1,5 @@
 import { useRef, useState } from 'react'
 import { exportBackup, importBackup, readBackup } from '../state/backup.ts'
-import { useSettled } from '../state/setup.ts'
-import { Fold } from './SetupSteps.tsx'
 
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
 
@@ -17,7 +15,6 @@ export function DataPanel() {
   const fileRef = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
-  const folded = useSettled()
 
   async function onExport() {
     setBusy(true)
@@ -62,46 +59,39 @@ export function DataPanel() {
   }
 
   return (
-    <section
-      className="card"
-      aria-labelledby="data-tab"
-      data-testid="data"
-      data-folded={folded || undefined}
-    >
+    <section className="card" aria-labelledby="data-tab" data-testid="data">
       <h2 className="tab" id="data-tab">
         Your data
       </h2>
-      <Fold folded={folded} name="your data" state="Only in this browser" label="Export or import">
-        <p className="blurb">
-          Your settings, takes and practice history live only in this browser. Export them to a file
-          to keep a copy or move to another browser; importing a file replaces what’s here.
+      <p className="blurb">
+        Your settings, takes and practice history live only in this browser. Export a copy to keep
+        or move; importing one replaces what’s here.
+      </p>
+      <div className="actions">
+        <button type="button" disabled={busy} onClick={() => void onExport()}>
+          Export backup
+        </button>
+        <button type="button" disabled={busy} onClick={() => fileRef.current?.click()}>
+          Import backup
+        </button>
+        <input
+          ref={fileRef}
+          type="file"
+          accept=".json,application/json"
+          hidden
+          aria-label="Backup file to import"
+          onChange={(e) => {
+            const file = e.target.files?.[0]
+            e.target.value = '' // so picking the same file again still fires
+            if (file) void onImport(file)
+          }}
+        />
+      </div>
+      {message && (
+        <p className="hint" role="status">
+          {message}
         </p>
-        <div className="actions">
-          <button type="button" disabled={busy} onClick={() => void onExport()}>
-            Export backup
-          </button>
-          <button type="button" disabled={busy} onClick={() => fileRef.current?.click()}>
-            Import backup
-          </button>
-          <input
-            ref={fileRef}
-            type="file"
-            accept=".json,application/json"
-            hidden
-            aria-label="Backup file to import"
-            onChange={(e) => {
-              const file = e.target.files?.[0]
-              e.target.value = '' // so picking the same file again still fires
-              if (file) void onImport(file)
-            }}
-          />
-        </div>
-        {message && (
-          <p className="hint" role="status">
-            {message}
-          </p>
-        )}
-      </Fold>
+      )}
     </section>
   )
 }

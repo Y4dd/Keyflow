@@ -1,4 +1,4 @@
-import { useContext, type ReactNode } from 'react'
+import { useContext } from 'react'
 import { NowStep, useSetupSteps, type StepId } from '../state/setup.ts'
 
 /**
@@ -81,32 +81,5 @@ export function SetupSticker({ here }: { here: boolean }) {
     >
       <Step id={next} />
     </a>
-  )
-}
-
-/**
- * A set-once card's body: open as it is, or folded to its state line plus a disclosure holding
- * the same controls. One `details` either way, so a flip never rebuilds the controls; `open`
- * changes only with `folded`, so one opened to change something stays open while you work.
- */
-export function Fold(props: {
-  folded: boolean
-  state: ReactNode
-  /** The card, for screen readers: "Change split". */
-  name: string
-  label?: string
-  children: ReactNode
-}) {
-  return (
-    <>
-      {props.folded && <p className="title">{props.state}</p>}
-      <details className="fold" open={!props.folded}>
-        <summary hidden={!props.folded}>
-          {props.label ?? 'Change'}
-          <span className="visually-hidden"> {props.name}</span>
-        </summary>
-        {props.children}
-      </details>
-    </>
   )
 }

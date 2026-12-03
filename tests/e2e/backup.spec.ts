@@ -39,7 +39,7 @@ const withoutIds = (d: Dump) => ({
 const NOW = Date.parse('2026-11-27T10:00:00Z')
 
 async function seed(page: Page) {
-  await page.getByLabel('Show the computer-key letters on the keys').uncheck()
+  await page.getByLabel('Computer-key letters without a keyboard').uncheck()
   await page.evaluate(async (now) => {
     const api = (window as DevWindow).__keyflow!
     await api.flushSettings()
@@ -116,7 +116,7 @@ test('export, wipe and import bring every table back', async ({ page }) => {
   )
   await page.reload()
   await ready(page)
-  await expect(page.getByLabel('Show the computer-key letters on the keys')).toBeChecked()
+  await expect(page.getByLabel('Computer-key letters without a keyboard')).toBeChecked()
   expect(await dump(page)).toEqual({ settings: {}, takes: [], items: [], reviewLogs: [] })
 
   page.once('dialog', (d) => void d.accept())
@@ -124,7 +124,7 @@ test('export, wipe and import bring every table back', async ({ page }) => {
   await importFile(page, json)
   await reloaded
   await ready(page)
-  await expect(page.getByLabel('Show the computer-key letters on the keys')).not.toBeChecked()
+  await expect(page.getByLabel('Computer-key letters without a keyboard')).not.toBeChecked()
   expect(withoutIds(await dump(page))).toEqual(withoutIds(before))
   await page.getByRole('link', { name: 'Jam', exact: true }).click() // the takes are in Jam
   await expect(

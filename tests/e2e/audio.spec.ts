@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { sound } from './sound.ts'
+import { sound, splitBox } from './sound.ts'
 
 // Dev tools are on in the e2e build (see playwright.config.ts). Browsers are muted there.
 // The basses play an octave lower in the shared passages below.
@@ -126,8 +126,9 @@ test('the split keyboard plays each hand on its own sound, and no note sticks', 
   await open(page)
   await page.getByRole('button', { name: 'Start audio' }).click()
   await expect(status(page)).toHaveAttribute('data-status', 'running')
-  await expect(page.getByTestId('split-summary')).toHaveText(/^Keys below G3 play the left sound/)
-  await expect((await sound(page, 'Left sound')).getByLabel(/Round Bass/)).toBeChecked()
+  const left = await sound(page, 'Left sound')
+  await expect(left.locator('legend')).toHaveText('Left sound below G3')
+  await expect(left.getByLabel(/Round Bass/)).toBeChecked()
   await expect((await sound(page, 'Main sound')).getByLabel(/Funk Lead/)).toBeChecked()
 
   // F#3 is the left sound's top key and G3 the main sound's lowest.
@@ -141,9 +142,13 @@ test('the split keyboard plays each hand on its own sound, and no note sticks', 
 
   // Moving the split and shifting an octave while keys are held: their note-offs still find
   // the notes they started.
+  // From the drawer's top row (P2-T38).
   await page.getByLabel('Split point').selectOption({ label: 'C3' })
   // The menu lets go of focus, so the computer keys play again instead of picking a note.
   await expect(page.getByLabel('Split point')).not.toBeFocused()
+  await expect(page.getByRole('region', { name: 'Main sound' }).locator('legend')).toHaveText(
+    'Main sound C3 and up',
+  )
   await (
     await sound(page, 'Main sound')
   )
@@ -164,9 +169,12 @@ test('the split keyboard plays each hand on its own sound, and no note sticks', 
   expect(await heldByZone(page)).toEqual({ left: 0, main: 0 })
 
   // The split point can be set by pressing a key; that key doesn't sound.
-  await page.getByRole('button', { name: 'Set by pressing a key' }).click()
+  await (await sound(page, 'Left sound')).getByRole('button', { name: 'Set by a key' }).click()
+  await expect(page.getByText('Press the lowest key for the main sound.')).toBeVisible()
   await inject(page, [{ kind: 'noteOn', note: 52 }])
-  await expect(page.getByTestId('split-summary')).toHaveText(/^Keys below E3/)
+  await expect(page.getByRole('region', { name: 'Left sound' }).locator('legend')).toHaveText(
+    'Left sound below E3',
+  )
   expect(await held(page)).toBe(0)
   await inject(page, [{ kind: 'noteOff', note: 52 }])
   await inject(page, [{ kind: 'noteOn', note: 51 }])
@@ -174,8 +182,13 @@ test('the split keyboard plays each hand on its own sound, and no note sticks', 
   await page.evaluate(() => (window as DevWindow).__keyflow!.stop())
 
   // With the split off, the main sound covers every key.
-  await page.getByLabel('Split keyboard').uncheck()
+  // Unchecked in the Left drawer, the drawer moves to the main sound instead of vanishing.
+  await (await splitBox(page)).uncheck()
   await expect(page.locator('.zone-button').filter({ hasText: 'Left:' })).toHaveCount(0)
+  await expect(page.getByRole('region', { name: 'Main sound' })).toBeVisible()
+  await expect(
+    page.getByRole('checkbox', { name: 'Split: a bass sound on the left' }),
+  ).toBeVisible()
   await inject(page, [{ kind: 'noteOn', note: 40 }])
   expect(await heldByZone(page)).toEqual({ left: 0, main: 1 })
   await page.evaluate(() => (window as DevWindow).__keyflow!.stop())

@@ -10,9 +10,9 @@ import { BEND_KEYS } from '../input/computer/bend.ts'
 import { audio, useAudioStore } from '../state/audio.ts'
 import { laptopBend } from '../state/input.ts'
 import { midi, useMidiStore } from '../state/midi.ts'
-import { useSettled, useSetupSteps } from '../state/setup.ts'
+import { useSetupSteps } from '../state/setup.ts'
 import { CloseIcon } from './icons.tsx'
-import { Fold, StepAction } from './SetupSteps.tsx'
+import { StepAction } from './SetupSteps.tsx'
 import { SleeveArt } from './Sleeve.tsx'
 
 const SLIDER_STEPS = 1000
@@ -122,8 +122,11 @@ const name = (note: number) => Note.fromMidiSharps(note)
 const blur = (e: ChangeEvent<HTMLSelectElement>) => e.currentTarget.blur()
 const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0')
 
-/** Split on or off, the split point, and setting it by pressing a key. Sits under the keys. */
-export function SplitControls() {
+/**
+ * The sound drawer's top row (P2-T38, review D2): split on or off, its point, and setting it by
+ * pressing a key, where the zones it makes are. Split off, it says what turning it on gives.
+ */
+export function SplitRow() {
   const split = useAudioStore((s) => s.layout.split)
   const splitNote = useAudioStore((s) => s.layout.splitNote)
   const learning = useAudioStore((s) => s.learningSplit)
@@ -133,65 +136,50 @@ export function SplitControls() {
   notes.sort((a, b) => a - b)
 
   return (
-    <fieldset className="split">
-      <legend className="visually-hidden">Split</legend>
-      <div className="field">
-        <label className="check">
-          <input
-            type="checkbox"
-            checked={split}
-            onChange={(e) => audio.setSplit(e.target.checked)}
-          />
-          Split keyboard
-        </label>
-        {split && (
-          <>
-            <label className="field">
-              Split point
-              <select
-                value={splitNote}
-                onChange={(e) => {
-                  audio.setSplitNote(Number(e.target.value))
-                  blur(e)
-                }}
-              >
-                {notes.map((n) => (
-                  <option key={n} value={n}>
-                    {name(n)}
-                  </option>
-                ))}
-              </select>
-            </label>
-            {learning ? (
-              <>
-                <span className="hint" role="status">
-                  Press the lowest key for the main sound.
-                </span>
-                <button
-                  type="button"
-                  className="leave"
-                  aria-label="Cancel setting the split"
-                  onClick={() => audio.learnSplit(false)}
-                >
-                  <CloseIcon />
-                  Cancel
-                </button>
-              </>
-            ) : (
-              <button type="button" onClick={() => audio.learnSplit(true)}>
-                Set by pressing a key
-              </button>
-            )}
-          </>
-        )}
-      </div>
+    <div className="split" role="group" aria-label="Split">
+      <label className="check">
+        <input type="checkbox" checked={split} onChange={(e) => audio.setSplit(e.target.checked)} />
+        {split ? 'Split at' : 'Split: a bass sound on the left'}
+      </label>
       {split && (
-        <p className="muted small" data-testid="split-summary" style={{ marginTop: 8 }}>
-          Keys below {name(splitNote)} play the left sound; {name(splitNote)} and up play the main
-          sound.
-        </p>
+        <>
+          <select
+            aria-label="Split point"
+            value={splitNote}
+            onChange={(e) => {
+              audio.setSplitNote(Number(e.target.value))
+              blur(e)
+            }}
+          >
+            {notes.map((n) => (
+              <option key={n} value={n}>
+                {name(n)}
+              </option>
+            ))}
+          </select>
+          {learning ? (
+            <>
+              <span className="hint" role="status">
+                Press the lowest key for the main sound.
+              </span>
+              <button
+                type="button"
+                className="leave"
+                aria-label="Cancel setting the split"
+                onClick={() => audio.learnSplit(false)}
+              >
+                <CloseIcon />
+                Cancel
+              </button>
+            </>
+          ) : (
+            <button type="button" onClick={() => audio.learnSplit(true)}>
+              Set by a key
+            </button>
+          )}
+        </>
       )}
-    </fieldset>
+    </div>
   )
 }
 
@@ -330,97 +318,94 @@ const PEDAL_MODES: { mode: PedalMode; label: string; text: string }[] = [
   },
 ]
 
-/** Setup's Pedal & bend card, on the shelf: folded to its state line once setup is done. */
-export function PedalCard() {
+const BEND_AMOUNTS: { value: 1 | 2 | 'scale'; label: string }[] = [
+  { value: 1, label: '1 semitone' },
+  { value: 2, label: '2 semitones' },
+  { value: 'scale', label: 'Next scale tone' },
+]
+
+/** Radio chips under a name on their row: none takes the computer keys the way a select does. */
+function ChipRow<T>(props: {
+  name: string
+  options: { value: T; label: string }[]
+  value: T
+  onChange: (value: T) => void
+}) {
+  const id = useId()
+  return (
+    <div className="chip-row">
+      <span id={id} className="chips-label">
+        {props.name}
+      </span>
+      <div className="chips" role="radiogroup" aria-labelledby={id}>
+        {props.options.map((o) => (
+          <label key={o.label} className="chip">
+            <input
+              type="radio"
+              name={id}
+              checked={o.value === props.value}
+              onChange={() => props.onChange(o.value)}
+            />
+            {o.label}
+          </label>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+/**
+ * The pedal drawer over the keys (P2-T38, review D2), opened from the readout's Pedal pill: the
+ * mode and Invert on the left beside a dot that shows the pedal live, the bends on the right.
+ */
+export function PedalControls() {
   const { pedalMode, bendSemitones, bendTimeMs } = useAudioStore((s) => s.expression)
   const invert = useMidiStore((s) => s.invertPedal)
   const bendKey = useSyncExternalStore(laptopBend.subscribe, laptopBend.getKey)
-  const current = PEDAL_MODES.find((m) => m.mode === pedalMode)
-  const folded = useSettled()
-  // Short enough for a five-to-a-row shelf card, so a settled Setup fits at 1280×720 even in a
-  // wide fallback font (Linux CI has no Segoe UI). Invert pedal is left out: a one-time fix for
-  // the hardware, and the readout shows the pedal's state live.
-  const amount =
-    bendSemitones === 'scale'
-      ? 'a scale step'
-      : `${bendSemitones} semitone${bendSemitones === 1 ? '' : 's'}`
-  const key = BEND_KEYS.find((k) => k.code === bendKey)
-  const state = `${current?.label ?? 'Sustain'} · ${
-    key ? `${key.label} bends ${amount}` : `bend ${amount}, no key`
-  }`
+  const current = PEDAL_MODES.find((m) => m.mode === pedalMode)!
 
   return (
-    <section className="card" aria-labelledby="pedal-tab" data-folded={folded || undefined}>
-      <h2 className="tab" id="pedal-tab">
-        Pedal &amp; bend
-      </h2>
-      <Fold folded={folded} name="pedal and bend" state={state}>
-        <div className="chips" role="radiogroup" aria-label="Pedal">
-          {PEDAL_MODES.map(({ mode, label }) => (
-            <label key={mode} className="chip">
-              <input
-                type="radio"
-                name="pedal-mode"
-                value={mode}
-                checked={mode === pedalMode}
-                onChange={() => audio.setExpression({ pedalMode: mode })}
-              />
-              {label}
-            </label>
-          ))}
-        </div>
-        {current && (
-          <p className="blurb">
-            {current.label} {current.text}
-          </p>
-        )}
-        <label className="check" style={{ marginTop: 16 }}>
-          <input
-            type="checkbox"
-            checked={invert}
-            onChange={(e) => midi.setInvertPedal(e.target.checked)}
-          />
-          <span>
-            Invert pedal{' '}
-            <span className="muted small">
-              (if the readout over the keys shows it down when it's up)
-            </span>
-          </span>
-        </label>
-        <div className="fields">
-          <label className="field">
-            Bend amount
-            <select
-              value={bendSemitones}
-              onChange={(e) => {
-                const v = e.target.value
-                audio.setExpression({ bendSemitones: v === 'scale' ? 'scale' : v === '1' ? 1 : 2 })
-                blur(e)
-              }}
-            >
-              <option value={1}>1 semitone</option>
-              <option value={2}>2 semitones</option>
-              <option value="scale">To next scale tone</option>
-            </select>
+    <fieldset className="card pedal-card">
+      <legend className="tab">Pedal &amp; bend</legend>
+      <div className="pedal-mode">
+        <ChipRow
+          name="Pedal"
+          options={PEDAL_MODES.map((m) => ({ value: m.mode, label: m.label }))}
+          value={pedalMode}
+          onChange={(mode) => audio.setExpression({ pedalMode: mode })}
+        />
+        <p className="blurb">
+          {current.label} {current.text}
+        </p>
+        <div className="pedal-invert">
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={invert}
+              onChange={(e) => midi.setInvertPedal(e.target.checked)}
+            />
+            Invert pedal
           </label>
-          <label className="field">
-            Bend key
-            <select
-              value={bendKey ?? ''}
-              onChange={(e) => {
-                laptopBend.setKey(e.target.value || null, performance.now())
-                blur(e)
-              }}
-            >
-              {BEND_KEYS.map((k) => (
-                <option key={k.code} value={k.code}>
-                  {k.label}
-                </option>
-              ))}
-              <option value="">Off</option>
-            </select>
-          </label>
+          <span className="pedal-dot" aria-hidden="true" />
+          <span className="muted small">if this dot fills when your pedal is up</span>
         </div>
+      </div>
+      <div className="pedal-bend">
+        <ChipRow
+          name="Bend amount"
+          options={BEND_AMOUNTS}
+          value={bendSemitones}
+          onChange={(v) => audio.setExpression({ bendSemitones: v })}
+        />
+        <ChipRow
+          name="Bend key"
+          options={[
+            ...BEND_KEYS.map((k) => ({ value: k.code as string | null, label: k.label })),
+            { value: null, label: 'Off' },
+          ]}
+          value={bendKey}
+          onChange={(code) => laptopBend.setKey(code, performance.now())}
+        />
         <div className="knobs">
           <label className="knob">
             <span>Bend time</span>
@@ -435,13 +420,17 @@ export function PedalCard() {
             <output>{bendTimeMs} ms</output>
           </label>
         </div>
-        <p className="muted small" style={{ marginTop: 16 }}>
+        <p className="muted small">
           Bends move the main sound. Hold the bend key, or scroll over the on-screen keys for a bend
           that springs back when you stop.
           {bendSemitones === 'scale' &&
-            ' To next scale tone bends each note to the next note of Jam’s scale, 1 to 3 semitones up (scrolling down goes to the one below).'}
+            ' Next scale tone bends each note to the next note of Jam’s scale, 1 to 3 semitones up (scrolling down goes to the one below).'}
         </p>
-      </Fold>
-    </section>
+      </div>
+    </fieldset>
   )
 }
+
+/** The pedal mode's name, for the readout's Pedal pill. */
+export const PedalModeName = ({ mode }: { mode: PedalMode }) =>
+  PEDAL_MODES.find((m) => m.mode === mode)?.label

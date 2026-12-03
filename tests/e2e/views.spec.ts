@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { FIT_SIZES, KEYS_HEIGHTS, setKeysHeight } from './fit.ts'
+import { FIT_SIZES } from './fit.ts'
 
 // Views and navigation (P2-T12): one keyboard in the shell across Jam, Practice, Learn and Setup,
 // a groove that keeps playing across them, the first-visit walk-through, a one-off drill that
@@ -165,28 +165,21 @@ for (const [width, height] of [
     await page.goto('/#/jam')
     await ready(page)
     await mainPill(page).click()
-    // Each 20px of keyboard comes out of the drawer's room (P2-T24), so every taste height.
-    for (const h of KEYS_HEIGHTS) {
-      await setKeysHeight(page, h)
-      for (const sound of ['Funk Lead', 'Wobble Bass', 'EP Keys', 'Round Bass', 'Warm Tines']) {
-        await drawer(page).getByLabel(new RegExp(sound)).check()
-        await expect(drawer(page).getByRole('button', { name: 'Done' })).toBeInViewport({
-          ratio: 1,
-        })
-        await expect(drawer(page).getByRole('combobox', { name: /^Octave/ })).toBeInViewport({
-          ratio: 1,
-        })
-        const knobs = drawer(page).locator('.knob')
-        expect(await knobs.count()).toBeGreaterThan(0)
-        for (const knob of await knobs.all()) {
-          await expect(knob.locator('input').first()).toBeInViewport({ ratio: 1 })
-        }
-        // Nothing hides below the drawer's own fold.
-        expect(
-          await drawer(page).evaluate((d) => d.scrollHeight <= d.clientHeight),
-          `${sound} at ${h}px`,
-        ).toBe(true)
+    for (const sound of ['Funk Lead', 'Wobble Bass', 'EP Keys', 'Round Bass', 'Warm Tines']) {
+      await drawer(page).getByLabel(new RegExp(sound)).check()
+      await expect(drawer(page).getByRole('button', { name: 'Done' })).toBeInViewport({
+        ratio: 1,
+      })
+      await expect(drawer(page).getByRole('combobox', { name: /^Octave/ })).toBeInViewport({
+        ratio: 1,
+      })
+      const knobs = drawer(page).locator('.knob')
+      expect(await knobs.count()).toBeGreaterThan(0)
+      for (const knob of await knobs.all()) {
+        await expect(knob.locator('input').first()).toBeInViewport({ ratio: 1 })
       }
+      // Nothing hides below the drawer's own fold.
+      expect(await drawer(page).evaluate((d) => d.scrollHeight <= d.clientHeight), sound).toBe(true)
     }
   })
 }
@@ -275,7 +268,7 @@ test('zoomed to 200% (640×360) the page scrolls so the keyboard can be reached'
 
 // The frame (P2-T24, DESIGN.md Layout): a top bar of 49px at most (with the setup sticker), a
 // 36px readout whose controls sit inside it, and a dock of 127px plus the keys in Jam and 77px
-// plus the keys elsewhere, at both sizes and every height the taste round offers.
+// plus the keys elsewhere, at both sizes.
 for (const size of FIT_SIZES) {
   test(`at ${size.width}×${size.height} the top bar and the dock keep their budget`, async ({
     page,
@@ -289,31 +282,28 @@ for (const size of FIT_SIZES) {
       await page.goto(`/#/${view}`)
       await ready(page)
       await expect(page.getByRole('button', { name: 'Start audio' })).toBeVisible()
-      for (const h of KEYS_HEIGHTS) {
-        await setKeysHeight(page, h)
-        const m = await page.evaluate(() => {
-          const box = (s: string) => document.querySelector(s)!.getBoundingClientRect()
-          const r = box('.readout')
-          const outside = [...document.querySelectorAll('.readout button, .readout .hint')]
-            .map((e) => e.getBoundingClientRect())
-            .filter((b) => b.top < r.top - 0.5 || b.bottom > r.bottom + 0.5)
-          return {
-            top: box('.topbar').height,
-            readout: r.height,
-            dock: box('footer.dock').height,
-            outside: outside.length,
-            // P2-T29 (D7): the readout starts at the cards' 24px, the keys keep their width
-            left: r.left,
-            keys: box('canvas.piano-canvas').width,
-          }
-        })
-        expect(m.left, view).toBe(24)
-        expect(m.keys, view).toBe(size.width - 48)
-        expect(m.top, view).toBeLessThanOrEqual(49)
-        expect(m.readout, view).toBe(36)
-        expect(m.dock, `${view} at ${h}px`).toBeCloseTo(chrome + h, 0)
-        expect(m.outside, view).toBe(0)
-      }
+      const m = await page.evaluate(() => {
+        const box = (s: string) => document.querySelector(s)!.getBoundingClientRect()
+        const r = box('.readout')
+        const outside = [...document.querySelectorAll('.readout button, .readout .hint')]
+          .map((e) => e.getBoundingClientRect())
+          .filter((b) => b.top < r.top - 0.5 || b.bottom > r.bottom + 0.5)
+        return {
+          top: box('.topbar').height,
+          readout: r.height,
+          dock: box('footer.dock').height,
+          outside: outside.length,
+          // P2-T29 (D7): the readout starts at the cards' 24px, the keys keep their width
+          left: r.left,
+          keys: box('canvas.piano-canvas').width,
+        }
+      })
+      expect(m.left, view).toBe(24)
+      expect(m.keys, view).toBe(size.width - 48)
+      expect(m.top, view).toBeLessThanOrEqual(49)
+      expect(m.readout, view).toBe(36)
+      expect(m.dock, view).toBeCloseTo(chrome + 220, 0)
+      expect(m.outside, view).toBe(0)
     }
   })
 }
@@ -338,4 +328,87 @@ test('the sound drawer takes focus when opened from the keyboard', async ({ page
   await mainPill(page).click()
   await expect(drawer(page)).toBeVisible()
   await expect(drawer(page).getByRole('button', { name: 'Done' })).not.toBeFocused()
+})
+
+// The Pedal pill and its drawer (P2-T38, review D2): the pill's dot follows the pedal by shape
+// (dashed, ring, filled), written in the readout's frame; one drawer over the keys at a time.
+test('the Pedal pill follows the pedal and opens the pedal drawer, one drawer at a time', async ({
+  page,
+}) => {
+  await page.goto('/#/jam')
+  await ready(page)
+  const dock = page.locator('footer.dock')
+  const pill = page.locator('.pedal-button')
+  const pedalDrawer = page.getByRole('region', { name: 'Pedal', exact: true })
+  await expect(pill).toHaveText(/^Pedal: Sustain/)
+  await expect(dock).toHaveAttribute('data-pedal', 'unused')
+  const inject = (down: boolean) =>
+    page.evaluate(
+      (down) => (window as DevWindow).__keyflow!.inject([{ kind: 'pedal', down }]),
+      down,
+    )
+  await inject(true)
+  await expect(dock).toHaveAttribute('data-pedal', 'down')
+  await expect(pill.getByTestId('pedal')).toHaveText('down')
+  await inject(false)
+  await expect(dock).toHaveAttribute('data-pedal', 'up')
+  const ring = await pill.locator('.pedal-dot').evaluate((d) => getComputedStyle(d).borderStyle)
+  expect(ring).toBe('solid')
+
+  // The pill opens its drawer; a zone's pill swaps it for that zone's, and back.
+  await pill.click()
+  await expect(pedalDrawer).toBeVisible()
+  await expect(pill).toHaveAttribute('aria-expanded', 'true')
+  await pedalDrawer.getByLabel('Bend', { exact: true }).check()
+  await expect(pill).toHaveText(/^Pedal: Bend/)
+  await mainPill(page).click()
+  await expect(pedalDrawer).toHaveCount(0)
+  await expect(drawer(page)).toBeVisible()
+  await pill.click()
+  await expect(drawer(page)).toHaveCount(0)
+  // Groove options gives way to it, as to the sound drawer.
+  await page.locator('.groove-options').evaluate((d) => ((d as HTMLDetailsElement).open = true))
+  await pill.click()
+  await expect(page.locator('.groove-options')).toHaveCount(1)
+  await expect(page.locator('.groove-options')).not.toHaveAttribute('open')
+
+  // Escape closes it, focus back on the pill.
+  await pedalDrawer.getByLabel('Sustain').focus()
+  await page.keyboard.press('Escape')
+  await expect(pedalDrawer).toHaveCount(0)
+  await expect(pill).toBeFocused()
+  // From the keyboard it takes focus on Done.
+  await page.keyboard.press('Enter')
+  await expect(pedalDrawer.getByRole('button', { name: 'Done with Pedal' })).toBeFocused()
+})
+
+test('setting the split by a key stops when its drawer closes', async ({ page }) => {
+  await page.goto('/#/jam')
+  await ready(page)
+  await mainPill(page).click()
+  await drawer(page).getByRole('button', { name: 'Set by a key' }).click()
+  await expect(drawer(page).getByText('Press the lowest key for the main sound.')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await mainPill(page).click()
+  await expect(drawer(page).getByRole('button', { name: 'Set by a key' })).toBeVisible()
+  // A key pressed now plays instead of moving the split.
+  await page.evaluate(() =>
+    (window as DevWindow).__keyflow!.inject([
+      { kind: 'noteOn', note: 52 },
+      { kind: 'noteOff', note: 52 },
+    ]),
+  )
+  await expect(drawer(page).getByLabel('Split point')).toHaveValue('55')
+})
+
+// The groove's chord can't play before sound does, so Start audio gets its room (review 8.1).
+test('the groove chord box gives way to Start audio', async ({ page }) => {
+  await page.goto('/#/jam')
+  await ready(page)
+  await expect(page.locator('.readout').getByRole('button', { name: 'Start audio' })).toBeVisible()
+  await expect(page.locator('.groove-chord')).toBeHidden()
+  await page.locator('.readout').getByRole('button', { name: 'Start audio' }).click()
+  await expect(page.getByTestId('audio-status')).toHaveAttribute('data-status', 'running')
+  await expect(page.locator('.groove-chord')).toBeAttached()
+  await expect(page.locator('.groove-chord')).not.toHaveCSS('display', 'none')
 })

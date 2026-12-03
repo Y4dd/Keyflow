@@ -1,9 +1,6 @@
 import { lazy, Suspense, useEffect, useState, type ComponentType } from 'react'
-import { Note } from 'tonal'
-import { useAudioStore } from './state/audio.ts'
 import { useRoute, type Route } from './state/route.ts'
 import { useDrillStage } from './state/session.ts'
-import { useSettled } from './state/setup.ts'
 import { useTakesStore } from './state/takes.ts'
 import { CalibrationPanel } from './ui/CalibrationPanel.tsx'
 import { DataPanel } from './ui/DataPanel.tsx'
@@ -12,8 +9,8 @@ import { DrillPanel } from './ui/DrillPanel.tsx'
 import { GrooveNote, Mix, StopGroove } from './ui/GroovePanel.tsx'
 import { KeysHelp } from './ui/KeysHelp.tsx'
 import { MidiPanel } from './ui/MidiPanel.tsx'
-import { Fold, SetupSticker } from './ui/SetupSteps.tsx'
-import { PedalCard, SoundStatus, SplitControls } from './ui/SoundPanel.tsx'
+import { SetupSticker } from './ui/SetupSteps.tsx'
+import { SoundStatus } from './ui/SoundPanel.tsx'
 import { TakesPanel } from './ui/TakesPanel.tsx'
 import { Welcome } from './ui/Welcome.tsx'
 
@@ -150,43 +147,18 @@ function LearnView() {
   )
 }
 
-function SplitCard() {
-  const split = useAudioStore((s) => s.layout.split)
-  const splitNote = useAudioStore((s) => s.layout.splitNote)
-  // Learning the split listens for a key, so the card stays open while it does.
-  const learning = useAudioStore((s) => s.learningSplit)
-  const folded = useSettled() && !learning
-  return (
-    <section className="card" aria-labelledby="split-tab" data-folded={folded || undefined}>
-      <h2 className="tab" id="split-tab">
-        Split
-      </h2>
-      <Fold
-        folded={folded}
-        name="split"
-        state={split ? `Split at ${Note.fromMidiSharps(splitNote)}` : 'One sound across the keys'}
-      >
-        <SplitControls />
-      </Fold>
-    </section>
-  )
-}
-
-// The keyboard and sound status, then the set-once shelf, folded once setup is done so a finished
-// Setup fits the view. There's no sound crate: sounds are chosen in the dock's drawer (P2-T27).
+// Setup keeps only setup (P2-T38, review D2): the Keyboard card with its two settings, Sound,
+// Timing and Your data, each with its action inline and no folds. The keyboard's other settings
+// are where their effect is: the split and sounds in the sound drawer, the pedal in its own.
 function SetupView() {
-  const settled = useSettled()
   return (
     <>
       <div className="grid setup">
-        <MidiPanel />
+        <MidiPanel>
+          <KeysHelp />
+        </MidiPanel>
         <SoundStatus />
-      </div>
-      <div className={settled ? 'grid shelf settled' : 'grid shelf'}>
-        <SplitCard />
-        <KeysHelp />
         <CalibrationPanel />
-        <PedalCard />
         <DataPanel />
       </div>
       {Inspector && (
