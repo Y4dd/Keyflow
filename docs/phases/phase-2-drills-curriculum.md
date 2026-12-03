@@ -437,13 +437,14 @@ Spec: fix task R1 in [`docs/design/review-2026-11-29.md`](../design/review-2026-
 - Also the audit's A1 to A3 (`aria-pressed` dropped where the label flips, names that say what a button acts on, the "not open yet" marks at full `line`).
 - **Automated:** the e2e specs the table lists. **Manual:** none.
 
-### P2-T37: Letters follow the keyboard, and the Help level is saved (review R3: D6)
+### P2-T37: Letters follow the keyboard, and the Help level is saved (review R3: D6) [done 2026-12-03]
 **Depends on:** none (it runs beside P2-T36; the two share only `DESIGN.md`, in different sections). **Model:** Opus.
 
 Spec: fix task R3 in [`docs/design/review-2026-11-29.md`](../design/review-2026-11-29.md) (section 10's table: contents, files, e2e specs), with the decisions it names in section 9, accepted by the user on 2026-11-30 as recommended, and the findings they cite. Design with the `impeccable` skill in the current Crate Dig theme; colours stay as they are (P2-T14 moved later). Update the `DESIGN.md` sections the task names. Every view keeps fitting (`tests/e2e/fit.ts`) at both sizes. Bold moves are welcome. This task is part of Phase 2's MVP: build what the table lists and leave section 10's "later" items alone.
 - **D6:** computer-key letters show only while no MIDI keyboard is connected; the checkbox stays as an override (its wording and place stay for P2-T38).
 - The Help level (`wheels`) is saved as a settings row with a parse check (0 to 3) and survives the backup round trip. No Dexie schema change if a settings row is enough; otherwise a versioned migration.
 - **Automated:** unit `settings.test.ts`, `backup.test.ts`; e2e `highlight`, `settings`. **Manual:** none.
+- **Built:** 2026-12-03. `OnscreenPiano` draws the letters only while `keyboardConnected` (new in `src/state/midi.ts`: granted with an input) is false and the checkbox is on, and redraws when a keyboard is plugged or unplugged. With a keyboard connected they can't be forced on (a `shortcut:`; P2-T38 owns the checkbox). `wheels` is a settings key row (default 3, any value but 0–3 falls back), saved only when it changes, so play, stop and tempo write nothing; no Dexie version. Old settings and backups without it load as 3. Unit tests in `settings.test.ts` and `backup.test.ts`; e2e: a fake keyboard hides the letters and unplugging brings them back (`highlight`), and the Help level survives a reload (`settings`). No new UI, so no `impeccable` run. There is no manual check.
 
 ### P2-T38: The keyboard's settings at the piano (review R2: D2, D5)
 **Depends on:** P2-T36 and P2-T37 (they share `index.css`, `Dock.tsx`, `SoundPanel.tsx` and `CalibrationPanel.tsx`). **Model:** Opus.

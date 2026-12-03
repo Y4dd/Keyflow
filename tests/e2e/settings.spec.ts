@@ -51,7 +51,7 @@ test('settings survive a reload and reach the sound', async ({ page }) => {
   await page.getByLabel(/Name the chord/).uncheck()
   await go(page, 'Jam')
   await options(page)
-  await help(page).selectOption({ label: 'Spotlight with names' })
+  await help(page).selectOption({ label: 'Spotlight' }) // training wheels 2, not the default 3
   await go(page, 'Setup')
   await page.evaluate(() => (window as DevWindow).__keyflow!.flushSettings())
   // Only what differs from the defaults is stored: no device or calibration row, and the layout
@@ -82,6 +82,7 @@ test('settings survive a reload and reach the sound', async ({ page }) => {
     'knobs',
     'layout',
     'look',
+    'wheels',
   ])
   expect(rows.layout).toEqual({
     splitNote: 48,
@@ -124,7 +125,7 @@ test('settings survive a reload and reach the sound', async ({ page }) => {
     .toEqual({ left: 1, main: 1 })
   await go(page, 'Jam') // a click: so only once sound is on
   await options(page)
-  await expect(help(page).locator('option:checked')).toHaveText('Spotlight with names')
+  await expect(help(page).locator('option:checked')).toHaveText('Spotlight')
 })
 
 test('damaged stored settings fall back to defaults, and the app still works', async ({ page }) => {

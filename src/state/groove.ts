@@ -2,8 +2,9 @@
 // whether it's playing. No Tone import: the player lives in the engine (src/audio/tone/groove.ts),
 // loaded with it. The store changes on control changes, never per beat.
 // It also holds jam mode's solo scale and training-wheels level, which the canvas keyboard reads.
-// shortcut: none of these choices are saved with the settings (P1-T4 didn't ask for it); save the
-// groove, scale and training wheels once coming back to them matters (a "last jam" setting).
+// The training-wheels level (Help on the keys) is saved with the settings (P2-T37).
+// shortcut: the groove, key, tempo and scale aren't saved; save them once coming back to them
+// matters (a "last jam" setting).
 
 import { create } from 'zustand'
 import { harmonyAt, previewTick, transpose, type Groove } from '../grooves/groove.ts'
@@ -39,8 +40,8 @@ export const useGrooveStore = create<GrooveState>(() => ({
   countIn: true,
   playing: false,
   scale: first.soloScale,
-  // shortcut: full help by default (a taste step in the P1-T4 check); fade it per learner once
-  // drills track progress (Phase 2).
+  // Full help until the saved level is applied (src/state/settings.ts).
+  // shortcut: the learner fades it by hand; fade it from drill progress if they forget to.
   wheels: 3,
 }))
 

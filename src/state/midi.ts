@@ -11,3 +11,6 @@ export const midi = createMidiConnection(browserMidiEnv(), inputBus.emit, (snaps
 )
 
 export const useMidiStore = create<MidiSnapshot>(() => midi.getSnapshot())
+
+/** A MIDI keyboard is connected and listened to. */
+export const keyboardConnected = (s: MidiSnapshot) => s.status === 'granted' && s.inputs.length > 0

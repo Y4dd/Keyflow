@@ -13,6 +13,7 @@ import {
 } from '../storage/settings.ts'
 import { audio, useAudioStore } from './audio.ts'
 import { useCalibrationStore } from './calibration.ts'
+import { groove, useGrooveStore } from './groove.ts'
 import { laptopBend } from './input.ts'
 import { midi, useMidiStore } from './midi.ts'
 import { useViewStore, view } from './view.ts'
@@ -38,6 +39,7 @@ function collect(): Settings {
         : { offsetMs: c.offsetMs, outputTimestampLeadMs: c.outputTimestampLeadMs },
     keyLetters: useViewStore.getState().keyLetters,
     look: useViewStore.getState().look,
+    wheels: useGrooveStore.getState().wheels,
     chordName: useViewStore.getState().chordName,
     audioStarted: a.startedBefore || a.status === 'running',
   }
@@ -57,6 +59,7 @@ function apply(s: Settings) {
   if (s.calibration) useCalibrationStore.setState(s.calibration)
   view.setKeyLetters(s.keyLetters)
   view.setLook(s.look)
+  groove.setWheels(s.wheels)
   view.setChordName(s.chordName)
 }
 
@@ -115,6 +118,10 @@ export function startSettings(): Promise<boolean> {
       useMidiStore.subscribe(schedule)
       useCalibrationStore.subscribe(schedule)
       useViewStore.subscribe(schedule)
+      // Only the Help level is a setting; the groove store also changes on play, stop and tempo.
+      useGrooveStore.subscribe((s, prev) => {
+        if (s.wheels !== prev.wheels) schedule()
+      })
       laptopBend.subscribe(schedule)
       schedule() // saves those changes
       // shortcut: a write started on pagehide isn't guaranteed to finish; the 300 ms debounce

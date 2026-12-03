@@ -37,7 +37,7 @@ const reviewed = review(
 )
 const locked = newItem('geo:F#', now) // unlocked: null
 const dump: Dump = {
-  settings: { keyLetters: false, look: 'nope' }, // an invalid setting falls back to its default
+  settings: { keyLetters: false, wheels: 0, look: 'nope' }, // an invalid setting falls back to its default
   takes: [{ ...take, id: 4 }],
   items: [reviewed.item, locked],
   reviewLogs: [{ ...reviewed.log, id: 7 }],
@@ -50,7 +50,7 @@ describe('backup', () => {
     const backup = toBackup(dump, 3, now)
     expect(backup).toMatchObject({ app: 'keyflow', version: 3, exportedAt: now.toISOString() })
     expect(parseBackup(file(), 3)).toEqual({
-      settings: { keyLetters: false },
+      settings: { keyLetters: false, wheels: 0 },
       takes: [take],
       items: [reviewed.item, locked],
       reviewLogs: [reviewed.log],
@@ -60,6 +60,13 @@ describe('backup', () => {
   it('an export leaves out a stored row that wouldn’t import', () => {
     const backup = toBackup({ ...dump, items: [...dump.items, { id: 'geo:F#', card: {} }] }, 3, now)
     expect(backup.items).toEqual([reviewed.item, locked])
+  })
+
+  it('a backup without a Help on the keys level, or a bad one, imports with the default', () => {
+    const settings = (s: Record<string, unknown>) =>
+      (parseBackup({ ...file(), settings: s }, 3) as { settings: unknown }).settings
+    expect(settings({ keyLetters: false })).toEqual({ keyLetters: false })
+    expect(settings({ keyLetters: false, wheels: 9 })).toEqual({ keyLetters: false })
   })
 
   it('rejects a file from a newer database', () => {

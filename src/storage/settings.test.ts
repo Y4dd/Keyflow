@@ -36,6 +36,7 @@ const CHANGED: Settings = {
   calibration: { offsetMs: 41.5, outputTimestampLeadMs: -12 },
   keyLetters: false,
   look: 'spotlight',
+  wheels: 1,
   chordName: false,
   audioStarted: true,
 }
@@ -108,6 +109,7 @@ describe('parseSettings', () => {
       deviceId: 42,
       keyLetters: 'no',
       look: 'tape',
+      wheels: 1.5,
       audioStarted: 'true',
     })
     expect(s.layout).toEqual({
@@ -134,7 +136,19 @@ describe('parseSettings', () => {
       deviceId: null,
       keyLetters: true,
       look: 'tags',
+      wheels: 3,
       audioStarted: false,
     })
+  })
+
+  it.each([
+    [0, 0],
+    [2, 2],
+    ['2', 3],
+    [4, 3],
+    [-1, 3],
+    [null, 3],
+  ])('Help on the keys level %j reads as %j', (stored, wheels) => {
+    expect(parseSettings({ wheels: stored }).wheels).toBe(wheels)
   })
 })

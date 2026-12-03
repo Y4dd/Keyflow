@@ -7,6 +7,7 @@ import { noteNames } from '../music/spelling.ts'
 import { useAudioStore } from '../state/audio.ts'
 import { useDrillStore } from '../state/drills.ts'
 import { useLibraryStore } from '../state/library.ts'
+import { keyboardConnected, useMidiStore } from '../state/midi.ts'
 import { shownGroove, shownTick, useGrooveStore } from '../state/groove.ts'
 import { laptopBend, pointerPiano } from '../state/input.ts'
 import { toggleDrawer } from '../state/route.ts'
@@ -50,8 +51,13 @@ export function OnscreenPiano({ baseNote, jam }: { baseNote: number; jam: boolea
       frame = 0
       const base = baseRef.current
       const { keyLetters, look } = useViewStore.getState()
+      // The letters are for playing on the computer keys, so they show only while no MIDI
+      // keyboard is connected (D6); the Setup checkbox can still hide them.
+      // shortcut: with a keyboard connected they can't be forced on; make the checkbox a
+      // three-way choice (auto, on, off) if a learner with a keyboard wants them.
+      const showLetters = keyLetters && !keyboardConnected(useMidiStore.getState())
       const letters = new Map(
-        keyLetters ? KEY_LABELS.map(([code, label]) => [base + KEY_OFFSETS[code], label]) : [],
+        showLetters ? KEY_LABELS.map(([code, label]) => [base + KEY_OFFSETS[code], label]) : [],
       )
       const { layout } = useAudioStore.getState()
       const { scale, wheels, tonic } = useGrooveStore.getState()
@@ -118,6 +124,9 @@ export function OnscreenPiano({ baseNote, jam }: { baseNote: number; jam: boolea
       if (s.playing && watch === 0) watch = requestAnimationFrame(follow)
     })
     const unsubscribeView = useViewStore.subscribe(redraw)
+    const unsubscribeMidi = useMidiStore.subscribe((s, prev) => {
+      if (keyboardConnected(s) !== keyboardConnected(prev)) redraw()
+    })
     const unsubscribeDrill = useDrillStore.subscribe((s, prev) => {
       if (!s.drill !== !prev.drill || s.hint !== prev.hint) redraw()
     })
@@ -130,6 +139,7 @@ export function OnscreenPiano({ baseNote, jam }: { baseNote: number; jam: boolea
       unsubscribeLayout()
       unsubscribeGroove()
       unsubscribeView()
+      unsubscribeMidi()
       unsubscribeDrill()
       unsubscribeLibrary()
       observer.disconnect()

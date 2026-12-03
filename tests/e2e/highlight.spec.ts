@@ -176,3 +176,59 @@ test('the computer-key letters can be hidden, and only they leave the drawing', 
   await toggle.check()
   await expect.poll(() => image(page)).toBe(withLetters)
 })
+
+/**
+ * Headless browsers refuse Web MIDI, so this stands in for it before the app's scripts run: one
+ * keyboard, granted, and `window.unplugKeyboard()` to take it away. (setup.spec.ts has the
+ * same stand-in without the unplug.)
+ */
+async function fakeKeyboard(page: Page) {
+  await page.addInitScript(() => {
+    const input = {
+      id: 'fake-1',
+      name: 'Digital Keyboard-1',
+      manufacturer: null,
+      state: 'connected',
+      onmidimessage: null,
+      open: () => Promise.resolve(),
+    }
+    const access = {
+      inputs: new Map([[input.id, input]]),
+      onstatechange: null as ((e: unknown) => void) | null,
+    }
+    Object.defineProperty(navigator, 'requestMIDIAccess', { value: () => Promise.resolve(access) })
+    const query = navigator.permissions.query.bind(navigator.permissions)
+    navigator.permissions.query = ((d: PermissionDescriptor) =>
+      d.name === ('midi' as PermissionName)
+        ? Promise.resolve({ state: 'granted' })
+        : query(d)) as typeof navigator.permissions.query
+    Object.assign(window, {
+      unplugKeyboard() {
+        input.state = 'disconnected'
+        access.inputs.delete(input.id)
+        access.onstatechange?.({})
+      },
+    })
+  })
+}
+
+test('the computer-key letters show only while no MIDI keyboard is connected (D6)', async ({
+  page,
+}) => {
+  await fakeKeyboard(page)
+  await page.goto('/#/setup')
+  await page.waitForFunction(() => (window as DevWindow).__keyflow !== undefined)
+  await page.getByRole('button', { name: 'Start audio' }).click()
+  await expect(page.getByTestId('audio-status')).toHaveAttribute('data-status', 'running')
+  const toggle = page.getByLabel('Show the computer-key letters on the keys')
+  await expect(toggle).toBeChecked() // the setting is on; the keyboard hides them
+  await expect(page.getByRole('heading', { name: 'Keyboard connected' })).toBeVisible()
+  let connected = ''
+  await expect.poll(async () => connected === (connected = await image(page))).toBe(true)
+  // Unplugged: the letters come back, at once.
+  await page.evaluate(() => (window as unknown as { unplugKeyboard(): void }).unplugKeyboard())
+  await expect.poll(() => image(page)).not.toBe(connected)
+  // Turned off, the drawing is the one the connected keyboard had: only the letters differed.
+  await toggle.uncheck()
+  await expect.poll(() => image(page)).toBe(connected)
+})

@@ -18,6 +18,7 @@ import {
   type ZoneSound,
 } from '../audio/zones.ts'
 import { BEND_KEYS, DEFAULT_BEND_KEY } from '../input/computer/bend.ts'
+import type { Wheels } from '../music/highlight.ts'
 import { LOOKS, type Look } from '../ui/canvas/keys.ts'
 
 export interface Settings {
@@ -37,6 +38,8 @@ export interface Settings {
   keyLetters: boolean
   /** Jam mode's highlighting look (P1-T4b). */
   look: Look
+  /** Jam mode's Help on the keys level, the training wheels (P2-T37). */
+  wheels: Wheels
   /** The readout names what is held (P2-T9). */
   chordName: boolean
   /** Sound was started on an earlier visit, so the page can say a click brings it back. */
@@ -59,9 +62,12 @@ export const DEFAULT_SETTINGS: Settings = {
   calibration: null,
   keyLetters: true,
   look: 'tags',
+  wheels: 3,
   chordName: true,
   audioStarted: false,
 }
+
+const WHEELS: readonly Wheels[] = [0, 1, 2, 3]
 
 type Obj = Record<string, unknown>
 const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v)
@@ -209,6 +215,7 @@ export function parseSettings(raw: unknown): Settings {
     calibration: calibration(v.calibration),
     keyLetters: bool(v.keyLetters, d.keyLetters),
     look: LOOKS.find((l) => l === v.look) ?? d.look,
+    wheels: WHEELS.find((w) => w === v.wheels) ?? d.wheels,
     chordName: bool(v.chordName, d.chordName),
     audioStarted: bool(v.audioStarted, d.audioStarted),
   }
