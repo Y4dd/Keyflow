@@ -1,7 +1,7 @@
 // Which view shows (P2-T12): a hash route (`#/jam`…), so the back button works without a router
 // dependency. Also the shell's one bit of open-drawer state. Changes on a click, never per note.
 
-import { useSyncExternalStore } from 'react'
+import { useSyncExternalStore, type MouseEvent } from 'react'
 import { create } from 'zustand'
 import type { ZoneId } from '../audio/zones.ts'
 import { useAudioStore } from './audio.ts'
@@ -78,3 +78,14 @@ export const useShellStore = create<{ drawer: Drawer | null; byKey: boolean }>((
  */
 export const toggleDrawer = (drawer: Drawer, byKey = false) =>
   useShellStore.setState((s) => ({ drawer: s.drawer === drawer ? null : drawer, byKey }))
+
+/**
+ * A drawer pill's click. A click from a key press (no pointer clicks) opens the drawer with focus;
+ * a pointer's lets go of the pill, so it never keeps the Enter that plays the groove or moves a
+ * drill on (P2-T38).
+ */
+export const pillClick = (drawer: Drawer) => (e: MouseEvent<HTMLButtonElement>) => {
+  const byKey = e.detail === 0
+  if (!byKey) e.currentTarget.blur()
+  toggleDrawer(drawer, byKey)
+}

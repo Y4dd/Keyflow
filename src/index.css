@@ -412,7 +412,8 @@ strong {
 
 /* The waiting line takes the live items' place instead of wrapping beside them. */
 .readout:has(.dock-sound .hint) .live,
-.readout:has(.dock-sound .hint) .groove-chord {
+.readout:has(.dock-sound .hint) .groove-chord,
+.readout:has(.dock-sound .hint) .pedal-button {
   display: none;
 }
 

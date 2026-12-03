@@ -183,7 +183,7 @@ export function Mix() {
         <p className="mix-note" id="mix-bass-note">
           {split
             ? 'Mutes the groove’s bass while the split is on, so your left hand is the bass.'
-            : 'Mutes the groove’s bass once you turn on Split keyboard in Setup.'}
+            : 'Mutes the groove’s bass once you turn on the split, in the Main sound’s drawer.'}
         </p>
       </div>
     </section>

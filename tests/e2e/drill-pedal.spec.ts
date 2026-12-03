@@ -103,9 +103,7 @@ async function startAudio(page: Page, mode: 'Sustain' | 'Bend') {
     .getByRole('radiogroup', { name: 'Pedal', exact: true })
     .getByLabel(new RegExp(mode))
     .check()
-  // Escape gives focus back to the pill, which would keep Enter for itself; let it go.
   await page.keyboard.press('Escape')
-  await page.locator('.pedal-button').blur()
 }
 const hash = (page: Page) => page.evaluate(() => location.hash)
 

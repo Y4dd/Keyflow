@@ -7,7 +7,7 @@ import { useAudioStore } from '../state/audio.ts'
 import { useDrillStore } from '../state/drills.ts'
 import { grooveOf, useGrooveStore } from '../state/groove.ts'
 import { useLibraryStore } from '../state/library.ts'
-import { toggleDrawer, useShellStore } from '../state/route.ts'
+import { pillClick, useShellStore } from '../state/route.ts'
 import { useViewStore } from '../state/view.ts'
 import { PedalModeName } from './SoundPanel.tsx'
 
@@ -98,8 +98,7 @@ export function LiveInput() {
         type="button"
         className="zone-button pedal-button"
         aria-expanded={pedalOpen}
-        // a click from a key press has no pointer clicks
-        onClick={(e) => toggleDrawer('pedal', e.detail === 0)}
+        onClick={pillClick('pedal')}
       >
         <span className="pedal-dot" aria-hidden="true" />
         Pedal: <PedalModeName mode={pedalMode} />

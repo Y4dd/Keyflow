@@ -71,6 +71,7 @@ export function CalibrationPanel() {
             disabled={status !== 'running'}
             onClick={calibration.start}
           />
+          {status !== 'running' && <p className="muted small">Start audio to calibrate.</p>}
         </>
       ) : (
         <>

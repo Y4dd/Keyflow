@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { expectViewFits, expectViewFitsEverywhere } from './fit.ts'
+import { expectViewFitsEverywhere } from './fit.ts'
 
 // Setup and the first visit (P2-T21, audit task F).
 type DevWindow = Window & { __keyflow?: { flushSettings(): Promise<void> } }
@@ -123,15 +123,6 @@ test('a settled Setup has no folds and fits the view, even in a wide font', asyn
     .locator('.setup > .card')
     .evaluateAll((cards) => cards.map((c) => Math.round(c.getBoundingClientRect().top)))
   expect(new Set(tops).size, `card tops ${tops.join(', ')}`).toBe(1)
-
-  // The longest Pedal pill still fits the readout's one line.
-  await page.locator('.pedal-button').click()
-  const pedal = page.getByRole('region', { name: 'Pedal' })
-  await pedal.getByRole('radiogroup', { name: 'Pedal' }).getByLabel('Glide-hold').check()
-  await page.keyboard.press('Escape')
-  await expect(page.locator('.pedal-button')).toContainText('Pedal: Glide-hold')
-  await expect(page.locator('.readout')).toHaveCSS('height', '36px')
-  await expectViewFits(page, 'with the longest Pedal pill')
 })
 
 test('one yellow action at a time on Setup while the keyboard is next', async ({ page }) => {

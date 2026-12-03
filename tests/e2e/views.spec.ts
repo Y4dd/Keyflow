@@ -189,14 +189,20 @@ test('the sound drawer closes on Escape, a view switch, a press outside the dock
 }) => {
   await page.goto('/#/jam')
   await ready(page)
-  await mainPill(page).click()
+  // Opened from the keyboard, focus goes back to the pill that opened it (P2-T28).
+  await mainPill(page).focus()
+  await page.keyboard.press('Enter')
   await expect(drawer(page)).toBeVisible()
   await drawer(page)
     .getByRole('combobox', { name: /^Octave/ })
     .focus()
   await page.keyboard.press('Escape')
   await expect(drawer(page)).toHaveCount(0)
-  await expect(mainPill(page)).toBeFocused() // focus goes back to the pill that opened it
+  await expect(mainPill(page)).toBeFocused()
+  // Opened by a click it doesn't, so a pill never keeps the Enter that plays the groove (P2-T38).
+  await mainPill(page).click()
+  await drawer(page).getByRole('button', { name: 'Done' }).click()
+  await expect(mainPill(page)).not.toBeFocused()
 
   await mainPill(page).click()
   await go(page, 'Practice')
@@ -366,13 +372,15 @@ test('the Pedal pill follows the pedal and opens the pedal drawer, one drawer at
   await expect(drawer(page)).toBeVisible()
   await pill.click()
   await expect(drawer(page)).toHaveCount(0)
-  // Groove options gives way to it, as to the sound drawer.
+  // Groove options gives way to it, as to the sound drawer, however it opens: here from the
+  // keyboard, with no press outside the options.
   await page.locator('.groove-options').evaluate((d) => ((d as HTMLDetailsElement).open = true))
-  await pill.click()
-  await expect(page.locator('.groove-options')).toHaveCount(1)
+  await pill.focus()
+  await page.keyboard.press('Enter')
+  await expect(pedalDrawer).toBeVisible()
   await expect(page.locator('.groove-options')).not.toHaveAttribute('open')
 
-  // Escape closes it, focus back on the pill.
+  // Opened from the keyboard, Escape closes it with focus back on the pill.
   await pedalDrawer.getByLabel('Sustain').focus()
   await page.keyboard.press('Escape')
   await expect(pedalDrawer).toHaveCount(0)
@@ -412,3 +420,33 @@ test('the groove chord box gives way to Start audio', async ({ page }) => {
   await expect(page.locator('.groove-chord')).toBeAttached()
   await expect(page.locator('.groove-chord')).not.toHaveCSS('display', 'none')
 })
+
+// The longest Pedal pill fits Jam's readout beside the groove chord's box and both zone pills, and
+// the pedal drawer with its longest blurb fits without scrolling (P2-T38).
+for (const size of FIT_SIZES) {
+  test(`at ${size.width}×${size.height} the longest Pedal pill and the pedal drawer fit Jam`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(size)
+    await page.goto('/#/jam')
+    await ready(page)
+    await page.locator('.readout').getByRole('button', { name: 'Start audio' }).click()
+    await expect(page.locator('.zone-buttons .zone-button')).toHaveCount(2) // split is on by default
+    await page.locator('.pedal-button').click()
+    const pedalDrawer = page.getByRole('region', { name: 'Pedal', exact: true })
+    await pedalDrawer.getByLabel('Glide-hold').check()
+    await pedalDrawer
+      .getByRole('radiogroup', { name: 'Bend amount' })
+      .getByLabel('Next scale tone')
+      .check()
+    expect(await pedalDrawer.evaluate((d) => d.scrollHeight <= d.clientHeight)).toBe(true)
+    await page.keyboard.press('Escape')
+    await expect(page.locator('.pedal-button')).toContainText('Pedal: Glide-hold')
+    const r = await page.locator('.readout').evaluate((r) => ({
+      over: r.scrollWidth - r.clientWidth,
+      chord: r.querySelector('.groove-chord')!.getBoundingClientRect().width,
+    }))
+    expect(r.chord, 'the groove chord box shows').toBeGreaterThan(0)
+    expect(r.over, 'the readout overflows sideways').toBeLessThanOrEqual(0)
+  })
+}

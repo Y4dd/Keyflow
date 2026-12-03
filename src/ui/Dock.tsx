@@ -3,7 +3,7 @@ import { getPreset } from '../audio/presets/index.ts'
 import type { ZoneId } from '../audio/zones.ts'
 import { audio, useAudioStore } from '../state/audio.ts'
 import { computerKeyboard } from '../state/input.ts'
-import { toggleDrawer, useRoute, useShellStore } from '../state/route.ts'
+import { pillClick, useRoute, useShellStore } from '../state/route.ts'
 import { GrooveChord, Transport } from './GroovePanel.tsx'
 import { LiveInput } from './LiveInput.tsx'
 import { CloseIcon } from './icons.tsx'
@@ -50,8 +50,7 @@ function ZoneButton({ zone }: { zone: ZoneId }) {
       className="zone-button"
       data-sound={presetId}
       aria-expanded={open}
-      // a click from a key press has no pointer clicks
-      onClick={(e) => toggleDrawer(zone, e.detail === 0)}
+      onClick={pillClick(zone)}
     >
       <span className="zone-swatch" aria-hidden="true" />
       {zone === 'left' ? 'Left' : 'Main'}: {getPreset(presetId).name}
@@ -85,7 +84,9 @@ export function Dock({ inert }: { inert: boolean }) {
   // Split turned off (in the Left drawer's own top row, P2-T38) leaves no left sound to show, so
   // the drawer moves to the main one rather than vanishing under the pointer.
   useLayoutEffect(() => {
-    if (!split) useShellStore.setState((s) => (s.drawer === 'left' ? { drawer: 'main' } : s))
+    // byKey off: the split's checkbox keeps focus, rather than Done taking it
+    if (!split)
+      useShellStore.setState((s) => (s.drawer === 'left' ? { drawer: 'main', byKey: false } : s))
   }, [split])
 
   // Opened from the keyboard (Enter or Space on its pill), a drawer takes focus, so Tab walks its
@@ -99,13 +100,16 @@ export function Dock({ inert }: { inert: boolean }) {
     if (zone === null) audio.learnSplit(false)
   }, [zone])
 
-  // Done and Escape close it. Focus inside the drawer would be lost with it, so it goes back to
-  // the pill that opened it.
+  // Done and Escape close it. Opened from the keyboard, focus inside the drawer would be lost with
+  // it, so it goes back to the pill that opened it; opened by a click it isn't kept, so a pill left
+  // focused never takes the Enter that plays the groove or moves a drill on.
   const closeDrawer = () => {
     const dock = dockRef.current
-    const back = dock?.querySelector('.sound-drawer')?.contains(document.activeElement)
-      ? dock.querySelector<HTMLElement>('.readout [aria-expanded="true"]')
-      : null
+    const back =
+      useShellStore.getState().byKey &&
+      dock?.querySelector('.sound-drawer')?.contains(document.activeElement)
+        ? dock.querySelector<HTMLElement>('.readout [aria-expanded="true"]')
+        : null
     useShellStore.setState({ drawer: null })
     back?.focus()
   }
