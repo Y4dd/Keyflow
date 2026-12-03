@@ -202,7 +202,7 @@ export function GrooveNote() {
   return (
     <p className="jam-line" data-testid="jam-line">
       {recording
-        ? 'Recording: play over the groove, then Save take to keep it.'
+        ? 'Recording: play over the groove. Stop or Save take keeps it.'
         : replaying
           ? 'Replaying a take over its groove, key and tempo.'
           : !running
@@ -331,7 +331,7 @@ export function Transport() {
       <button
         type="button"
         className={running && !playing ? 'transport-play primary' : 'transport-play'}
-        aria-pressed={playing}
+        data-on={playing}
         aria-keyshortcuts="Enter"
         disabled={!running}
         onClick={playing ? groove.stop : groove.play}
@@ -343,7 +343,7 @@ export function Transport() {
       <button
         type="button"
         className="transport-record"
-        aria-pressed={recording}
+        data-on={recording}
         disabled={!running || replaying}
         onClick={recording ? groove.stop : takes.record}
       >

@@ -2,6 +2,7 @@ import { TAP_TEST } from '../audio/calibration.ts'
 import { useAudioStore } from '../state/audio.ts'
 import { calibration, useCalibrationStore } from '../state/calibration.ts'
 import { useSettled, useSetupSteps } from '../state/setup.ts'
+import { CloseIcon } from './icons.tsx'
 import { Fold, StepAction } from './SetupSteps.tsx'
 
 const ms = (v: number) => `${Math.round(v)} ms`
@@ -99,7 +100,8 @@ export function CalibrationPanel() {
               Listen to {TAP_TEST.countIn} clicks, then tap along.
             </p>
             <div className="actions">
-              <button type="button" onClick={calibration.cancel}>
+              <button type="button" className="leave" onClick={calibration.cancel}>
+                <CloseIcon />
                 Stop
               </button>
             </div>

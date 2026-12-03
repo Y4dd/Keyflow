@@ -11,6 +11,7 @@ import { audio, useAudioStore } from '../state/audio.ts'
 import { laptopBend } from '../state/input.ts'
 import { midi, useMidiStore } from '../state/midi.ts'
 import { useSettled, useSetupSteps } from '../state/setup.ts'
+import { CloseIcon } from './icons.tsx'
 import { Fold, StepAction } from './SetupSteps.tsx'
 import { SleeveArt } from './Sleeve.tsx'
 
@@ -166,7 +167,13 @@ export function SplitControls() {
                 <span className="hint" role="status">
                   Press the lowest key for the main sound.
                 </span>
-                <button type="button" onClick={() => audio.learnSplit(false)}>
+                <button
+                  type="button"
+                  className="leave"
+                  aria-label="Cancel setting the split"
+                  onClick={() => audio.learnSplit(false)}
+                >
+                  <CloseIcon />
                   Cancel
                 </button>
               </>

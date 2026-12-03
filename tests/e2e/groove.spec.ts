@@ -44,7 +44,7 @@ test('plays after a count-in, follows key and tempo changes, and Stop leaves not
 
   await play.click()
   const stop = card(page).getByRole('button', { name: 'Stop' })
-  await expect(stop).toHaveAttribute('aria-pressed', 'true')
+  await expect(stop).toHaveAttribute('data-on', 'true')
   // The count-in bar is groove bar −1; the groove proper starts at tick 0.
   const first = await ticks(page)
   expect(first).not.toBeNull()
@@ -63,10 +63,7 @@ test('plays after a count-in, follows key and tempo changes, and Stop leaves not
   await expect.poll(() => ticks(page)).toBeGreaterThan(before + BAR / 4)
 
   await stop.click()
-  await expect(card(page).getByRole('button', { name: 'Play' })).toHaveAttribute(
-    'aria-pressed',
-    'false',
-  )
+  await expect(card(page).getByRole('button', { name: 'Play' })).toHaveAttribute('data-on', 'false')
   expect(await ticks(page)).toBeNull()
   expect(await held(page)).toBe(0)
   // Nothing scheduled before the stop starts a note afterwards.
@@ -107,7 +104,7 @@ test('Enter plays and stops, and the readout names the groove chord once per cho
   // With sound off the press only starts sound; Play is then the yellow step.
   await page.keyboard.press('Enter')
   await expect(page.getByTestId('audio-status')).toHaveAttribute('data-status', 'running')
-  await expect(play).toHaveAttribute('aria-pressed', 'false')
+  await expect(play).toHaveAttribute('data-on', 'false')
   await expect(play).toHaveClass(/primary/)
   await expect(chord.locator('.groove-chord-label')).toBeHidden()
 
@@ -125,7 +122,7 @@ test('Enter plays and stops, and the readout names the groove chord once per cho
   })
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
   await page.keyboard.press('Enter')
-  await expect(play).toHaveAttribute('aria-pressed', 'true')
+  await expect(play).toHaveAttribute('data-on', 'true')
   await expect(play).not.toHaveClass(/primary/)
   await expect(chord.locator('.groove-chord-label')).toBeVisible()
   // Each chord is written once (both names in one frame), in order, wrapping round.
@@ -139,7 +136,7 @@ test('Enter plays and stops, and the readout names the groove chord once per cho
   expect(seen).toEqual(seen.map((_, i) => order[(first + i) % 4]))
 
   await page.keyboard.press('Enter')
-  await expect(play).toHaveAttribute('aria-pressed', 'false')
+  await expect(play).toHaveAttribute('data-on', 'false')
   await expect(chord.locator('.groove-chord-label')).toBeHidden()
   await expect(page.getByTestId('groove-chord')).toHaveText('')
   expect(await held(page)).toBe(0)

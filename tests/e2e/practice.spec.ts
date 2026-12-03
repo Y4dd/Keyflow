@@ -125,15 +125,16 @@ test('the tallest stage keeps the prompt, the hint and the marked keys on screen
   await expectViewFitsEverywhere(page, 'on the tallest stage')
 })
 
-// Polish D3: the stage's top row is pinned to the view's top, so Skip and Close never move
-// between a one-line drill and the tallest one.
+// Polish D3: the stage's top row is pinned to the view's top, so its exit never moves between a
+// one-line drill and the tallest one. A drill from Learn has one exit (P2-T36, D3).
 test('the stage’s top row holds still across drills of different heights', async ({ page }) => {
   await open(page)
-  const row = page.getByRole('button', { name: /^(Back to Learn|Close drills)/ })
+  const row = page.locator('.stage-bar').getByRole('button')
   const where = async () => {
     const view = (await page.locator('main.view').boundingBox())!
     const boxes = await Promise.all((await row.all()).map(async (b) => (await b.boundingBox())!))
-    expect(boxes).toHaveLength(2)
+    expect(boxes).toHaveLength(1)
+    await expect(row).toHaveText(/^Back to Learn/)
     // at the view's top, inside its 16px padding, not riding on the prompt
     for (const b of boxes) expect(b.y - view.y).toBeLessThan(24)
     return boxes.map((b) => [Math.round(b.x), Math.round(b.y)])
@@ -228,7 +229,7 @@ test('Enter and a pedal tap move on only after a right answer, and the beat move
   await expect(count).toHaveText('Session: 1 of 3')
   await tap(60)
   await expect(result).toContainText('Right')
-  await expect(page.getByRole('button', { name: 'Next' })).toHaveClass('primary')
+  await expect(page.getByRole('button', { name: 'Next' })).toHaveClass(/\bprimary\b/)
   await page.keyboard.press('Enter')
   await expect(count).toHaveText('Session: 2 of 3')
 

@@ -12,6 +12,7 @@ import {
   useSessionStore,
   type StartPlan,
 } from '../state/session.ts'
+import { BackIcon, CloseIcon, NextIcon } from './icons.tsx'
 
 const check = (
   <svg viewBox="0 0 16 16" aria-hidden="true">
@@ -24,6 +25,12 @@ const close = () => {
   drills.stop()
 }
 
+/** The stage's one exit (D3): a drill from Learn goes back there; a session, or its end, ends. */
+const leave = () =>
+  useDrillStore.getState().drill && useSessionStore.getState().status !== 'on'
+    ? drills.next()
+    : close()
+
 /** Enter on the session's end within this long of it is the last drill's late Enter, not Jam. */
 const END_GRACE_MS = 1000
 
@@ -31,8 +38,8 @@ const END_GRACE_MS = 1000
  * Practice's keys (P2-T19), so both hands stay on the keyboard. In a drill, Enter is Next once
  * the answer is right and nothing before (it sits beside the ' note key), overriding the stage's
  * focused buttons, so a fat finger never skips; links and the rest of the page keep their own
- * Enter. With nothing focused, Enter elsewhere takes the one yellow step. Escape closes. The
- * sound drawer's Escape comes first.
+ * Enter. With nothing focused, Enter elsewhere takes the one yellow step. Escape is the stage's
+ * one exit: End session, or Back to Learn. The sound drawer's Escape comes first.
  */
 function onKey(e: KeyboardEvent) {
   if (e.key !== 'Enter' && e.key !== 'Escape') return
@@ -43,7 +50,7 @@ function onKey(e: KeyboardEvent) {
   const t = e.target
   const unfocused = !(t instanceof Element) || t === document.body
   let act: (() => void) | null = null
-  if (e.key === 'Escape') act = d.drill || s.status === 'done' ? close : null
+  if (e.key === 'Escape') act = d.drill || s.status === 'done' ? leave : null
   else if (d.drill) {
     if (!unfocused && (t.closest('a') || !t.closest('.drill-stage'))) return
     e.preventDefault()
@@ -166,7 +173,8 @@ export function DrillPanel() {
       </h2>
       {drill && (
         <div className="stage-bar">
-          {inSession ? (
+          {/* Left, moving through the task; right, the one exit, named for where it goes (D3). */}
+          {inSession && (
             <div className="session-progress">
               <ol className="session-dots" aria-hidden="true">
                 {Array.from({ length: total }, (_, i) => (
@@ -176,9 +184,17 @@ export function DrillPanel() {
               <span className="drill-step" data-testid="session-count">
                 Session: {at} of {total}
               </span>
+              <button
+                type="button"
+                className={done ? 'drill-on primary' : 'drill-on'}
+                aria-keyshortcuts={done ? 'Enter' : undefined}
+                onClick={drills.next}
+              >
+                <NextIcon />
+                {done ? 'Next' : 'Skip this one'}
+                {done && <Key k="Enter" />}
+              </button>
             </div>
-          ) : (
-            <span />
           )}
           {inSession && (
             // shortcut: the taste round's beat chips (P2-T19); the pick stays and they go
@@ -199,20 +215,22 @@ export function DrillPanel() {
               ))}
             </div>
           )}
-          <div className="actions">
+          {inSession ? (
+            <button type="button" className="leave" aria-keyshortcuts="Escape" onClick={close}>
+              <CloseIcon />
+              End session <Key k="Esc" />
+            </button>
+          ) : (
             <button
               type="button"
-              className={done ? 'primary' : undefined}
-              aria-keyshortcuts={done ? 'Enter' : undefined}
+              className={done ? 'leave primary' : 'leave'}
+              aria-keyshortcuts={done ? 'Enter Escape' : 'Escape'}
               onClick={drills.next}
             >
-              {!inSession ? 'Back to Learn' : done ? 'Next' : 'Skip'}
-              {done && <Key k="Enter" />}
+              <BackIcon />
+              Back to Learn <Key k={done ? 'Enter' : 'Esc'} />
             </button>
-            <button type="button" aria-keyshortcuts="Escape" onClick={close}>
-              Close drills <Key k="Esc" />
-            </button>
-          </div>
+          )}
         </div>
       )}
       {ended ? (

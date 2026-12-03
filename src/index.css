@@ -210,7 +210,7 @@ strong {
    dock's yellow step is the one: Start audio hides the sticker, the same step (P2-T29); Play takes
    its ring. */
 .step-link[aria-current='page'] .step,
-.shell:has(.dock .primary) .step-link .step {
+.shell:has(.dock .primary, .view .primary) .step-link .step {
   box-shadow: none;
 }
 
@@ -219,9 +219,9 @@ strong {
   visibility: hidden;
 }
 
-/* Under Play's yellow (no keyboard yet) the sticker reads as a step to do later, not a second
-   yellow; it keeps its place, so the top bar's line never moves on Play or Stop. */
-.shell:has(.dock .primary) .step-link [data-state='now'] > .sticker {
+/* Under any yellow step (Play, Practice's Start or Next, a Setup card's; P2-T36) the sticker reads
+   as a step to do later, not a second yellow; it keeps its place, so the top bar never moves. */
+.shell:has(.dock .primary, .view .primary) .step-link [data-state='now'] > .sticker {
   border: 2px dashed var(--line);
   background: none;
   color: var(--bone-muted);
@@ -556,7 +556,6 @@ strong {
 }
 
 .sound-drawer-top button {
-  margin-left: 6px;
   padding: 4px 18px;
 }
 
@@ -671,7 +670,6 @@ strong {
 }
 
 .welcome-actions {
-  justify-content: space-between;
   margin-top: 24px;
 }
 
@@ -916,6 +914,28 @@ button {
 button:hover:not(:disabled) {
   border-color: var(--bone-muted);
   background: var(--card-raised);
+}
+
+/* Roles (P2-T36, the Role Shape Rule). Do is the outlined pill above. Leave (end, close, cancel,
+   back) drops the outline, transparent so nothing shifts, and goes last in its row, pushed right.
+   Remove keeps the outline and wears the trash. Yellow (.primary, after these) sits over any role. */
+button.leave {
+  margin-left: auto;
+  border-color: transparent;
+  color: var(--bone-muted);
+}
+
+button.leave:not(.primary):hover:not(:disabled) {
+  border-color: transparent;
+  color: var(--bone);
+}
+
+/* A role's icon leads its label, which always stays. */
+.icon {
+  width: 14px;
+  height: 14px;
+  margin-right: 8px;
+  vertical-align: -1px;
 }
 
 button.primary {
@@ -1299,13 +1319,13 @@ kbd {
   opacity: 0.75;
 }
 
-.transport-play[aria-pressed='true'] {
+.transport-play[data-on='true'] {
   border-color: var(--bone);
   background: var(--bone);
   color: var(--bin);
 }
 
-.transport-play[aria-pressed='true']:hover:not(:disabled) {
+.transport-play[data-on='true']:hover:not(:disabled) {
   border-color: var(--bone-muted);
   background: var(--bone-muted);
 }
@@ -1356,13 +1376,13 @@ kbd {
   justify-content: center;
 }
 
-.transport-record[aria-pressed='true'] {
+.transport-record[data-on='true'] {
   border-color: var(--bone);
   background: var(--bone);
   color: var(--bin);
 }
 
-.transport-record[aria-pressed='true']:hover:not(:disabled) {
+.transport-record[data-on='true']:hover:not(:disabled) {
   border-color: var(--bone-muted);
   background: var(--bone-muted);
 }
@@ -1404,6 +1424,11 @@ kbd {
 /* One row: the select gives way, never the buttons. */
 .take-head > button {
   flex: none;
+}
+
+/* Remove stands 24px after the row's other actions (the head's 16px gap and 8). */
+.take-head .remove {
+  margin-left: 8px;
 }
 
 /* Delete's question takes the action pills' place on the same row (P2-T31). */
@@ -1678,7 +1703,8 @@ a:hover {
   flex-direction: column;
 }
 
-/* Where you are (the session's dots, or the type chips) and Skip and Close share the top row,
+/* One top row (P2-T36, D3): on the left where you are and the move on (the session's dots and
+   count, then Skip this one or Next), on the right the one exit (End session, or Back to Learn),
    so the prompt, the result and the hint stack straight down to the keys. */
 .stage-bar {
   display: flex;
@@ -1688,8 +1714,9 @@ a:hover {
   gap: 12px 32px;
 }
 
-.stage-bar .actions {
-  margin-top: 0;
+/* Skip this one and Next take the same room, so the flip moves nothing beside it. */
+.drill-on {
+  min-width: 10em;
 }
 
 /* shortcut: the beat's taste chips (P2-T19); they go once the user picks. */
@@ -1983,9 +2010,9 @@ a:hover {
   height: 14px;
 }
 
+/* Full `line` (audit A3): the dashed border alone is 3.6:1, and dashed still tells it from new. */
 .mark[data-level='locked'] {
   border-style: dashed;
-  opacity: 0.45;
 }
 
 .mark[data-level='shaky'] {
@@ -2069,6 +2096,14 @@ a:hover {
 .learn-tones strong {
   color: var(--bone);
   font-weight: 650;
+}
+
+/* A chip row's own name, inline before its chips so it adds no height (P2-T36). */
+.chips-label {
+  align-self: center;
+  margin-right: 4px;
+  font-size: 14px;
+  color: var(--bone-muted);
 }
 
 .learn-key-set {

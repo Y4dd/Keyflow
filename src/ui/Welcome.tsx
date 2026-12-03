@@ -3,6 +3,7 @@ import { useAudioStore } from '../state/audio.ts'
 import { useMidiStore } from '../state/midi.ts'
 import { NowStep } from '../state/setup.ts'
 import { MidiPanel } from './MidiPanel.tsx'
+import { BackIcon, CloseIcon } from './icons.tsx'
 import { Step } from './SetupSteps.tsx'
 import { SoundStatus } from './SoundPanel.tsx'
 
@@ -45,15 +46,6 @@ export function Welcome() {
           {screen === 'keyboard' ? <MidiPanel /> : <SoundStatus />}
         </NowStep.Provider>
         <div className="actions welcome-actions">
-          {last ? (
-            <button type="button" onClick={() => setScreen('keyboard')}>
-              Back
-            </button>
-          ) : (
-            <button type="button" onClick={() => location.replace('#/jam')}>
-              Skip setup
-            </button>
-          )}
           <button
             type="button"
             className={cardAction ? undefined : 'primary'}
@@ -61,6 +53,18 @@ export function Welcome() {
           >
             {last ? 'Start playing' : 'Next'}
           </button>
+          {/* Leave goes last, pushed right (the Role Shape Rule) */}
+          {last ? (
+            <button type="button" className="leave" onClick={() => setScreen('keyboard')}>
+              <BackIcon />
+              Back
+            </button>
+          ) : (
+            <button type="button" className="leave" onClick={() => location.replace('#/jam')}>
+              <CloseIcon />
+              Skip setup
+            </button>
+          )}
         </div>
       </div>
     </div>

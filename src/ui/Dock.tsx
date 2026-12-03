@@ -6,6 +6,7 @@ import { computerKeyboard } from '../state/input.ts'
 import { toggleDrawer, useRoute, useShellStore } from '../state/route.ts'
 import { GrooveChord, Transport } from './GroovePanel.tsx'
 import { LiveInput } from './LiveInput.tsx'
+import { CloseIcon } from './icons.tsx'
 import { OnscreenPiano } from './OnscreenPiano.tsx'
 import { ZoneControls } from './SoundPanel.tsx'
 
@@ -139,10 +140,13 @@ export function Dock({ inert }: { inert: boolean }) {
             <button
               ref={doneRef}
               type="button"
+              className="leave"
+              aria-label={drawer === 'left' ? 'Done with Left sound' : 'Done with Main sound'}
               onClick={closeDrawer}
               // Enter held on the pill repeats onto Done once it takes focus: not a press of Done
               onKeyDown={(e) => e.key === 'Enter' && e.repeat && e.preventDefault()}
             >
+              <CloseIcon />
               Done
             </button>
           </div>

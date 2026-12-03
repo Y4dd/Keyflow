@@ -22,6 +22,7 @@ import { useAudioStore } from '../state/audio.ts'
 import { groove, grooveOf } from '../state/groove.ts'
 import { canReplay, takes, useTakesStore } from '../state/takes.ts'
 import { drawRoll, noteLabel, type RollFocus } from './canvas/roll.ts'
+import { TrashIcon } from './icons.tsx'
 
 const clock = (ms: number) => {
   const s = Math.round(ms / 1000)
@@ -333,25 +334,27 @@ function TakeView({
             }}
           >
             <span id={askTitle}>Delete this take for good?</span>
+            {/* Keep first, the safe side (D4) */}
+            <button type="button" ref={keepRef} aria-label="Keep this take" onClick={closeAsk}>
+              Keep
+            </button>
             <button
               type="button"
+              className="remove"
               disabled={recording}
               onClick={() => {
                 closeAsk()
                 void takes.remove(take.id)
               }}
             >
-              Delete
-            </button>
-            <button type="button" ref={keepRef} onClick={closeAsk}>
-              Keep
+              <TrashIcon />
+              Delete take
             </button>
           </div>
         ) : (
           <>
             <button
               type="button"
-              aria-pressed={isReplaying}
               disabled={!running || recording || !canReplay(take)}
               title={
                 !canReplay(take)
@@ -371,6 +374,8 @@ function TakeView({
             <button
               type="button"
               ref={deleteRef}
+              className="remove"
+              aria-label="Delete this take"
               disabled={recording || isReplaying}
               // Enter held through an answer repeats onto this pill once it has focus again: not a new ask
               onKeyDown={(e) => e.key === 'Enter' && e.repeat && e.preventDefault()}
@@ -379,6 +384,7 @@ function TakeView({
                 setAsking(take.id)
               }}
             >
+              <TrashIcon />
               Delete
             </button>
           </>

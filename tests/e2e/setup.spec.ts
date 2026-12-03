@@ -181,7 +181,7 @@ for (const outcome of ['keyboard', 'refused'] as const) {
     await expect(page.locator('.step-link')).toHaveAccessibleName('Setup: Connect keyboard')
     await expect.poll(() => yellow(page)).toEqual({ fills: 1, rings: 0 })
     await page.keyboard.press('Enter')
-    await expect(page.locator('.transport-play')).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.locator('.transport-play')).toHaveAttribute('data-on', 'true')
     await expect(page.locator('.step-link .step')).toHaveCSS('box-shadow', /rgb/)
     await expect.poll(() => yellow(page)).toEqual({ fills: 0, rings: 1 })
     await page.keyboard.press('Enter')

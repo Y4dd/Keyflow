@@ -129,7 +129,7 @@ function JamView() {
 
 function PracticeView() {
   // The start screen (Drills, then Progress, in one card without a tab, P2-T26), or the drill
-  // alone at the bottom, over the keys.
+  // stage, centred between its top row and the keys (P2-T33).
   const stage = useDrillStage()
   if (stage) return <DrillPanel />
   return (

@@ -74,7 +74,7 @@ test('due reviews come first; after the session, jam with its scale', async ({ p
   for (const [i, id] of ['scale:D:minPent:asc1', 'geo:E', 'geo:D', 'geo:F'].entries()) {
     await expect(page.getByTestId('session-count')).toHaveText(`Session: ${i + 1} of 4`)
     await expect(item(page)).toHaveAttribute('data-item', id)
-    await card(page).getByRole('button', { name: 'Skip' }).click()
+    await card(page).getByRole('button', { name: 'Skip this one' }).click()
   }
   await expect(page.getByTestId('session-done')).toBeVisible()
 

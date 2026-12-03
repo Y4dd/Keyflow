@@ -45,7 +45,7 @@ test('a chord, its inversions and its key’s chords, with the keys in view', as
   await c.getByRole('radio', { name: '2nd' }).press('ArrowLeft') // native radios step with arrows
   await expect(c.getByRole('radio', { name: '1st' })).toBeChecked()
   await expect(c.getByRole('radio', { name: '3rd' })).toHaveCount(0) // a triad has three
-  await c.getByLabel('Chord or scale').selectOption({ label: 'Major' })
+  await c.getByLabel('Chord or scale').selectOption({ label: 'Major triad' })
   await expect(page.getByTestId('learn-title')).toHaveText('E♭ major') // not in E♭ minor
 
   await expect(c.getByRole('button', { name: 'Drill this' })).toBeInViewport({ ratio: 1 })
@@ -89,7 +89,7 @@ test('the key stays while you walk its chords', async ({ page }) => {
   await expect(c.getByText('In D major')).toHaveCount(0)
 
   // Drill this still opens the curriculum's item for what's shown
-  await c.getByLabel('Chord or scale').selectOption({ label: 'Minor' })
+  await c.getByLabel('Chord or scale').selectOption({ label: 'Minor triad' })
   await expect(title).toHaveText('D minor') // not one of D major's chords
   await c.getByRole('radio', { name: /^vi / }).check()
   await expect(title).toHaveText('Bm, the vi chord in D major')
@@ -111,7 +111,7 @@ test('Hear it plays the chord block then broken, and leaving stops it', async ({
   })
   const c = card(page)
   await c.getByRole('radio', { name: 'C', exact: true }).check()
-  await c.getByLabel('Chord or scale').selectOption({ label: 'Major' })
+  await c.getByLabel('Chord or scale').selectOption({ label: 'Major triad' })
   const notes = await marked(page)
   await c.getByRole('button', { name: 'Hear it' }).click()
   await expect(c.getByRole('button', { name: 'Stop' })).toBeVisible()
@@ -143,6 +143,16 @@ test('Drill this opens the item shown in Practice; Back to Learn comes back', as
   await page.getByRole('button', { name: 'Back to Learn' }).click()
   await expect(page).toHaveURL(/#\/learn$/)
   await expect(page.getByTestId('learn-title')).toHaveText('G7, 3rd inversion') // still there
+})
+
+test('a drill from Learn has one exit, and Escape goes back to Learn', async ({ page }) => {
+  await card(page).getByRole('button', { name: 'Drill this chord' }).click()
+  await expect(page).toHaveURL(/#\/practice$/)
+  await expect(page.locator('.stage-bar').getByRole('button')).toHaveText([/^Back to Learn/])
+  await expect(page.getByRole('button', { name: /End session/ })).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await expect(page).toHaveURL(/#\/learn$/)
+  await expect(page.getByTestId('drill-prompt')).toHaveCount(0)
 })
 
 test('Drill this over a paused session drills that item alone, and the session ends', async ({

@@ -88,7 +88,7 @@ export function LearnPanel() {
       </h2>
       <div className="learn-pick">
         <div className="learn-key-set">
-          <div className="chips learn-roots" role="radiogroup" aria-label="Key">
+          <div className="chips learn-roots" role="radiogroup" aria-label="Key root">
             {ROOTS.map((r) => (
               <label key={r} className="chip">
                 <input
@@ -101,7 +101,11 @@ export function LearnPanel() {
               </label>
             ))}
           </div>
-          <div className="chips" role="radiogroup" aria-label="Mode">
+          <div className="chips" role="radiogroup" aria-labelledby="learn-mode-label">
+            {/* labelled where it shows, so "Minor" reads as the key's, not the triad's */}
+            <span className="chips-label" id="learn-mode-label">
+              Key
+            </span>
             {MODES.map((mode) => (
               <label key={mode} className="chip">
                 <input
@@ -130,6 +134,7 @@ export function LearnPanel() {
                 {g.qualities.map((q) => (
                   <option key={q} value={`${g.type}:${q}`}>
                     {word(g.type, q)}
+                    {g.group === 'Triads' && ' triad'}
                   </option>
                 ))}
               </optgroup>
@@ -137,7 +142,10 @@ export function LearnPanel() {
           </select>
         </label>
         {entry.inversions > 0 && (
-          <div className="chips" role="radiogroup" aria-label="Inversion">
+          <div className="chips" role="radiogroup" aria-labelledby="learn-inversion-label">
+            <span className="chips-label" id="learn-inversion-label">
+              Inversion
+            </span>
             {INVERSIONS.slice(0, entry.inversions).map((label, i) => (
               <label key={label} className="chip">
                 <input
@@ -207,6 +215,7 @@ export function LearnPanel() {
           </button>
           <button
             type="button"
+            aria-label={`Drill this ${pick.type}`}
             onClick={() => {
               drills.start(drillOf(entry.item, { bpm: SCALE_BPM }))
               location.hash = '#/practice'

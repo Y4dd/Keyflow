@@ -346,13 +346,15 @@ test('a take is deleted only once confirmed, then the next one shows, and it sta
   const takes = page.getByTestId('takes')
   const roll = takes.locator('.roll-canvas')
   const ask = takes.getByRole('group', { name: 'Delete this take for good?' })
-  const del = takes.getByRole('button', { name: 'Delete', exact: true })
+  const del = takes.getByRole('button', { name: 'Delete this take', exact: true })
   await expect(roll).toHaveAccessibleName(/^Piano roll: 4 notes/)
 
   // Keep keeps it, in the list and in storage.
   await del.click()
   await expect(ask).toBeVisible()
   await expect(takes.getByRole('button', { name: 'Replay', exact: true })).toBeHidden()
+  // Keep first, the safe side, then Delete take (D4)
+  await expect(ask.getByRole('button')).toHaveText(['Keep', 'Delete take'])
   await expectViewFitsEverywhere(page, 'with the delete question')
   await ask.getByRole('button', { name: 'Keep' }).click()
   await expect(ask).toBeHidden()
@@ -368,7 +370,7 @@ test('a take is deleted only once confirmed, then the next one shows, and it sta
     }
   })
   await del.click()
-  await ask.getByRole('button', { name: 'Delete', exact: true }).click()
+  await ask.getByRole('button', { name: 'Delete take', exact: true }).click()
   await expect(takes).toContainText('couldn’t be deleted')
   await expect(takeOptions(page)).toHaveCount(2)
   await page.evaluate(() => {
@@ -379,7 +381,7 @@ test('a take is deleted only once confirmed, then the next one shows, and it sta
 
   // Delete takes the newest one only; the other shows.
   await del.click()
-  await ask.getByRole('button', { name: 'Delete', exact: true }).click()
+  await ask.getByRole('button', { name: 'Delete take', exact: true }).click()
   await expect(takeOptions(page)).toHaveCount(1)
   await expect(roll).toHaveAccessibleName(/^Piano roll: 3 notes/)
   await expect(takes).not.toContainText('couldn’t be deleted') // the retry's success cleared it
@@ -409,7 +411,7 @@ test('a take is deleted only once confirmed, then the next one shows, and it sta
   await expect(ask).toBeHidden()
   // The last take deleted, the empty state shows, and storage is empty.
   await page.keyboard.press('Enter')
-  await page.keyboard.press('Shift+Tab')
+  await page.keyboard.press('Tab') // Keep, then Delete take
   await page.keyboard.press('Enter')
   await expect(takes).toContainText('No takes yet')
   expect(await storedTakes(page)).toEqual([])
