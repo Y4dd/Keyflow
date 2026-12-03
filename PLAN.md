@@ -57,7 +57,7 @@ Each phase file stands alone: goal, scope, tasks with IDs and acceptance criteri
 |---|---|---|---|
 | 0 | Foundation: hardware check, MIDI, synth, split, pedal, latency | Done (2026-11-25) | [phase-0-foundation.md](docs/phases/phase-0-foundation.md) |
 | 1 | Jam mode: grooves, highlighting, record and replay | Done (2026-11-27) | [phase-1-jam-mode.md](docs/phases/phase-1-jam-mode.md) |
-| 2 | Drills and curriculum: spaced review, soloing scales, chords | In progress (P2-T1 to P2-T18, P2-T20 to P2-T23, P2-T25 to P2-T31 and P2-T34 done; P2-T32 dropped; P2-T19, P2-T24 and P2-T33 built, manual checks pending; P2-T35 the last Impeccable run building; then its fixes and P2-T14 as the user decides) | [phase-2-drills-curriculum.md](docs/phases/phase-2-drills-curriculum.md) |
+| 2 | Drills and curriculum: spaced review, soloing scales, chords | In progress (P2-T1 to P2-T18, P2-T20 to P2-T23, P2-T25 to P2-T31, P2-T34 and P2-T35 done; P2-T32 dropped; P2-T19, P2-T24 and P2-T33 built, manual checks pending; P2-T35's decisions D1–D11 wait for the user, then its MVP fix tasks R1 to R3 close the phase) | [phase-2-drills-curriculum.md](docs/phases/phase-2-drills-curriculum.md) |
 | 3 | Comping mode | Not started | [phase-3-comping.md](docs/phases/phase-3-comping.md) |
 | 4 | Solo coaching and ear training | Not started | [phase-4-solo-coaching-ear-training.md](docs/phases/phase-4-solo-coaching-ear-training.md) |
 | 5 | Song import | Not started | [phase-5-song-import.md](docs/phases/phase-5-song-import.md) |
@@ -141,6 +141,9 @@ Newest last. Format: `YYYY-MM-DD: decision. Reason.` This log holds the current 
 - 2026-11-29: Full roll scrapped (P2-T34): the Takes panel's roll fits the screen, so the overlay is gone.
 - 2026-11-29: **P2-T33 pedal tap.** Reproduced with raw YPT-380 bytes through the real parser: a foot landing before the last finger lifts, and a 550 ms tap, were both ignored. A tap is now the pedal pressed after the right answer and lifted within 600 ms, with every key up at the lift and no note played while the pedal is down (judged at the lift, not the press; this replaces P2-T19's "400 ms, no key down" rule). 600 ms is a guess until real taps are recorded. The drill now stands centred between the stage's top row and the keys instead of sitting on them.
 - 2026-11-29: **CI's Firefox audio device** always installs PulseAudio through apt, with the cached folder as apt's archive, never a raw `dpkg -i` of the cache, which broke when the runner image dropped libjson-glib (900e82f).
+- 2026-11-30 (P2-T35): The last Impeccable run is in `docs/design/review-2026-11-29.md`: whole app 29/40, Jam 28, Practice 30, Learn 29, the piano and its settings 26, audit 16/20, no P0. `.impeccable/design.json` was refreshed from `DESIGN.md` and the shipped CSS. `DESIGN.md` was not compacted (D10 asks the user).
+- 2026-11-30 (P2-T35): The MVP to close Phase 2 is three fix tasks: R1 buttons and labels (the Do/Leave/Remove roles, the drill's actions, the renames, the Takes ask, the Learn labels, the audit's ARIA fixes), R3 letters only without MIDI plus a saved Help level, and R2 the keyboard's settings at the piano (split in the sound drawer, a Pedal pill and drawer, Setup without folds). R1 and R3 run in parallel; R2 runs after both. They wait on decisions D1–D6.
+- 2026-11-30 (P2-T35): Proposed for later: P2-T14 (the theme round, after Phase 3), hint step 2 as a half-step ruler (D7, Phase 3), and Learn's "This groove" row (D8). P2-T24's height check is settled by D5 (recommended: fix the height at 220px and drop the check).
 
 ---
 
