@@ -431,6 +431,8 @@ for (const size of FIT_SIZES) {
     await page.goto('/#/jam')
     await ready(page)
     await page.locator('.readout').getByRole('button', { name: 'Start audio' }).click()
+    // the groove chord's box shows only once Start audio has gone
+    await expect(page.getByTestId('audio-status')).toHaveAttribute('data-status', 'running')
     await expect(page.locator('.zone-buttons .zone-button')).toHaveCount(2) // split is on by default
     await page.locator('.pedal-button').click()
     const pedalDrawer = page.getByRole('region', { name: 'Pedal', exact: true })
