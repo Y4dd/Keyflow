@@ -4,7 +4,7 @@
 
 import { ChordType, Interval, Note, Scale } from 'tonal'
 import { chord, sequence, type SimEvent } from '../input/sim/script.ts'
-import { chordOf, pc, type KeyMode } from '../music/harmony.ts'
+import { chordOf, pc, type Key, type KeyMode } from '../music/harmony.ts'
 import { keyName, pretty } from '../music/spelling.ts'
 import { CURRICULUM } from './curriculum.ts'
 import { CHORDS, drillOf, SCALES } from './drills.ts'
@@ -90,11 +90,16 @@ const NUMERALS: Record<KeyMode, string[]> = {
   major: ['I', 'ii', 'iii', 'IV', 'V', 'vi', 'vii°'],
   minor: ['i', 'ii°', 'bIII', 'iv', 'v', 'bVI', 'bVII'],
 }
-const QUALITY: Record<string, { id: string; suffix: string }> = {
-  M: { id: 'maj', suffix: '' },
-  m: { id: 'min', suffix: 'm' },
-  dim: { id: 'dim', suffix: '°' },
+/** The key's chords while a 7th is shown (P3-T9), natural minor like the triads. */
+const SEVENTHS: Record<KeyMode, string[]> = {
+  major: ['Imaj7', 'ii7', 'iii7', 'IVmaj7', 'V7', 'vi7', 'viiø7'],
+  minor: ['i7', 'iiø7', 'bIIImaj7', 'iv7', 'v7', 'bVImaj7', 'bVII7'],
 }
+/** tonal's chord type id ("M", "m7b5") to the curriculum's quality ("maj", "m7b5"). */
+const QUALITY_ID: Record<string, string> = Object.fromEntries(
+  Object.entries(CHORDS).map(([id, q]) => [q.tonal, id]),
+)
+const SUFFIX: Record<string, string> = { M: '', m: 'm', dim: '°' }
 
 /** "R", "♭3", "♯5" from a tonal interval ("1P", "3m", "5A"). */
 function degreeOf(interval: string): string {
@@ -107,27 +112,41 @@ const plain = (name: string) => name.replace('♭', 'b').replace('♯', '#')
 /** The curriculum's spelling of a root's pitch class. */
 export const idRoot = (root: string) => ROOTS[Note.chroma(root)!]!
 
-/** A key's name and seven triads, its tonic spelled as Jam spells it (C♯ minor, not D♭ minor). */
-export function keyOf(tonic: string, mode: KeyMode): Omit<Entry['key'], 'shown'> {
-  const root = plain(keyName({ tonic: Note.chroma(tonic)!, mode }))
+/**
+ * A key's name and its chords for some Roman numerals, its tonic spelled as Jam spells it (C♯
+ * minor, not D♭ minor) and each chord in the key's spelling.
+ */
+function chordsInKey(key: Key, numerals: readonly string[]): Omit<Entry['key'], 'shown'> {
+  const root = plain(keyName(key))
   return {
-    name: pretty(root) + (mode === 'minor' ? ' minor' : ' major'),
-    chords: NUMERALS[mode].map((numeral) => {
-      const d = drillOf(`rn:${root}:${mode}:${numeral}`)
-      const c = chordOf(numeral, Note.chroma(root)!)
-      const q = QUALITY[c.quality]!
+    name: pretty(root) + (key.mode === 'minor' ? ' minor' : ' major'),
+    chords: numerals.map((numeral) => {
+      const d = drillOf(`rn:${root}:${key.mode}:${numeral}`)
+      const c = chordOf(numeral, key.tonic)
+      const name = d.names[c.root]!
       return {
         numeral: numeral.replace(/^b/, '♭'),
-        symbol: d.names[c.root]! + q.suffix,
+        symbol: name + (SUFFIX[c.quality] ?? pretty(c.quality)),
         // the key's spelling, so the chip shows what it said (C♭ in E♭ minor, not B)
-        pick: { root: plain(d.names[c.root]!), type: 'chord', quality: q.id, inversion: 0 },
+        pick: { root: plain(name), type: 'chord', quality: QUALITY_ID[c.quality]!, inversion: 0 },
       }
     }),
   }
 }
 
+/** A key's seven triads, or its seven diatonic 7ths. */
+export const keyOf = (tonic: string, mode: KeyMode, sevenths = false) =>
+  chordsInKey({ tonic: Note.chroma(tonic)!, mode }, (sevenths ? SEVENTHS : NUMERALS)[mode])
+
+/** A groove's own chords (P3-T9), each once, in its key (pass the transposed tonic). */
+export const grooveChords = (key: Key, rns: readonly string[]) =>
+  chordsInKey(key, [...new Set(rns)])
+
 export function libraryEntry({ root, type, quality, inversion }: Pick, k: LibraryKey): Entry {
-  const { name, chords } = keyOf(k.tonic, k.mode)
+  const sevenths =
+    type === 'chord' &&
+    ChordType.get(CHORDS[quality as keyof typeof CHORDS].tonal).intervals.length > 3
+  const { name, chords } = keyOf(k.tonic, k.mode, sevenths)
   const shown =
     type === 'chord'
       ? chords.findIndex((c) => idRoot(c.pick.root) === idRoot(root) && c.pick.quality === quality)

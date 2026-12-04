@@ -58,10 +58,12 @@ Each progression in each key becomes a `prog:` item. New keys open in the groove
 - Optional ghost "suggested voicing" shown on the canvas keyboard, which fades with training-wheel level. Default: shown while the hint level is high, fading like the drills' hints.
 - New screen: the manual check has a taste step from the stand.
 
-### P3-T9: Learn's "This groove" row (from Phase 2, review D8)
+### P3-T9: Learn's "This groove" row (from Phase 2, review D8) [built 2026-12-03, manual check pending]
 **Depends on:** none. **Model:** Opus.
 
 From the review (D8, accepted 2026-11-30): a row in Learn with the current groove's own chords at their roots, without moving Learn's key; diatonic 7ths when a 7th is shown. It belongs with comping.
+
+**Built:** `grooveChords(key, rns)` in `src/practice/library.ts` (pure) lists the groove's chords once each, in progression order, numbered in the groove's key as transposed (the store's tonic), each a root-position pick. One helper (`chordsInKey`) now makes the key's triads, its diatonic 7ths and the groove's chords, so every row takes its spelling from `drillOf('rn:…')` and `chordOf`, with the quality id read off `CHORDS`. A chip shows its chord and leaves Learn's key alone; the title says "the i7 chord in D minor" only when the chord is one of Learn's key's. While a chord with a 7th (or a 9th) is shown, the key's row is its seven diatonic 7ths (natural minor, like the triads: iiø7, ♭IIImaj7, ♭VII7), and changing key keeps the 7th's degree. The row sits in the right column under Hear it and Drill this, where the card has room; in the left column it overflowed by 78px at 1280×720. The key row's "In D minor" moved inline into its chip row as a `.chips-label` (the label Key and Inversion already use), so the 7ths row, wider than 640px, wraps once and Learn still fits at both sizes. Qualities outside the select (m9, 9 and maj9 from the grooves, m7♭5 from the 7ths row) get one extra option in the 7th chords group while shown; `LIBRARY` stays the curriculum's. Drill this on them takes the path Learn already uses for 7th inversions (an item outside the curriculum). A 9th shows four inversion chips, since the labels stop at 3rd. Built from the key row's own chip pattern, so no new component design. Manual check: one taste step, the row's place.
 
 ### P3-T3: Voicing items [done 2026-12-04]
 **Depends on:** P3-T4 (both add items to `items.ts` and `curriculum.ts`). **Model:** Opus.

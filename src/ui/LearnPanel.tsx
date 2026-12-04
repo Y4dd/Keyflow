@@ -2,8 +2,8 @@ import { useEffect, useMemo } from 'react'
 import { pretty } from '../music/spelling.ts'
 import { drillOf, qualityWord, SCALE_BPM } from '../practice/drills.ts'
 import {
+  grooveChords,
   idRoot,
-  keyOf,
   LIBRARY,
   libraryEntry,
   ROOTS,
@@ -38,7 +38,17 @@ export function LearnPanel() {
   const stored = useLibraryStore((s) => s.key)
   const storedPick = useLibraryStore((s) => s.pick)
   const grooveTonic = useGrooveStore((s) => s.tonic)
-  const grooveMode = useGrooveStore((s) => grooveOf(s.grooveId).key.mode)
+  const grooveId = useGrooveStore((s) => s.grooveId)
+  const grooveMode = grooveOf(grooveId).key.mode
+  // the groove's own chords, in its key as transposed, beside Learn's key (P3-T9)
+  const grooveRow = useMemo(
+    () =>
+      grooveChords(
+        { tonic: grooveTonic, mode: grooveMode },
+        grooveOf(grooveId).progression.map((p) => p.rn),
+      ),
+    [grooveId, grooveTonic, grooveMode],
+  )
   // the groove's key until one is picked here
   const key = useMemo(
     () => stored ?? { tonic: ROOTS[grooveTonic]!, mode: grooveMode },
@@ -58,11 +68,13 @@ export function LearnPanel() {
       hear: e.hear.map((x) => ('note' in x ? { ...x, note: x.note + lift } : x)),
     }
   }, [pick, key, split, splitNote])
+  const listed = LIBRARY.some((g) => g.type === pick.type && g.qualities.includes(pick.quality))
   const hearing = useLibraryStore((s) => s.hearing)
   const set = (patch: Partial<Pick>) => show({ ...pick, ...patch })
-  // a new key keeps the degree shown (iv stays iv, inversion too); anything else takes `other`
+  // a new key keeps the degree shown (iv stays iv, a 7th a 7th, inversion too); anything else
+  // takes `other`
   const rekey = (k: LibraryKey, other: Pick) => {
-    const c = keyOf(k.tonic, k.mode).chords[entry.key.shown]
+    const c = libraryEntry(pick, k).key.chords[entry.key.shown]
     show(c ? { ...c.pick, inversion: pick.inversion } : other, k)
   }
 
@@ -137,6 +149,12 @@ export function LearnPanel() {
                     {g.group === 'Triads' && ' triad'}
                   </option>
                 ))}
+                {/* a groove's 9th or a key's half-diminished 7th: listed while it's shown */}
+                {g.type === pick.type && g.group !== 'Triads' && !listed && (
+                  <option value={`${pick.type}:${pick.quality}`}>
+                    {word(pick.type, pick.quality)}
+                  </option>
+                )}
               </optgroup>
             ))}
           </select>
@@ -161,9 +179,6 @@ export function LearnPanel() {
         )}
         {pick.type === 'chord' && (
           <div className="learn-key">
-            <span className="muted" id="learn-key-name">
-              In {entry.key.name}
-            </span>
             <div
               className="chips"
               role="radiogroup"
@@ -178,6 +193,10 @@ export function LearnPanel() {
                 radio.click()
               }}
             >
+              {/* inline, so a 7th's wider row wraps once, not under its own label line */}
+              <span className="chips-label" id="learn-key-name">
+                In {entry.key.name}
+              </span>
               {entry.key.chords.map((c, i) => (
                 <label key={c.numeral} className="chip">
                   <input
@@ -223,6 +242,29 @@ export function LearnPanel() {
           >
             Drill this
           </button>
+        </div>
+        <div className="learn-key learn-groove">
+          {/* shows its chord without moving Learn's key, so G7 over D minor can be seen */}
+          <div className="chips" role="radiogroup" aria-labelledby="learn-groove-name">
+            <span className="chips-label" id="learn-groove-name">
+              This groove, in {grooveRow.name}
+            </span>
+            {grooveRow.chords.map((c) => (
+              <label key={c.numeral} className="chip">
+                <input
+                  type="radio"
+                  name="learn-groove"
+                  checked={
+                    pick.type === 'chord' &&
+                    pick.quality === c.pick.quality &&
+                    idRoot(pick.root) === idRoot(c.pick.root)
+                  }
+                  onChange={() => show(c.pick)}
+                />
+                {c.numeral} <span className="learn-symbol">{c.symbol}</span>
+              </label>
+            ))}
+          </div>
         </div>
       </div>
     </section>

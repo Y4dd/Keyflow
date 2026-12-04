@@ -199,3 +199,59 @@ test('the readout spells by Learn’s key', async ({ page }) => {
   await expect(page.getByTestId('held-notes')).toHaveText('E♭4 G♭4 B♭4')
   await expect(page.getByTestId('chord-name')).toHaveText('E♭m · i')
 })
+
+// P3-T9: the groove's own chords, in its key, shown without moving Learn's key; a 7th turns the
+// key's row into its diatonic 7ths, and a groove's 9th fits the view too.
+test('This groove shows the groove’s chords and keeps Learn’s key', async ({ page }) => {
+  const c = card(page)
+  const title = page.getByTestId('learn-title')
+  const groove = c.getByRole('radiogroup', { name: 'This groove, in D minor' })
+  await expect(groove.locator('label')).toHaveText(['i7 Dm7', 'IV7 G7'])
+
+  await c.getByRole('radio', { name: 'C', exact: true }).check() // Learn's key: C minor
+  await groove.getByRole('radio', { name: /^IV7 / }).check()
+  await expect(title).toHaveText('G7') // not one of C minor's 7ths
+  await expect(c.getByLabel('Chord or scale')).toHaveValue('chord:7')
+  await expect(c.getByRole('radio', { name: 'C', exact: true })).toBeChecked()
+  await expect(c.getByRole('radiogroup', { name: 'In C minor' }).locator('label')).toHaveText([
+    'i7 Cm7',
+    'iiø7 Dm7♭5',
+    '♭IIImaj7 E♭maj7',
+    'iv7 Fm7',
+    'v7 Gm7',
+    '♭VImaj7 A♭maj7',
+    '♭VII7 B♭7',
+  ])
+  await c.getByRole('radio', { name: 'D', exact: true }).check()
+  await groove.getByRole('radio', { name: /^i7 / }).check()
+  await expect(title).toHaveText('Dm7, the i7 chord in D minor')
+  await expect(c.getByRole('radio', { name: /^i7 Dm7/ })).toHaveCount(2) // both rows, both checked
+  for (const r of await c.getByRole('radio', { name: /^i7 Dm7/ }).all())
+    await expect(r).toBeChecked()
+  // a new key keeps the 7th's degree
+  await c.getByRole('radio', { name: 'E', exact: true }).check()
+  await expect(title).toHaveText('Em7, the i7 chord in E minor')
+})
+
+test('a groove’s 9th shows in Learn, listed in the select, and Learn still fits', async ({
+  page,
+}) => {
+  await page.goto('/#/jam')
+  await page.getByTestId('groove').getByRole('combobox', { name: 'Groove' }).selectOption({
+    label: 'Neo-soul drift',
+  })
+  await page.evaluate(() => (location.hash = '#/learn'))
+  const c = card(page)
+  const groove = c.getByRole('radiogroup', { name: 'This groove, in F minor' })
+  await expect(groove.locator('label')).toHaveText([
+    'i9 Fm9',
+    'iv9 B♭m9',
+    '♭VImaj7 D♭maj7',
+    '♭VII9 E♭9',
+  ])
+  await groove.getByRole('radio', { name: /^♭VII9 / }).check()
+  await expect(page.getByTestId('learn-title')).toHaveText('E♭9')
+  await expect(c.getByLabel('Chord or scale').locator('option:checked')).toHaveText('Dominant 9th')
+  expect((await marked(page)).length).toBe(5)
+  await expectViewFitsEverywhere(page, 'with a groove’s 9th')
+})

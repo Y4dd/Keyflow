@@ -2,7 +2,15 @@ import { Chord, Note, Scale } from 'tonal'
 import { describe, expect, it } from 'vitest'
 import { CURRICULUM } from './curriculum.ts'
 import { CHORDS, drillOf, SCALES } from './drills.ts'
-import { LIBRARY, libraryEntry, ROOTS, type LibraryKey, type Pick } from './library.ts'
+import { ELECTRO_FUNK_VAMP, GROOVES, NEO_SOUL_DRIFT, SOUL_GROOVE } from '../grooves/library.ts'
+import {
+  grooveChords,
+  LIBRARY,
+  libraryEntry,
+  ROOTS,
+  type LibraryKey,
+  type Pick,
+} from './library.ts'
 
 /** In the root's major key unless a key is given. */
 const entry = (p: Pick, k: LibraryKey = { tonic: p.root, mode: 'major' }) => libraryEntry(p, k)
@@ -153,8 +161,42 @@ describe('the key’s diatonic chords', () => {
     // not one of the key's chords: named on its own, nothing shown in the row
     const off = entry({ root: 'D', type: 'chord', quality: 'min', inversion: 0 }, cMinor)
     expect([off.title, off.key.shown]).toEqual(['D minor', -1])
-    const m7 = entry({ root: 'F', type: 'chord', quality: 'm7', inversion: 0 }, cMinor)
-    expect([m7.title, m7.key.shown]).toEqual(['Fm7', -1])
+    const maj7 = entry({ root: 'F', type: 'chord', quality: 'maj7', inversion: 0 }, cMinor)
+    expect([maj7.title, maj7.key.shown]).toEqual(['Fmaj7', -1])
+  })
+
+  it('shows the diatonic 7ths while a 7th is shown (P3-T9)', () => {
+    const cMinor: LibraryKey = { tonic: 'C', mode: 'minor' }
+    const iv7 = entry({ root: 'F', type: 'chord', quality: 'm7', inversion: 0 }, cMinor)
+    expect([iv7.title, iv7.key.shown]).toEqual(['Fm7, the iv7 chord in C minor', 3])
+    expect(iv7.key.chords.map((c) => `${c.numeral} ${c.symbol}`)).toEqual([
+      'i7 Cm7',
+      'iiø7 Dm7♭5',
+      '♭IIImaj7 E♭maj7',
+      'iv7 Fm7',
+      'v7 Gm7',
+      '♭VImaj7 A♭maj7',
+      '♭VII7 B♭7',
+    ])
+    const cMajor: LibraryKey = { tonic: 'C', mode: 'major' }
+    const v7 = entry({ root: 'G', type: 'chord', quality: '7', inversion: 0 }, cMajor)
+    expect(v7.title).toBe('G7, the V7 chord in C major')
+    expect(v7.key.chords.map((c) => c.symbol)).toEqual([
+      'Cmaj7',
+      'Dm7',
+      'Em7',
+      'Fmaj7',
+      'G7',
+      'Am7',
+      'Bm7♭5',
+    ])
+    // half-diminished isn't one of the library's own qualities, but it shows and drills
+    const half = entry(v7.key.chords[6]!.pick, cMajor)
+    expect([half.title, half.item]).toEqual([
+      'Bm7♭5, the viiø7 chord in C major',
+      'chord:B:m7b5:any',
+    ])
+    expect(half.tones.map((t) => t.degree)).toEqual(['R', '♭3', '♭5', '♭7'])
   })
 
   it('spells a minor key’s triads, and a scale shows none of them as its own', () => {
@@ -209,5 +251,49 @@ describe('the key’s spelling', () => {
       '♭VII B',
     ])
     expect(key.shown).toBe(0)
+  })
+})
+
+describe('the groove’s own chords (P3-T9)', () => {
+  const rns = (g: { progression: { rn: string }[] }) => g.progression.map((p) => p.rn)
+
+  it('lists each chord once, by numeral in the groove’s key, as a pick at its root', () => {
+    const d = grooveChords({ tonic: 2, mode: 'minor' }, rns(ELECTRO_FUNK_VAMP))
+    expect(d.name).toBe('D minor')
+    expect(d.chords.map((c) => `${c.numeral} ${c.symbol}`)).toEqual(['i7 Dm7', 'IV7 G7'])
+    expect(d.chords[1]!.pick).toEqual({ root: 'G', type: 'chord', quality: '7', inversion: 0 })
+    // transposed: only the tonic moves
+    const e = grooveChords({ tonic: 4, mode: 'minor' }, rns(ELECTRO_FUNK_VAMP))
+    expect(e.chords.map((c) => c.symbol)).toEqual(['Em7', 'A7'])
+    const soul = grooveChords({ tonic: 3, mode: 'major' }, rns(SOUL_GROOVE))
+    expect(soul.chords.map((c) => c.symbol)).toEqual(['E♭maj7', 'Cm7', 'Fm7', 'B♭7'])
+    const f = grooveChords({ tonic: 5, mode: 'minor' }, rns(NEO_SOUL_DRIFT))
+    expect(f.chords.map((c) => `${c.numeral} ${c.symbol}`)).toEqual([
+      'i9 Fm9',
+      'iv9 B♭m9',
+      '♭VImaj7 D♭maj7',
+      '♭VII9 E♭9',
+    ])
+    // a ninth shows its five notes and drills
+    const fm9 = libraryEntry(f.chords[0]!.pick, { tonic: 'F', mode: 'minor' })
+    expect(fm9.title).toBe('Fm9')
+    expect(fm9.tones.map((t) => `${t.name} ${t.degree}`)).toEqual([
+      'F R',
+      'A♭ ♭3',
+      'C 5',
+      'E♭ ♭7',
+      'G 9',
+    ])
+    expect(fm9.item).toBe('chord:F:m9:any')
+    expect(drillOf(fm9.item).kind).toBe('chord')
+  })
+
+  it('names every groove’s chords in every key, each one showable', () => {
+    for (const g of GROOVES)
+      for (let tonic = 0; tonic < 12; tonic++) {
+        const k: LibraryKey = { tonic: ROOTS[tonic]!, mode: g.key.mode }
+        for (const c of grooveChords({ tonic, mode: g.key.mode }, rns(g)).chords)
+          expect(libraryEntry(c.pick, k).tones.length, `${g.id} ${c.symbol}`).toBeGreaterThan(2)
+      }
   })
 })

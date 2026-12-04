@@ -2177,6 +2177,11 @@ a:hover {
   margin-top: 16px;
 }
 
+/* The groove's own chords (P3-T9), under what's shown, where the card has room to spare. */
+.learn-groove {
+  margin-top: 24px;
+}
+
 @media (max-width: 960px) {
   .learn {
     grid-template-columns: minmax(0, 1fr);
