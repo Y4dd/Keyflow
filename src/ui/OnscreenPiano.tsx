@@ -77,7 +77,17 @@ export function OnscreenPiano({ baseNote, jam }: { baseNote: number; jam: boolea
       const marks = hint
         ? new Map(hint.keys.map((k) => [k.note, k.label]))
         : useLibraryStore.getState().marks
-      drawKeyboard(ctx, { ...size, keys: keysRef.current, held, layout, letters, jam, hint: marks })
+      const ruler = hint?.ruler ?? null
+      drawKeyboard(ctx, {
+        ...size,
+        keys: keysRef.current,
+        held,
+        layout,
+        letters,
+        jam,
+        hint: marks,
+        ruler,
+      })
     }
     const redraw = () => {
       if (frame === 0) frame = requestAnimationFrame(draw)

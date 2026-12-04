@@ -85,12 +85,10 @@ describe('hintsFor', () => {
     const ladder = hintsFor(drillOf('chord:D:min:root'))
     expect(ladder.map((h) => h.level)).toEqual([1, 2, 3])
     expect(ladder[0]!.say).toBe('Start from D.')
-    expect(ladder[1]!.say).toBe('From D: root, +3 half-steps, +4 half-steps.')
-    expect(ladder[1]!.keys).toEqual([
-      { note: 62, label: 'R' },
-      { note: 65, label: '+3' },
-      { note: 69, label: '+4' },
-    ])
+    expect(ladder[1]!.say).toBe('From D: root, +3 half-steps, +4 half-steps. On the ruler: 3, 7.')
+    // step 2 lights only the anchor; the ruler counts the keys above it (review D7)
+    expect(ladder[1]!.keys).toEqual([{ note: 62, label: 'D' }])
+    expect(ladder[1]!.ruler).toEqual({ from: 62, n: 12 })
     expect(ladder[2]!.keys.map((k) => k.label)).toEqual(['D', 'F', 'A'])
   })
 
@@ -121,6 +119,28 @@ describe('hintsFor', () => {
     expect(hintsFor(drillOf('geo:C'))[1]!.say).toBe('C is 7 half-steps above F.')
   })
 
+  it('gives the same step 2 ruler whatever the answer on one anchor', () => {
+    const step2 = (item: string) => hintsFor(drillOf(item)).find((h) => h.level === 2)!
+    for (const [a, b] of [
+      ['geo:D', 'geo:B'],
+      ['chord:D:min:root', 'chord:D:maj:root'],
+      ['chord:D:m7:root', 'chord:D:maj7:root'],
+    ] as const) {
+      expect(step2(a).keys).toEqual(step2(b).keys)
+      expect(step2(a).ruler).toEqual(step2(b).ruler)
+    }
+    expect(step2('geo:F#').ruler).toEqual({ from: 60, n: 12 })
+    expect(step2('geo:C').ruler).toEqual({ from: 65, n: 12 })
+  })
+
+  it('runs the ruler past a 9th, never ending on its top tone', () => {
+    const d = drillOf('chord:C:maj9:root')
+    const h = hintsFor(d).find((x) => x.level === 2)!
+    const top = d.kind === 'chord' ? Math.max(...d.answer) - h.ruler!.from : 0
+    expect(top).toBeGreaterThan(12)
+    expect(h.ruler!.n).toBeGreaterThan(top)
+  })
+
   it('anchors chord in key on the tonic, not the chord’s root', () => {
     const ladder = hintsFor(drillOf('rn:G:major:vi'))
     expect(ladder[0]).toEqual({
@@ -128,14 +148,20 @@ describe('hintsFor', () => {
       say: 'Count up the G major scale from G.',
       keys: [{ note: 43, label: 'G' }],
     })
-    expect(ladder[1]!.say).toBe('It’s built on E: root, +3 half-steps, +4 half-steps.')
+    expect(ladder[1]!.say).toBe(
+      'It’s built on E: root, +3 half-steps, +4 half-steps. On the ruler: 3, 7.',
+    )
     expect(hintsFor(drillOf('rn:A:minor:bVII'))[0]!.say).toBe('Count up the A minor scale from A.')
   })
 
   it('steps a scale up from its root', () => {
     const ladder = hintsFor(drillOf('scale:A:minPent:desc1'))
     expect(ladder[0]!.say).toBe('Start on A.')
-    expect(ladder[1]!.say).toBe('Up from A: +3, +2, +2, +3, +2 half-steps.')
+    expect(ladder[1]!.say).toBe(
+      'Up from A: +3, +2, +2, +3, +2 half-steps. On the ruler: 3, 5, 7, 10, 12.',
+    )
+    expect(ladder[1]!.keys).toEqual([{ note: 57, label: 'A' }])
+    expect(ladder[1]!.ruler).toEqual({ from: 57, n: 12 })
     expect(ladder[2]!.keys.map((k) => k.note)).toEqual([57, 60, 62, 64, 67, 69])
   })
 })

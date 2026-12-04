@@ -18,10 +18,12 @@ Solo coaching (Phase 4) and songs (Phase 5).
 
 **Order** (planned 2026-12-04): wave 1 is P3-T8, P3-T2 and P3-T4, which share no file. Then P3-T1 (after T8: both draw on `src/ui/canvas/keyboard.ts`), P3-T9 and P3-T3 (after T4: both add items in `src/practice/items.ts` and `curriculum.ts`), then P3-T11, which ties the view, the scoring and the `prog:` items into a run; P3-T5, T6 and T7 build on it. P3-T10 is last and is the phase's design round. No task expects a Dexie schema change; one that needs it owns its migration.
 
-### P3-T8: Hint step 2 as a half-step ruler (from Phase 2, review D7)
+### P3-T8: Hint step 2 as a half-step ruler (from Phase 2, review D7) [done 2026-12-03]
 **Depends on:** none. **Model:** Opus.
 
 From [`docs/design/review-2026-11-29.md`](../design/review-2026-11-29.md) (D7, accepted 2026-11-30): hint step 2 shows a half-step ruler, small counts 1…n on the keys above the anchor, for notes, scales and chords, so step 2 helps without giving the answer away. Check it against `docs/learning-design.md` and update it.
+
+**Built:** `Hint` gains an optional `ruler` (`from`, `n`), kept apart from `keys`, so step 2's lit keys are the anchor alone (chords no longer light R, +3, +4) and the split lift moves the ruler with them. The ruler runs to the octave, or one key past a shape that reaches over it (9ths), so its end never singles out the answer; the same anchor gives the same ruler whatever the answer (unit-tested). The chord and scale hint lines keep the stepwise formula and add the tones' places on the ruler ("On the ruler: 3, 7."), since the ruler counts from the anchor while the formula counts from each tone; Find the note's line was already counted from its anchor. The counts are drawn in the label font at the names' height, so they run in a row with the anchor's tag and the computer-key letters stay below (drawing them in the letters' place mixed counts and letters in one row); they take the letters' colours and are squeezed to the key so "12" fits a black one. Not drawn under the 14px labels gate (a `shortcut:`). No manual check: legibility was checked in a 1280×720 screenshot, and the counts use the letters' existing font. Rating is unchanged: step 2 still caps at Hard.
 
 ### P3-T2: Comping scoring
 **Depends on:** none (pure, in `src/analysis/`). **Model:** Opus.

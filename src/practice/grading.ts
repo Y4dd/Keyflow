@@ -85,7 +85,19 @@ export interface Hint {
   say: string
   /** Keys to mark on the canvas keyboard, each with its label. */
   keys: { note: number; label: string }[]
+  /** Step 2's half-step ruler: counts 1…n on the keys above `from` (review D7). */
+  ruler?: { from: number; n: number }
 }
+
+/**
+ * The ruler from an anchor: to the octave, or one key past a shape that reaches over it, so its
+ * end never singles out the answer.
+ */
+const rulerOf = (from: number, top: number) => ({ from, n: top - from > 12 ? top - from + 1 : 12 })
+
+/** The ruler's counts for the notes above the anchor, for the hint line. */
+const counts = (from: number, notes: number[]) =>
+  ` On the ruler: ${notes.map((n) => n - from).join(', ')}.`
 
 const AGAIN = 'then once more on your own.'
 
@@ -113,6 +125,7 @@ export function hintsFor(drill: Drill): Hint[] {
         level: 2,
         say: `${name(drill.pc)} is ${pc(drill.pc - anchor)} half-steps above ${name(anchor)}.`,
         keys: [mark(anchor)],
+        ruler: rulerOf(anchor, anchor + 11),
       },
       {
         level: 3,
@@ -123,14 +136,15 @@ export function hintsFor(drill: Drill): Hint[] {
   } else if (drill.kind === 'scale') {
     const first = drill.target[0]!
     const up = [...new Set(drill.target)].sort((a, b) => a - b)
-    // step 2 names the steps but marks only the root: marking every key would be step 3
+    // step 2 names the steps and lights only the root: lighting every key would be step 3
     const steps = up.slice(1).map((n, i) => `+${n - up[i]!}`)
     ladder = [
       { level: 1, say: `Start on ${name(first)}.`, keys: [mark(first)] },
       {
         level: 2,
-        say: `Up from ${name(up[0]!)}: ${steps.join(', ')} half-steps.`,
+        say: `Up from ${name(up[0]!)}: ${steps.join(', ')} half-steps.${counts(up[0]!, up.slice(1))}`,
         keys: [mark(up[0]!)],
+        ruler: rulerOf(up[0]!, up.at(-1)!),
       },
       { level: 3, say: `These keys, in order: play them, ${AGAIN}`, keys: up.map((n) => mark(n)) },
     ]
@@ -139,7 +153,12 @@ export function hintsFor(drill: Drill): Hint[] {
     const rootNote = drill.answer.find((n) => pc(n) === drill.tones[0])!
     const stacked = [rootNote]
     for (const t of drill.tones.slice(1)) stacked.push(stacked.at(-1)! + pc(t - stacked.at(-1)!))
-    const counted = stacked.map((n, i) => mark(n, i === 0 ? 'R' : `+${n - stacked[i - 1]!}`))
+    // step 2 lights only the root and counts up from it; the tones themselves wait for step 3
+    const method = {
+      keys: [mark(rootNote)],
+      ruler: rulerOf(rootNote, stacked.at(-1)!),
+    }
+    const onRuler = counts(rootNote, stacked.slice(1))
     const answer = {
       level: 3,
       say: `This is ${drill.chordName}. Play it, ${AGAIN}`,
@@ -154,13 +173,17 @@ export function hintsFor(drill: Drill): Hint[] {
           say: `Count up the ${name(tonic)} ${mode} scale from ${name(tonic)}.`,
           keys: [mark(tonic)],
         },
-        { level: 2, say: `It’s built on ${name(rootNote)}: ${drill.formula}.`, keys: counted },
+        {
+          level: 2,
+          say: `It’s built on ${name(rootNote)}: ${drill.formula}.${onRuler}`,
+          ...method,
+        },
         answer,
       ]
     } else {
       ladder = [
         { level: 1, say: `Start from ${name(rootNote)}.`, keys: [mark(rootNote)] },
-        { level: 2, say: `From ${name(rootNote)}: ${drill.formula}.`, keys: counted },
+        { level: 2, say: `From ${name(rootNote)}: ${drill.formula}.${onRuler}`, ...method },
         answer,
       ]
     }

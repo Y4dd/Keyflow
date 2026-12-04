@@ -78,7 +78,7 @@ Starting target times: single notes 2 s, triads 3 s, 7th chords 4 s, one-octave 
 When an attempt stalls, hints appear in steps. **The delay before the first hint grows with the item's FSRS stability**, so well-known items get time to be recalled unaided.
 
 1. **Anchor:** highlight the root key.
-2. **Method:** show the formula ("minor = root, +3 half-steps, +4 half-steps") with half-step counting shown on the keys.
+2. **Method:** show the formula ("minor = root, +3 half-steps, +4 half-steps") with a half-step ruler on the keys: the anchor lit and counts 1…n on the keys above it, to the octave (past it for 9ths), with the tones' places on it in the hint line ("On the ruler: 3, 7."). Nothing above the anchor is lit, so step 2 helps without giving the answer away.
 3. **Answer:** show the full shape on the keys, then ask for it again unaided.
 
 Using a hint caps the rating (see the table). The goal is that the learner can **work it out alone** (step 2), then eventually **just know it**.

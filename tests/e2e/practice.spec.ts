@@ -101,8 +101,11 @@ test('the tallest stage keeps the prompt, the hint and the marked keys on screen
     }).toPass()
     await page.clock.runFor(50) // the hint's redraw, in the next animation frame
   }
-  await toLevel('2') // marks only the root, as level 1 does
+  await toLevel('1')
+  const anchor = await canvasHash(page)
+  await toLevel('2') // marks only the root, as level 1 does, plus the half-step ruler (P3-T8)
   const before = await canvasHash(page)
+  expect(before).not.toBe(anchor)
   await toLevel('3')
   // level 3's keys are drawn marked on the keyboard
   expect(await canvasHash(page)).not.toBe(before)

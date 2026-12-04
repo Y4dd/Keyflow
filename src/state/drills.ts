@@ -219,7 +219,11 @@ export const drills = {
     const hints = hintsFor(drill)
     const lowest = Math.min(...hints.flatMap((h) => h.keys.map((k) => k.note)))
     const lift = split ? liftOver(lowest, splitNote) : 0
-    ladder = hints.map((h) => ({ ...h, keys: h.keys.map((k) => ({ ...k, note: k.note + lift })) }))
+    ladder = hints.map((h) => ({
+      ...h,
+      keys: h.keys.map((k) => ({ ...k, note: k.note + lift })),
+      ruler: h.ruler && { ...h.ruler, from: h.ruler.from + lift },
+    }))
     restart()
     useDrillStore.setState({ ...CLOSED, drill })
     loadItem(drill.item)
