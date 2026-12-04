@@ -1,0 +1,290 @@
+// Comping scoring (P3-T2): each chord span of a run scored for the chord, the timing, the voice
+// leading, the rhythm (when a pattern is set) and the dynamics. Pure: no DOM, no Tone, no React.
+// The run is a Take (take.ts), so its calibration offset applies as the Takes card's does
+// (`heard`). Scored mid-way (P3-T11, live), a span's score is final once the take (as heard)
+// reaches its end plus COMPING.chordWindowMs + COMPING.legatoMs: until then a hit near the change
+// may still group, hold or move on.
+//
+// Times: spans and pattern onsets are straight groove ticks (PPQ per beat, 0 = the first beat
+// after any count-in, as tickAt gives them); offsets are reported in ms at the take's tempo.
+//
+// shortcut: the pedal isn't applied, so a voicing is the keys down, not what sounds; a chord held
+// by the pedal with the hands lifted reads as nothing played. Apply it (createHeldNotes) if the
+// learner comps with the pedal.
+
+import { PPQ, type ProgressionStep } from '../grooves/groove.ts'
+import { chordOf, pc } from '../music/harmony.ts'
+import { heard } from './stats.ts'
+import { takeNotes, tickAt, type Take } from './take.ts'
+
+/** Starting values, to be tuned from real runs (the open question in phase-3-comping.md). */
+export const COMPING = {
+  /** A hit this close to an expected onset is on time, and matches it for the rhythm, ms. */
+  toleranceMs: 40,
+  /** Presses within this of a hit's first press are the same hit (a rolled chord), ms. */
+  chordWindowMs: 60,
+  /** A key held from before a hit and released within this after it is legato overlap, ms. */
+  legatoMs: 80,
+  /** An onset up to this many ticks before a chord change belongs to the next chord (a push). */
+  pushTicks: PPQ / 2,
+  /** A voice moving more than this many semitones between voicings is a big leap. */
+  bigLeap: 4,
+  /**
+   * Velocity (0..1) below which a hit is a ghost, and from which it is an accent.
+   * shortcut: guesses, not measured on the YPT-380's velocity curve; tune from logged runs.
+   */
+  ghostBelow: 0.35,
+  accentFrom: 0.75,
+}
+
+/** One chord of the run: groove ticks [start, end) and its pitch classes, root first. */
+export interface ChordSpan {
+  start: number
+  end: number
+  tones: number[]
+}
+
+/** An expected hit of a rhythm pattern: straight ticks from the pattern's start. */
+export interface Onset {
+  tick: number
+  accent: boolean
+}
+
+/**
+ * A rhythm pattern (P3-T5 supplies them): onsets in [0, length) ticks, length > 0, looping from
+ * groove tick 0 (so a pickup push into the first bar counts when there is a count-in). An onset within
+ * COMPING.pushTicks before a chord change is a push and expects the next chord; one that close to
+ * the run's end has no next chord and is dropped.
+ * shortcut: a pattern can't restrike the old chord that close to a change; add a flag on Onset
+ * if a pattern needs one.
+ */
+export interface RhythmPattern {
+  length: number
+  onsets: Onset[]
+}
+
+/** One hit: the presses within COMPING.chordWindowMs of each other. */
+export interface CompHit {
+  /** Keys down at the hit, lowest first: those struck in it and those still held from before. */
+  voicing: number[]
+  /** Groove ticks of its first press, as heard (after the calibration offset). */
+  tick: number
+  /** The loudest press in it, 0..1. */
+  velocity: number
+}
+
+export type Verdict = 'early' | 'onTime' | 'late'
+
+export interface SpanScore {
+  /** The hits that belong to this span, in time order. */
+  hits: CompHit[]
+  /** Every hit's voicing against the chord: ok when each has the required tones; null if no hit. */
+  chord: { ok: boolean; missing: number[]; extra: number[] } | null
+  /** The first hit against the nearest expected onset (the span's start without a pattern). */
+  timing: { offsetMs: number; verdict: Verdict } | null
+  /** From the previous span's last voicing to this span's first; null when either has no hit. */
+  leap: { semitones: number; big: boolean } | null
+  /** With a pattern: its onsets in this span, how many a hit matched, and hits matching none. */
+  rhythm: { expected: number; matched: number; extra: number } | null
+  /** Hits at accent and ghost velocity; with a pattern, matched hits whose accent is wrong. */
+  dynamics: { accents: number; ghosts: number; wrongAccents: number | null }
+}
+
+/** The progression looped from tick 0 until `end` ticks, as spans. Each step needs beats > 0. */
+export function spansOf(
+  progression: readonly ProgressionStep[],
+  tonic: number,
+  end: number,
+): ChordSpan[] {
+  const spans: ChordSpan[] = []
+  for (let t = 0, i = 0; t < end; i = (i + 1) % progression.length) {
+    const step = progression[i]!
+    spans.push({ start: t, end: t + step.beats * PPQ, tones: chordOf(step.rn, tonic).tones })
+    t += step.beats * PPQ
+  }
+  return spans
+}
+
+/**
+ * The tones a voicing must have: all of a triad's; of a chord with a minor or major 7th, only
+ * the 3rd (a sus chord's 4th or 2nd), the 7th and an altered 5th, so a rootless voicing, guide
+ * tones, and an m7 voicing over an m9 chord all pass (soul voicings drop the root and the 9th).
+ */
+export function requiredTones(tones: readonly number[]): number[] {
+  const iv = (t: number) => pc(t - tones[0]!)
+  if (!tones.some((t) => iv(t) === 10 || iv(t) === 11)) return [...tones]
+  const third =
+    tones.find((t) => iv(t) === 3 || iv(t) === 4) ?? tones.find((t) => iv(t) === 5 || iv(t) === 2)
+  return tones.filter((t) => t === third || [6, 8, 10, 11].includes(iv(t)))
+}
+
+/** A voicing (MIDI notes) against a chord. Extra tones (a 9th, say) don't fail it. */
+export function checkVoicing(voicing: readonly number[], tones: readonly number[]) {
+  const played = new Set(voicing.map(pc))
+  const missing = requiredTones(tones).filter((t) => !played.has(t))
+  const extra = [...played].filter((p) => !tones.includes(p)).sort((a, b) => a - b)
+  return { ok: voicing.length > 0 && missing.length === 0, missing, extra }
+}
+
+/**
+ * Semitones each voice moves: voice by voice, low to high, between voicings of the same size;
+ * otherwise each note of the larger to the nearest of the smaller (a voice added or dropped
+ * comes from its neighbour). Both sorted low to high.
+ */
+function moves(a: readonly number[], b: readonly number[]): number[] {
+  if (a.length === b.length) return a.map((n, i) => Math.abs(n - b[i]!))
+  const [more, fewer] = a.length > b.length ? [a, b] : [b, a]
+  return more.map((n) => Math.min(...fewer.map((m) => Math.abs(n - m))))
+}
+
+/** The take's hits, in time order. */
+export function compHits(take: Take): CompHit[] {
+  const notes = takeNotes(take)
+  const groups: (typeof notes)[] = []
+  for (const n of notes) {
+    const g = groups.at(-1)
+    if (g && n.start - g[0]!.start <= COMPING.chordWindowMs) g.push(n)
+    else groups.push([n])
+  }
+  return groups.map((g) => {
+    const first = g[0]!.start
+    const last = g.at(-1)!.start
+    // shortcut: O(notes²) over a run; index by time if runs grow past a few thousand notes.
+    const held = notes.filter(
+      (n) =>
+        n.start < first &&
+        // still down (in a live prefix the key has no release yet and ends with the take)
+        (n.end > last + COMPING.legatoMs || n.end >= take.lengthMs),
+    )
+    return {
+      voicing: [...new Set([...g, ...held].map((n) => n.note))].sort((a, b) => a - b),
+      tick: tickAt(take, heard(take, first)),
+      velocity: Math.max(...g.map((n) => n.velocity)),
+    }
+  })
+}
+
+/** Scores each span of a run. `spans` are in order and contiguous; hits outside them are ignored. */
+export function scoreComping(
+  take: Take,
+  spans: readonly ChordSpan[],
+  pattern: RhythmPattern | null = null,
+): SpanScore[] {
+  const msPerTick = 60_000 / (take.bpm * PPQ)
+  const tolTicks = COMPING.toleranceMs / msPerTick
+  const hits = compHits(take)
+  const runEnd = spans.at(-1)?.end ?? 0
+  const takeStart = tickAt(take, 0) // before the first bar only with a count-in
+
+  /** The span a tick falls in, or the next one if it is a push (`forward`); -1 for none. */
+  const spanAt = (
+    tick: number,
+    window: number,
+    forward: (cur: number, next: number) => boolean,
+  ) => {
+    let next = spans.findIndex((s) => s.start > tick)
+    if (next === -1) next = spans.length
+    const cur = next > 0 && tick < spans[next - 1]!.end ? next - 1 : -1
+    if (next < spans.length && spans[next]!.start - tick <= window && forward(cur, next))
+      return next
+    return cur
+  }
+
+  const onsets: (Onset & { span: number })[] = []
+  if (pattern)
+    for (let base = -pattern.length; base < runEnd; base += pattern.length)
+      for (const o of pattern.onsets) {
+        const tick = base + o.tick
+        // a push into the run's end has no next chord: dropped
+        if (tick < takeStart || tick >= runEnd - COMPING.pushTicks) continue
+        const span = spanAt(tick, COMPING.pushTicks, () => true)
+        if (span >= 0) onsets.push({ tick, accent: o.accent, span })
+      }
+
+  // Each onset takes the nearest hit within the tolerance; a matched hit goes with its onset.
+  const matchOf = new Map<CompHit, Onset & { span: number }>()
+  for (const o of onsets) {
+    let best: CompHit | null = null
+    for (const h of hits)
+      if (
+        !matchOf.has(h) &&
+        Math.abs(h.tick - o.tick) <= tolTicks &&
+        (!best || Math.abs(h.tick - o.tick) < Math.abs(best.tick - o.tick))
+      )
+        best = h
+    if (best) matchOf.set(best, o)
+  }
+
+  const bySpan = spans.map((): CompHit[] => [])
+  for (const h of hits) {
+    const okIn = (i: number) => i >= 0 && checkVoicing(h.voicing, spans[i]!.tones).ok
+    // Near a change, a hit within the tolerance of it belongs to the new chord (right or wrong);
+    // further ahead, it moves on only as a push: fitting the next chord and not the old one.
+    const span =
+      matchOf.get(h)?.span ??
+      spanAt(h.tick, COMPING.pushTicks + tolTicks, (cur, next) => {
+        const [c, n] = [okIn(cur), okIn(next)]
+        return spans[next]!.start - h.tick <= tolTicks || (n && !c)
+      })
+    // A push into the run's end (the loop's next chord) has no span, like its onset.
+    const last = spans.length - 1
+    if (span === last && !matchOf.has(h) && runEnd - h.tick <= COMPING.pushTicks + tolTicks)
+      if (!okIn(last)) continue
+    if (span >= 0) bySpan[span]!.push(h)
+  }
+
+  return spans.map((s, i) => {
+    const own = bySpan[i]!
+    const first = own[0]
+    const expected = onsets.filter((o) => o.span === i).map((o) => o.tick)
+    const checks = own.map((h) => checkVoicing(h.voicing, s.tones))
+    const union = (xs: number[][]) => [...new Set(xs.flat())].sort((a, b) => a - b)
+
+    let timing: SpanScore['timing'] = null
+    if (first) {
+      const targets = expected.length ? expected : [s.start]
+      const near = targets.reduce((a, b) =>
+        Math.abs(b - first.tick) < Math.abs(a - first.tick) ? b : a,
+      )
+      const offsetMs = (first.tick - near) * msPerTick
+      const verdict =
+        offsetMs < -COMPING.toleranceMs
+          ? 'early'
+          : offsetMs > COMPING.toleranceMs
+            ? 'late'
+            : 'onTime'
+      timing = { offsetMs, verdict }
+    }
+
+    const prev = bySpan[i - 1]?.at(-1)
+    const steps = prev && first ? moves(prev.voicing, first.voicing) : null
+    const accent = (h: CompHit) => h.velocity >= COMPING.accentFrom
+    const matched = own.filter((h) => matchOf.has(h))
+
+    return {
+      hits: own,
+      chord: own.length
+        ? {
+            ok: checks.every((c) => c.ok),
+            missing: union(checks.map((c) => c.missing)),
+            extra: union(checks.map((c) => c.extra)),
+          }
+        : null,
+      timing,
+      leap: steps && {
+        semitones: steps.reduce((a, b) => a + b, 0),
+        big: Math.max(...steps) > COMPING.bigLeap,
+      },
+      rhythm: pattern
+        ? { expected: expected.length, matched: matched.length, extra: own.length - matched.length }
+        : null,
+      dynamics: {
+        accents: own.filter(accent).length,
+        ghosts: own.filter((h) => h.velocity < COMPING.ghostBelow).length,
+        wrongAccents: pattern
+          ? matched.filter((h) => accent(h) !== matchOf.get(h)!.accent).length
+          : null,
+      },
+    }
+  })
+}
