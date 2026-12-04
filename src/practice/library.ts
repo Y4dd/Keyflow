@@ -96,6 +96,7 @@ const SEVENTHS: Record<KeyMode, string[]> = {
   minor: ['i7', 'iiø7', 'bIIImaj7', 'iv7', 'v7', 'bVImaj7', 'bVII7'],
 }
 /** tonal's chord type id ("M", "m7b5") to the curriculum's quality ("maj", "m7b5"). */
+// shortcut: only CHORDS' qualities, so a groove numeral like 13 or 7#9 throws; add it to CHORDS when a groove uses one
 const QUALITY_ID: Record<string, string> = Object.fromEntries(
   Object.entries(CHORDS).map(([id, q]) => [q.tonal, id]),
 )

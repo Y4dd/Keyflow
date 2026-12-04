@@ -15,6 +15,7 @@ import { useAudioStore } from '../state/audio.ts'
 import { grooveOf, useGrooveStore } from '../state/groove.ts'
 import { library, useLibraryStore } from '../state/library.ts'
 
+// shortcut: a 9th shows four inversion chips, add a 4th label when 9th inversions are drilled
 const INVERSIONS = ['Root', '1st', '2nd', '3rd']
 const MODES = ['major', 'minor'] as const
 const word = (type: Pick['type'], q: string) => {
