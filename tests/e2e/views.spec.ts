@@ -377,7 +377,15 @@ test('the Pedal pill follows the pedal and opens the pedal drawer, one drawer at
   await expect(drawer(page)).toHaveCount(0)
   // Groove options gives way to it, as to the sound drawer, however it opens: here from the
   // keyboard, with no press outside the options.
-  await page.locator('.groove-options').evaluate((d) => ((d as HTMLDetailsElement).open = true))
+  // Opening a <details> fires `toggle` a task later; its handler closes any drawer, so wait for it
+  // or it can land after the Enter below and close the drawer that opens.
+  await page.locator('.groove-options').evaluate(
+    (d) =>
+      new Promise<void>((done) => {
+        d.addEventListener('toggle', () => done(), { once: true })
+        ;(d as HTMLDetailsElement).open = true
+      }),
+  )
   await pill.focus()
   await page.keyboard.press('Enter')
   await expect(pedalDrawer).toBeVisible()

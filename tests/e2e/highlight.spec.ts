@@ -257,8 +257,15 @@ test('chord tones’ tags are coloured by degree', async ({ page }) => {
     return out
   }
   const neon = await tokens()
+  // polled: the keys redraw in the frame after the help level changes
+  await expect
+    .poll(
+      async () =>
+        (await tags()).filter((t) => Object.values(neon).some((c) => String(c) === String(t)))
+          .length,
+    )
+    .toBeGreaterThanOrEqual(6) // two octaves of a chord
   const seen = await tags()
-  expect(seen.length).toBeGreaterThanOrEqual(6) // two octaves of a chord
   for (const t of seen) expect(Object.values(neon)).toContainEqual(t)
   expect(seen).toContainEqual(neon.r) // the root
   expect(new Set(seen.map(String)).size).toBeGreaterThanOrEqual(3) // R, 3 and 5 at least
