@@ -1,0 +1,127 @@
+import { expect, test, type Page } from '@playwright/test'
+
+// Scale-degree hearing (P4-T4) end to end: the prompt plays on its own EP keys (never the input
+// bus), stops a groove, ignores keys played along with it, takes the answer in any octave, and
+// stops when the drill closes. Its pure parts are unit-tested in src/practice/ear/.
+
+type SimEvent = Record<string, unknown> & { kind: string; at?: number }
+interface DevApi {
+  inject(events: SimEvent[]): Promise<void>
+  drill(item: string, opts?: { tonic?: number }): void
+  audio: { heldCount(): number; cueHeld(): number }
+  groove: { ticks(): number | null }
+  items: {
+    record(
+      id: string,
+      rating: number,
+      attempt: { ms: number | null; hintLevel: number; wrongNotes: number },
+      now?: number,
+    ): Promise<unknown>
+  }
+}
+type DevWindow = Window & { __keyflow?: DevApi }
+
+const cueHeld = (page: Page) =>
+  page.evaluate(() => (window as DevWindow).__keyflow!.audio.cueHeld())
+const ticks = (page: Page) => page.evaluate(() => (window as DevWindow).__keyflow!.groove.ticks())
+const tap = (page: Page, note: number, at: number) =>
+  page.evaluate(
+    ([note, at]) =>
+      (window as DevWindow).__keyflow!.inject([
+        { kind: 'noteOn', note, velocity: 0.8, at },
+        { kind: 'noteOff', note, at: at + 50 },
+      ]),
+    [note, at],
+  )
+
+test('a degree prompt plays on its own keys, then takes the note in any octave', async ({
+  page,
+}) => {
+  // a groove playing in Jam: the first Enter starts sound, the second plays
+  await page.goto('/#/jam')
+  await page.waitForFunction(() => (window as DevWindow).__keyflow !== undefined)
+  await page.keyboard.press('Enter')
+  await expect(page.getByTestId('audio-status')).toHaveAttribute('data-status', 'running')
+  await page.keyboard.press('Enter')
+  await expect.poll(() => ticks(page)).not.toBeNull()
+
+  await page.goto('/#/practice')
+  await page.evaluate(() => (window as DevWindow).__keyflow!.drill('ear:degree:5', { tonic: 2 })) // A in D major
+  await expect(page.getByTestId('drill-prompt')).toHaveText('Play the note you hear')
+  await expect(page.locator('.drill-detail')).toContainText('In D major')
+  await expect.poll(() => ticks(page)).toBeNull() // the groove stopped
+  await expect.poll(() => cueHeld(page)).toBeGreaterThan(0) // the cadence sounds…
+  // …not on your keys
+  expect(await page.evaluate(() => (window as DevWindow).__keyflow!.audio.heldCount())).toBe(0)
+
+  // the answer played along with the cadence doesn't count; after the question, a slip then A3
+  await tap(page, 69, 0)
+  await expect(page.getByTestId('drill-result')).not.toContainText('Right')
+  await tap(page, 66, 3200)
+  await expect(page.getByTestId('drill-result')).toContainText('That’s 3, F♯.')
+  await tap(page, 57, 0)
+  await expect(page.getByTestId('drill-result')).toContainText('Right')
+  await expect(page.getByTestId('drill-result')).toContainText('5, A')
+  await expect.poll(() => cueHeld(page), { timeout: 5000 }).toBe(0) // every note let go
+
+  // Hear it again plays it from the top; leaving stops it at once
+  await page.getByRole('button', { name: 'Hear it again' }).click()
+  await expect.poll(() => cueHeld(page)).toBeGreaterThan(0)
+  await page.keyboard.press('Escape')
+  await expect.poll(() => cueHeld(page)).toBe(0)
+})
+
+test('the page’s first click can start a session on an ear item, and its prompt plays', async ({
+  page,
+}) => {
+  await page.goto('/#/practice')
+  await page.waitForFunction(() => (window as DevWindow).__keyflow !== undefined)
+  await page.evaluate(
+    async (at) => {
+      const api = (window as DevWindow).__keyflow!.items
+      await api.record('ear:degree:1', 1, { ms: null, hintLevel: 0, wrongNotes: 0 }, at) // due
+      for (const n of ['C', 'D', 'E', 'F', 'G', 'A', 'B'])
+        // open, not due, not yet stable
+        await api.record(`geo:${n}`, 3, { ms: 800, hintLevel: 0, wrongNotes: 0 })
+    },
+    Date.now() - 2 * 86_400_000,
+  )
+  await page.reload()
+  await expect(page.getByTestId('audio-status')).toHaveAttribute('data-status', 'off')
+  // the page's first click: it loads the engine while the session's one drill, the ear item, opens
+  await page.getByRole('button', { name: 'Start today’s session' }).click()
+  await expect(page.getByTestId('session-count')).toHaveText('Session: 1 of 1')
+  await expect(page.getByTestId('drill-prompt')).toHaveText('Play the note you hear')
+  await expect.poll(() => cueHeld(page)).toBeGreaterThan(0)
+})
+
+test('ear ratings don’t pace the drills’ new items', async ({ page }) => {
+  await page.goto('/#/practice')
+  await page.waitForFunction(() => (window as DevWindow).__keyflow !== undefined)
+  // ten Easy note names (all right: 4 new items), then three ear misses, which would bring the
+  // rate to 10 of 13 (3 new items) if they counted
+  await page.evaluate(async () => {
+    const api = (window as DevWindow).__keyflow!.items
+    const easy = { ms: 500, hintLevel: 0, wrongNotes: 0 }
+    for (const n of ['C', 'D', 'E', 'F', 'G', 'A', 'B', 'C', 'D', 'E'])
+      await api.record(`geo:${n}`, 4, easy)
+    for (let i = 0; i < 3; i++)
+      await api.record('ear:degree:1', 1, { ms: null, hintLevel: 0, wrongNotes: 0 })
+  })
+  await page.reload()
+  await page.getByRole('button', { name: 'Start today’s session' }).click()
+  const seen: string[] = []
+  const card = page.getByTestId('drills')
+  while (!(await page.getByTestId('session-done').isVisible())) {
+    const id = await card.locator('[data-item]').getAttribute('data-item')
+    if (id && !seen.includes(id)) seen.push(id)
+    await card.getByRole('button', { name: 'Skip this one' }).click()
+    await expect(card.locator('[data-item]').or(page.getByTestId('session-done'))).toBeVisible()
+  }
+  expect(seen.filter((id) => id.startsWith('geo:'))).toEqual([
+    'geo:C#',
+    'geo:Db',
+    'geo:D#',
+    'geo:Eb',
+  ])
+})

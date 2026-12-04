@@ -129,7 +129,13 @@ export function watchProgress(
 
 /** The ratings of the latest `n` attempts at any item, oldest first (P2-T6's success rate). */
 export async function loadRecentRatings(n: number): Promise<Grade[]> {
-  const logs = await db.reviewLogs.orderBy('at').reverse().limit(n).toArray()
+  // ear items (P4-T4) are left out: they pace the drills' new items, and the ear track opens its own
+  const logs = await db.reviewLogs
+    .orderBy('at')
+    .reverse()
+    .filter((l) => !l.item.startsWith('ear:'))
+    .limit(n)
+    .toArray()
   return logs.reverse().map((l) => l.rating)
 }
 

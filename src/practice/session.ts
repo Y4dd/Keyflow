@@ -6,7 +6,7 @@
 import type { Grade } from 'ts-fsrs'
 import type { Groove } from '../grooves/groove.ts'
 import type { ScaleId } from '../music/harmony.ts'
-import { UNLOCK, unlockNext } from './curriculum.ts'
+import { CURRICULUM, UNLOCK, unlockNext } from './curriculum.ts'
 import { drillOf, SCALE_BPM, type Drill } from './drills.ts'
 import type { Item } from './items.ts'
 
@@ -30,7 +30,17 @@ export const SESSION = {
   newItems: { low: 2, normal: UNLOCK.perSession, high: 4 },
   /** Drills in a Practice more session (P2-T22), about two minutes, since it's on top. */
   extra: 8,
+  /** Ear items (P4-T4) a session may hold however few other drills it has. */
+  earMin: 2,
+  /** New ear items per session, on top of the drills' new items. */
+  earNew: 1,
 }
+
+/**
+ * The ear items a session with `others` other drills may hold: half as many, so about a third of
+ * the session (the user's cap, P4-T4), and at least SESSION.earMin on a light day.
+ */
+export const earCap = (others: number) => Math.max(SESSION.earMin, Math.ceil(others / 2))
 
 /** How many new items this session gets, from the latest ratings (any order). */
 export function newItemCap(ratings: readonly Grade[]): number {
@@ -44,6 +54,7 @@ export function newItemCap(ratings: readonly Grade[]): number {
 
 const typeOf = (id: string) => id.split(':')[0]!
 const keyOf = (id: string) => id.split(':')[1]!
+const isEar = (id: string) => typeOf(id) === 'ear'
 
 /**
  * The IDs reordered so neighbours differ in type (geo, chord, scale, rn) wherever the mix allows,
@@ -90,13 +101,14 @@ function drillFor(id: string, isNew: boolean): Drill | null {
       build: isNew && typeOf(id) === 'chord' && (variant === 'root' || variant === 'any'),
     })
   } catch {
-    return null // a row drills can't play (an ear or lick item, a bad import): skipped
+    return null // a row drills can't play (a lick item, a bad import): skipped
   }
 }
 
 /**
  * Today's core session: due reviews first (unlocked items due by `now`, most overdue first, at
- * most SESSION.dueCap), interleaved, then up to newItemCap(ratings) new items, interleaved.
+ * most SESSION.dueCap), interleaved, then up to newItemCap(ratings) new items, interleaved. Ear
+ * items (P4-T4) mix in, due ones first, then SESSION.earNew new, up to earCap of the others.
  */
 export function buildSession(
   items: readonly Item[],
@@ -104,12 +116,17 @@ export function buildSession(
   now: Date,
   previous: string | null = null,
 ): Drill[] {
-  const due = items
+  const open = items
     .filter((i) => i.unlocked && i.card.dueAt <= now && drillFor(i.id, false))
     .sort((a, b) => a.card.dueAt.getTime() - b.card.dueAt.getTime())
-    .slice(0, SESSION.dueCap)
     .map((i) => i.id)
+  const due = open.filter((id) => !isEar(id)).slice(0, SESSION.dueCap)
   const fresh = unlockNext(items, newItemCap(ratings)).filter((id) => drillFor(id, true))
+  const cap = earCap(due.length + fresh.length)
+  const earDue = open.filter(isEar).slice(0, cap)
+  const earNew = unlockNext(items, Math.min(SESSION.earNew, cap - earDue.length), CURRICULUM, true)
+  due.push(...earDue)
+  fresh.push(...earNew.filter((id) => drillFor(id, true)))
   const first = interleave(due, previous)
   return [
     ...first.map((id) => drillFor(id, false)!),
@@ -143,11 +160,12 @@ export function planSession(
   const nextDue = later.length ? new Date(Math.min(...later)) : null
   const core = buildSession(items, ratings, now, previous)
   if (core.length) return { kind: 'core', drills: core, due, nextDue }
-  const least = open
-    .sort((a, b) => a.card.stability - b.card.stability)
-    .slice(0, SESSION.extra)
-    .map((i) => i.id)
-  const drills = interleave(least, previous).map((id) => drillFor(id, false)!)
+  const least = open.sort((a, b) => a.card.stability - b.card.stability).map((i) => i.id)
+  // shortcut: with ear items open this runs up to half again as long (8 drills plus 4 ear items);
+  // take the ear items out of the 8 if it feels long.
+  const others = least.filter((id) => !isEar(id)).slice(0, SESSION.extra)
+  const ear = least.filter(isEar).slice(0, earCap(others.length))
+  const drills = interleave([...others, ...ear], previous).map((id) => drillFor(id, false)!)
   return { kind: 'more', drills, due, nextDue }
 }
 

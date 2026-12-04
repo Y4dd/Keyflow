@@ -9,7 +9,20 @@ import { PROGRESSIONS, progItemsOf } from '../music/progressions.ts'
 import { isItemId, type Item } from './items.ts'
 
 export type TrackId =
-  'geography' | 'scales' | 'triads' | 'sevenths' | 'chordsInKey' | 'voicings' | 'progressions'
+  | 'geography'
+  | 'scales'
+  | 'triads'
+  | 'sevenths'
+  | 'chordsInKey'
+  | 'voicings'
+  | 'progressions'
+  | 'ear'
+
+/**
+ * The ear track (P4-T4) runs beside the stages, not in one: the user wants ear items in every
+ * session, so no stage waits for it and it waits for no stage, only for its own prerequisites.
+ */
+const beside = (unit: Unit) => unit.track === 'ear'
 
 export interface Unit {
   id: string
@@ -57,6 +70,7 @@ const RN_NUMERALS = {
 const geo = (notes: string[]) => notes.map((n) => `geo:${n}`)
 const chords = (quality: string, variant: string) =>
   ROOTS.map((r) => `chord:${r}:${quality}:${variant}`)
+const degrees = (ds: string[]) => ds.map((d) => `ear:degree:${d}`)
 const scales = (quality: string, roots = ROOTS) => roots.map((r) => `scale:${r}:${quality}:asc1`)
 const rn = (kind: 'triads' | 'sevenths') =>
   (['major', 'minor'] as const).flatMap((mode) =>
@@ -208,6 +222,14 @@ export const CURRICULUM: readonly Unit[] = [
   ...PROGRESSIONS.map((p) =>
     u(`prog-${p.id}`, 'progressions', p.title, progItemsOf(p), 'rn-sevenths'),
   ),
+
+  // P4-T4: scale degrees by ear, beside the stages. Like every track, it waits for the white keys
+  // (an answer is played); home and the tonic triad first, then the rest of the major scale, then
+  // the soul and blues notes, then the last two.
+  u('ear-home', 'ear', 'Hear 1, 5 and 3', degrees(['1', '5', '3']), 'geo-white'),
+  u('ear-major', 'ear', 'Hear 2, 4, 6 and 7', degrees(['2', '4', '6', '7']), 'ear-home'),
+  u('ear-blue', 'ear', 'Hear ♭3, ♭7 and ♭5', degrees(['b3', 'b7', 'b5']), 'ear-major'),
+  u('ear-chromatic', 'ear', 'Hear ♭2 and ♭6', degrees(['b2', 'b6']), 'ear-blue'),
 ]
 
 // ---- Validation ----
@@ -308,7 +330,7 @@ export function currentStage(
   units: readonly Unit[] = CURRICULUM,
 ): number {
   const stage = stagesOf(units)
-  const unstable = units.filter((x) => unitProgress(x, items) < UNLOCK.share)
+  const unstable = units.filter((x) => !beside(x) && unitProgress(x, items) < UNLOCK.share)
   return Math.min(STAGES.length, ...unstable.map((x) => stage.get(x.id)!))
 }
 
@@ -316,6 +338,7 @@ export function currentStage(
  * The item IDs to unlock now, at most `cap`: the next locked items of units whose prerequisites are
  * stable, in stages up to the current one, earlier stages first, then in unit and item order.
  * Items already open in a later stage stay open and come back as reviews; nothing new opens there.
+ * With `ear`, the ear track's next items instead, in unit order, ready by prerequisites alone.
  * shortcut: throws on an unknown prerequisite and overflows the stack on a cycle; run
  * validateCurriculum on custom graphs.
  */
@@ -323,6 +346,7 @@ export function unlockNext(
   items: readonly Progress[],
   cap = UNLOCK.perSession,
   units: readonly Unit[] = CURRICULUM,
+  ear = false,
 ): string[] {
   const open = new Set(items.filter((i) => i.unlocked).map((i) => i.id))
   const byId = new Map(units.map((x) => [x.id, x]))
@@ -331,7 +355,7 @@ export function unlockNext(
   const stage = stagesOf(units)
   const now = currentStage(items, units)
   return units
-    .filter((x) => stage.get(x.id)! <= now && ready(x))
+    .filter((x) => beside(x) === ear && (ear || stage.get(x.id)! <= now) && ready(x))
     .sort((a, b) => stage.get(a.id)! - stage.get(b.id)!) // stable: unit order within a stage
     .flatMap((x) => x.items.filter((id) => !open.has(id)))
     .slice(0, cap)

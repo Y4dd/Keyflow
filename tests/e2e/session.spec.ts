@@ -61,11 +61,12 @@ test('a new learner’s first session: the first white keys, then done', async (
     .toBe(1)
 })
 
-test('with the white keys known, the next session still serves note names only', async ({
+test('with the white keys known, the next session serves note names, and an ear item', async ({
   page,
 }) => {
   // P2-T40: each white key rated Easy is stable past 7 days, which P2-T5 took as the cue to open
-  // scales and triads; staged, the black keys come first
+  // scales and triads; staged, the black keys come first. The ear track (P4-T4) runs beside the
+  // stages and waits only for the white keys, so its first item comes too.
   const stability = await page.evaluate(async () => {
     const api = (window as DevWindow).__keyflow!.items
     const easy = { ms: 500, hintLevel: 0, wrongNotes: 0 }
@@ -77,8 +78,8 @@ test('with the white keys known, the next session still serves note names only',
   await page.reload()
 
   await card(page).getByRole('button', { name: 'Start today’s session' }).click()
-  for (const id of ['geo:C#', 'geo:Db', 'geo:D#']) {
-    await expect(page.getByTestId('session-count')).toHaveText(/of 3$/)
+  for (const id of ['geo:C#', 'ear:degree:1', 'geo:Db', 'geo:D#']) {
+    await expect(page.getByTestId('session-count')).toHaveText(/of 4$/)
     await expect(item(page)).toHaveAttribute('data-item', id)
     await card(page).getByRole('button', { name: 'Skip this one' }).click()
   }

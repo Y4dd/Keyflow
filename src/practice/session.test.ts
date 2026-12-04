@@ -10,6 +10,7 @@ import {
   jamOf,
   newItemCap,
   planSession,
+  earCap,
   SESSION,
 } from './session.ts'
 
@@ -129,8 +130,8 @@ describe('buildSession', () => {
 
   it('skips rows no drill can play', () => {
     expect(
-      buildSession([due('ear:degree:5')], ratings(10, 0), NOW).map((d) => d.item),
-    ).not.toContain('ear:degree:5')
+      buildSession([due('lick:riff1:C')], ratings(10, 0), NOW).map((d) => d.item),
+    ).not.toContain('lick:riff1:C')
   })
 })
 
@@ -225,4 +226,54 @@ describe('dueWhen', () => {
     [new Date(2026, 10, 30, 1, 0), 'tomorrow'],
     [new Date(2026, 11, 3, 8, 0), 'in 4 days'],
   ])('%s', (next, said) => expect(dueWhen(next, now)).toBe(said))
+})
+
+describe('ear items (P4-T4)', () => {
+  const WHITE = ['C', 'D', 'E', 'F', 'G', 'A', 'B']
+  const ears = (ids: string[]) => ids.filter((id) => id.startsWith('ear:'))
+  /** Unlocked, not due, at the stable line: what opens the next units. */
+  const stable = (id: string): Item => {
+    const item = fresh(id)
+    return { ...item, card: { ...item.card, stability: 7 } }
+  }
+
+  it('mix in at most half as many as the other drills, spread out', () => {
+    const items = [
+      ...['C', 'D', 'E', 'F', 'G'].map((n) => due(`geo:${n}`)),
+      ...['1', '5', '3', '2', '4', '6'].map((d) => due(`ear:degree:${d}`)),
+    ]
+    const ids = buildSession(items, ratings(10, 0), NOW).map((d) => d.item)
+    const others = ids.length - ears(ids).length
+    expect(others).toBe(7) // five due, then geo:A and geo:B new
+    expect(ears(ids)).toEqual(['ear:degree:1', 'ear:degree:5', 'ear:degree:3', 'ear:degree:2'])
+    expect(ears(ids)).toHaveLength(earCap(others))
+    expect(repeats(ids.slice(0, 9))).toEqual([]) // the due part alternates; then geo:A, geo:B
+  })
+
+  it('still make a session when only ear items are due', () => {
+    const items = [due('ear:degree:1'), ...WHITE.map((n) => fresh(`geo:${n}`))]
+    const plan = planSession(items, ratings(10, 0), NOW)
+    expect(plan.kind).toBe('core')
+    expect(plan.drills.map((d) => d.item)).toEqual(['ear:degree:1'])
+  })
+
+  it('open one new ear item a session once the white keys are stable', () => {
+    const ids = buildSession(
+      WHITE.map((n) => stable(`geo:${n}`)),
+      ratings(10, 0),
+      NOW,
+    ).map((d) => d.item)
+    expect(ears(ids)).toEqual(['ear:degree:1'])
+    expect(ids).toHaveLength(SESSION.newItems.high + SESSION.earNew) // all Good: 4 new
+  })
+
+  it('keep to the cap in Practice more', () => {
+    const items = [
+      ...WHITE.map((n) => fresh(`geo:${n}`)),
+      ...['1', '5', '3', '2', '4', '6'].map((d) => fresh(`ear:degree:${d}`)),
+    ]
+    const plan = planSession(items, ratings(10, 0), NOW)
+    expect(plan.kind).toBe('more')
+    expect(ears(plan.drills.map((d) => d.item))).toHaveLength(earCap(WHITE.length))
+  })
 })

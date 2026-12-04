@@ -49,7 +49,7 @@ describe('the shipped curriculum', () => {
   })
 
   it('has every track, and 7th chords need minor triads', () => {
-    expect(new Set(CURRICULUM.map((x) => x.track)).size).toBe(7)
+    expect(new Set(CURRICULUM.map((x) => x.track)).size).toBe(8)
     expect(unitOf('m7').after).toContain('triads-min')
   })
 })
@@ -212,7 +212,8 @@ describe('unlockNext', () => {
     expect(dom7([...before, ...stableAll(m7)])).toBe(true)
   })
 
-  it('opens every item in the end, stage by stage', () => {
+  it('opens every staged item in the end, stage by stage', () => {
+    const staged = CURRICULUM.filter((x) => x.track !== 'ear')
     let items: Item[] = []
     const opened: string[] = []
     for (let round = 0; round < 500; round++) {
@@ -221,7 +222,7 @@ describe('unlockNext', () => {
       opened.push(...picks)
       items = [...items, ...stableAll(picks)]
     }
-    expect(new Set(opened)).toEqual(new Set(CURRICULUM.flatMap((x) => x.items)))
+    expect(new Set(opened)).toEqual(new Set(staged.flatMap((x) => x.items)))
     const stages = opened.map((id) => stageOfItem.get(id)!)
     expect(stages).toEqual([...stages].sort((a, b) => a - b))
   })
@@ -307,5 +308,33 @@ describe('unlockNext', () => {
   it('returns nothing once everything is unlocked', () => {
     const all = CURRICULUM.flatMap((x) => x.items).map((id) => known(id, 0))
     expect(unlockNext(all)).toEqual([])
+  })
+})
+
+describe('the ear track (P4-T4)', () => {
+  const white = stableAll(unitOf('geo-white').items)
+  const ear = (items: Item[], cap = 99) => unlockNext(items, cap, CURRICULUM, true)
+
+  it('opens beside the stages once the white keys are stable, in unit order', () => {
+    expect(ear([])).toEqual([])
+    expect(ear(white)).toEqual(['ear:degree:1', 'ear:degree:5', 'ear:degree:3'])
+    let items = white
+    const opened: string[] = []
+    for (let round = 0; round < 50; round++) {
+      const picks = ear(items, 1)
+      if (!picks.length) break
+      opened.push(...picks)
+      items = [...items, ...stableAll(picks)]
+    }
+    const all = CURRICULUM.filter((x) => x.track === 'ear').flatMap((x) => x.items)
+    expect(opened).toEqual(all)
+    for (const id of all) expect(drillOf(id, { tonic: 3 }).kind).toBe('ear')
+  })
+
+  it('neither holds a stage back nor comes with the staged items', () => {
+    const shaky = [...white, known('ear:degree:1', 0), known('ear:degree:5', 0)]
+    expect(currentStage(shaky)).toBe(currentStage(white))
+    expect(unlockNext(shaky, 99)).toEqual(unlockNext(white, 99))
+    expect(unlockNext(shaky, 99).some((id) => id.startsWith('ear:'))).toBe(false)
   })
 })

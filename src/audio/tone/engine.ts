@@ -66,8 +66,16 @@ export interface Engine {
    * higher. Returns a function that stops and removes them.
    */
   playClicks(times: readonly number[], accentEvery: number): () => void
-  /** Dev tools: pitches a zone's instruments hold (including presets switched away from). */
-  heldCount(zone: ZoneId): number
+  /**
+   * Plays an ear prompt (P4-T4) on its own EP keys, into your synth's channel so no groove mix
+   * setting can mute it: notes at seconds from now. Returns a function that stops it.
+   */
+  playCue(notes: readonly { note: number; at: number; dur: number; velocity: number }[]): () => void
+  /**
+   * Dev tools: pitches a zone's instruments hold (including presets switched away from), or the
+   * ear prompt's.
+   */
+  heldCount(zone: ZoneId | 'cue'): number
   currentTime(): number
   /** The groove player (src/audio/tone/groove.ts), built with its instruments on first use. */
   groove(): GroovePlayer
@@ -92,7 +100,7 @@ export function createEngine(options: EngineOptions): Engine {
   // voices. Kept once built, so switching back doesn't rebuild. Built on layout changes, never
   // on a note.
   const instruments = new Map<string, Instrument>()
-  const instrumentFor = (zone: ZoneId, id: PresetId) => {
+  const instrumentFor = (zone: ZoneId | 'cue', id: PresetId) => {
     const key = `${zone}:${id}`
     let instrument = instruments.get(key)
     if (!instrument) {
@@ -276,6 +284,22 @@ export function createEngine(options: EngineOptions): Engine {
       }).connect(master.input)
       times.forEach((t, i) => click.triggerAttackRelease(i % accentEvery ? 880 : 1760, 0.03, t))
       return () => click.dispose()
+    },
+    playCue(notes) {
+      // Stepped by timers, each note at Tone.immediate(), so stopping is clearing them and
+      // releasing: notes scheduled ahead on the audio clock couldn't be taken back. Not the live
+      // path, so a timer's few ms of lateness don't matter.
+      const cue = instrumentFor('cue', 'ep-keys')
+      const at = (s: number, fn: () => void) =>
+        window.setTimeout(() => state === 'running' && fn(), s * 1000)
+      const timers = notes.flatMap((n) => [
+        at(n.at, () => cue.noteOn(n.note, n.velocity, Tone.immediate())),
+        at(n.at + n.dur, () => cue.noteOff(n.note, Tone.immediate())),
+      ])
+      return () => {
+        timers.forEach(clearTimeout)
+        cue.releaseAll(Tone.immediate())
+      }
     },
     heldCount(zone) {
       let n = 0

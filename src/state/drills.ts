@@ -28,6 +28,7 @@ import {
 } from '../practice/grading.ts'
 import { loadItem } from '../storage/db.ts'
 import { useAudioStore } from './audio.ts'
+import { ear } from './ear.ts'
 
 export interface DrillState {
   /** The drill on screen, or null when no drill type is chosen. */
@@ -96,10 +97,13 @@ function schedule() {
   clearTimeout(timer)
   if (paused || graded || stability === null || next >= ladder.length) return
   const delays = hintDelays(stability, GRADING.pacing.steady, ladder.length) // the P2-T4 pick
+  // an ear prompt's wait starts once its question has sounded
+  const drill = useDrillStore.getState().drill
+  const cue = next === 0 && drill?.kind === 'ear' ? drill.askAt * 1000 : 0
   timer = window.setTimeout(() => {
     useDrillStore.setState({ hint: ladder[next++]!, helped: true })
     schedule()
-  }, delays[next])
+  }, delays[next]! + cue)
 }
 
 /** In a session, once right and with every key up, the next drill comes after a beat. */
@@ -140,6 +144,7 @@ function end() {
   giveUp()
   clearTimeout(timer)
   clearTimeout(advance)
+  ear.stop()
   run++
   paused = null
   tapAt = null
@@ -165,7 +170,7 @@ export const drills = {
     attempt.apply(e, held.notes())
     const a = attempt.state()
     const drill = s.drill!
-    if (e.kind === 'noteOn') tried = true
+    if (a.tried) tried = true
     // a scale run going right isn't a stall
     if (!a.done && drill.kind === 'scale' && e.kind === 'noteOn' && a.wrongNotes === wrong)
       schedule()
@@ -212,7 +217,12 @@ export const drills = {
     end()
     const r = run
     onNext = next
-    attempt = createAttempt(drill, performance.now())
+    // an ear drill is timed from its question (P4-T4)
+    attempt = createAttempt(
+      drill,
+      performance.now() + (drill.kind === 'ear' ? drill.askAt * 1000 : 0),
+    )
+    if (drill.kind === 'ear') prompt(drill, 'start')
     // drawn above the split so the main sound plays them; one lift for the whole ladder keeps
     // the anchor and the shape in the same octave
     const { split, splitNote } = useAudioStore.getState().layout
@@ -247,12 +257,18 @@ export const drills = {
     onNext = null
     useDrillStore.setState(CLOSED)
   },
+  /** Hear it again: an ear drill's prompt from the top; the clock keeps running (its cost). */
+  replay() {
+    const { drill } = useDrillStore.getState()
+    if (drill?.kind === 'ear' && !paused) prompt(drill, 'replay')
+  },
   /** Practice is hidden: the drill waits, ungraded and untimed, and the store reads as closed. */
   pause() {
     const s = useDrillStore.getState()
     if (paused || !s.drill) return
     clearTimeout(timer)
     clearTimeout(advance)
+    ear.stop()
     paused = s
     pausedAt = performance.now()
     useDrillStore.setState(CLOSED)
@@ -262,12 +278,30 @@ export const drills = {
     if (!paused) return false
     attempt!.pauseFor(performance.now() - pausedAt)
     tapAt = null
+    if (paused.drill?.kind === 'ear' && !paused.done) prompt(paused.drill, 'resume')
     useDrillStore.setState(paused)
     paused = null
     schedule() // the hint's wait starts over
     arm()
     return true
   },
+}
+
+/**
+ * Plays an ear drill's prompt. Keys before its question don't count, and none of the wait to it is
+ * timed: on a start, how late it began (the engine loading, the context resuming); back from a
+ * pause, all of it; on Hear it again, none (the learner's own choice). The first hint waits again.
+ */
+function prompt(drill: Drill & { kind: 'ear' }, why: 'start' | 'resume' | 'replay') {
+  const r = run
+  void ear.play(drill.cue).then((late) => {
+    if (r !== run || !attempt) return
+    const ask = drill.askAt * 1000
+    const untimed = why === 'start' ? late : why === 'resume' ? late + ask : 0
+    if (untimed > 0) attempt.pauseFor(untimed)
+    attempt.hush(performance.now() + ask)
+    if (next === 0) schedule()
+  })
 }
 
 /** A new attempt's counters. */

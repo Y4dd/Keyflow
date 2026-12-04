@@ -16,6 +16,9 @@ import {
 import type { InputEvent } from '../input/types.ts'
 import { degreesOf, type Degree } from '../music/degrees.ts'
 import { chordOf, pc } from '../music/harmony.ts'
+import { degreeDrill } from './ear/degree.ts'
+import type { CueNote } from './ear/shell.ts'
+import type { Hint } from './grading.ts'
 
 // ---- Vocabulary (learning-design.md ids → tonal) ----
 
@@ -112,12 +115,34 @@ export type Drill =
       degrees: ReadonlyMap<number, Degree>
       bpm: number | null
     })
+  | (Base & {
+      /** An ear game's question (P4-T4, src/practice/ear/). */
+      kind: 'ear'
+      /** What the prompt plays on the EP keys, the question included. */
+      cue: CueNote[]
+      /** When the question sounds, s from the cue's start: keys before it don't count. */
+      askAt: number
+      /** A judge for one attempt: 'right', a line for a wrong try, or null (nothing to say). */
+      listen(): (e: InputEvent, held: readonly number[]) => 'right' | string | null
+      /** The time it should take from the question; under half, with no slips, is Easy. */
+      targetMs: number
+      hints: Hint[]
+      /** The answer in words ("5, A"), shown once right. */
+      solution: string
+    })
 
 export interface DrillOptions {
   /** A chord item as "Build it": the prompt asks for the formula, shown with it. */
   build?: boolean
   /** A scale item in time at this tempo. */
   bpm?: number
+  /** An ear item's key, as its tonic's pitch class; a random key when left out. */
+  tonic?: number
+}
+
+/** The ear games by the item's second segment (`ear:degree:5`): one line per game. */
+const EAR_GAMES: Record<string, (item: string, arg: string, tonic: number) => Drill> = {
+  degree: degreeDrill,
 }
 
 const pretty = (n: string) => n[0] + n.slice(1).replaceAll('b', '♭').replaceAll('#', '♯')
@@ -303,6 +328,11 @@ export function drillOf(item: string, opts: DrillOptions = {}): Drill {
     }
   }
 
+  if (type === 'ear' && seg.length === 2 && Object.hasOwn(EAR_GAMES, seg[0]!)) {
+    // a new key each time (variable practice)
+    return EAR_GAMES[seg[0]!]!(item, seg[1]!, opts.tonic ?? Math.floor(Math.random() * 12))
+  }
+
   throw bad()
 }
 
@@ -317,6 +347,8 @@ export interface AttemptState {
   wrongNotes: number
   /** One line about the last try ("You played E major."), or null. */
   say: string | null
+  /** A key went down that the attempt took (an ear drill ignores keys played with its prompt). */
+  tried: boolean
 }
 
 export interface Attempt {
@@ -328,6 +360,8 @@ export interface Attempt {
    * progress starts again, so notes played elsewhere can't finish it.
    */
   pauseFor(ms: number): void
+  /** An ear prompt plays again: keys before  (performance ms) aren't an answer either. */
+  hush(until: number): void
 }
 
 /**
@@ -337,10 +371,12 @@ export interface Attempt {
  * time starts again (from the slipped note when it's the root).
  */
 export function createAttempt(drill: Drill, shownAt: number): Attempt {
-  const s: AttemptState = { done: false, ms: null, wrongNotes: 0, say: null }
+  const s: AttemptState = { done: false, ms: null, wrongNotes: 0, say: null, tried: false }
   const name = (note: number) => drill.names[pc(note)]!
   let played: PlayedNote[] = []
   let touched = false
+  let judge = drill.kind === 'ear' ? drill.listen() : null
+  let quiet = shownAt // an ear drill ignores keys before this: they play along with its prompt
   const finish = (time: number) => {
     s.done = true
     s.ms = time - shownAt
@@ -350,6 +386,17 @@ export function createAttempt(drill: Drill, shownAt: number): Attempt {
   return {
     apply(e, held) {
       if (s.done) return
+      if (drill.kind === 'ear') {
+        if (e.time < quiet) return
+        if (e.kind === 'noteOn') s.tried = true
+        const said = judge!(e, held) // set for an ear drill
+        if (said === 'right') return finish(e.time)
+        if (said !== null) {
+          s.wrongNotes++
+          s.say = said
+        }
+        return
+      }
       if (e.kind !== 'noteOn') {
         // only a chord can become right without a key going down
         const chord = drill.kind !== 'note' && drill.kind !== 'scale'
@@ -357,6 +404,7 @@ export function createAttempt(drill: Drill, shownAt: number): Attempt {
         return
       }
       touched = true
+      s.tried = true
       if (drill.kind === 'note') {
         if (pc(e.note) === drill.pc) return finish(e.time)
         s.wrongNotes++
@@ -398,8 +446,14 @@ export function createAttempt(drill: Drill, shownAt: number): Attempt {
     state: () => ({ ...s }),
     pauseFor(ms) {
       shownAt += ms
+      quiet += ms
       played = []
       touched = false
+      if (drill.kind === 'ear') judge = drill.listen()
+    },
+    hush(until) {
+      quiet = Math.max(quiet, until)
+      if (drill.kind === 'ear') judge = drill.listen()
     },
   }
 }

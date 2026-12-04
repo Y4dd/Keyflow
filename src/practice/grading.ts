@@ -39,6 +39,7 @@ export type PacingId = keyof typeof GRADING.pacing
 /** The time a drill should take, and under which (with no wrong notes and no hints) it's Easy. */
 export function targetOf(drill: Drill): { ms: number; easyMs: number } {
   const t = GRADING.targetMs
+  if (drill.kind === 'ear') return { ms: drill.targetMs, easyMs: drill.targetMs / 2 }
   if (drill.kind === 'scale') {
     // The run itself can't get much faster (gaps are held to the tempo), so only the time to
     // find the first note is halved for Easy.
@@ -115,11 +116,13 @@ export function hintsFor(drill: Drill): Hint[] {
   const mark = (note: number, label = name(note)) => ({
     note,
     label,
-    degree: drill.kind === 'note' ? undefined : drill.degrees.get(pc(note)),
+    degree: drill.kind === 'note' || drill.kind === 'ear' ? undefined : drill.degrees.get(pc(note)),
   })
   let ladder: Hint[]
 
-  if (drill.kind === 'note') {
+  if (drill.kind === 'ear')
+    ladder = drill.hints // each ear game writes its own
+  else if (drill.kind === 'note') {
     // C, the white key left of the two black ones; for C itself, F left of the three.
     const anchor = drill.pc === 0 ? 65 : 60
     const where = drill.pc === 0 ? 'left of the three black keys' : 'left of the two black keys'

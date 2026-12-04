@@ -254,6 +254,13 @@ export function DrillPanel() {
             {drill.prompt}
           </p>
           {drill.detail && <p className="drill-detail">{drill.detail}</p>}
+          {drill.kind === 'ear' && (
+            <div className="actions">
+              <button type="button" onClick={drills.replay}>
+                Hear it again
+              </button>
+            </div>
+          )}
           {drill.kind === 'scale' && drill.bpm !== null && !calibrated && (
             <p className="hint timing-offer" data-testid="timing-offer">
               This one is in time. For fair timing, <a href="#/setup">calibrate Timing in Setup</a>{' '}
@@ -267,6 +274,7 @@ export function DrillPanel() {
                 <span>
                   <strong>Right</strong>, in {((ms ?? 0) / 1000).toFixed(1)} s
                   {drill.kind === 'chordInKey' && `: ${drill.chordName}`}
+                  {drill.kind === 'ear' && `: ${drill.solution}`}
                 </span>
                 {say && <span className="muted">{say}</span>}
               </>

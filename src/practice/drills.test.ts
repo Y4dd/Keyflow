@@ -33,7 +33,7 @@ function play(attempt: Attempt, events: InputEvent[]) {
   return attempt.state()
 }
 
-const chordNotes = (d: Drill) => (d.kind === 'scale' ? [] : d.answer)
+const chordNotes = (d: Drill) => (d.kind === 'scale' || d.kind === 'ear' ? [] : d.answer)
 
 describe('drillOf', () => {
   it('reads every chord and scale quality id', () => {

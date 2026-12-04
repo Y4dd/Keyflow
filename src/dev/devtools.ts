@@ -64,6 +64,8 @@ export interface KeyflowDevApi {
     bendScale(): readonly number[] | null
     /** Each mixer channel's bus gain once its ramp is done (P1-T6); null before audio. */
     mixGains(): Record<Channel, number> | null
+    /** Notes an ear prompt holds now (P4-T4); 0 before audio. */
+    cueHeld(): number
   }
   /** Opens a drill for an item ID (P2-T3), timed from now. */
   drill(item: string, opts?: DrillOptions): void
@@ -159,6 +161,7 @@ export function installDevTools() {
       expression: () => audio.engine()?.expression() ?? null,
       bendScale: () => audio.engine()?.bendScale() ?? null,
       mixGains: () => audio.engine()?.mixGains() ?? null,
+      cueHeld: () => audio.engine()?.heldCount('cue') ?? 0,
     },
     drill: (item, opts) => drills.start(drillOf(item, opts)),
     items: {
