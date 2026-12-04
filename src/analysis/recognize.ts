@@ -66,6 +66,8 @@ export type ChordMode =
   | { kind: 'pcs' }
   /** As 'pcs', and the lowest note is the chord's `inversion`th tone (0 root, 1 third, ...). */
   | { kind: 'inversion'; inversion: number }
+  /** As 'pcs', but the root (the first tone) may be left out: a soul voicing (P3-T3). */
+  | { kind: 'rootless' }
   /** Exactly these MIDI notes, no more or fewer. */
   | { kind: 'register'; notes: number[] }
 
@@ -89,7 +91,8 @@ export function checkChord(
 ): ChordCheck {
   const played = new Set(held.map(pc))
   const target = new Set(tones)
-  const missing = sorted([...target].filter((p) => !played.has(p)))
+  const optional = mode.kind === 'rootless' ? tones[0] : null
+  const missing = sorted([...target].filter((p) => !played.has(p) && p !== optional))
   const extra = sorted([...played].filter((p) => !target.has(p)))
   const sameSet = held.length > 0 && !missing.length && !extra.length
   if (mode.kind === 'register') {
@@ -102,7 +105,8 @@ export function checkChord(
     return { ok: exact, missing, extra, bassOk: exact }
   }
   const bassOk =
-    mode.kind === 'pcs' || (held.length > 0 && pc(Math.min(...held)) === tones[mode.inversion])
+    mode.kind !== 'inversion' ||
+    (held.length > 0 && pc(Math.min(...held)) === tones[mode.inversion])
   return { ok: sameSet && bassOk, missing, extra, bassOk }
 }
 

@@ -32,6 +32,7 @@ export const CHORDS = {
   maj9: { tonal: 'maj9', word: 'Major 9th' },
   m9: { tonal: 'm9', word: 'Minor 9th' },
   '9': { tonal: '9', word: 'Dominant 9th' },
+  '7sus4': { tonal: '7sus4', word: '7sus4' },
 } as const
 
 export const SCALES = {
@@ -52,6 +53,24 @@ export const qualityWord = (type: 'chord' | 'scale', quality: string): string | 
 
 const INVERSIONS: Record<string, number | null> = { any: null, root: 0, inv1: 1, inv2: 2, inv3: 3 }
 const INVERSION_WORDS = ['root position', '1st inversion', '2nd inversion', '3rd inversion']
+/** Soul voicings (P3-T3): the chord tones a variant plays, by step above the root; root optional. */
+const VOICINGS: Record<
+  string,
+  { qualities: string[]; suffix: string; words: string; pick: (step: number) => boolean }
+> = {
+  guide: {
+    qualities: ['m7', '7', 'maj7'],
+    suffix: ' guide tones',
+    words: 'The 3rd and 7th',
+    pick: (s) => [3, 4, 10, 11].includes(s),
+  },
+  rootless: {
+    qualities: ['m9', 'maj9', '9'],
+    suffix: ', rootless',
+    words: 'The 3rd, 5th, 7th and 9th',
+    pick: (s) => s > 0,
+  },
+}
 const RUNS = { asc1: 'up one octave', desc1: 'down one octave', updown1: 'up and down one octave' }
 
 // ---- Drills ----
@@ -179,10 +198,31 @@ export function drillOf(item: string, opts: DrillOptions = {}): Drill {
   if (type === 'chord' && seg.length === 3) {
     const r = root(seg[0], item)
     // own keys only, so "toString" or "constructor" can't pass as a quality
-    if (!Object.hasOwn(CHORDS, seg[1]!) || !Object.hasOwn(INVERSIONS, seg[2]!)) throw bad()
+    const voicing = Object.hasOwn(VOICINGS, seg[2]!) ? VOICINGS[seg[2]!]! : null
+    if (!Object.hasOwn(CHORDS, seg[1]!)) throw bad()
+    if (voicing ? !voicing.qualities.includes(seg[1]!) : !Object.hasOwn(INVERSIONS, seg[2]!))
+      throw bad()
     const q = CHORDS[seg[1] as keyof typeof CHORDS]
-    const inversion = INVERSIONS[seg[2]!]!
     const steps = semis(ChordType.get(q.tonal).intervals)
+    const names = namesFrom(Chord.getChord(q.tonal, r.name).notes)
+    if (voicing) {
+      const tones = steps.filter((s) => s === 0 || voicing.pick(s)).map((s) => pc(r.pc + s))
+      const name = chordLabel(pretty(r.name), q.tonal) + voicing.suffix
+      return {
+        kind: 'chord',
+        item,
+        prompt: name,
+        detail: `${voicing.words}. The root is optional.`,
+        hintStart: 1,
+        names,
+        tones,
+        mode: { kind: 'rootless' },
+        chordName: name,
+        answer: stack(tones.slice(1), 0),
+        formula: formulaOf(tones),
+      }
+    }
+    const inversion = INVERSIONS[seg[2]!]!
     const tones = steps.map((s) => pc(r.pc + s))
     if (inversion !== null && inversion >= tones.length) throw bad()
     const name = chordLabel(pretty(r.name), q.tonal)
@@ -197,7 +237,7 @@ export function drillOf(item: string, opts: DrillOptions = {}): Drill {
           : `${name}, ${INVERSION_WORDS[inversion]}`,
       detail: opts.build ? `${q.word}: ${formula}` : null,
       hintStart: opts.build ? 2 : 1,
-      names: namesFrom(Chord.getChord(q.tonal, r.name).notes),
+      names,
       tones,
       mode: inversion === null ? { kind: 'pcs' } : { kind: 'inversion', inversion },
       chordName: name,
@@ -330,7 +370,10 @@ export function createAttempt(drill: Drill, shownAt: number): Attempt {
         if (!drill.tones.includes(pc(e.note))) s.wrongNotes++
         const c = checkChord(held, drill.tones, drill.mode)
         if (c.ok) return finish(e.time)
-        if (new Set(held.map(pc)).size < drill.tones.length) return
+        // a voicing played without its root needs one tone fewer before it's judged
+        const rootHeld = held.some((n) => pc(n) === drill.tones[0])
+        const needed = drill.tones.length - (drill.mode.kind === 'rootless' && !rootHeld ? 1 : 0)
+        if (new Set(held.map(pc)).size < needed) return
         const bass = drill.mode.kind === 'inversion' ? drill.tones[drill.mode.inversion]! : 0
         const heard = detectChord(held, drill.names)[0]
         s.say =

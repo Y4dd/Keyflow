@@ -269,6 +269,25 @@ test('a chord’s hint marks sit above the split, so one sound plays the whole c
   await expect(hint).toHaveAttribute('data-keys', '64 67 71')
 })
 
+// P3-T3: a voicing drill through the simulated source: the shell with its root added counts
+test('a guide-tone drill takes the 3rd and 7th, with the root added', async ({ page }) => {
+  await open(page)
+  await page.evaluate(() => (window as DevWindow).__keyflow!.drill('chord:D:m7:guide'))
+  await expect(page.getByTestId('drill-prompt')).toHaveText('Dm7 guide tones')
+  await expect(page.getByText('The 3rd and 7th. The root is optional.')).toBeVisible()
+  await page.evaluate(() =>
+    (window as DevWindow).__keyflow!.inject(
+      [50, 65, 72].map((note) => ({ kind: 'noteOn', note, velocity: 0.8 })),
+    ),
+  )
+  await expect(page.getByTestId('drill-result')).toContainText('Right')
+  await page.evaluate(() =>
+    (window as DevWindow).__keyflow!.inject(
+      [50, 65, 72].map((note) => ({ kind: 'noteOff', note })),
+    ),
+  )
+})
+
 /**
  * The start fits (P2-T26) at both sizes: the view doesn't scroll, and no table spills out of the
  * fitted heatmap box, down or sideways (which the view's own padding could hide from
@@ -357,13 +376,19 @@ test('the whole Practice start fits: 16 items, every triad and scale, every type
   for (const [i, id] of rest.entries()) await record(id, i % 9)
   await expect(row('chord:C:min:inv2')).toBeVisible()
   await expect(page.getByTestId('progress-days')).toContainText('9 in a row')
-  await expect(page.getByTestId('progress-more')).toHaveText('3 more types open as you go.')
+  await expect(page.getByTestId('progress-more')).toHaveText('13 more types open as you go.')
   await expectStartFits(page, 'with every triad and scale open')
 
-  // one item of each of the 19 types: three tracks, every row
-  for (const id of ['chord:C:m7:any', 'chord:C:7:any', 'chord:C:maj7:any']) await record(id)
-  await expect(row('chord:C:maj7:any')).toBeVisible()
-  await expect(page.locator('table.heatmap')).toHaveCount(3)
+  // one item of each of the 29 types: four tracks, every row (P3-T3 added the voicings)
+  const sevenths = ['m7', '7', 'maj7']
+  for (const id of [
+    ...sevenths.flatMap((q) => [`chord:C:${q}:any`, `chord:C:${q}:inv2`, `chord:C:${q}:guide`]),
+    ...['m9', '9', 'maj9'].map((q) => `chord:C:${q}:rootless`),
+    'chord:C:7sus4:any',
+  ])
+    await record(id)
+  await expect(row('chord:C:7sus4:any')).toBeVisible()
+  await expect(page.locator('table.heatmap')).toHaveCount(4)
   await expect(page.getByTestId('progress-more')).toHaveCount(0) // nothing left to open
   await expectStartFits(page, 'with every type open')
 })

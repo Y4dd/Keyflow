@@ -92,6 +92,17 @@ describe('hintsFor', () => {
     expect(ladder[2]!.keys.map((k) => k.label)).toEqual(['D', 'F', 'A'])
   })
 
+  it('anchors a voicing without its root on the root below it (P3-T3)', () => {
+    const ladder = hintsFor(drillOf('chord:D:m7:guide'))
+    expect(ladder[0]!.keys).toEqual([{ note: 50, label: 'D' }]) // under F3 C4
+    expect(ladder[1]!.say).toBe('From D: root, +3 half-steps, +7 half-steps. On the ruler: 3, 10.')
+    expect(ladder[1]!.ruler).toEqual({ from: 50, n: 12 })
+    expect(ladder[2]!.keys.map((k) => k.label)).toEqual(['F', 'C'])
+    expect(ladder[2]!.say).toBe('This is Dm7 guide tones. Play it, then once more on your own.')
+    // a rootless 9th reaches past the octave, so the ruler runs one key past it
+    expect(hintsFor(drillOf('chord:D:m9:rootless'))[1]!.ruler).toEqual({ from: 50, n: 15 })
+  })
+
   it('starts Build it at the method', () => {
     expect(hintsFor(drillOf('chord:D:min:any', { build: true })).map((h) => h.level)).toEqual([
       2, 3,

@@ -46,7 +46,7 @@ describe('heatmap', () => {
   const groups = heatmap([])
 
   test('groups the scale, triad and 7th rows, every cell a curriculum item in its key column', () => {
-    expect(groups.map((g) => g.track)).toEqual(['scales', 'triads', 'sevenths'])
+    expect(groups.map((g) => g.track)).toEqual(['scales', 'triads', 'sevenths', 'voicings'])
     const ids = new Set(CURRICULUM.flatMap((u) => u.items))
     for (const row of groups.flatMap((g) => g.rows)) {
       expect(row.label).not.toBe('')
@@ -73,6 +73,10 @@ describe('heatmap', () => {
     expect(labels).toContain('Minor')
     expect(labels).toContain('Major, 1st inversion')
     expect(labels).toContain('Dominant 7th')
+    expect(labels).toContain('Major 7th, 2nd inversion')
+    expect(labels).toContain('Minor 7th, guide tones')
+    expect(labels).toContain('Dominant 9th, rootless')
+    expect(labels).toContain('7sus4')
   })
 
   test('reads stored items and ignores ones outside the grid', () => {

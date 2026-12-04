@@ -1,6 +1,7 @@
 // The curriculum graph (P2-T5). Pure data plus two small functions: the graph says which items
 // exist and what must be stable before they unlock; `unlockNext` says which to unlock now, stage
-// by stage (P2-T40, P2-T41: note names, scales, triads, chords in a key, 7ths, chord variations).
+// by stage (P2-T40, P2-T41: note names, scales, triads, chords in a key, 7ths, chord variations;
+// P3-T3, P3-T4: voicings, progressions).
 // Item IDs follow docs/learning-design.md. The session builder (P2-T6) calls `unlockNext`, and
 // the progress view (P2-T7) reads `CURRICULUM` and `unitProgress`.
 
@@ -8,7 +9,7 @@ import { PROGRESSIONS, progItemsOf } from '../music/progressions.ts'
 import { isItemId, type Item } from './items.ts'
 
 export type TrackId =
-  'geography' | 'scales' | 'triads' | 'sevenths' | 'chordsInKey' | 'progressions'
+  'geography' | 'scales' | 'triads' | 'sevenths' | 'chordsInKey' | 'voicings' | 'progressions'
 
 export interface Unit {
   id: string
@@ -71,6 +72,8 @@ const u = (
 ): Unit => ({ id, track, title, items, after })
 /** A triads unit that opens after the 7th chords (P2-T41): basic chords, functions, then these. */
 const variation = (unit: Unit): Unit => ({ ...unit, stage: 'variations' })
+/** A unit in another track that opens with the voicings (P3-T3: the 7ths' 2nd inversions). */
+const voicing = (unit: Unit): Unit => ({ ...unit, stage: 'voicings' })
 
 // shortcut: scales are the ascending-octave item only; add desc1 and updown1 units once those
 // feel worth drilling separately.
@@ -176,6 +179,30 @@ export const CURRICULUM: readonly Unit[] = [
     'maj7',
   ),
 
+  // P3-T3: soul voicings, in their own stage after the variations. 2nd inversions of the 7ths
+  // only: from root position, a root moving up a 4th (the two-chord progressions, ii–V–I) lands
+  // smoothest on the 2nd inversion and back.
+  // shortcut: no 1st or 3rd inversion units, which the turnaround and the descent move to from
+  // root position (I–vi, iii–ii); add them if P3-T11's runs show big leaps there.
+  u('guide-m7', 'voicings', 'Guide tones of minor 7ths', chords('m7', 'guide'), 'm7'),
+  u('guide-dom7', 'voicings', 'Guide tones of dominant 7ths', chords('7', 'guide'), 'dom7'),
+  u('guide-maj7', 'voicings', 'Guide tones of major 7ths', chords('maj7', 'guide'), 'maj7'),
+  voicing(
+    u(
+      'sevenths-inv2',
+      'sevenths',
+      '7th chords in 2nd inversion',
+      [...chords('m7', 'inv2'), ...chords('7', 'inv2'), ...chords('maj7', 'inv2')],
+      'm7',
+      'dom7',
+      'maj7',
+    ),
+  ),
+  u('m9', 'voicings', 'Rootless minor 9ths', chords('m9', 'rootless'), 'guide-m7'),
+  u('dom9', 'voicings', 'Rootless dominant 9ths', chords('9', 'rootless'), 'guide-dom7'),
+  u('maj9', 'voicings', 'Rootless major 9ths', chords('maj9', 'rootless'), 'guide-maj7'),
+  u('sus7', 'voicings', '7sus4 chords', chords('7sus4', 'any'), 'dom7', 'triads-sus'),
+
   // P3-T4: each progression in all 12 keys, the grooves' keys first. They need the Roman-numeral
   // 7ths, so they open in the last stage; a comping run (P3-T11) is what plays them.
   ...PROGRESSIONS.map((p) =>
@@ -238,7 +265,8 @@ export type StageId = TrackId | 'variations'
 /**
  * The stages new items open in (P2-T40, P2-T41, the user's order): note names, the scales (major
  * and minor first), major and minor triads, chords in a key, 7th chords, then the triads'
- * variations (inversions, sus, dim), then the progressions (P3-T4). A unit's stage is its own
+ * variations (inversions, sus, dim), then the soul voicings (P3-T3), then the progressions (P3-T4).
+ * A unit's stage is its own
  * `stage` or its track's, or a later one if a prerequisite sits later (so the Roman-numeral 7ths wait with the 7th chords).
  */
 export const STAGES: readonly StageId[] = [
@@ -248,6 +276,7 @@ export const STAGES: readonly StageId[] = [
   'chordsInKey',
   'sevenths',
   'variations',
+  'voicings',
   'progressions',
 ]
 

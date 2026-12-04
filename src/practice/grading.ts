@@ -149,8 +149,11 @@ export function hintsFor(drill: Drill): Hint[] {
       { level: 3, say: `These keys, in order: play them, ${AGAIN}`, keys: up.map((n) => mark(n)) },
     ]
   } else {
-    // the root in the answer's octave, then the tones stacked up from it with their steps
-    const rootNote = drill.answer.find((n) => pc(n) === drill.tones[0])!
+    // the root in the answer's octave (below it for a voicing without one), then the tones
+    // stacked up from it with their steps
+    const low = drill.answer[0]!
+    const rootNote =
+      drill.answer.find((n) => pc(n) === drill.tones[0]) ?? low - pc(low - drill.tones[0]!)
     const stacked = [rootNote]
     for (const t of drill.tones.slice(1)) stacked.push(stacked.at(-1)! + pc(t - stacked.at(-1)!))
     // step 2 lights only the root and counts up from it; the tones themselves wait for step 3

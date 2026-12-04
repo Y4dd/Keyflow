@@ -63,13 +63,15 @@ Each progression in each key becomes a `prog:` item. New keys open in the groove
 
 From the review (D8, accepted 2026-11-30): a row in Learn with the current groove's own chords at their roots, without moving Learn's key; diatonic 7ths when a 7th is shown. It belongs with comping.
 
-### P3-T3: Voicing items
+### P3-T3: Voicing items [done 2026-12-04]
 **Depends on:** P3-T4 (both add items to `items.ts` and `curriculum.ts`). **Model:** Opus.
 
 Add to the Phase 2 curriculum:
 - guide tones (3rd plus 7th) for m7, dom7 and maj7
 - 9th voicings: m9, maj9, dom9; sus voicings
 - inversions chosen for smooth voice leading through progressions
+
+**Built:** Two new chord variants in `drillOf`: `guide` (the 3rd and 7th of `m7`, `7`, `maj7`) and `rootless` (the 3rd, 5th, 7th and 9th of `m9`, `9`, `maj9`), checked by a new `ChordMode` `rootless` in `recognize.ts`: the root may be added (a left-hand root counts) or left out, and nothing else may sound. Their answer is the voicing without its root, stacked from E3, and the hint ladder anchors on the root just below it. The prompt is "Dm7 guide tones" or "Dm9, rootless", with "The 3rd and 7th. The root is optional." underneath. Sus voicings are a new quality, `7sus4` (root, 4th, 5th, ♭7), drilled as `any`, so a new one is built from its formula like the other 7ths. Inversions: from root position, a root moving up a 4th (all three two-chord progressions, and ii–V–I) lands smoothest on the 2nd inversion and back (checked by a greedy voice-leading pass over `PROGRESSIONS`), so the 7ths get a `sevenths-inv2` unit (m7, 7, maj7 in `inv2`). 1st and 3rd inversions are a `shortcut:` until P3-T11's runs show leaps in the turnaround or the descent. Curriculum: a new track and stage, `voicings`, between the variations and the progressions (stage 7 of 8): guide tones after each 7th, the 2nd inversions (track `sevenths`), rootless 9ths after their guide tones, then `7sus4` after the dominant 7ths and the sus triads. That is 120 items, about 40 sessions of new items before the progressions stage opens. If comping runs (P3-T11) should come sooner, P3-T11 can move the progressions ahead of this stage. Learn doesn't list the voicings: its groups read only the triads, 7ths and scales tracks, and the 7ths' qualities are unchanged. The heatmap gets a fourth table, Voicings, plus three 2nd-inversion rows under 7th chords. With every type open at 1280×720 it still fits, but long labels such as "Dominant 7th, 2nd inversion" are cut short (the full label shows on hover), which is left to P3-T10's design round. No schema change, no manual check: every voicing is drilled through the simulated source (unit tests and `practice.spec`).
 
 ### P3-T11: Comping run (added 2026-12-04)
 **Depends on:** P3-T1, P3-T2, P3-T4. **Model:** Opus.

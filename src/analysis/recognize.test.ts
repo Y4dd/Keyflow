@@ -102,6 +102,16 @@ describe('checkChord, every quality in all 12 keys and every inversion', () => {
     expect(c).toEqual({ ok: false, missing: [], extra: [], bassOk: false })
   })
 
+  it('rootless mode: the root may be left out or added, nothing else (P3-T3)', () => {
+    const dm9 = [2, 5, 9, 0, 4] // D F A C E
+    const rootless = { kind: 'rootless' } as const
+    expect(checkChord([53, 57, 60, 64], dm9, rootless).ok).toBe(true) // F A C E
+    expect(checkChord([38, 53, 57, 60, 64], dm9, rootless).ok).toBe(true) // D under it
+    expect(checkChord([53, 57, 60], dm9, rootless)).toMatchObject({ ok: false, missing: [4] })
+    expect(checkChord([53, 55, 57, 60, 64], dm9, rootless)).toMatchObject({ ok: false, extra: [7] })
+    expect(checkChord([38], dm9, rootless).ok).toBe(false) // the root alone is not the voicing
+  })
+
   it('register mode fails when nothing is held', () => {
     expect(checkChord([], [4, 7, 11], { kind: 'register', notes: [] }).ok).toBe(false)
   })

@@ -49,7 +49,7 @@ describe('the shipped curriculum', () => {
   })
 
   it('has every track, and 7th chords need minor triads', () => {
-    expect(new Set(CURRICULUM.map((x) => x.track)).size).toBe(6)
+    expect(new Set(CURRICULUM.map((x) => x.track)).size).toBe(7)
     expect(unitOf('m7').after).toContain('triads-min')
   })
 })
@@ -113,7 +113,11 @@ describe('stages', () => {
     ['triads-sus', 5],
     ['triads-inv1', 5],
     ['triads-inv2', 5],
-    ['prog-ii-V-I', 6], // P3-T4: the progressions open last
+    ['guide-m7', 6], // P3-T3: the voicings open after the variations
+    ['sevenths-inv2', 6],
+    ['m9', 6],
+    ['sus7', 6],
+    ['prog-ii-V-I', 7], // P3-T4: the progressions open last
   ])('%s is in stage %i', (id, n) => expect(stage.get(id)).toBe(n))
 
   it('every unit needs only units of its own or an earlier stage', () => {
@@ -132,7 +136,8 @@ describe('stages', () => {
     ],
     ['everything up to chords in key stable', stableAll(stageItems(4)), 4],
     ['everything up to the 7ths stable', stableAll(stageItems(5)), 5],
-    ['everything stable', stableAll(stageItems(6)), 6],
+    ['everything up to the variations stable', stableAll(stageItems(6)), 6],
+    ['everything but the progressions stable', stableAll(stageItems(7)), 7],
   ])('currentStage: %s', (_name, items, n) => expect(currentStage(items)).toBe(n))
 })
 
@@ -276,7 +281,27 @@ describe('unlockNext', () => {
       expect(x.items.map((id) => id.split(':')[2])).toEqual(PROG_KEYS)
       expect(x.after).toEqual(['rn-sevenths'])
     }
-    expect(unlockNext(stableAll(stageItems(6)), 5)).toEqual(progs[0]!.items.slice(0, 5))
+    expect(unlockNext(stableAll(stageItems(7)), 5)).toEqual(progs[0]!.items.slice(0, 5))
+  })
+
+  // P3-T3: the soul voicings, guide tones first, each after the 7th chord it voices
+  it('opens the voicings once the variations are stable, guide tones first', () => {
+    const voicings = CURRICULUM.filter((x) => stage.get(x.id) === 6).map((x) => [x.id, x.after])
+    expect(voicings).toEqual([
+      ['guide-m7', ['m7']],
+      ['guide-dom7', ['dom7']],
+      ['guide-maj7', ['maj7']],
+      ['sevenths-inv2', ['m7', 'dom7', 'maj7']],
+      ['m9', ['guide-m7']],
+      ['dom9', ['guide-dom7']],
+      ['maj9', ['guide-maj7']],
+      ['sus7', ['dom7', 'triads-sus']],
+    ])
+    expect(unlockNext(stableAll(stageItems(6)))).toEqual([
+      'chord:D:m7:guide',
+      'chord:Eb:m7:guide',
+      'chord:Db:m7:guide',
+    ])
   })
 
   it('returns nothing once everything is unlocked', () => {

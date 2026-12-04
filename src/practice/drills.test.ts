@@ -107,7 +107,93 @@ describe('drillOf', () => {
     expect(chordNotes(drillOf('chord:F:m7:inv3'))).toEqual([63, 65, 68, 72])
   })
 
+  // P3-T3: soul voicings ask for some of the chord's tones; the root may be added
   it.each([
+    [
+      'chord:D:m7:guide',
+      'Dm7 guide tones',
+      'The 3rd and 7th. The root is optional.',
+      [2, 5, 0],
+      [53, 60],
+    ],
+    [
+      'chord:G:7:guide',
+      'G7 guide tones',
+      'The 3rd and 7th. The root is optional.',
+      [7, 11, 5],
+      [59, 65],
+    ],
+    [
+      'chord:C:maj7:guide',
+      'Cmaj7 guide tones',
+      'The 3rd and 7th. The root is optional.',
+      [0, 4, 11],
+      [52, 59],
+    ],
+    [
+      'chord:D:m9:rootless',
+      'Dm9, rootless',
+      'The 3rd, 5th, 7th and 9th. The root is optional.',
+      [2, 5, 9, 0, 4],
+      [53, 57, 60, 64],
+    ],
+    [
+      'chord:G:9:rootless',
+      'G9, rootless',
+      'The 3rd, 5th, 7th and 9th. The root is optional.',
+      [7, 11, 2, 5, 9],
+      [59, 62, 65, 69],
+    ],
+    [
+      'chord:Eb:maj9:rootless',
+      'E♭maj9, rootless',
+      'The 3rd, 5th, 7th and 9th. The root is optional.',
+      [3, 7, 10, 2, 5],
+      [55, 58, 62, 65],
+    ],
+  ])('%s: "%s", the voicing alone as the answer', (item, prompt, detail, tones, answer) => {
+    const d = drillOf(item)
+    expect(d).toMatchObject({
+      kind: 'chord',
+      prompt,
+      detail,
+      tones,
+      answer,
+      mode: { kind: 'rootless' },
+    })
+    expect(d.kind === 'chord' && d.chordName).toBe(prompt)
+  })
+
+  it('every voicing answer fits in one hand, an octave at most', () => {
+    for (const r of ['C', 'Db', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'])
+      for (const item of [
+        'm7:guide',
+        '7:guide',
+        'maj7:guide',
+        'm9:rootless',
+        '9:rootless',
+        'maj9:rootless',
+        '7sus4:any',
+        'm7:inv2',
+        '7:inv2',
+        'maj7:inv2',
+      ]) {
+        const notes = chordNotes(drillOf(`chord:${r}:${item}`))
+        expect(notes.at(-1)! - notes[0]!).toBeLessThanOrEqual(12)
+      }
+  })
+
+  it('names a 7sus4', () => {
+    const d = drillOf('chord:D:7sus4:any')
+    expect(d.prompt).toBe('D7sus4')
+    expect(d.kind === 'chord' && d.tones).toEqual([2, 7, 9, 0])
+  })
+
+  it.each([
+    'chord:C:maj:guide',
+    'chord:C:m9:guide',
+    'chord:C:m7:rootless',
+    'chord:C:7sus4:guide',
     'geo:H',
     'geo:F#:x',
     'chord:E:minor:any',
@@ -223,6 +309,50 @@ describe('attempts', () => {
     expect(play(a, [on(52), on(55), on(59)]).done).toBe(true)
     const b = createAttempt(drillOf('chord:D:min:any', { build: true }), 0)
     expect(play(b, [on(62), on(65), on(69)]).done).toBe(true)
+  })
+
+  it('a voicing: with or without the root, and a wrong try names what was played', () => {
+    const guide = () => createAttempt(drillOf('chord:D:m7:guide'), 0)
+    expect(play(guide(), [on(53), on(60)])).toMatchObject({ done: true, wrongNotes: 0 })
+    expect(play(guide(), [on(60), on(65)]).done).toBe(true) // 7th under the 3rd
+    expect(play(guide(), [on(38), on(53), on(60)])).toMatchObject({ done: true, wrongNotes: 0 })
+    // root first: nothing is said until the voicing is complete
+    expect(play(guide(), [on(50), on(53)]).say).toBeNull()
+    expect(
+      play(
+        createAttempt(drillOf('chord:D:m9:rootless'), 0),
+        [50, 53, 57, 60].map((n) => on(n)),
+      ).say,
+    ).toBeNull()
+    // the 5th is not a guide tone; two keys are enough to hear back what they are
+    expect(play(guide(), [on(57), on(60)])).toMatchObject({ done: false, wrongNotes: 1 })
+    expect(play(guide(), [on(53), on(57), on(60)])).toMatchObject({
+      done: false,
+      say: 'You played F major.',
+    })
+
+    const m9 = () => createAttempt(drillOf('chord:D:m9:rootless'), 0)
+    expect(
+      play(
+        m9(),
+        [53, 57, 60, 64].map((n) => on(n)),
+      ).done,
+    ).toBe(true)
+    expect(
+      play(
+        m9(),
+        [50, 53, 57, 60, 64].map((n) => on(n)),
+      ).done,
+    ).toBe(true)
+    expect(
+      play(
+        m9(),
+        [53, 57, 60, 63].map((n) => on(n)),
+      ),
+    ).toMatchObject({
+      done: false,
+      say: 'You played F7.',
+    })
   })
 
   it('play the scale: a slip restarts the run, from the slipped note if it is the root', () => {

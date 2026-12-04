@@ -40,7 +40,12 @@ export function levelOf(item: Progress | undefined): Omit<Cell, 'item'> {
   return { level: item.card.stability >= UNLOCK.stableDays ? 'cold' : 'shaky', fill }
 }
 
-const VARIANTS: Record<string, string> = { inv1: '1st inversion', inv2: '2nd inversion' }
+const VARIANTS: Record<string, string> = {
+  inv1: '1st inversion',
+  inv2: '2nd inversion',
+  guide: 'guide tones',
+  rootless: 'rootless',
+}
 
 const label = (type: 'chord' | 'scale', quality: string, variant: string) => {
   const word = qualityWord(type, quality) ?? quality
@@ -49,7 +54,7 @@ const label = (type: 'chord' | 'scale', quality: string, variant: string) => {
 }
 
 /**
- * The chord and scale items of the curriculum as rows (one per type and inversion, in curriculum
+ * The chord and scale items of the curriculum as rows (one per type and variant, in curriculum
  * order) grouped by track, each cell read from the stored items. Items outside the grid (note
  * names, chords in key, random drills' items the curriculum doesn't have) aren't shown.
  * shortcut: geography and chords in key have no keys × types grid; give them their own view if
