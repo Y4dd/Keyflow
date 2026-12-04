@@ -1,0 +1,60 @@
+// The progression library (P3-T4): chord changes as Roman numerals, so one entry serves every key.
+// Pure: no DOM, no Tone. A `prog:<progression>:<key>` item (docs/learning-design.md) is one
+// progression in one key; `progOf` turns its ID into chords for the comping run (P3-T11).
+
+import { Note } from 'tonal'
+import { chordOf, type Chord, type KeyMode } from './harmony.ts'
+
+export interface Progression {
+  /** The item ID's middle segment; no colons. */
+  id: string
+  title: string
+  /** One chord per entry, in the key's tonic-relative numerals (harmony.chordOf reads them). */
+  numerals: readonly string[]
+  /** The key's mode, for spelling the key; the chords come from the numerals alone. */
+  mode: KeyMode
+}
+
+export const PROGRESSIONS: readonly Progression[] = [
+  { id: 'dorian-vamp', title: 'Dorian funk vamp', numerals: ['i7', 'IV7'], mode: 'minor' },
+  { id: 'ii-V-I', title: 'ii–V–I', numerals: ['ii7', 'V7', 'Imaj7'], mode: 'major' },
+  {
+    id: 'turnaround',
+    title: 'I–vi–ii–V turnaround',
+    numerals: ['Imaj7', 'vi7', 'ii7', 'V7'],
+    mode: 'major',
+  },
+  {
+    id: 'neo-descent',
+    title: 'Neo-soul descent',
+    numerals: ['IVmaj7', 'iii7', 'ii7', 'Imaj7'],
+    mode: 'major',
+  },
+  { id: 'minor-iv', title: 'Minor i–iv', numerals: ['i7', 'iv7'], mode: 'minor' },
+  { id: 'maj-IV', title: 'Major I–IV', numerals: ['Imaj7', 'IVmaj7'], mode: 'major' },
+]
+
+/** The curriculum's root spellings: the grooves' keys first, then around the circle of fifths. */
+export const PROG_KEYS = ['D', 'Eb', 'Db', 'F', 'C', 'G', 'A', 'E', 'B', 'F#', 'Ab', 'Bb']
+
+export const progItemsOf = (p: Progression) => PROG_KEYS.map((k) => `prog:${p.id}:${k}`)
+
+/** A progression item read back: the progression, the key's tonic as a pitch class, its chords. */
+export function progOf(item: string): {
+  progression: Progression
+  key: string
+  tonic: number
+  chords: Chord[]
+} {
+  const [type, id, key, ...extra] = item.split(':')
+  const progression = PROGRESSIONS.find((p) => p.id === id)
+  const tonic = key !== undefined && PROG_KEYS.includes(key) ? Note.chroma(key) : undefined
+  if (type !== 'prog' || !progression || tonic === undefined || extra.length)
+    throw new Error(`Not a progression item: "${item}"`)
+  return {
+    progression,
+    key: key!,
+    tonic,
+    chords: progression.numerals.map((rn) => chordOf(rn, tonic)),
+  }
+}

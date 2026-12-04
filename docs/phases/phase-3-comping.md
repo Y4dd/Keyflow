@@ -34,7 +34,7 @@ For each chord span, score:
 - **Dynamics:** accents and ghost notes by velocity.
 - **Automated:** scoring unit tests with fixture takes (good, late, wrong chord, rootless voicing, big leaps).
 
-### P3-T4: Progression library
+### P3-T4: Progression library [done 2026-12-04]
 **Depends on:** none. **Model:** Sonnet.
 
 Stored as Roman numerals and transposable. Starting set:
@@ -46,6 +46,8 @@ Stored as Roman numerals and transposable. Starting set:
 - Imaj7 – IVmaj7
 
 Each progression in each key becomes a `prog:` item. New keys open in the grooves' keys first, then around the circle of fifths.
+
+**Built:** `src/music/progressions.ts` holds the six progressions as Roman numerals (`PROGRESSIONS`) and `progOf(item)`, which turns `prog:<id>:<key>` into the key's tonic and its chords through `chordOf` (P3-T11 reads it). IDs are `dorian-vamp`, `ii-V-I`, `turnaround`, `neo-descent`, `minor-iv`, `maj-IV`; the key segment is the curriculum's root spelling, and the two minor progressions read the key as the tonic's minor (D = Dm7–G7). Keys: `D`, `E♭`, `D♭`, `F` (the grooves'), then `C G A E B F♯ A♭ B♭` around the circle of fifths. In the curriculum each progression is a unit (`prog-<id>`, track `progressions`) after `rn-sevenths`, in a new last stage, because the drills can't play a `prog:` item yet: `buildSession` skips it (it already skips what `drillOf` can't make), and sitting last means it never holds back the variations. When P3-T11 can play them, move the stage earlier if the learner should meet them before sus, dim and inversions. No schema change.
 
 ### P3-T1: Chord-along view
 **Depends on:** P3-T8 (shares the canvas keyboard). **Model:** Opus.

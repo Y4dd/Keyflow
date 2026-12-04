@@ -4,9 +4,11 @@
 // Item IDs follow docs/learning-design.md. The session builder (P2-T6) calls `unlockNext`, and
 // the progress view (P2-T7) reads `CURRICULUM` and `unitProgress`.
 
+import { PROGRESSIONS, progItemsOf } from '../music/progressions.ts'
 import { isItemId, type Item } from './items.ts'
 
-export type TrackId = 'geography' | 'scales' | 'triads' | 'sevenths' | 'chordsInKey'
+export type TrackId =
+  'geography' | 'scales' | 'triads' | 'sevenths' | 'chordsInKey' | 'progressions'
 
 export interface Unit {
   id: string
@@ -173,6 +175,12 @@ export const CURRICULUM: readonly Unit[] = [
     'dom7',
     'maj7',
   ),
+
+  // P3-T4: each progression in all 12 keys, the grooves' keys first. They need the Roman-numeral
+  // 7ths, so they open in the last stage; a comping run (P3-T11) is what plays them.
+  ...PROGRESSIONS.map((p) =>
+    u(`prog-${p.id}`, 'progressions', p.title, progItemsOf(p), 'rn-sevenths'),
+  ),
 ]
 
 // ---- Validation ----
@@ -230,7 +238,7 @@ export type StageId = TrackId | 'variations'
 /**
  * The stages new items open in (P2-T40, P2-T41, the user's order): note names, the scales (major
  * and minor first), major and minor triads, chords in a key, 7th chords, then the triads'
- * variations (inversions, sus, dim). A unit's stage is its own `stage` or its track's, or a later
+ * variations (inversions, sus, dim), then the progressions (P3-T4). A unit's stage is its own `stage` or its track's, or a later
  * one if a prerequisite sits later (so the Roman-numeral 7ths wait with the 7th chords).
  */
 export const STAGES: readonly StageId[] = [
@@ -240,6 +248,7 @@ export const STAGES: readonly StageId[] = [
   'chordsInKey',
   'sevenths',
   'variations',
+  'progressions',
 ]
 
 /** Each unit's stage, as an index into STAGES. Assumes a valid graph (validateCurriculum). */

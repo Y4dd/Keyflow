@@ -52,6 +52,7 @@ Items unlock along a **curriculum graph** of prerequisites (Phase 2), in **stage
 4. Chords in a key (Roman numerals, the functions)
 5. 7th chords (and the Roman-numeral 7ths, which need them)
 6. The triads' variations: diminished, sus2 and sus4, first and second inversions
+7. Progressions (`prog:`, P3-T4): six chord changes in all 12 keys, the grooves' keys first (D, E♭, D♭, F), then around the circle of fifths. They need the Roman-numeral 7ths. A comping run (P3-T11) is what plays them; until then a session skips them.
 
 A stage's new items open only once the stage before is **stable**: every unit in it has half its items (`UNLOCK.share`) at an FSRS stability of 7 days or more (`UNLOCK.stableDays`), the same rule a unit's prerequisites use. Within a stage the graph still applies (the black keys after the white keys; `chord:*:7:any` after the major triads and the m7 chords). An earlier stage's remaining items open before the next stage's.
 

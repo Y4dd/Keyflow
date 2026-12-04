@@ -9,6 +9,7 @@ import {
   validateCurriculum,
   type Unit,
 } from './curriculum.ts'
+import { progOf, PROG_KEYS, PROGRESSIONS } from '../music/progressions.ts'
 import { drillOf } from './drills.ts'
 import { newItem, type Item } from './items.ts'
 
@@ -42,11 +43,13 @@ describe('the shipped curriculum', () => {
 
   it('every item is one the drills can make', () => {
     for (const { items } of CURRICULUM)
-      for (const id of items) expect(() => drillOf(id)).not.toThrow()
+      for (const id of items)
+        // a progression item is played in a comping run (P3-T11), which drills don't make yet
+        expect(() => (id.startsWith('prog:') ? progOf(id) : drillOf(id))).not.toThrow()
   })
 
   it('has every track, and 7th chords need minor triads', () => {
-    expect(new Set(CURRICULUM.map((x) => x.track)).size).toBe(5)
+    expect(new Set(CURRICULUM.map((x) => x.track)).size).toBe(6)
     expect(unitOf('m7').after).toContain('triads-min')
   })
 })
@@ -110,6 +113,7 @@ describe('stages', () => {
     ['triads-sus', 5],
     ['triads-inv1', 5],
     ['triads-inv2', 5],
+    ['prog-ii-V-I', 6], // P3-T4: the progressions open last
   ])('%s is in stage %i', (id, n) => expect(stage.get(id)).toBe(n))
 
   it('every unit needs only units of its own or an earlier stage', () => {
@@ -262,6 +266,17 @@ describe('unlockNext', () => {
     const items = [...stableAll(old), ...unitOf('triads-inv1').items.map((id) => known(id, 0))]
     expect(currentStage(items)).toBe(1)
     expect(unlockNext(items)).toEqual(unitOf('major-minor').items.slice(0, 3))
+  })
+
+  // P3-T4: every progression in every key is an item, and they need the Roman-numeral 7ths
+  it('has each progression in all 12 keys, opening in the grooves’ keys first', () => {
+    const progs = CURRICULUM.filter((x) => x.track === 'progressions')
+    expect(progs.map((x) => x.id)).toEqual(PROGRESSIONS.map((p) => `prog-${p.id}`))
+    for (const x of progs) {
+      expect(x.items.map((id) => id.split(':')[2])).toEqual(PROG_KEYS)
+      expect(x.after).toEqual(['rn-sevenths'])
+    }
+    expect(unlockNext(stableAll(stageItems(6)), 5)).toEqual(progs[0]!.items.slice(0, 5))
   })
 
   it('returns nothing once everything is unlocked', () => {

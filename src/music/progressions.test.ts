@@ -1,0 +1,91 @@
+import { describe, expect, it } from 'vitest'
+import { isItemId } from '../practice/items.ts'
+import { PROG_KEYS, PROGRESSIONS, progItemsOf, progOf } from './progressions.ts'
+
+describe('progressions', () => {
+  it('has the six starting progressions, each with a valid item ID in every key', () => {
+    expect(PROGRESSIONS.map((p) => p.numerals.join(' '))).toEqual([
+      'i7 IV7',
+      'ii7 V7 Imaj7',
+      'Imaj7 vi7 ii7 V7',
+      'IVmaj7 iii7 ii7 Imaj7',
+      'i7 iv7',
+      'Imaj7 IVmaj7',
+    ])
+    for (const p of PROGRESSIONS) for (const id of progItemsOf(p)) expect(isItemId(id)).toBe(true)
+    expect(new Set(PROG_KEYS).size).toBe(12)
+  })
+
+  it('opens the grooves’ keys first', () => {
+    expect(PROG_KEYS.slice(0, 4)).toEqual(['D', 'Eb', 'Db', 'F'])
+  })
+
+  it.each([
+    // root, quality of each chord
+    [
+      'prog:dorian-vamp:D',
+      [
+        [2, 'm7'],
+        [7, '7'],
+      ],
+    ],
+    [
+      'prog:ii-V-I:Bb',
+      [
+        [0, 'm7'],
+        [5, '7'],
+        [10, 'maj7'],
+      ],
+    ],
+    [
+      'prog:turnaround:C',
+      [
+        [0, 'maj7'],
+        [9, 'm7'],
+        [2, 'm7'],
+        [7, '7'],
+      ],
+    ],
+    [
+      'prog:neo-descent:Eb',
+      [
+        [8, 'maj7'],
+        [7, 'm7'],
+        [5, 'm7'],
+        [3, 'maj7'],
+      ],
+    ],
+    [
+      'prog:minor-iv:F#',
+      [
+        [6, 'm7'],
+        [11, 'm7'],
+      ],
+    ],
+    [
+      'prog:maj-IV:Db',
+      [
+        [1, 'maj7'],
+        [6, 'maj7'],
+      ],
+    ],
+  ])('%s transposes the numerals', (item, expected) => {
+    const { chords } = progOf(item)
+    expect(chords.map((c) => [c.root, c.quality])).toEqual(expected)
+  })
+
+  it('reports the key and its chord tones', () => {
+    const { key, tonic, chords } = progOf('prog:ii-V-I:C')
+    expect([key, tonic]).toEqual(['C', 0])
+    expect(chords[1]!.tones).toEqual([7, 11, 2, 5]) // G7: G B D F
+  })
+
+  it.each([
+    'prog:ii-V-I',
+    'prog:ii-V-I:H',
+    'prog:ii-V-I:Gb',
+    'prog:nope:C',
+    'chord:ii-V-I:C',
+    'prog:ii-V-I:C:x',
+  ])('rejects %s', (item) => expect(() => progOf(item)).toThrow())
+})
