@@ -7,7 +7,7 @@ import { PROGRESSIONS, progOf } from '../music/progressions.ts'
 import { chordSymbol, keyName, noteNames } from '../music/spelling.ts'
 import { RUN } from '../practice/comprun.ts'
 import { useAudioStore } from '../state/audio.ts'
-import { useCompRunStore } from '../state/comprun.ts'
+import { useCompRunStore, type CompRunState } from '../state/comprun.ts'
 import { useViewStore } from '../state/view.ts'
 import {
   groove,
@@ -73,6 +73,8 @@ function loopOf(): Loop {
  */
 export function ChordAlong() {
   const ground = useViewStore((s) => s.ground)
+  // a finished run's result, once (not per note): it takes the head row's place (P3-T16)
+  const result = useCompRunStore((s) => (s.running ? null : s.result))
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const nowRef = useRef<HTMLSpanElement>(null)
   const rnRef = useRef<HTMLSpanElement>(null)
@@ -85,14 +87,13 @@ export function ChordAlong() {
     if (!ctx) return
     const style = getComputedStyle(canvas)
     const token = (name: string) => style.getPropertyValue(`--${name}`).trim()
-    const [card, raised, line, bone, muted, well, done] = [
+    const [card, raised, line, bone, muted, well] = [
       'card',
       'card-raised',
       'line',
       'bone',
       'bone-muted',
       'well',
-      'done',
     ].map(token)
     const font = (size: number, weight = 700) => `${weight} ${size}px ${token('text')}`
     let size = { width: 0, height: 0 }
@@ -168,30 +169,39 @@ export function ChordAlong() {
         // The chord sounding is named just past the playhead, in bone, so it never sits in the dimmed
         // past; one already played keeps its name in view as it slides out to the left.
         const label = (current ? x(tick) : Math.max(left, 0)) + 16
+        const mark = marks[b.index]
         ctx.font = font(28)
-        ctx.fillStyle = current ? bone : muted
+        // a block marked wrong keeps its symbol in bone, so the chord to check reads first (P3-T16)
+        ctx.fillStyle = current || mark === 'wrong' ? bone : muted
         // squeezed to its block, and left out where it would be a sliver
         if (right - label > 48)
           ctx.fillText(run.symbols[b.index]!, label, top / 2 - 4, right - label - 8)
-        // The run's mark, by shape as well as tone (never red): right on the change a filled
-        // dot, right but early, late or off the rhythm a ring, not the chord a dash.
-        const mark = marks[b.index]
-        if (mark && right - left > 28) {
-          const [cx, cy] = [right - 16, 16]
+        // The run's mark (P3-T16), a 24px sticker under the symbol in the house's bone, by shape
+        // as well as tone (never red): right on the change a filled disc with the Right check cut
+        // out of it, right but early, late or off the rhythm a hollow ring, not the chord a
+        // dashed `line` ring.
+        // shortcut: under the lane's 92px it overlaps the symbol; move it beside it if that shows.
+        if (mark && right - label > 36) {
+          const [cx, cy] = [label + 12, Math.min(top / 2 + 30, top - 16)]
           ctx.beginPath()
-          if (mark === 'wrong') {
-            ctx.fillStyle = line
-            ctx.fillRect(cx - 6, cy - 1, 12, 2)
-          } else if (mark === 'good') {
-            ctx.fillStyle = done
-            ctx.arc(cx, cy, 6, 0, 2 * Math.PI)
+          ctx.arc(cx, cy, mark === 'good' ? 12 : 11, 0, 2 * Math.PI)
+          if (mark === 'good') {
+            ctx.fillStyle = bone
             ctx.fill()
-          } else {
-            // wider than the dot, so its hollow reads from the stand (P3-T12: a 5px ring read as a dot)
-            ctx.strokeStyle = done
-            ctx.lineWidth = 2
-            ctx.arc(cx, cy, 9, 0, 2 * Math.PI)
+            // the Right sticker's check (DrillPanel), on its 16-unit box scaled to 18px
+            ctx.beginPath()
+            ctx.moveTo(cx - 6.75, cy + 0.75)
+            ctx.lineTo(cx - 2.25, cy + 5.25)
+            ctx.lineTo(cx + 7.5, cy - 5.25)
+            ctx.strokeStyle = current ? raised : card
+            ctx.lineWidth = 3
             ctx.stroke()
+          } else {
+            ctx.strokeStyle = mark === 'wrong' ? line : bone
+            ctx.lineWidth = 2
+            ctx.setLineDash(mark === 'wrong' ? [4, 4] : [])
+            ctx.stroke()
+            ctx.setLineDash([])
           }
         }
       }
@@ -263,15 +273,17 @@ export function ChordAlong() {
     <section className="chord-along" aria-label="Chord along" data-testid="chord-along">
       <RunRow />
       <div className="along-head">
-        <p className="along-now" aria-live="polite" aria-atomic="true">
+        {/* hidden, not unmounted: the lane's frames write to them */}
+        <p className="along-now" aria-live="polite" aria-atomic="true" hidden={!!result}>
           <span ref={nowRef} className="along-chord" data-testid="along-now" />
           <span ref={rnRef} className="along-rn" data-testid="along-rn" />
         </p>
-        <p className="along-next">
+        <p className="along-next" hidden={!!result}>
           <span className="along-label">Next</span>
           <span ref={nextRef} className="along-next-chord" data-testid="along-next" />
           <span ref={beatsRef} className="along-beats" data-testid="along-beats" />
         </p>
+        <RunResult result={result} />
       </div>
       <div className="along-lane">
         <canvas ref={canvasRef} aria-hidden="true" />
@@ -280,7 +292,32 @@ export function ChordAlong() {
   )
 }
 
-const RATING_WORDS = ['', 'Again', 'Hard', 'Good', 'Easy']
+/**
+ * The finished run (P3-T16), at reading size in the head row: the lane's checks counted, then the
+ * one suggestion and the ramp's line. No rating word: the count and the suggestion say how it
+ * went, and help's cap is said as what it does. The misses are listed for a screen reader, since
+ * the lane is a canvas; outside the live region, so the end announces only the line.
+ */
+function RunResult({ result }: { result: CompRunState['result'] }) {
+  return (
+    <div className="along-result" hidden={!result}>
+      <p aria-live="polite" data-testid="along-result" data-rating={result?.rating}>
+        {result && (
+          <>
+            <strong>{result.count}</strong> {result.text}
+          </>
+        )}
+      </p>
+      {!!result?.misses.length && (
+        <ul className="visually-hidden" aria-label="Changes not clean">
+          {result.misses.map((m) => (
+            <li key={m}>{m}</li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+}
 
 const percent = (share: number) => `${Math.round(share * 100)}%`
 
@@ -303,8 +340,8 @@ const why = (reason: string | false, text: string) => (reason ? `${reason} ${tex
 
 /**
  * The run's row: which chords to comp (the groove's own, or a progression from the library as a
- * scored run in the transport's key, a due one marked and opened in its due key), then the last
- * run's rating and its one suggestion. The Rhythm picker (P3-T5) sets the pattern to comp to;
+ * scored run in the transport's key, a due one marked and opened in its due key). A finished run's
+ * result is in the head row (RunResult), so the row never reflows. The Rhythm picker (P3-T5) sets the pattern to comp to;
  * Two hands (P3-T7) makes the left zone the bass; Ramp tempo (P3-T6) starts a progression's runs
  * slow and speeds up each passing one.
  */
@@ -315,9 +352,7 @@ function RunRow() {
   const twoHand = useGrooveStore((s) => s.twoHand)
   const split = useAudioStore((s) => s.layout.split)
   const locked = useGrooveStore((s) => s.playing && s.prog !== null)
-  const result = useCompRunStore((s) => s.result)
   const saved = useCompRunStore((s) => s.saved)
-  const running = useCompRunStore((s) => s.running)
   const stop = locked && ABOUT.locked
   const pattern = rhythmOf(rhythm)
   // the most overdue key of each progression with one due, as a tonic
@@ -426,13 +461,6 @@ function RunRow() {
           text={why(stop || (prog === null && ABOUT.noProg), ABOUT.ramp)}
         />
       </span>
-      <p className="along-result" data-testid="along-result" aria-live="polite">
-        {result && !running && (
-          <>
-            <strong>{RATING_WORDS[result.rating]}.</strong> {result.text}
-          </>
-        )}
-      </p>
     </div>
   )
 }

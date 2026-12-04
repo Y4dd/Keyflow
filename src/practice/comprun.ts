@@ -112,7 +112,7 @@ export interface RunResult {
   /** The one suggestion: whichever of the chord, the bass, the rhythm, the timing or the leaps
    *  is weakest, naming its bars where it points at a few (P3-T16). */
   text: string
-  /** What leads the result (P3-T16), counted as the lane's marks: "9 changes: 7 clean, 2 late." */
+  /** What leads the result (P3-T16), the lane's checks counted: "7 of 9 changes clean." */
   count: string
   /** Each span not marked clean, for a screen reader (the lane is a canvas): "Bar 5, G7: late." */
   misses: string[]
@@ -136,7 +136,7 @@ const inBars = (xs: number[]) =>
     ? ''
     : `in ${xs.length === 1 ? 'bar' : 'bars'} ${list(xs.map((i) => String(bar(i))))}`
 
-/** A mark in words, the count's and the miss list's, in the count's order. */
+/** A mark in words, for the miss list. */
 const MARK_WORDS: Record<Mark, string> = {
   good: 'clean',
   early: 'early',
@@ -218,10 +218,10 @@ export function runResult(
   let text: string
   if (shares[weakest] === 1)
     text = hintLevel
-      ? 'Clean run, with Help on the keys: try it with less help.'
+      ? 'Help on the keys was on: try it with less help.'
       : ramping
-        ? 'Clean run.'
-        : 'Clean run. Try it a few BPM faster.'
+        ? '' // the count says it was clean, and the ramp's line says what comes next
+        : 'Try it a few BPM faster.'
   else if (weakest === 'chord') {
     if (!played.length)
       text = 'Play a chord on every change: the lane shows when the next one comes.'
@@ -302,15 +302,9 @@ export function runResult(
   // no rating word on the screen (P3-T16): what help's cap did is that the run comes back sooner
   if (capped && shares[weakest] < 1) text += ' Help on the keys was on, so it comes back sooner.'
 
-  // the count, as the lane's marks: clean first, then each kind of miss
-  const tally = (Object.keys(MARK_WORDS) as Mark[]).flatMap((m) => {
-    const k = marks.filter((x) => x === m).length
-    return k ? [`${k} ${MARK_WORDS[m]}`] : []
-  })
-  const changes = `${n} ${n === 1 ? 'change' : 'changes'}`
-  const count = marks.every((m) => m === 'good')
-    ? `${changes}, all clean.`
-    : `${changes}: ${tally.join(', ')}.`
+  // the count, as the lane's checks; short, so the longest result still fits two lines at 1280
+  const clean = marks.filter((m) => m === 'good').length
+  const count = clean === n ? `All ${n} changes clean.` : `${clean} of ${n} changes clean.`
   const misses = marks.flatMap((m, i) => {
     if (m === 'good') return []
     const chord = scores[i]!.chord

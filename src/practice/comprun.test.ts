@@ -109,16 +109,16 @@ describe('runResult', () => {
   it('rates a clean, smooth run Easy, and asks for less help when help was on', () => {
     const r = resultOf(run(() => 0))
     expect(r.rating).toBe(RATING.easy)
-    expect(r.text).toBe('Clean run. Try it a few BPM faster.')
+    expect(r.text).toBe('Try it a few BPM faster.')
     expect(r.attempt).toEqual({ ms: 0, hintLevel: 0, wrongNotes: 0 })
-    expect(r.count).toBe('9 changes, all clean.')
+    expect(r.count).toBe('All 9 changes clean.')
     expect(r.misses).toEqual([])
     const helped = resultOf(
       run(() => 0),
       2,
     )
     expect(helped.rating).toBe(RATING.hard)
-    expect(helped.text).toBe('Clean run, with Help on the keys: try it with less help.')
+    expect(helped.text).toBe('Help on the keys was on: try it with less help.')
     expect(helped.attempt.hintLevel).toBe(2)
   })
 
@@ -163,7 +163,7 @@ describe('runResult', () => {
       (i) => (i === 1 ? [62, 65, 67, 69] : VOICINGS[i % 3]!),
     )
     const r = resultOf(scores)
-    expect(r.count).toBe('9 changes: 6 clean, 1 late, 2 wrong or missed.')
+    expect(r.count).toBe('6 of 9 changes clean.')
     expect(r.misses).toEqual([
       'Bar 2, G7: not the chord.',
       'Bar 5, G7: late.',
@@ -266,7 +266,7 @@ describe('runResult', () => {
         0,
         true,
       ).text,
-    ).toBe('Clean run.')
+    ).toBe('')
     expect(
       runResult(
         run(() => 0),
@@ -275,7 +275,7 @@ describe('runResult', () => {
         2,
         true,
       ).text,
-    ).toBe('Clean run, with Help on the keys: try it with less help.')
+    ).toBe('Help on the keys was on: try it with less help.')
   })
 })
 
@@ -307,7 +307,7 @@ describe('runResult with two hands (P3-T7)', () => {
   it('rates both hands clean Easy', () => {
     const { result, scores, bass } = both(() => 0)
     expect(result.rating).toBe(RATING.easy)
-    expect(result.text).toBe('Clean run. Try it a few BPM faster.')
+    expect(result.text).toBe('Try it a few BPM faster.')
     expect(scores.map((s, i) => markOf(s, bass[i]))).toEqual(SPANS.map(() => 'good'))
   })
 
@@ -480,7 +480,7 @@ describe('runResult with a rhythm pattern', () => {
             expect(
               scores.every((s) => s.rhythm!.missed.length === 0 && s.rhythm!.extra === 0),
             ).toBe(true)
-            expect(result.text).toBe('Clean run. Try it a few BPM faster.')
+            expect(result.text).toBe('Try it a few BPM faster.')
             expect(result.rating).toBe(RATING.easy)
           }
   })
@@ -569,13 +569,13 @@ describe('runResult with a rhythm pattern', () => {
     const { result, scores } = comp(SOUL_GROOVE, 'prog:ii-V-I:C', 'soul-hold', { add, hold: 400 })
     expect(scores[0]!.rhythm!.extra).toBe(0)
     expect(scores[0]!.hits[0]!.voicing).toContain(86)
-    expect(result.text).toBe('Clean run. Try it a few BPM faster.')
+    expect(result.text).toBe('Try it a few BPM faster.')
   })
 
   it('says when Help on the keys held a clean run at Hard', () => {
     const { result } = comp(SOUL_GROOVE, 'prog:ii-V-I:C', 'soul-hold', { hint: 3 })
     expect(result.rating).toBe(RATING.hard)
-    expect(result.text).toBe('Clean run, with Help on the keys: try it with less help.')
+    expect(result.text).toBe('Help on the keys was on: try it with less help.')
   })
 
   it('can’t mark every block a dot and still name the timing, the rhythm or extra hits', () => {
@@ -596,12 +596,9 @@ describe('runResult with a rhythm pattern', () => {
       const { result, scores } = comp(SOUL_GROOVE, 'prog:ii-V-I:C', r.id, { shift, skip, also })
       // the count leads the result and agrees with the marks
       const clean = scores.filter((s) => markOf(s) === 'good').length
-      expect(result.count, `${trial} ${r.id}`).toMatch(
-        clean === scores.length
-          ? /, all clean\.$/
-          : clean
-            ? new RegExp(`: ${clean} clean`)
-            : /^\d+ changes: (?!.*clean)/,
+      const n = scores.length
+      expect(result.count, `${trial} ${r.id}`).toBe(
+        clean === n ? `All ${n} changes clean.` : `${clean} of ${n} changes clean.`,
       )
       expect(result.misses).toHaveLength(scores.length - clean)
       if (scores.every((s) => markOf(s) === 'good')) {

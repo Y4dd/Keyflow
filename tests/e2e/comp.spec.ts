@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { expectViewFitsEverywhere } from './fit.ts'
+import { expectViewFitsEverywhere, FIT_SIZES } from './fit.ts'
 
 // Comp's chord-along view (P3-T1). The lane's arithmetic and the voicings are unit-tested
 // (src/grooves/lane.ts, src/music/voicing.ts); here: the view names the chord, the next and the
@@ -184,16 +184,26 @@ test('a scored run marks each chord as it goes, then rates it and gives one sugg
   )
   await expect(page.getByTestId('along-now')).toHaveText('Dm7')
   const lane = page.locator('.along-lane canvas')
+  // P3-T16: nothing above the lane moves on Play or at the run's end
+  const laneTop = () => page.locator('.along-lane').evaluate((e) => e.getBoundingClientRect().top)
+  const top = await laneTop()
+  const result = page.getByTestId('along-result')
 
   // A good run: each chord lands on its change.
   await playRun(page, 140, 0)
   // marked live: the first chord's mark comes while the run still plays
   await expect(lane).toHaveAttribute('data-marks', /^good /, { timeout: 10_000 })
   await expect(card(page).locator('.transport-play')).toHaveAttribute('data-on', 'true')
-  await expect(page.getByTestId('along-result')).toHaveText(
-    'Easy. Clean run. Try it a few BPM faster.',
-    { timeout: 20_000 },
-  )
+  expect(await laneTop()).toBe(top)
+  // the result takes the head row's place, led by the count, with no rating word
+  await expect(result).toHaveText('All 8 changes clean. Try it a few BPM faster.', {
+    timeout: 20_000,
+  })
+  await expect(result).toHaveAttribute('data-rating', '4')
+  await expect(page.getByTestId('along-now')).toBeHidden()
+  await expect(page.getByTestId('along-next')).toBeHidden()
+  expect(await laneTop()).toBe(top)
+  await expect(page.getByRole('list', { name: 'Changes not clean' })).toHaveCount(0)
   await expect(lane).toHaveAttribute('data-marks', Array(8).fill('good').join(' '))
   const logs = () =>
     page.evaluate(() => (window as RunWindow).__keyflow!.items.logs('prog:dorian-vamp:D'))
@@ -203,18 +213,42 @@ test('a scored run marks each chord as it goes, then rates it and gives one sugg
   // A late run: every chord 120 ms after its change.
   await playRun(page, 140, 120)
   await expect(page.getByTestId('along-result')).toHaveText(
-    'Hard. You came in late on every change, about 120 ms: land each chord right on the change.',
+    '0 of 8 changes clean. You came in late on every change, about 120 ms: land each chord right on the change.',
     { timeout: 25_000 },
   )
   await expect(lane).toHaveAttribute('data-marks', Array(8).fill('late').join(' '))
   await expect.poll(async () => (await logs()).length).toBe(2)
   expect((await logs())[1]).toMatchObject({ rating: 2, hintLevel: 0, wrongNotes: 0 })
+  // the misses, for a screen reader: the lane is a canvas
+  const misses = page.getByRole('list', { name: 'Changes not clean' }).getByRole('listitem')
+  await expect(misses).toHaveCount(8)
+  await expect(misses.first()).toHaveText('Bar 1, Dm7: late.')
+
+  // The longest result there is still fits the head row's two lines at both sizes, so the lane
+  // keeps its place (the head's height is its min-height, as it is with the chord in it).
+  await result.evaluate((p) => {
+    p.firstChild!.textContent = '15 of 16 changes clean.'
+    p.lastChild!.textContent =
+      ' Catch the push on the “and” of 4: play the next chord there, ahead of the change. Help on the keys was on, so it comes back sooner. Stays at 76 BPM until a cleaner run.'
+  })
+  for (const size of FIT_SIZES) {
+    await page.setViewportSize(size)
+    const [height, min] = await page
+      .locator('.along-head')
+      .evaluate((h) => [
+        h.getBoundingClientRect().height,
+        parseFloat(getComputedStyle(h).minHeight),
+      ])
+    expect(height, `the head row at ${size.width}×${size.height}`).toBeCloseTo(min!, 0)
+  }
+  await page.setViewportSize(FIT_SIZES[0])
 
   // Leaving Comp brings the groove's own chords back.
   await page.evaluate(() => (location.hash = '#/jam'))
   await expect(page.getByTestId('chord-along')).toHaveCount(0)
   await page.evaluate(() => (location.hash = '#/comp'))
   await expect(page.getByRole('combobox', { name: 'Chords' })).toHaveValue('')
+  await expect(page.getByTestId('along-now')).toBeVisible() // a new choice clears the result
 })
 
 // P3-T5: a run to a rhythm pattern. Soul hold strikes on 1 and the and of 3 (both 8ths, so the
@@ -238,7 +272,7 @@ test('a run to a rhythm pattern shows its hits on the lane and scores them', asy
 
   await playRun(page, 140, 0, [0, 2.5])
   await expect(page.getByTestId('along-result')).toHaveText(
-    'Easy. Clean run. Try it a few BPM faster.',
+    'All 8 changes clean. Try it a few BPM faster.',
     { timeout: 20_000 },
   )
   await expect(lane).toHaveAttribute('data-marks', Array(8).fill('good').join(' '))
@@ -246,7 +280,7 @@ test('a run to a rhythm pattern shows its hits on the lane and scores them', asy
   // On the changes only: every and of 3 goes by.
   await playRun(page, 140, 0)
   await expect(page.getByTestId('along-result')).toHaveText(
-    'Hard. Catch the hit on the “and” of 3: it went by 8 times.',
+    '0 of 8 changes clean. Catch the hit on the “and” of 3: it went by 8 times.',
     { timeout: 25_000 },
   )
 
@@ -275,9 +309,12 @@ test('the tempo ramp starts a progression slow and speeds up after a clean run',
 
   // about 28 s at 76 BPM, count-in included
   await playRun(page, 76, 0)
-  await expect(page.getByTestId('along-result')).toHaveText('Easy. Clean run. Next run 81 BPM.', {
-    timeout: 40_000,
-  })
+  await expect(page.getByTestId('along-result')).toHaveText(
+    'All 8 changes clean. Next run 81 BPM.',
+    {
+      timeout: 40_000,
+    },
+  )
   await expect(tempo).toHaveText('81 BPM')
   await expect
     .poll(() => page.evaluate(() => (window as DevWindow).__keyflow!.groove.heldCount()))
@@ -322,7 +359,7 @@ test('two hands mute the backing bass, show the root and score it', async ({ pag
 
   await playRun(page, 140, 0, [0], true)
   await expect(page.getByTestId('along-result')).toHaveText(
-    'Easy. Clean run. Try it a few BPM faster.',
+    'All 8 changes clean. Try it a few BPM faster.',
     { timeout: 20_000 },
   )
   const lane = page.locator('.along-lane canvas')
@@ -331,7 +368,7 @@ test('two hands mute the backing bass, show the root and score it', async ({ pag
   // The same voicings with no bass: no chord is whole.
   await playRun(page, 140, 0)
   await expect(page.getByTestId('along-result')).toHaveText(
-    'Again. Put D under Dm7 with your left hand, on the change.',
+    '0 of 8 changes clean. Put D under Dm7 with your left hand, on the change.',
     { timeout: 25_000 },
   )
   await expect(lane).toHaveAttribute('data-marks', Array(8).fill('wrong').join(' '))

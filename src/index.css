@@ -346,16 +346,6 @@ strong {
   min-height: 36px;
 }
 
-.along-result {
-  margin: 0;
-  min-width: 0;
-  font-size: 16px;
-}
-
-.along-result strong {
-  font-weight: 650;
-}
-
 /* A control and its "?" (P3-T13): the tip 8px after the control, the row's own gap after it. */
 .tipped {
   display: flex;
@@ -423,11 +413,38 @@ strong {
 }
 
 .along-head {
+  --along-result: clamp(22px, 3.2vh, 28px);
   display: flex;
   align-items: baseline;
   justify-content: space-between;
   gap: 8px 32px;
   flex-wrap: wrap;
+  /* two lines of a finished run's result, so the lane keeps its place when one shows (P3-T16) */
+  min-height: calc(2 * 1.25 * var(--along-result));
+}
+
+/* the flex rules below would show a hidden now, next or result */
+.along-head [hidden] {
+  display: none;
+}
+
+/* A finished run (P3-T16), in place of now and next and read from the stand: the lane's checks
+   counted in 650, then the one suggestion and the ramp's line, two lines at most at 1280×720. */
+.along-result {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: var(--along-result);
+  line-height: 1.25;
+  text-wrap: pretty;
+}
+
+.along-result strong {
+  font-weight: 650;
+}
+
+/* a sentence, not the head's flex row of chord and numeral */
+.along-head .along-result p {
+  display: block;
 }
 
 .along-head p {
