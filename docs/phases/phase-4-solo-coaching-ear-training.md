@@ -89,10 +89,12 @@ Each exercise is a short, opt-in challenge over a groove with **one** measurable
 - A loop plays (from the groove engine, in a random key). Hunt for the home note (tonic) by playing.
 - Show the attempts and time taken. This directly prepares for jamming over real songs.
 
-### P4-T8: Inversion hints count from the bass (from the backlog)
+### P4-T8: Inversion hints count from the bass (from the backlog) [done 2026-12-04]
 **Depends on:** none (any free slot). **Model:** Sonnet.
 
 From P3-T8's report: in inversion drills, hint step 2's half-step ruler starts at the root, which leads to root position rather than the asked inversion (the old step 2 did the same). Anchor the ruler on the inversion's bass note, with a unit test per inversion.
+
+Built: in `hintsFor` (`src/practice/grading.ts`) an inversion (1st to 3rd) takes the answer's notes, bass first, as its stack, so step 1 lights the bass and step 2's ruler and counts run from it. The step 2 line reads "From the bass, E: +3, +5 half-steps." since the formula text counts from the root. Root position and every other drill kind are unchanged. Tests: one per inversion (C major 1st and 2nd, F m7 3rd) plus root position.
 
 ### P4-T10: A grand piano for ear prompts (the user, after research)
 **Depends on:** P4-T4 (it plays the ear prompts). **Model:** Opus.

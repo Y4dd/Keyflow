@@ -118,6 +118,27 @@ describe('hintsFor', () => {
     ])
   })
 
+  it.each([
+    ['chord:C:maj:inv1', 52, 'E', 'From the bass, E: +3, +5 half-steps. On the ruler: 3, 8.'],
+    ['chord:C:maj:inv2', 55, 'G', 'From the bass, G: +5, +4 half-steps. On the ruler: 5, 9.'],
+    [
+      'chord:F:m7:inv3',
+      63,
+      'E♭',
+      'From the bass, E♭: +2, +3, +4 half-steps. On the ruler: 2, 5, 9.',
+    ],
+  ])('anchors an inversion’s ruler on its bass: %s', (item, bass, label, say) => {
+    const h = hintsFor(drillOf(item))
+    expect(h[0]!.keys).toEqual([expect.objectContaining({ note: bass, label })])
+    expect(h[1]!.keys).toEqual([expect.objectContaining({ note: bass, label })])
+    expect(h[1]!.ruler).toEqual({ from: bass, n: 12 })
+    expect(h[1]!.say).toBe(say)
+  })
+
+  it('keeps root position’s ruler on the root', () => {
+    expect(hintsFor(drillOf('chord:C:maj:root'))[1]!.ruler).toEqual({ from: 60, n: 12 })
+  })
+
   it('never lights the answer before step 3 in Find the note', () => {
     for (const n of ['C', 'F#', 'Bb', 'E']) {
       const d = drillOf(`geo:${n}`)

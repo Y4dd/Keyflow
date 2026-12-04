@@ -165,14 +165,20 @@ export function hintsFor(drill: Drill): Hint[] {
     const low = drill.answer[0]!
     const rootNote =
       drill.answer.find((n) => pc(n) === drill.tones[0]) ?? low - pc(low - drill.tones[0]!)
-    const stacked = [rootNote]
-    for (const t of drill.tones.slice(1)) stacked.push(stacked.at(-1)! + pc(t - stacked.at(-1)!))
-    // step 2 lights only the root and counts up from it; the tones themselves wait for step 3
+    // an inversion's ruler counts from its bass, so it never steers to root position
+    const inverted =
+      drill.kind === 'chord' && drill.mode.kind === 'inversion' && drill.mode.inversion > 0
+    const stacked = inverted ? [...drill.answer] : [rootNote]
+    if (!inverted)
+      for (const t of drill.tones.slice(1)) stacked.push(stacked.at(-1)! + pc(t - stacked.at(-1)!))
+    const anchor = stacked[0]!
+    // step 2 lights only the anchor and counts up from it; the tones themselves wait for step 3
     const method = {
-      keys: [mark(rootNote)],
-      ruler: rulerOf(rootNote, stacked.at(-1)!),
+      keys: [mark(anchor)],
+      ruler: rulerOf(anchor, stacked.at(-1)!),
     }
-    const onRuler = counts(rootNote, stacked.slice(1))
+    const onRuler = counts(anchor, stacked.slice(1))
+    const steps = stacked.slice(1).map((n, i) => `+${n - stacked[i]!}`)
     const answer = {
       level: 3,
       say: `This is ${drill.chordName}. Play it, ${AGAIN}`,
@@ -197,8 +203,14 @@ export function hintsFor(drill: Drill): Hint[] {
       ]
     } else {
       ladder = [
-        { level: 1, say: `Start from ${name(rootNote)}.`, keys: [mark(rootNote)] },
-        { level: 2, say: `From ${name(rootNote)}: ${drill.formula}.${onRuler}`, ...method },
+        { level: 1, say: `Start from ${name(anchor)}.`, keys: [mark(anchor)] },
+        {
+          level: 2,
+          say: inverted
+            ? `From the bass, ${name(anchor)}: ${steps.join(', ')} half-steps.${onRuler}`
+            : `From ${name(rootNote)}: ${drill.formula}.${onRuler}`,
+          ...method,
+        },
         answer,
       ]
     }
