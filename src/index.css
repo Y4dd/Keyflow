@@ -27,6 +27,8 @@
   --kraft: #c8a271;
   --bone: #f1e8da;
   --bone-muted: #bfb09c;
+  --key-white: #efe6d6;
+  --key-letter: #6b5a4c;
   --funk: #ff7b2e;
   --wobble: #ff7fae;
   --keys: #7cc4f2;
@@ -2037,6 +2039,7 @@ a:hover {
    from ProgressPanel. This holds from 1208×720 up; smaller windows get the fallback below. */
 .heatmaps {
   --label: 160px;
+  --gap: 32px;
   --head: 22px;
   --more-line: 24px;
   flex: 0 1 auto;
@@ -2051,17 +2054,30 @@ a:hover {
     16px,
     min(
       (100cqh - var(--head) - var(--more) * var(--more-line)) / var(--rows),
-      (100cqw - 1px - var(--tracks) * var(--label) - (var(--tracks) - 1) * 32px) /
+      (100cqw - 1px - var(--tracks) * var(--label) - (var(--tracks) - 1) * var(--gap)) /
         (12 * var(--tracks))
     ),
     30px
   );
   display: flex;
   align-items: flex-start;
-  gap: 32px;
+  gap: var(--gap);
+}
+
+/* Four tracks: short names at 14px in a 92px column, so 16px cells fit the card at 1280px
+   (P3-T10). */
+.heatmaps:has(.heatmap:nth-child(4)) {
+  --label: 92px;
+  --gap: 16px;
+}
+
+.heatmaps:has(.heatmap:nth-child(4)) th[scope='row'] {
+  padding-right: 6px;
+  font-size: 14px;
 }
 
 .heatmap {
+  flex: none;
   table-layout: fixed;
   width: calc(var(--label) + 12 * var(--cell));
   border-collapse: collapse;
@@ -2289,4 +2305,189 @@ a:hover {
   min-width: 44px;
   padding: 6px 10px;
   text-align: center;
+}
+
+/* ── P3-T10's taste round: three directions over the look as it is, picked in Setup → Your data
+   (src/state/view.ts). All stay dark; sound colours, yellow's jobs, the shapes and the fit are
+   unchanged. The pick becomes the theme and the other blocks go, with the picker. ── */
+
+/* 1. Crate Dig pushed: the keyboard a stage over its main sound's colour, edge to edge; the
+   display face on what is read from the stand (never uppercased: m and M differ); Takes · Mix
+   as kraft tabs on Jam's card (polish D11); Progress's tracks as divider tabs. */
+:root[data-theme='pushed'] .piano {
+  margin-inline: calc(-1 * var(--gutter));
+  padding: 8px var(--gutter) 10px;
+  border-radius: 0;
+  background: color-mix(in srgb, var(--sound, var(--funk)) 30%, var(--well));
+}
+
+:root[data-theme='pushed'] :is(.drill-stage .drill-prompt, .along-chord) {
+  font-family: var(--display);
+  font-size: clamp(44px, 9vh, 76px);
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: 0.01em;
+}
+
+:root[data-theme='pushed'] :is(.along-next-chord, .learn-title) {
+  font-family: var(--display);
+  font-size: 40px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: 0.01em;
+}
+
+:root[data-theme='pushed'] .view[data-view='jam'] {
+  padding-top: 26px;
+}
+
+:root[data-theme='pushed'] .jam-chips {
+  top: 12px;
+  gap: 4px;
+}
+
+:root[data-theme='pushed'] .jam-chips .chip {
+  padding: 3px 12px 0;
+  border: 0;
+  border-radius: 6px 6px 0 0;
+  background: var(--card-raised);
+  color: var(--bone-muted);
+  font: 800 18px/1.15 var(--display);
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+
+:root[data-theme='pushed'] .jam-chips .chip:has(input:checked) {
+  background: var(--kraft);
+  color: var(--bin);
+}
+
+:root[data-theme='pushed'] .heatmap th.track {
+  padding-left: 8px;
+  border-radius: 6px 6px 0 0;
+  background: var(--kraft);
+  color: var(--bin);
+  font: 800 16px/22px var(--display);
+}
+
+/* 2. After hours: full-bleed black, panels a breath above it, kraft tabs as lettering with no
+   card behind them, and colour only as light: the next step, the chosen view and the sounds glow. */
+:root[data-theme='after-hours'] {
+  --bin: #000000;
+  --well: #000000;
+  --card: #1a1512; /* a step above black, so the roll's scale rows and black keys still read */
+  --card-raised: #1e1915;
+  --rule: #2a221c;
+  --key-white: #e4dacb;
+}
+
+:root[data-theme='after-hours'] .wordmark {
+  text-shadow: 0 0 16px color-mix(in srgb, var(--kraft) 60%, transparent);
+}
+
+/* Lettering over the card's edge, clear of the yellow ring of the step that's now. */
+:root[data-theme='after-hours'] .tab {
+  top: -24px;
+  padding: 0;
+  background: none;
+  color: var(--kraft);
+  text-shadow: 0 0 14px color-mix(in srgb, var(--kraft) 55%, transparent);
+}
+
+:root[data-theme='after-hours'] .views a[aria-current='page'] {
+  background: none;
+  color: var(--kraft);
+  text-shadow: 0 0 14px color-mix(in srgb, var(--kraft) 60%, transparent);
+}
+
+:root[data-theme='after-hours'] .primary,
+:root[data-theme='after-hours'] .card[data-state='now'] {
+  box-shadow: 0 0 22px color-mix(in srgb, var(--now) 40%, transparent);
+}
+
+:root[data-theme='after-hours'] .card[data-state='now'] {
+  box-shadow:
+    inset 0 0 0 2px var(--now),
+    0 0 22px color-mix(in srgb, var(--now) 30%, transparent);
+}
+
+:root[data-theme='after-hours'] .zone-swatch {
+  box-shadow: 0 0 10px var(--sound);
+}
+
+:root[data-theme='after-hours'] .piano {
+  box-shadow: 0 -1px 24px color-mix(in srgb, var(--sound, var(--funk)) 22%, transparent);
+}
+
+/* 3. Liner notes: the record's back cover. Large light type for what is read from the stand,
+   cards opened out onto the ground under a hairline, small tracked capitals for the names. */
+:root[data-theme='liner'] .wordmark {
+  font: 300 22px/1 var(--text);
+  letter-spacing: 0.32em;
+}
+
+:root[data-theme='liner'] .views a {
+  font: 600 18px/1.15 var(--text);
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+:root[data-theme='liner'] .views a[aria-current='page'] {
+  background: none;
+  color: var(--bone);
+  box-shadow: inset 0 -2px 0 var(--kraft);
+  border-radius: 0;
+}
+
+:root[data-theme='liner'] :is(.card, .panel) {
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  background: none;
+}
+
+:root[data-theme='liner'] .dock {
+  background: var(--bin);
+}
+
+:root[data-theme='liner'] .tab {
+  top: 8px;
+  left: 20px;
+  padding: 0;
+  background: none;
+  color: var(--kraft);
+  font: 650 13px/1 var(--text);
+  letter-spacing: 0.16em;
+}
+
+:root[data-theme='liner'] :is(.drill-stage .drill-prompt, .along-chord) {
+  font-size: clamp(44px, 9vh, 76px);
+  font-weight: 300;
+  line-height: 1.05;
+  letter-spacing: -0.01em;
+}
+
+:root[data-theme='liner'] :is(.along-next-chord, .learn-title) {
+  font-size: 38px;
+  font-weight: 300;
+  letter-spacing: -0.01em;
+}
+
+:root[data-theme='liner'] :is(.heatmap th.track, .readout dt, .readout .live dt) {
+  color: var(--kraft);
+  font-size: 14px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+/* The taste round's picker (P3-T10), removed with the directions. */
+/* One row, so a settled Setup still fits 1280×720. */
+.look-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.look-field select {
+  min-width: 0;
 }

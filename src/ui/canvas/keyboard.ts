@@ -14,41 +14,27 @@ import { zoneOf, type KeyboardLayout, type ZoneSound } from '../../audio/zones.t
 import type { HarmonyAt } from '../../music/harmony.ts'
 import { tierOf, type Wheels } from '../../music/highlight.ts'
 import {
-  BLACK_KEY,
   heldFill,
   HIGH_NOTE,
   idleFill,
   LOW_NOTE,
-  KRAFT as KRAFT_RGB,
+  keyColor,
   lum,
   marksOf,
   nameWidth,
   nameY,
-  WHITE_KEY,
   type KeyRect,
   type Look,
   type Rgb,
 } from './keys.ts'
+import { css, palette, SOUND_TOKEN } from './palette.ts'
 
 /** Height of the zone strip above the keys, CSS px. */
 export const ZONE_STRIP = 20
 
 /** Each sound's colour (--funk, --wobble, --keys and the rest in src/index.css). */
-export const SOUND_COLORS: Record<PresetId, Rgb> = {
-  'funk-lead': [255, 123, 46],
-  'wobble-bass': [255, 127, 174],
-  'ep-keys': [124, 196, 242],
-  'round-bass': [162, 139, 255],
-  'warm-tines': [63, 207, 192],
-}
-const BIN = '#1c1512'
-const BONE = '#f1e8da'
-const LETTER = '#6b5a4c'
-const OUTLINE = 'rgba(28, 21, 18, 0.5)'
+export const soundColor = (id: PresetId): Rgb => palette[SOUND_TOKEN[id]]
 const LABEL_FONT = '600 12px system-ui, sans-serif'
-
-const css = ([r, g, b]: Rgb) => `rgb(${r}, ${g}, ${b})`
-const KRAFT = css(KRAFT_RGB)
 
 export interface KeyboardView {
   width: number
@@ -87,12 +73,18 @@ function splitX(view: KeyboardView): number {
   return k ? (k.black ? k.x + k.w / 2 : k.x) : 0
 }
 
-/** A mark's colour: dark tags on white keys, light ones on black keys; scale dashes softer. */
-const markColor = (black: boolean, chord: boolean): string =>
-  chord ? (black ? BONE : BIN) : black ? KRAFT : LETTER
-
 export function drawKeyboard(ctx: CanvasRenderingContext2D, view: KeyboardView) {
   const { width, height, keys, held, layout, letters, jam, hint, ruler } = view
+  const [BIN, BONE, LETTER, KRAFT] = [
+    palette.bin,
+    palette.bone,
+    palette['key-letter'],
+    palette.kraft,
+  ].map((c) => css(c))
+  const OUTLINE = css(palette.bin, 0.5)
+  /** A mark's colour: dark tags on white keys, light ones on black keys; scale dashes softer. */
+  const markColor = (black: boolean, chord: boolean): string =>
+    chord ? (black ? BONE : BIN) : black ? KRAFT : LETTER
   ctx.clearRect(0, 0, width, height)
   ctx.textAlign = 'center'
   ctx.textBaseline = 'alphabetic'
@@ -102,7 +94,7 @@ export function drawKeyboard(ctx: CanvasRenderingContext2D, view: KeyboardView) 
   ctx.font = '700 11px system-ui, sans-serif'
   const zone = (from: number, to: number, sound: ZoneSound) => {
     if (to - from < 1) return
-    ctx.fillStyle = css(SOUND_COLORS[sound.presetId])
+    ctx.fillStyle = css(soundColor(sound.presetId))
     ctx.fillRect(from, 0, to - from, ZONE_STRIP - 2)
     ctx.fillStyle = BIN
     const label = zoneLabel(sound).toUpperCase()
@@ -117,7 +109,7 @@ export function drawKeyboard(ctx: CanvasRenderingContext2D, view: KeyboardView) 
   ctx.font = LABEL_FONT // set again only after a note name
   for (const k of keys) {
     const velocity = held.get(k.note)
-    const sound = SOUND_COLORS[layout[zoneOf(layout, k.note)].presetId]
+    const sound = soundColor(layout[zoneOf(layout, k.note)].presetId)
     const tier = hint
       ? hint.has(k.note)
         ? 'chord'
@@ -125,7 +117,7 @@ export function drawKeyboard(ctx: CanvasRenderingContext2D, view: KeyboardView) 
       : tierOf(k.note, jam.harmony, jam.wheels)
     const lit = velocity !== undefined
     const fill = lit
-      ? heldFill(k.black ? BLACK_KEY : WHITE_KEY, sound, velocity)
+      ? heldFill(keyColor(k.black), sound, velocity)
       : idleFill(k.black, tier, jam.look, hint ? 1 : jam.wheels)
     ctx.fillStyle = css(fill)
     ctx.fillRect(k.x, k.y, k.w, k.h)

@@ -79,6 +79,20 @@ describe('heatmap', () => {
     expect(labels).toContain('7sus4')
   })
 
+  test('short labels stay short enough for four tracks across', () => {
+    const shorts = groups.flatMap((g) => g.rows.map((r) => r.short))
+    for (const s of [
+      'Minor pent.',
+      'Major 1st inv.',
+      '7',
+      'maj7 2nd inv.',
+      'm7 guide',
+      '9 rootless',
+    ])
+      expect(shorts).toContain(s)
+    for (const s of shorts) expect(s.length).toBeLessThanOrEqual(14)
+  })
+
   test('reads stored items and ignores ones outside the grid', () => {
     const stored = [
       withStability('chord:E:min:root', 30),

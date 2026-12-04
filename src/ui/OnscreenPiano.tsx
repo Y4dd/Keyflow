@@ -41,6 +41,8 @@ export function OnscreenPiano({
   /** The view whose help the keys show: Jam's highlighting, Comp's suggested voicing, or none. */
   mode: 'jam' | 'comp' | null
 }) {
+  // a P3-T10 direction colours the keys' stage by the main sound; changes only with the sound
+  const mainSound = useAudioStore((s) => s.layout.main.presetId)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const keysRef = useRef<KeyRect[]>([])
   const baseRef = useRef(baseNote)
@@ -251,6 +253,7 @@ export function OnscreenPiano({
   return (
     <div
       className="piano"
+      data-sound={mainSound}
       role="group"
       aria-label="On-screen piano"
       onPointerDown={onPointerDown}

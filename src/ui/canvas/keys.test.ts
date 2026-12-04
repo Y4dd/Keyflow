@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { SOUND_COLORS } from './keyboard.ts'
+import { palette, SOUND_TOKEN } from './palette.ts'
 import {
   heldFill,
   HIGH_NOTE,
@@ -13,8 +13,7 @@ import {
   nameWidth,
   nameY,
   noteAt,
-  BLACK_KEY,
-  WHITE_KEY,
+  keyColor,
   type KeyRect,
   type Look,
   type Rect,
@@ -130,10 +129,10 @@ describe('marksOf and nameY', () => {
 describe('idleFill', () => {
   it('dims other notes without turning redder, and leaves keys alone with wheels off', () => {
     for (const look of LOOKS) {
-      expect(idleFill(false, null, look, 0)).toEqual(WHITE_KEY)
+      expect(idleFill(false, null, look, 0)).toEqual(keyColor(false))
       const dim = idleFill(false, 'other', look, 2)
-      expect(lum(dim)).toBeLessThan(lum(WHITE_KEY))
-      expect(dim[0] - dim[2]).toBeLessThanOrEqual(WHITE_KEY[0] - WHITE_KEY[2])
+      expect(lum(dim)).toBeLessThan(lum(keyColor(false)))
+      expect(dim[0] - dim[2]).toBeLessThanOrEqual(keyColor(false)[0] - keyColor(false)[2])
     }
   })
 
@@ -154,13 +153,13 @@ describe('held keys and highlighting', () => {
   it('a held key never looks like an unheld highlighted one, however softly it is played', () => {
     const far = (a: Rgb, b: Rgb) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])
     for (const black of [false, true])
-      for (const sound of Object.values(SOUND_COLORS))
+      for (const sound of Object.values(SOUND_TOKEN).map((t) => palette[t]))
         // shortcut: from velocity 0.25 (about 32 of 127); the softest held whites sit near ivory
         // since P0's heldFill floor. Raise that floor if pianissimo notes read unlit.
         for (const velocity of [0.25, 0.5, 0.75, 1])
           for (const look of LOOKS)
             for (const tier of ['chord', 'scale', 'other', null] as const) {
-              const heldColour = heldFill(black ? BLACK_KEY : WHITE_KEY, sound, velocity)
+              const heldColour = heldFill(keyColor(black), sound, velocity)
               expect(far(heldColour, idleFill(black, tier, look, 2))).toBeGreaterThan(40)
             }
   })

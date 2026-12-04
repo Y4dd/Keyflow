@@ -78,6 +78,8 @@ export function ProgressPanel() {
   }, [all])
 
   const opened = groups.length > 0
+  // Four tracks across 1280px leave about 100px for the names: their short forms (P3-T10).
+  const four = groups.length > 3
   const practised = days.filter(Boolean).length
   const run = daysRunning(days)
   // The tracks share one row, so the cells are sized to fit the tallest (index.css, .heatmaps).
@@ -150,8 +152,8 @@ export function ProgressPanel() {
                 <tbody>
                   {g.rows.map((r) => (
                     <tr key={r.label}>
-                      <th scope="row" title={r.label}>
-                        {r.label}
+                      <th scope="row" title={r.label} aria-label={four ? r.label : undefined}>
+                        {four ? r.short : r.label}
                       </th>
                       {r.cells.map((cell, k) => (
                         <td key={k} data-item={cell?.item}>

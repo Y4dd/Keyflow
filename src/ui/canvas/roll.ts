@@ -20,6 +20,7 @@ import { BEATS_PER_BAR, harmonyAt, PPQ, stepIndexAt, type Groove } from '../../g
 import { BAR_TICKS } from '../../grooves/schedule.ts'
 import { scalePcs, type ScaleId } from '../../music/harmony.ts'
 import { chordSymbol } from '../../music/spelling.ts'
+import { css, palette } from './palette.ts'
 
 /** The chord strip's height and the left gutter for octave names, CSS px. */
 const ROLL_STRIP = 24
@@ -30,14 +31,6 @@ const MIN_ROWS = 13
 /** Rows this tall or more get every name in the gutter; thinner ones only roots and Cs (P2-T25). */
 const NAMED_ROW_PX = 10
 
-const WELL = '#120d0b'
-const BIN = '#1c1512'
-const CARD = '#2a201a'
-const CARD_RAISED = '#352920'
-const RULE = '#3d2f26'
-const LINE = '#8a7462'
-const BONE = '#f1e8da'
-const BONE_MUTED = '#bfb09c'
 const LABEL_FONT = '600 13px system-ui, sans-serif'
 const SMALL_FONT = '600 11px system-ui, sans-serif'
 const ROW_FONT = '600 12px system-ui, sans-serif'
@@ -153,6 +146,9 @@ function counted(focus: RollFocus, m: NoteMark) {
 }
 
 export function drawRoll(ctx: CanvasRenderingContext2D, v: RollView) {
+  const [WELL, CARD, CARD_RAISED, RULE, LINE, BONE, BONE_MUTED] = (
+    ['well', 'card', 'card-raised', 'rule', 'line', 'bone', 'bone-muted'] as const
+  ).map((t) => css(palette[t]))
   const { width, height, take, stats, focus } = v
   const notes = v.marks.map((m) => m.note)
   const ev = v.evidence
@@ -174,9 +170,10 @@ export function drawRoll(ctx: CanvasRenderingContext2D, v: RollView) {
 
   ctx.fillStyle = WELL
   ctx.fillRect(0, 0, width, height)
-  // Scale rows on `bin` with a hairline of well between them, so rows count at a glance; a row
-  // for an outside note stays well, as dim as its hollow note.
-  ctx.fillStyle = BIN
+  // Scale rows on `card` with a hairline of well between them, so rows count at a glance (P3-T10:
+  // on `bin` they were faint from the stand); a row for an outside note stays well, as dim as its
+  // hollow note.
+  ctx.fillStyle = CARD
   const gap = rowH >= 6 ? 1 : 0
   for (const n of rows)
     if (scale.includes(n % 12)) ctx.fillRect(ROLL_GUTTER, y(n), width, rowH - gap)
@@ -185,7 +182,7 @@ export function drawRoll(ctx: CanvasRenderingContext2D, v: RollView) {
   if (stats.longestRest && stats.longestRestMs! > 0) {
     const left = xHeard(stats.longestRest.start)
     const w = xHeard(stats.longestRest.end) - left
-    ctx.fillStyle = focus === 'rest' ? CARD_RAISED : CARD
+    ctx.fillStyle = CARD_RAISED
     ctx.globalAlpha = focus === 'rest' ? 1 : 0.7
     ctx.fillRect(left, ROLL_STRIP, w, bodyH)
     ctx.globalAlpha = 1

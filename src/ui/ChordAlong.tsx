@@ -7,6 +7,7 @@ import { PROGRESSIONS, progOf } from '../music/progressions.ts'
 import { chordSymbol, keyName, noteNames } from '../music/spelling.ts'
 import { useAudioStore } from '../state/audio.ts'
 import { useCompRunStore } from '../state/comprun.ts'
+import { useViewStore } from '../state/view.ts'
 import {
   groove,
   looping,
@@ -20,6 +21,8 @@ import { loadItems } from '../storage/db.ts'
 /** The lane's reach: beats shown before the playhead and in all. */
 const BEHIND = 2
 const WIDTH = 16
+/** The rhythm strip under the blocks, CSS px: an 18px accent with room around it. */
+const FOOT = 30
 
 /** A Roman numeral as the screen writes it: bVII9 → ♭VII9. */
 const numeral = (rn: string) => rn.replace(/^b/, '♭').replace(/^#/, '♯')
@@ -67,6 +70,7 @@ function loopOf(): Loop {
  * them (laneOnsets).
  */
 export function ChordAlong() {
+  const theme = useViewStore((s) => s.theme)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const nowRef = useRef<HTMLSpanElement>(null)
   const rnRef = useRef<HTMLSpanElement>(null)
@@ -133,6 +137,9 @@ export function ChordAlong() {
       ctx.textBaseline = 'middle'
       const from = tick - behind * PPQ
       const to = from + shown * PPQ
+      // With a rhythm, its own strip under the blocks (P3-T10): the chords say what, the strip when.
+      const foot = run.rhythm ? FOOT : 0
+      const top = height - foot
       if (tick < 0) {
         ctx.font = font(16, 600)
         ctx.fillStyle = muted
@@ -146,13 +153,16 @@ export function ChordAlong() {
         const current = !whole && lane.now === b.index && b.start <= tick && tick < b.end
         const [left, right] = [x(b.start), x(b.end)]
         ctx.fillStyle = current ? raised : card
-        ctx.fillRect(left + 1, 0, right - left - 2, height)
-        // Beat marks along the foot, a longer one on each bar.
+        ctx.fillRect(left + 1, 0, right - left - 2, top)
+        // Beat marks along the blocks' foot, a longer one on each bar; with a rhythm they hang
+        // from the strip's top, and a change's edge runs down through it.
         ctx.fillStyle = line
         for (let t = b.start + PPQ; t < b.end; t += PPQ) {
           const bar = (t - b.start) % (4 * PPQ) === 0
-          ctx.fillRect(x(t) - 0.5, height - (bar ? 20 : 10), 1, bar ? 20 : 10)
+          const long = bar ? 20 : 10
+          ctx.fillRect(x(t) - 0.5, foot ? top : top - long, 1, foot ? long - 4 : long)
         }
+        if (foot) ctx.fillRect(left - 0.5, top, 1, foot)
         // The chord sounding is named just past the playhead, in bone, so it never sits in the dimmed
         // past; one already played keeps its name in view as it slides out to the left.
         const label = (current ? x(tick) : Math.max(left, 0)) + 16
@@ -160,7 +170,7 @@ export function ChordAlong() {
         ctx.fillStyle = current ? bone : muted
         // squeezed to its block, and left out where it would be a sliver
         if (right - label > 48)
-          ctx.fillText(run.symbols[b.index]!, label, height / 2 - 4, right - label - 8)
+          ctx.fillText(run.symbols[b.index]!, label, top / 2 - 4, right - label - 8)
         // The run's mark, by shape as well as tone (never red): right on the change a filled
         // dot, right but early or late a ring, not the chord a dash.
         const mark = marks[b.index]
@@ -182,8 +192,8 @@ export function ChordAlong() {
           }
         }
       }
-      // The rhythm pattern along the foot, over the beat marks: a pill per hit, as long as it's
-      // held; an accent taller and in bone (shape and tone), the rest in bone-muted.
+      // The rhythm pattern in its strip: a pill per hit, as long as it's held, standing on the
+      // strip's floor; an accent taller and in bone (shape and tone), the rest in bone-muted.
       if (run.rhythm) {
         const end = laneEnd(run.spans, tick, looping())
         const countIn = s.countIn || s.prog !== null
@@ -196,8 +206,11 @@ export function ChordAlong() {
           const tall = o.accent ? 18 : 10
           ctx.fillStyle = o.accent ? bone : muted
           ctx.beginPath()
-          ctx.roundRect(left, height - 4 - tall, Math.max(right - left - 2, 4), tall, 2)
+          ctx.roundRect(left + 1, height - 6 - tall, Math.max(right - left - 3, 4), tall, 3)
           ctx.fill()
+          // Each strike's start in bone, so held hits in a row don't run into one bar.
+          ctx.fillStyle = bone
+          ctx.fillRect(left + 1, height - 6 - tall, 3, tall)
         }
         // for e2e, stopped: the onsets in view
         if (!s.playing) canvas.dataset.onsets = onsets.map((o) => o.tick).join(' ')
@@ -241,7 +254,7 @@ export function ChordAlong() {
       observer.disconnect()
       cancelAnimationFrame(frame)
     }
-  }, [])
+  }, [theme]) // a new theme's tokens
 
   return (
     <section className="chord-along" aria-label="Chord along" data-testid="chord-along">

@@ -3,6 +3,7 @@
 // src/ui/canvas/keyboard.ts draws with it.
 
 import type { Tier, Wheels } from '../../music/highlight.ts'
+import { palette } from './palette.ts'
 
 /** The YPT-380's 61 keys: C2 to C7 (C4 = middle C = 60). Notes outside aren't drawn. */
 export const LOW_NOTE = 36
@@ -118,10 +119,8 @@ export function mix(a: Rgb, b: Rgb, t: number): Rgb {
 /** Perceived brightness, 0..255: picks dark or light text on a fill. */
 export const lum = ([r, g, b]: Rgb): number => 0.299 * r + 0.587 * g + 0.114 * b
 
-export const WHITE_KEY: Rgb = [239, 230, 214]
-export const BLACK_KEY: Rgb = [42, 32, 26]
-const WELL: Rgb = [18, 13, 11] // --well
-export const KRAFT: Rgb = [200, 162, 113] // --kraft
+/** An idle key's own colour: the theme's ivory, or `card` for a black key. */
+export const keyColor = (black: boolean): Rgb => palette[black ? 'card' : 'key-white']
 /** Spotlight's chord tones on white keys: a step brighter than the idle ivory. */
 const LIT_WHITE: Rgb = [255, 251, 243]
 
@@ -132,7 +131,8 @@ const LIT_WHITE: Rgb = [255, 251, 243]
  * between.
  */
 export function idleFill(black: boolean, tier: Tier | null, look: Look, wheels: Wheels): Rgb {
-  const base = black ? BLACK_KEY : WHITE_KEY
+  const base = keyColor(black)
+  const { well: WELL, kraft: KRAFT } = palette
   if (wheels === 0) return base
   if (look === 'tags') return tier === 'other' ? mix(base, WELL, black ? 0.5 : 0.55) : base
   if (tier === 'chord') return black ? mix(base, KRAFT, 0.9) : LIT_WHITE

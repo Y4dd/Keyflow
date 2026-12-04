@@ -21,6 +21,8 @@ export interface Cell {
 
 export interface Row {
   label: string
+  /** A short form for four tracks across (P3-T10): symbols for 7th-family chords, "inv." */
+  short: string
   /** One per KEYS column; null where the curriculum has no item. */
   cells: (Cell | null)[]
 }
@@ -53,6 +55,22 @@ const label = (type: 'chord' | 'scale', quality: string, variant: string) => {
   return VARIANTS[variant] ? `${name}, ${VARIANTS[variant]}` : name
 }
 
+const SHORT_VARIANTS: Record<string, string> = {
+  inv1: '1st inv.',
+  inv2: '2nd inv.',
+  guide: 'guide',
+  rootless: 'rootless',
+}
+
+/** "Major 1st inv.", "m7 2nd inv.", "maj9 rootless", "Minor pent.": about 14 characters at most. */
+export function shortLabel(type: 'chord' | 'scale', quality: string, variant: string): string {
+  const name =
+    type === 'chord' && /[79]/.test(quality)
+      ? quality.replace('b', '♭')
+      : label(type, quality, 'root').replace('pentatonic', 'pent.')
+  return SHORT_VARIANTS[variant] ? `${name} ${SHORT_VARIANTS[variant]}` : name
+}
+
 /**
  * The chord and scale items of the curriculum as rows (one per type and variant, in curriculum
  * order) grouped by track, each cell read from the stored items. Items outside the grid (note
@@ -73,6 +91,7 @@ export function heatmap(items: readonly Progress[]): Group[] {
       const rowKey = `${type}:${quality}:${variant}`
       const row = rows.get(rowKey) ?? {
         label: label(type, quality, variant),
+        short: shortLabel(type, quality, variant),
         cells: KEYS.map(() => null),
       }
       rows.set(rowKey, row)
