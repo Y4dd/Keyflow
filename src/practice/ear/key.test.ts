@@ -101,7 +101,8 @@ describe('ear:key', () => {
     const [bass, three, answer] = hintsFor(ear('ear:key:major', 7))
     expect(bass!.keys).toEqual([])
     expect(three!.keys).toEqual([67, 72, 74].map((note) => ({ note, label: '?' })))
-    expect(answer!.keys).toEqual([{ note: 67, label: '1' }])
+    expect(three!.keys.every((k) => !('degree' in k))).toBe(true) // a colour would answer
+    expect(answer!.keys).toEqual([{ note: 67, label: '1', degree: 'R' }])
   })
 
   it('refuses an unknown mode', () => {

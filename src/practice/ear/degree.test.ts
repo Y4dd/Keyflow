@@ -81,11 +81,13 @@ describe('ear:degree', () => {
 
   it('hints home, then the scale, then the answer', () => {
     const [home, scale, answer] = hintsFor(ear('ear:degree:b7', 7)) // F in G major
-    expect(home!.keys).toEqual([{ note: 67, label: '1' }])
+    expect(home!.keys).toEqual([{ note: 67, label: '1', degree: 'R' }])
     expect(scale!.say).toContain('between two of these')
     expect(scale!.keys.map((k) => k.label)).toEqual(['1', '2', '3', '4', '5', '6', '7'])
+    // in the tags' colours, as Learn's rows: a 2nd is the 9th's, a 4th and 6th the extensions'
+    expect(scale!.keys.map((k) => k.degree)).toEqual(['R', '9', '3', 'ext', '5', 'ext', '7'])
     expect(hintsFor(ear('ear:degree:6', 7))[1]!.say).toContain('one of these')
-    expect(answer!.keys).toEqual([{ note: 77, label: '♭7' }])
+    expect(answer!.keys).toEqual([{ note: 77, label: '♭7', degree: '7' }])
     // for 1, home is the answer: no anchor step
     expect(hintsFor(ear('ear:degree:1', 7)).map((h) => h.level)).toEqual([2, 3])
   })

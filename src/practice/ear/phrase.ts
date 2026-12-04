@@ -7,7 +7,7 @@ import type { Grade } from 'ts-fsrs'
 import { pc } from '../../music/harmony.ts'
 import { noteNames } from '../../music/spelling.ts'
 import type { Drill, DrillOptions } from '../drills.ts'
-import { cadence, CADENCE_END, degreeLabel } from './shell.ts'
+import { cadence, CADENCE_END, degreeKey, degreeLabel } from './shell.ts'
 
 /** The item IDs' prefix: the session store loads their attempts to size each phrase. */
 export const PHRASE = 'ear:phrase:'
@@ -100,7 +100,8 @@ export function phraseDrill(item: string, arg: string, tonic: number, opts: Dril
   const degree = (m: number) => degreeLabel(pc(m - tonic))
   const askAt = START + (n - 1) * GAP // its last note: the call is over, the response is timed
   const solution = `${notes.map(degree).join(' ')}: ${notes.map((m) => names[pc(m)]).join(' ')}`
-  const lit = [...new Set(notes)].map((m) => ({ note: m, label: degree(m) }))
+  const tagged = (m: number) => degreeKey(m, pc(m - tonic))
+  const lit = [...new Set(notes)].map(tagged)
   return {
     kind: 'ear',
     item,
@@ -139,7 +140,7 @@ export function phraseDrill(item: string, arg: string, tonic: number, opts: Dril
       {
         level: 1,
         say: `Home is ${names[tonic]}. It starts on ${degree(notes[0]!)}, ${names[pc(notes[0]!)]}.`,
-        keys: [...new Set([home, notes[0]!])].map((m) => ({ note: m, label: degree(m) })),
+        keys: [...new Set([home, notes[0]!])].map(tagged),
       },
       { level: 2, say: 'It uses these notes. Find their order.', keys: lit },
       { level: 3, say: `It goes ${solution}. Play it, then once more on your own.`, keys: lit },

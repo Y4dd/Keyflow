@@ -4,6 +4,8 @@
 // target time and its hint ladder. Each game is its own file beside this one, registered in
 // drills.ts's EAR_GAMES; its units are in src/practice/curriculum.ts.
 
+import { degreeOfNumber } from '../../music/degrees.ts'
+
 /** One note of a prompt, on the EP keys: seconds from the prompt's start, velocity 0..1. */
 export interface CueNote {
   note: number
@@ -17,6 +19,16 @@ export const DEGREES = ['1', 'b2', '2', 'b3', '3', '4', 'b5', '5', 'b6', '6', 'b
 
 /** "♭3": a degree, `semitones` above home (0..11), for display. */
 export const degreeLabel = (semitones: number) => DEGREES[semitones]!.replace('b', '♭')
+
+/**
+ * A hint key on `note`, `semitones` above home: its degree, in its tag's colour by the degree's
+ * number (P4-T7), as Learn's rows colour them: ♭3 is a 3rd's, 2 a 9th's, 4 and 6 the extensions'.
+ */
+export const degreeKey = (note: number, semitones: number) => ({
+  note,
+  label: degreeLabel(semitones),
+  degree: degreeOfNumber(Number(DEGREES[semitones]!.slice(-1))),
+})
 
 /** Seconds from one cadence chord to the next. */
 const BEAT = 0.6

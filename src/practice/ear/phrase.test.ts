@@ -113,8 +113,16 @@ describe('ear:phrase', () => {
     expect(first!.keys.map((k) => k.note)).toContain(67)
     expect(first!.keys.map((k) => k.note)).toContain(notes[0])
     expect(new Set(which!.keys.map((k) => k.note))).toEqual(new Set(notes))
+    expect(first!.keys.find((k) => k.note === 67)).toEqual({ note: 67, label: '1', degree: 'R' })
     expect(order!.say).toContain(d.solution)
     expect(order!.level).toBe(3)
+  })
+
+  it('colours the blue notes by their degree, as Learn does: ♭3 a 3rd, ♭7 a 7th', () => {
+    const tag = { '1': 'R', '2': '9', '♭3': '3', '3': '3', '5': '5', '6': 'ext', '♭7': '7' }
+    for (let i = 0; i < 20; i++)
+      for (const k of hintsFor(ear('ear:phrase:blue', 7, 5)).flatMap((h) => h.keys))
+        expect(k.degree).toBe(tag[k.label as keyof typeof tag])
   })
 
   it('refuses an unknown pool', () => {

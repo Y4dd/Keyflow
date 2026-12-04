@@ -62,12 +62,13 @@ export function keyDrill(item: string, arg: string, tonic: number): Drill {
         level: 2,
         // home with its 4th and 5th, the two notes most often taken for it
         say: 'It’s one of these three. Play each against the groove: home sounds at rest.',
+        // plain, not in the degree colours: home's would answer
         keys: [0, 5, 7].map((s) => ({ note: home + s, label: '?' })),
       },
       {
         level: 3,
         say: `Home is ${names[tonic]}. Play it twice, then twice more on your own.`,
-        keys: [{ note: home, label: '1' }],
+        keys: [{ note: home, label: '1', degree: 'R' }],
       },
     ],
   }

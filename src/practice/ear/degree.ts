@@ -5,7 +5,7 @@
 import { pc } from '../../music/harmony.ts'
 import { noteNames } from '../../music/spelling.ts'
 import type { Drill } from '../drills.ts'
-import { cadence, CADENCE_END, DEGREES, degreeLabel } from './shell.ts'
+import { cadence, CADENCE_END, DEGREES, degreeKey, degreeLabel } from './shell.ts'
 
 const MAJOR = [0, 2, 4, 5, 7, 9, 11]
 /** The question comes a breath after the cadence. */
@@ -47,17 +47,17 @@ export function degreeDrill(item: string, arg: string, tonic: number): Drill {
       {
         level: 1,
         say: `Home is ${names[tonic]}. Sing from it to the note.`,
-        keys: [{ note: home, label: '1' }],
+        keys: [degreeKey(home, 0)],
       },
       {
         level: 2,
         say: `It’s ${MAJOR.includes(step) ? 'one of these' : 'between two of these'}: the ${key} scale.`,
-        keys: MAJOR.map((s) => ({ note: home + s, label: degreeLabel(s) })),
+        keys: MAJOR.map((s) => degreeKey(home + s, s)),
       },
       {
         level: 3,
         say: `This is ${answer}. Play it, then once more on your own.`,
-        keys: [{ note: home + step, label: degreeLabel(step) }],
+        keys: [degreeKey(home + step, step)],
       },
     ],
   }

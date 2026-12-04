@@ -12,6 +12,7 @@ interface DevApi {
     opts?: { tonic?: number; length?: number },
   ): { cue: { note: number }[]; askAt: number; solution: string }
   audio: { heldCount(): number; cueHeld(): number }
+  pianoKey(note: number): { x: number } | null
   groove: { ticks(): number | null }
   items: {
     record(
@@ -252,5 +253,40 @@ test('finding home holds its first hint for the hunt’s target (P4-T5)', async 
   // a new item's first hint would come at about 6 s; the hunt gets its 15 s target first
   await page.waitForTimeout(8000)
   await expect(page.getByTestId('drill-hint')).toBeEmpty()
+  await page.keyboard.press('Escape')
+})
+
+// P4-T12 (from P4-T9): an ear game's hint keys wear the degree colours, as chord quality's do.
+test('a degree hint marks home in the root’s colour', async ({ page }) => {
+  await page.goto('/#/jam')
+  await page.waitForFunction(() => (window as DevWindow).__keyflow !== undefined)
+  await page.keyboard.press('Enter') // starts sound
+  await expect(page.getByTestId('audio-status')).toHaveAttribute('data-status', 'running')
+  await page.goto('/#/practice')
+  await page.evaluate(() => (window as DevWindow).__keyflow!.drill('ear:degree:5', { tonic: 2 }))
+  await expect(page.getByTestId('drill-hint')).toHaveAttribute('data-level', '1', {
+    timeout: 20_000,
+  })
+  const colours = () =>
+    page.evaluate(() => {
+      const hex = getComputedStyle(document.documentElement).getPropertyValue('--deg-r').trim()
+      const canvas = document.querySelector<HTMLCanvasElement>('canvas.piano-canvas')!
+      const rect = canvas.getBoundingClientRect()
+      const w = rect.width / 36 // white keys, C2 to C7
+      // home, D4: its tag sits 40px over the white key's foot; 10px left of centre clears the 1
+      const x = (window as DevWindow).__keyflow!.pianoKey(62)!.x - rect.left + 0.3 * w - 10
+      const dpr = canvas.width / rect.width
+      const px = canvas.getContext('2d')!.getImageData(x * dpr, (rect.height - 40) * dpr, 1, 1)
+      return {
+        root: [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)),
+        tag: [...px.data.slice(0, 3)],
+      }
+    })
+  await expect
+    .poll(async () => {
+      const c = await colours()
+      return c.tag.join() === c.root.join()
+    })
+    .toBe(true)
   await page.keyboard.press('Escape')
 })

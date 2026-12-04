@@ -132,10 +132,12 @@ The phase's one Impeccable audit, over the ear games, the exercises and the degr
 
 **Built:** The report is [`docs/design/audit-2026-12-04-p4.md`](../design/audit-2026-12-04-p4.md) (technical audit 15/20, no P0, nothing red; the detector clean but for sanctioned glows and known false positives), with its shots in `docs/design/audit-2026-12-04-p4/`. It is docs only: no fix lands with it. **Fix tasks:** P4-T12 (three ear games' hint keys in the degree colours), P4-T13 (an exercise's verdict at reading size, and the run's line and card), P4-T14 (`design.json` regenerated, the front matter's type steps). **No theme round:** nothing found asks for a theme change. Four findings went to `docs/backlog.md`. No manual check: without a theme round there is no taste step.
 
-### P4-T12: Ear hint keys in the degree colours (from P4-T9)
+### P4-T12: Ear hint keys in the degree colours (from P4-T9) [done 2026-12-04]
 **Depends on:** P4-T9. **Model:** Opus.
 
 Scale degree, call and response, and find the key mark their hint keys in the plain tag, while chord quality passes each key's `degree` (P4-T7). Give the three games' hint keys their `degree`, from the mapping Learn's tones use, so ♭3, ♭7, 2, 4 and 6 match Learn's row. The labels stay; find the key's `?` anchor stays uncoloured, since its colour would answer. Unit tests on each game's hint degrees; an e2e check that a hint tag's centre is its `--deg-*` token.
+
+**Built:** `degreeKey(note, semitones)` in `src/practice/ear/shell.ts` gives a hint key its label and its degree, by the degree's number (`degreeOfNumber`, as Learn's rows colour their tones), so ♭3 is a 3rd's, 2 a 9th's, 4 and 6 the extensions', and the blues ♭5 a 5th's. Scale degree and call and response build every hint key with it; find the key's answer is home in the root's colour, and its three `?` keys stay plain, since home's colour would answer. The label text is unchanged. The e2e samples the tag 10px left of its centre, off the label (the dev `pianoKey` samples the centre, where a label sits). Automated: `degree.test.ts`, `phrase.test.ts` (the blue pool's ♭3 and ♭7), `key.test.ts`, `ear.spec.ts` (home's tag is the `--deg-r` token; it fails without the change) in Chromium and Firefox. No manual check: the colours are checked automatically, and P4-T7's taste step covers the palette.
 
 ### P4-T13: An exercise's verdict at reading size (from P4-T9)
 **Depends on:** P4-T9. **Model:** Opus.
