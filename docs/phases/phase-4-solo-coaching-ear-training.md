@@ -16,9 +16,9 @@ Song import (Phase 5), licks (Phase 6), and the sound overhaul (a grand piano an
 
 ## Tasks
 
-**Order** (planned 2026-12-04): wave 1 is P4-T7, P4-T1 and P4-T4, which share no file (the canvas keyboard's tags; `src/analysis/`; the new ear items and view). Then P4-T2 after T1, and P4-T3, T5 and T6 after T4 (each adds its own game to T4's ear shell; run two at once only if each touches nothing of T4's but one registration line). P4-T8 fits any free slot. P4-T9 is last and is the phase's design round.
+**Order** (planned 2026-12-04): wave 1 is P4-T7, P4-T1 and P4-T4, which share no file (the canvas keyboard's tags; `src/analysis/`; the new ear items and view). Then P4-T2 after T1 and T4 (both add items), P4-T3, T5 and T6 after T4, and P4-T10 (the piano) after T4 (each adds its own game to T4's ear shell; run two at once only if each touches nothing of T4's but one registration line). P4-T8 fits any free slot. P4-T9 is last and is the phase's design round.
 
-**Decided with the user (2026-12-04):** ear items are mixed into the daily Practice session with the drills, capped at about a third of it; ear prompts use the EP keys sound (a grand piano waits for the sound overhaul unless the research side job finds it easy); chord tones coloured by degree come early, in every place a tag shows.
+**Decided with the user (2026-12-04):** ear items are mixed into the daily Practice session with the drills, capped at about a third of it; ear prompts use the EP keys sound (the research side job found a public-domain grand piano easy, so P4-T10 adds it); chord tones coloured by degree come early, in every place a tag shows.
 
 ### P4-T7: Chord tones coloured by degree (the user, from P3-T1's check)
 **Depends on:** none. **Model:** Opus.
@@ -54,7 +54,7 @@ Pure functions over a recorded take plus the groove's harmony timeline:
 - As the first ear game it builds what the others plug into: `ear:` items in the curriculum, a prompt played through the EP keys sound, the answer read from the keys, and ear items mixed into the daily Practice session, capped at about a third of it. Keep the game itself in its own file so P4-T3, T5 and T6 add theirs beside it.
 
 ### P4-T2: Soloing exercises
-**Depends on:** P4-T1. **Model:** Opus.
+**Depends on:** P4-T1, P4-T4 (both add items to the curriculum). **Model:** Opus.
 
 Each exercise is a short, opt-in challenge over a groove with **one** measurable goal. Starting set, open to change:
 
@@ -89,6 +89,11 @@ Each exercise is a short, opt-in challenge over a groove with **one** measurable
 **Depends on:** none (any free slot). **Model:** Sonnet.
 
 From P3-T8's report: in inversion drills, hint step 2's half-step ruler starts at the root, which leads to root position rather than the asked inversion (the old step 2 did the same). Anchor the ruler on the inversion's bass note, with a unit test per inversion.
+
+### P4-T10: A grand piano for ear prompts (the user, after research)
+**Depends on:** P4-T4 (it plays the ear prompts). **Model:** Opus.
+
+The research side job (2026-12-04) found it small: **Splendid Grand Piano** (an Akai Steinway set, public domain per its repo, `github.com/sfzinstruments/SplendidGrandPiano`), its Mp layer, 23 samples about every 3 semitones over MIDI 36–94, re-encoded to MP3 (about 1.3 MB stereo at 96 kbps, 8 s each). A new `sampled` preset kind on `Tone.Sampler`, its files in `public/samples/piano/` loaded lazily on first use with a loading state (EP keys until it's ready), the licence noted in `src/assets/LICENSES.md`, the encode script committed and the FLACs kept out. It bends globally only, which suits prompts. One audition step: the piano against EP keys for the ear prompts; the pick becomes the prompt sound. The wider sound overhaul stays in the backlog.
 
 ### P4-T9: Design round
 **Depends on:** every other Phase 4 task. **Model:** Opus.

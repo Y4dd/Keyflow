@@ -80,6 +80,7 @@ Newest last. Format: `YYYY-MM-DD: decision. Reason.` This log holds only decisio
 Phase 2's entries up to its close are in [`docs/decisions/phase-2.md`](docs/decisions/phase-2.md), and Phase 3's in [`docs/decisions/phase-3.md`](docs/decisions/phase-3.md).
 
 - 2026-12-04: **Phase 4 planned (the user).** Chord tones coloured by degree come early (P4-T7), wherever a tag shows, the label text kept so colour is a second cue, no degree red. Ear items mix into the daily Practice session, capped at about a third of it. Ear prompts use the EP keys; a grand piano and a sound overhaul wait (backlog) unless research finds the piano easy. Added P4-T8 (inversion hints from the bass, from the backlog) and P4-T9 (the design round). Reason: the user's answers at planning.
+- 2026-12-04: **A sampled grand piano (P4-T10).** Research found Splendid Grand Piano, public domain, its Mp layer about 1.3 MB as MP3; it is the app's first sampled sound (`Tone.Sampler`, files in `public/samples/`, lazy-loaded, the licence in `src/assets/LICENSES.md`). Salamander (CC BY 3.0) was passed over: it needs a licence decision. Reason: the user wants a grand piano if easy, and it is.
 
 
 
