@@ -29,10 +29,10 @@ export function qualityOf(held: readonly number[]): string | null {
 /** The broken chord's notes, this far apart (s), after the block chord rings. */
 const ARPEGGIO = { at: 1.6, gap: 0.3 }
 /**
- * Hear it, find the shape on any root: a triad's 3 s (GRADING.targetMs) plus 2 s to hear it.
- * shortcut: a guess; tune it from the logged times once there are some.
+ * Hear it, find the shape on any root: a chord drill's target (3 s, a 7th chord's 4 s) plus 2 s
+ * to hear it. shortcut: a guess; tune it from the logged times once there are some.
  */
-const TARGET_MS = 5000
+const TARGET_MS = { triad: 5000, seventh: 6000 }
 
 /** The drill for `ear:chord:<arg>` on the root `tonic` (a pitch class). */
 export function chordDrill(item: string, arg: string, tonic: number): Drill {
@@ -61,15 +61,21 @@ export function chordDrill(item: string, arg: string, tonic: number): Drill {
       }),
     ],
     askAt,
-    targetMs: TARGET_MS,
+    targetMs: steps.length === 4 ? TARGET_MS.seventh : TARGET_MS.triad,
     solution,
-    listen: () => (e, held) => {
-      const heard = qualityOf(held)
-      // a release or the pedal can make it right, as in a chord drill; only a key going down
-      // with a whole chord's worth of notes held is a wrong try
-      if (heard === arg) return 'right'
-      if (e.kind !== 'noteOn' || new Set(held.map(pc)).size < steps.length) return null
-      return heard ? `That’s ${QUALITIES[heard]!.called}.` : 'Not that one. Listen again.'
+    listen: () => {
+      // keys held from before the question can't answer: a release or the pedal can make it right,
+      // as in a chord drill, only after a key goes down; and only a key going down with a whole
+      // chord's worth of notes held is a wrong try
+      let down = false
+      return (e, held) => {
+        if (e.kind === 'noteOn') down = true
+        if (!down) return null
+        const heard = qualityOf(held)
+        if (heard === arg) return 'right'
+        if (e.kind !== 'noteOn' || new Set(held.map(pc)).size < steps.length) return null
+        return heard ? `That’s ${QUALITIES[heard]!.called}.` : 'Not that one. Listen again.'
+      }
     },
     hints: [
       {
@@ -79,10 +85,11 @@ export function chordDrill(item: string, arg: string, tonic: number): Drill {
       },
       {
         level: 2,
+        // the method, not this chord's answer (learning-design.md's ladder): only the root lit
         say:
-          `From the root, its 3rd is ${steps[1]} half-steps up (${steps[1] === 4 ? 'major' : 'minor'})` +
-          (steps[3] ? ` and its 7th ${steps[3]} (${steps[3] === 11 ? 'major' : 'flat'}).` : '.'),
-        keys: steps.length === 4 ? [tag(0), tag(1), tag(3)] : [tag(0), tag(1)],
+          'Listen for the 3rd above the root: 4 half-steps sounds major, 3 sounds minor.' +
+          (steps.length === 4 ? ' Then the 7th: 11 half-steps is a major 7th, 10 a flat one.' : ''),
+        keys: [tag(0)],
       },
       {
         level: 3,

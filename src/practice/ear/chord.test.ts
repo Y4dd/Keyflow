@@ -71,6 +71,8 @@ describe('ear:chord', () => {
     const right = press(createAttempt(d, ask), [67, 57, 60, 64], ask + 900) // G A C E: Am7
     expect(right).toMatchObject({ done: true, wrongNotes: 0 })
     expect(right.ms).toBeCloseTo(900)
+    const rolled = press(createAttempt(d, ask), [50, 53, 57, 60], ask + 400) // D F A, then C
+    expect(rolled).toMatchObject({ done: true, wrongNotes: 0 })
   })
 
   it('lets a released note make it right, and stays quiet until a whole chord is down', () => {
@@ -91,12 +93,27 @@ describe('ear:chord', () => {
     expect(press(b, [60, 63, 66], odd.askAt * 1000 + 50).say).toBe('Not that one. Listen again.')
   })
 
-  it('hints the size and root, then the 3rd and 7th, then the chord, tagged by degree', () => {
+  it('takes nothing from keys held since before the question until one goes down', () => {
+    const d = ear('ear:chord:maj', 0)
+    const ask = d.askAt * 1000
+    const a = createAttempt(d, ask)
+    press(a, [60, 64, 67, 72], 500) // held through the prompt (or kept from hint 3's answer)
+    a.apply(ev('noteOff', 72, ask + 100), [60, 64, 67])
+    a.apply(
+      { kind: 'pedal', down: true, time: ask + 150, source: 'sim' } as InputEvent,
+      [60, 64, 67],
+    )
+    expect(a.state().done).toBe(false)
+    a.apply(ev('noteOn', 72, ask + 300), [60, 64, 67, 72])
+    expect(a.state()).toMatchObject({ done: true })
+  })
+
+  it('hints the size and root, then how to hear the 3rd and 7th, then the chord, tagged by degree', () => {
     const [size, steps, chord] = hintsFor(ear('ear:chord:maj7', 7)) // G B D F♯
     expect(size!.say).toBe('It has 4 notes, a 7th chord. Its root is G.')
     expect(size!.keys).toEqual([{ note: 55, label: 'R', degree: 'R' }])
-    expect(steps!.say).toContain('4 half-steps up (major) and its 7th 11 (major)')
-    expect(steps!.keys.map((k) => k.degree)).toEqual(['R', '3', '7'])
+    expect(steps!.say).toContain('Then the 7th')
+    expect(steps!.keys).toEqual(size!.keys) // the method only: nothing above the root lit
     expect(chord!.keys.map((k) => [k.note, k.degree])).toEqual([
       [55, 'R'],
       [59, '3'],
@@ -105,11 +122,13 @@ describe('ear:chord', () => {
     ])
     const [triad, third] = hintsFor(ear('ear:chord:min', 9))
     expect(triad!.say).toBe('It has 3 notes. Its root is A.')
-    expect(third!.say).toBe('From the root, its 3rd is 3 half-steps up (minor).')
+    expect(third!.say).toBe(hintsFor(ear('ear:chord:maj', 9))[1]!.say) // never this chord's answer
+    expect(third!.say).not.toContain('7th')
   })
 
   it('rates against its own target and refuses an unknown quality', () => {
-    expect(targetOf(ear('ear:chord:7', 0))).toEqual({ ms: 5000, easyMs: 2500 })
+    expect(targetOf(ear('ear:chord:min', 0))).toEqual({ ms: 5000, easyMs: 2500 })
+    expect(targetOf(ear('ear:chord:7', 0))).toEqual({ ms: 6000, easyMs: 3000 })
     expect(() => drillOf('ear:chord:dim')).toThrow()
     expect(() => drillOf('ear:chord:toString')).toThrow()
   })
