@@ -317,6 +317,84 @@ strong {
   }
 }
 
+/* Comp (P3-T1): the chord-along view on `bin`, no card, filling the view like the drill stage.
+   Read from the stand: the chord at prompt size with its numeral, the next chord and the beats
+   to go at its right, then the lane of chords scrolling past the playhead to the keys. */
+.view[data-view='comp'] {
+  display: flex;
+  flex-direction: column;
+  padding-block: 12px 16px;
+}
+
+.chord-along {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.along-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 32px;
+  flex-wrap: wrap;
+}
+
+.along-head p {
+  margin: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 16px;
+}
+
+.along-chord {
+  font-size: clamp(36px, 7vh, 60px);
+  font-weight: 650;
+  line-height: 1.1;
+}
+
+/* The count-in and the run's end are a state, not a chord. */
+.along-chord[data-quiet] {
+  color: var(--bone-muted);
+}
+
+.along-rn,
+.along-beats {
+  font-size: 18px;
+  color: var(--bone-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.along-label {
+  font-size: 16px;
+  color: var(--bone-muted);
+}
+
+/* Learn's name size: a glance tells it from the chord now. */
+.along-next-chord {
+  font-size: 32px;
+  font-weight: 650;
+  line-height: 1.15;
+}
+
+.along-lane {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 72px;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+/* Out of flow, so its pixels never size the view (as the piano roll's). */
+.along-lane canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
 /* Level with the Takes head row: the view's 12px, the card's 16px. */
 .jam-chips {
   position: absolute;

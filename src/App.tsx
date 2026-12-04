@@ -3,6 +3,7 @@ import { useRoute, type Route } from './state/route.ts'
 import { useDrillStage } from './state/session.ts'
 import { useTakesStore } from './state/takes.ts'
 import { CalibrationPanel } from './ui/CalibrationPanel.tsx'
+import { ChordAlong } from './ui/ChordAlong.tsx'
 import { DataPanel } from './ui/DataPanel.tsx'
 import { Dock } from './ui/Dock.tsx'
 import { DrillPanel } from './ui/DrillPanel.tsx'
@@ -38,6 +39,7 @@ const LearnPanel = lazy<ComponentType>(() =>
 
 const VIEWS: { route: Route; label: string }[] = [
   { route: 'jam', label: 'Jam' },
+  { route: 'comp', label: 'Comp' },
   { route: 'practice', label: 'Practice' },
   { route: 'learn', label: 'Learn' },
 ]
@@ -70,7 +72,7 @@ function TopBar({ route, inert }: { route: Route | null; inert: boolean }) {
         </ul>
       </nav>
       {/* A view's one line (Jam's, P2-T25); empty, it keeps the right end right. */}
-      <div className="topbar-line">{route === 'jam' && <GrooveNote />}</div>
+      <div className="topbar-line">{(route === 'jam' || route === 'comp') && <GrooveNote />}</div>
       <div className="topbar-end">
         <StopGroove />
         <SetupSticker here={route === 'setup'} />
@@ -177,6 +179,7 @@ export function App() {
       <TopBar route={route} inert={route === 'welcome'} />
       <main className="view" data-view={route ?? undefined} inert={route === 'welcome'}>
         {route === 'jam' && <JamView />}
+        {route === 'comp' && <ChordAlong />}
         {route === 'practice' && <PracticeView />}
         {route === 'learn' && <LearnView />}
         {route === 'setup' && <SetupView />}

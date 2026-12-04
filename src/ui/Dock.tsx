@@ -61,7 +61,7 @@ function ZoneButton({ zone }: { zone: ZoneId }) {
 const DRAWER_NAMES = { left: 'Left sound', main: 'Main sound', pedal: 'Pedal' } as const
 
 /**
- * Pinned at the bottom of every view and mounted once, so the canvas is never remounted: Jam's
+ * Pinned at the bottom of every view and mounted once, so the canvas is never remounted: Jam's and Comp's
  * transport, one readout line (sound, held notes, the Pedal pill, Jam's groove chord, the zones' sounds)
  * and the keyboard.
  */
@@ -74,6 +74,7 @@ export function Dock({ inert }: { inert: boolean }) {
   const zone = drawer === 'pedal' ? null : drawer
   const drawerSound = useAudioStore((s) => (zone ? s.layout[zone].presetId : null))
   const setup = route === 'setup' // Setup's Sound card has its own Start audio
+  const grooved = route === 'jam' || route === 'comp' // the views with the groove's transport
   const dockRef = useRef<HTMLElement>(null)
   const doneRef = useRef<HTMLButtonElement>(null)
 
@@ -162,9 +163,9 @@ export function Dock({ inert }: { inert: boolean }) {
           {zone ? <ZoneControls zone={zone} /> : <PedalControls />}
         </div>
       )}
-      {route === 'jam' && <Transport />}
+      {grooved && <Transport />}
       <div className="readout">
-        {!setup && <SoundOff jam={route === 'jam'} />}
+        {!setup && <SoundOff jam={grooved} />}
         <LiveInput />
         {route === 'jam' && <GrooveChord />}
         <div className="zone-buttons">
@@ -172,7 +173,7 @@ export function Dock({ inert }: { inert: boolean }) {
           <ZoneButton zone="main" />
         </div>
       </div>
-      <OnscreenPiano baseNote={base} jam={route === 'jam'} />
+      <OnscreenPiano baseNote={base} mode={grooved ? route : null} />
     </footer>
   )
 }

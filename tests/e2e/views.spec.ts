@@ -284,6 +284,7 @@ for (const size of FIT_SIZES) {
     await page.setViewportSize(size)
     for (const [view, chrome] of [
       ['jam', 127],
+      ['comp', 127],
       ['practice', 77],
       ['learn', 77],
     ] as const) {

@@ -9,7 +9,7 @@ import { calibration } from './calibration.ts'
 import { drills } from './drills.ts'
 import { session, useSessionStore } from './session.ts'
 
-export const ROUTES = ['jam', 'practice', 'learn', 'setup', 'welcome'] as const
+export const ROUTES = ['jam', 'comp', 'practice', 'learn', 'setup', 'welcome'] as const
 export type Route = (typeof ROUTES)[number]
 
 const parse = (hash: string): Route | null => {

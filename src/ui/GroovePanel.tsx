@@ -73,11 +73,19 @@ const HELP: { wheels: Wheels; look?: Look; label: string; text: string }[] = [
 ]
 const helpValue = (wheels: Wheels, look?: Look) => (wheels >= 2 ? `${wheels} ${look}` : `${wheels}`)
 
+// In Comp the same levels fade the suggested voicing (P3-T1), so the description says that.
+const COMP_HELP: Record<Wheels, string> = {
+  3: 'A suggested voicing on the keys, each note named.',
+  2: 'A suggested voicing on the keys.',
+  1: 'Only the voicing’s guide tones, the 3rd and the 7th.',
+  0: 'No voicing on the keys: find your own.',
+}
+
 function useHelp() {
   const wheels = useGrooveStore((s) => s.wheels)
   const look = useViewStore((s) => s.look)
   const value = helpValue(wheels, look)
-  return { value, help: HELP.find((h) => helpValue(h.wheels, h.look) === value)! }
+  return { value, wheels, help: HELP.find((h) => helpValue(h.wheels, h.look) === value)! }
 }
 
 // A focused menu takes the computer keys (type-ahead), so let go after a choice.
@@ -108,7 +116,8 @@ function RecordIcon() {
  *  transport has its own Stop. */
 export function StopGroove() {
   const playing = useGrooveStore((s) => s.playing)
-  const jam = useRoute() === 'jam'
+  const route = useRoute()
+  const jam = route === 'jam' || route === 'comp' // their transport has its own Stop
   if (!playing || jam) return null
   return (
     <button type="button" className="stop-groove" onClick={groove.stop}>
@@ -198,7 +207,7 @@ export function GrooveNote() {
   const replaying = useTakesStore((s) => s.replaying !== null)
   const g = grooveOf(grooveId)
   const root = keyName({ tonic, mode: g.key.mode })
-  const solo = `solo in ${root} ${SCALE_PHRASE[scale]}`
+  const solo = useRoute() === 'comp' ? 'comp the chords' : `solo in ${root} ${SCALE_PHRASE[scale]}`
   return (
     <p className="jam-line" data-testid="jam-line">
       {recording
@@ -277,7 +286,8 @@ export function Transport() {
   const running = useAudioStore((s) => s.status === 'running')
   const g = grooveOf(grooveId)
   const [min, max] = tempoRange(g)
-  const { value: helpNow, help } = useHelp()
+  const { value: helpNow, wheels: wheelsNow, help } = useHelp()
+  const route = useRoute()
   const recording = useTakesStore((s) => s.recording)
   const replaying = useTakesStore((s) => s.replaying !== null)
   // A take keeps one groove, key and tempo (src/analysis/take.ts), and a replay plays the take's.
@@ -443,7 +453,7 @@ export function Transport() {
             </select>
           </label>
           <p className="help-text" id="help-text">
-            {help.text}
+            {route === 'comp' ? COMP_HELP[wheelsNow] : help.text}
           </p>
           <label className="check">
             <input

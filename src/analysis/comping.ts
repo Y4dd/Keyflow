@@ -131,7 +131,7 @@ export function checkVoicing(voicing: readonly number[], tones: readonly number[
  * otherwise each note of the larger to the nearest of the smaller (a voice added or dropped
  * comes from its neighbour). Both sorted low to high.
  */
-function moves(a: readonly number[], b: readonly number[]): number[] {
+export function moves(a: readonly number[], b: readonly number[]): number[] {
   if (a.length === b.length) return a.map((n, i) => Math.abs(n - b[i]!))
   const [more, fewer] = a.length > b.length ? [a, b] : [b, a]
   return more.map((n) => Math.min(...fewer.map((m) => Math.abs(n - m))))

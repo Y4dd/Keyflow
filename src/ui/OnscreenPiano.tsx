@@ -2,7 +2,11 @@ import { useEffect, useRef, type PointerEvent } from 'react'
 import { inputBus } from '../input/bus.ts'
 import { attachWheelBend } from '../input/computer/bend.ts'
 import { KEY_OFFSETS } from '../input/computer/keyboard.ts'
-import { harmonyAt, stepIndexAt } from '../grooves/groove.ts'
+import { harmonyAt, stepIndexAt, type Groove } from '../grooves/groove.ts'
+import type { KeyboardLayout } from '../audio/zones.ts'
+import { chordOf } from '../music/harmony.ts'
+import type { Wheels } from '../music/highlight.ts'
+import { ghostNotes, voiceLead, VOICING } from '../music/voicing.ts'
 import { noteNames } from '../music/spelling.ts'
 import { useAudioStore } from '../state/audio.ts'
 import { useDrillStore } from '../state/drills.ts'
@@ -23,16 +27,24 @@ const KEY_LABELS: [code: string, label: string][] = Object.keys(KEY_OFFSETS).map
 /**
  * The 61-key canvas keyboard: lights every held note by velocity, whatever the source (MIDI,
  * computer keys, pointer, sim), shows the zones and the split point, highlights the groove's
- * chord and scale tones in Jam (a drill's hint keys or the library's chord instead, P2-T4,
- * P2-T10), and plays on click or touch. It redraws in an animation frame after a change, reading
- * state there, never through React (hot-path rule 4). While a groove plays it
- * checks each frame whether the shown chord moved on, and redraws only when it did.
+ * chord and scale tones in Jam and a suggested voicing in Comp (P3-T1; a drill's hint keys or the
+ * library's chord instead, P2-T4, P2-T10), and plays on click or touch. It redraws in an
+ * animation frame after a change, reading state there, never through React (hot-path rule 4).
+ * While a groove plays it checks each frame whether the shown chord moved on, and redraws only
+ * when it did.
  */
-export function OnscreenPiano({ baseNote, jam }: { baseNote: number; jam: boolean }) {
+export function OnscreenPiano({
+  baseNote,
+  mode,
+}: {
+  baseNote: number
+  /** The view whose help the keys show: Jam's highlighting, Comp's suggested voicing, or none. */
+  mode: 'jam' | 'comp' | null
+}) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const keysRef = useRef<KeyRect[]>([])
   const baseRef = useRef(baseNote)
-  const jamRef = useRef(jam)
+  const modeRef = useRef(mode)
   const redrawRef = useRef(() => {})
 
   useEffect(() => {
@@ -47,6 +59,28 @@ export function OnscreenPiano({ baseNote, jam }: { baseNote: number; jam: boolea
     let shownStep = -1
     let names: string[] = []
     let namesFor = '' // the key and scale \`names\` was spelled for: it changes only with them
+    let voicings: number[][] = []
+    let voicedFor = '' // the groove, key and register `voicings` were led for
+    // Comp's suggested voicing (P3-T1): the chord's voice-led voicing, in the main zone, faded by
+    // Help on the keys (named at 3, whole at 2, guide tones at 1), marked like a hint's keys.
+    const ghost = (
+      g: Groove,
+      layout: KeyboardLayout,
+      step: number,
+      tones: number[],
+      wheels: Wheels,
+    ): Map<number, string> => {
+      const low = Math.max(VOICING.low, layout.split ? layout.splitNote : 0)
+      if (voicedFor !== `${g.id} ${g.key.tonic} ${low}`) {
+        voicings = voiceLead(
+          g.progression.map((s) => chordOf(s.rn, g.key.tonic).tones),
+          low,
+        )
+        voicedFor = `${g.id} ${g.key.tonic} ${low}`
+      }
+      const notes = ghostNotes(voicings[step]!, tones, wheels)
+      return new Map(notes.map((n) => [n, wheels === 3 ? names[n % 12]! : '']))
+    }
     const draw = () => {
       frame = 0
       const base = baseRef.current
@@ -72,12 +106,19 @@ export function OnscreenPiano({ baseNote, jam }: { baseNote: number; jam: boolea
       // The groove's highlighting shows only in Jam (P2-T16): elsewhere it would advertise the
       // groove's key; and it would give drill answers away, so it is off while a drill is open.
       const { drill, hint } = useDrillStore.getState()
-      const shown = jamRef.current && !drill ? wheels : 0
-      const jam = { harmony: harmonyAt(g, tick, scale), wheels: shown, names, look }
+      const mode = modeRef.current
+      const shown = mode === 'jam' && !drill ? wheels : 0
+      const harmony = harmonyAt(g, tick, scale)
+      const jam = { harmony, wheels: shown, names, look }
       const marks = hint
         ? new Map(hint.keys.map((k) => [k.note, k.label]))
-        : useLibraryStore.getState().marks
+        : mode === 'comp'
+          ? ghost(g, layout, shownStep, harmony.chordTones, wheels)
+          : useLibraryStore.getState().marks
       const ruler = hint?.ruler ?? null
+      // The ghost's notes, for e2e (the canvas is aria-hidden): written only when they change.
+      const ghosted = mode === 'comp' && !hint && marks ? [...marks.keys()].join(' ') : ''
+      if (canvas.dataset.ghost !== ghosted) canvas.dataset.ghost = ghosted
       drawKeyboard(ctx, {
         ...size,
         keys: keysRef.current,
@@ -163,9 +204,9 @@ export function OnscreenPiano({ baseNote, jam }: { baseNote: number; jam: boolea
 
   useEffect(() => {
     baseRef.current = baseNote
-    jamRef.current = jam
+    modeRef.current = mode
     redrawRef.current()
-  }, [baseNote, jam])
+  }, [baseNote, mode])
 
   const noteUnder = (e: PointerEvent<HTMLDivElement>) => {
     const rect = canvasRef.current!.getBoundingClientRect()

@@ -86,9 +86,12 @@ export const scalesOf = (g: Groove): ScaleId[] => [g.soloScale, ...g.altScales]
  * each bar goes in at the middle of the one before) still sound in the old key; follow the
  * player's own key if that reads wrong.
  */
-export function shownTick(): number {
-  return previewTick(get().playing ? (audio.engine()?.groove().ticks() ?? null) : null)
-}
+export const shownTick = (): number => previewTick(playTick())
+
+/** The player's groove ticks now (negative in the count-in), or null when stopped: the beat
+ *  itself, which Comp's chord lane runs on. */
+export const playTick = (): number | null =>
+  get().playing ? (audio.engine()?.groove().ticks() ?? null) : null
 
 /** The chosen groove in the chosen key. */
 export function shownGroove(): Groove {
