@@ -14,6 +14,7 @@ interface DevApi {
       attempt: { ms: number | null; hintLevel: number; wrongNotes: number },
       now?: number,
     ): Promise<unknown>
+    get(id: string): Promise<unknown>
     logs(id: string): Promise<unknown[]>
   }
 }
@@ -58,6 +59,30 @@ test('a new learner’s first session: the first white keys, then done', async (
         (await page.evaluate(() => (window as DevWindow).__keyflow!.items.logs('geo:E'))).length,
     )
     .toBe(1)
+})
+
+test('with the white keys known, the next session still serves note names only', async ({
+  page,
+}) => {
+  // P2-T40: each white key rated Easy is stable past 7 days, which P2-T5 took as the cue to open
+  // scales and triads; staged, the black keys come first
+  const stability = await page.evaluate(async () => {
+    const api = (window as DevWindow).__keyflow!.items
+    const easy = { ms: 500, hintLevel: 0, wrongNotes: 0 }
+    for (const n of ['C', 'D', 'E', 'F', 'G', 'A', 'B']) await api.record(`geo:${n}`, 4, easy)
+    const item = (await api.get('geo:B')) as { card: { stability: number } }
+    return item.card.stability
+  })
+  expect(stability).toBeGreaterThanOrEqual(7)
+  await page.reload()
+
+  await card(page).getByRole('button', { name: 'Start today’s session' }).click()
+  for (const id of ['geo:C#', 'geo:Db', 'geo:D#']) {
+    await expect(page.getByTestId('session-count')).toHaveText(/of 3$/)
+    await expect(item(page)).toHaveAttribute('data-item', id)
+    await card(page).getByRole('button', { name: 'Skip this one' }).click()
+  }
+  await expect(page.getByTestId('session-done')).toBeVisible()
 })
 
 test('due reviews come first; after the session, jam with its scale', async ({ page }) => {

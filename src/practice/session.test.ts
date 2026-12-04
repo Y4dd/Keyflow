@@ -1,7 +1,7 @@
 import type { Grade } from 'ts-fsrs'
 import { describe, expect, it } from 'vitest'
 import { GROOVES } from '../grooves/library.ts'
-import { CURRICULUM } from './curriculum.ts'
+import { CURRICULUM, stagesOf } from './curriculum.ts'
 import { newItem, review, type Item } from './items.ts'
 import {
   buildSession,
@@ -98,6 +98,8 @@ describe('buildSession', () => {
     const items = triads.flatMap((u) => u.items).map((id) => due(id))
     const s = buildSession(items, [], NOW)
     expect(s).toHaveLength(SESSION.dueCap + SESSION.newItems.normal)
+    // opened triads stay as reviews; new items come from the first stage, note names
+    expect(s.slice(SESSION.dueCap).every((d) => d.item.startsWith('geo:'))).toBe(true)
   })
 
   it('adds new items by the success rate', () => {
@@ -106,7 +108,10 @@ describe('buildSession', () => {
   })
 
   it('builds a new chord, plays a due one, and times scales', () => {
-    const stable = CURRICULUM[0]!.items.map((id) => {
+    // note names and scales stable, so triads open
+    const stage = stagesOf()
+    const before = CURRICULUM.filter((x) => stage.get(x.id)! < 2).flatMap((x) => x.items)
+    const stable = before.map((id) => {
       const item = due(id, 30)
       return { ...item, card: { ...item.card, stability: 30, dueAt: daysAgo(-9) } }
     })

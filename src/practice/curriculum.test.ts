@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
   CURRICULUM,
+  currentStage,
+  stagesOf,
   UNLOCK,
   unitProgress,
   unlockNext,
@@ -30,6 +32,10 @@ const known = (id: string, stability: number): Item => {
 }
 const stableAll = (ids: readonly string[]) => ids.map((id) => known(id, UNLOCK.stableDays))
 const unitOf = (id: string) => CURRICULUM.find((x) => x.id === id)!
+const stage = stagesOf()
+/** The items of every stage before stage n. */
+const stageItems = (n: number) =>
+  CURRICULUM.filter((x) => stage.get(x.id)! < n).flatMap((x) => x.items)
 
 describe('the shipped curriculum', () => {
   it('is a valid graph', () => expect(validateCurriculum()).toEqual([]))
@@ -87,8 +93,45 @@ describe('unitProgress', () => {
   })
 })
 
+describe('stages', () => {
+  it.each([
+    ['geo-white', 0],
+    ['geo-black', 0],
+    ['minpent-groove', 1],
+    ['mixolydian', 1],
+    ['triads-min', 2],
+    ['triads-inv2', 2],
+    ['rn-triads', 3],
+    ['m7', 4],
+    ['maj7', 4],
+    ['rn-sevenths', 4], // chords in key, but it needs the 7th chords
+  ])('%s is in stage %i', (id, n) => expect(stage.get(id)).toBe(n))
+
+  it('every unit needs only units of its own or an earlier stage', () => {
+    for (const x of CURRICULUM)
+      for (const p of x.after) expect(stage.get(p)).toBeLessThanOrEqual(stage.get(x.id)!)
+  })
+
+  it.each([
+    ['a fresh learner', [], 0],
+    ['white keys stable, black keys not', stableAll(unitOf('geo-white').items), 0],
+    ['note names stable', stableAll(stageItems(1)), 1],
+    [
+      'scales stable but note names not',
+      stableAll(stageItems(2).filter((id) => !id.startsWith('geo:'))),
+      0,
+    ],
+    ['everything up to chords in key stable', stableAll(stageItems(4)), 4],
+    ['everything stable', stableAll(stageItems(5)), 5],
+  ])('currentStage: %s', (_name, items, n) => expect(currentStage(items)).toBe(n))
+})
+
 describe('unlockNext', () => {
-  it('starts with the white keys, three at a time, and nothing else is ready', () => {
+  const stageOfItem = new Map(
+    CURRICULUM.flatMap((x) => x.items.map((id) => [id, stage.get(x.id)!])),
+  )
+
+  it('starts with the white keys, three at a time', () => {
     expect(unlockNext([])).toEqual(['geo:C', 'geo:D', 'geo:E'])
     expect(unlockNext([], 4)).toHaveLength(4)
   })
@@ -98,70 +141,84 @@ describe('unlockNext', () => {
     expect(unlockNext(items)).toEqual(['geo:E', 'geo:F', 'geo:G'])
   })
 
-  it('opens a unit once its prerequisite is half stable, not before', () => {
+  it('opens the black keys once the white keys are half stable, and nothing past note names', () => {
     const white = unitOf('geo-white').items // 7: four stable is over half
-    const three = white.slice(0, 3)
-    const four = white.slice(0, 4)
-    const next = (ids: string[]) =>
-      unlockNext([...stableAll(ids), ...white.slice(4).map((id) => known(id, 0))], 99)
-    expect(next(three)).not.toContain('geo:C#')
-    expect(next(four)).toContain('geo:C#')
-    expect(next(four)).toContain('chord:D:min:root')
-    expect(next(four)).toContain('scale:D:minPent:asc1')
+    const next = (n: number) =>
+      unlockNext([...stableAll(white.slice(0, n)), ...white.slice(n).map((id) => known(id, 0))], 99)
+    expect(next(3)).toEqual([])
+    expect(next(4)).toEqual(unitOf('geo-black').items)
+    expect(next(7)).toEqual(unitOf('geo-black').items) // P2-T5 opened scales and triads here
   })
 
-  it('mixes tracks instead of finishing one', () => {
-    const picks = unlockNext(stableAll(unitOf('geo-white').items), 3)
-    const types = picks.map((id) => id.split(':')[0])
-    expect(types).toContain('scale')
-    expect(types).toContain('chord')
-  })
-
-  it('serves the tracks with the fewest unlocked items, so none starves', () => {
-    const triads = [...unitOf('triads-min').items, ...unitOf('triads-maj').items]
-    const items = stableAll([...unitOf('geo-white').items, ...triads]) // all five tracks are ready
-    const picks = unlockNext(items, 3)
-    expect(picks.some((id) => id.startsWith('rn:'))).toBe(true)
-    expect(picks.some((id) => id.includes(':m7:'))).toBe(true)
-    expect(picks.some((id) => id.startsWith('scale:'))).toBe(true)
-  })
-
-  it('needs every prerequisite, not just one', () => {
-    const white = stableAll(unitOf('geo-white').items)
-    const min = stableAll(unitOf('triads-min').items)
-    const maj = stableAll(unitOf('triads-maj').items)
-    const m7 = stableAll(unitOf('m7').items)
-    const unstable = (ids: readonly string[]) => ids.map((id) => known(id, 0))
-    const dom7 = (items: Item[]) => unlockNext(items, 999).some((id) => id.includes(':7:any'))
-    // dom7 needs triads-maj and m7
-    expect(dom7([...white, ...min, ...unstable(unitOf('triads-maj').items), ...m7])).toBe(false)
-    expect(dom7([...white, ...min, ...maj, ...unstable(unitOf('m7').items)])).toBe(false)
-    expect(dom7([...white, ...min, ...maj, ...m7])).toBe(true)
-  })
-
-  it('puts the groove keys first in a unit', () => {
-    const picks = unlockNext(stableAll(unitOf('geo-white').items), 99)
-    expect(picks.filter((id) => id.startsWith('chord:')).slice(0, 4)).toEqual([
-      'chord:D:min:root',
-      'chord:Eb:min:root',
-      'chord:Db:min:root',
-      'chord:F:min:root',
-    ])
-    expect(picks.filter((id) => id.startsWith('scale:')).slice(0, 2)).toEqual([
+  it('a learner mid-stage: the earlier stage’s locked items first, then the current one', () => {
+    // half of each note-names unit stable (the stage is done), the last three black keys locked
+    const black = unitOf('geo-black').items
+    const items = [...stableAll(unitOf('geo-white').items), ...stableAll(black.slice(0, 7))]
+    expect(currentStage(items)).toBe(1)
+    expect(unlockNext(items, 5)).toEqual([
+      ...black.slice(7),
       'scale:D:minPent:asc1',
       'scale:F:minPent:asc1',
     ])
   })
 
-  it('unlocks 7th chords only after minor triads are stable in six keys', () => {
-    const triads = unitOf('triads-min').items
-    const withStable = (n: number) => [
+  it('a learner with later items open: they stay open, and new ones come from the current stage', () => {
+    const items = [
       ...stableAll(unitOf('geo-white').items),
-      ...stableAll(triads.slice(0, n)),
-      ...triads.slice(n).map((id) => known(id, 0)),
+      ...unitOf('triads-min').items.map((id) => known(id, 0)),
+      known('rn:Eb:major:ii', 0),
     ]
-    expect(unlockNext(withStable(5), 999).some((id) => id.includes(':m7:'))).toBe(false)
-    expect(unlockNext(withStable(6), 999).some((id) => id.includes(':m7:'))).toBe(true)
+    const picks = unlockNext(items, 99)
+    expect(picks).toEqual(unitOf('geo-black').items)
+    expect(picks.some((id) => id.startsWith('chord:'))).toBe(false)
+  })
+
+  it('opens the groove keys first in each stage', () => {
+    expect(unlockNext(stableAll(stageItems(1)), 2)).toEqual([
+      'scale:D:minPent:asc1',
+      'scale:F:minPent:asc1',
+    ])
+    expect(unlockNext(stableAll(stageItems(2)), 4)).toEqual([
+      'chord:D:min:root',
+      'chord:Eb:min:root',
+      'chord:Db:min:root',
+      'chord:F:min:root',
+    ])
+  })
+
+  it('needs every prerequisite within a stage, not just one', () => {
+    const before = stableAll(stageItems(4)) // through chords in key
+    const m7 = unitOf('m7').items
+    const dom7 = (items: Item[]) => unlockNext(items, 999).some((id) => id.includes(':7:any'))
+    expect(dom7(before)).toBe(false)
+    expect(dom7([...before, ...m7.map((id) => known(id, 0))])).toBe(false)
+    expect(dom7([...before, ...stableAll(m7)])).toBe(true)
+  })
+
+  it('opens every item in the end, stage by stage', () => {
+    let items: Item[] = []
+    const opened: string[] = []
+    for (let round = 0; round < 500; round++) {
+      const picks = unlockNext(items)
+      if (!picks.length) break
+      opened.push(...picks)
+      items = [...items, ...stableAll(picks)]
+    }
+    expect(new Set(opened)).toEqual(new Set(CURRICULUM.flatMap((x) => x.items)))
+    const stages = opened.map((id) => stageOfItem.get(id)!)
+    expect(stages).toEqual([...stages].sort((a, b) => a - b))
+  })
+
+  it('a lapse that drops an earlier stage below half holds the next stage back', () => {
+    // the white keys exactly half stable (4 of 7), the black keys stable: scales open
+    const white = unitOf('geo-white').items
+    const rest = [...stableAll(white.slice(1, 4)), ...stableAll(unitOf('geo-black').items)]
+    const lapsed = known('geo:C', 2)
+    expect(unlockNext([...rest, known('geo:C', UNLOCK.stableDays)])[0]).toBe('geo:G')
+    expect(currentStage([...rest, known('geo:C', UNLOCK.stableDays)])).toBe(1)
+    expect(currentStage([...rest, lapsed])).toBe(0)
+    // the white keys still locked (stage 0) can open, but no scale
+    expect(unlockNext([...rest, lapsed], 99)).toEqual(white.slice(4))
   })
 
   it('returns nothing once everything is unlocked', () => {

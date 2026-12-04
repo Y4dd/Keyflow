@@ -125,8 +125,8 @@ export function ProgressPanel() {
 
       {loaded && !opened && (
         <p className="blurb progress-empty" data-testid="progress-empty">
-          Chords and scales appear here in all 12 keys as you open them, from new to known cold.
-          Today’s session is where they start.
+          Sessions start with the note names. Once you know those, scales open, then triads and 7th
+          chords, and they show here in all 12 keys, from new to known cold.
         </p>
       )}
       {opened && (

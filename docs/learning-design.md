@@ -44,7 +44,19 @@ Examples:
 - `ear:degree:5`: hear scale degree 5 in a key
 - `lick:<lickId>:<key>`: an original lick in a key (Phase 6)
 
-Items unlock along a **curriculum graph** of prerequisites (Phase 2). For example, `chord:*:m7:*` unlocks after the minor triads are stable in about six keys.
+Items unlock along a **curriculum graph** of prerequisites (Phase 2), in **stages** (P2-T40):
+
+1. Note names on the keyboard (`geo:`)
+2. The scales of each key
+3. Triads
+4. Chords in a key (Roman numerals, the functions)
+5. 7th chords (and the Roman-numeral 7ths, which need them)
+
+A stage's new items open only once the stage before is **stable**: every unit in it has half its items (`UNLOCK.share`) at an FSRS stability of 7 days or more (`UNLOCK.stableDays`), the same rule a unit's prerequisites use. Within a stage the graph still applies (the black keys after the white keys; `chord:*:7:any` after the major triads and the m7 chords). An earlier stage's remaining items open before the next stage's.
+
+Why: the learner found sessions that jumped from a scale to a maj7 to "iv of F" too scattered, and wants the keyboard known first, then the basic chords, then functions, then the richer chords. New material arrives in one area at a time, so each new item builds on something already known.
+
+How this sits with interleaving: staging limits what is **new**, not what is **reviewed**. Due reviews from every opened stage keep coming in each session, mixed as before, so practice still interleaves across everything learned so far. Items already opened in a later stage (from before the staging, or from Learn's Drill this) stay open with their schedules; nothing new opens there until its stage comes. The cost is pace: a stage waits on 7-day stability, and 77 note-name and scale items open at about 3 a session, so the first triads come roughly five to six weeks of daily sessions in (an estimate, not measured). The stage is worked out from today's stabilities, so a lapse that drops an earlier stage's unit below half pauses new items until that item is stable again; reviews and Practice more carry on meanwhile.
 
 ## Grading → FSRS rating
 

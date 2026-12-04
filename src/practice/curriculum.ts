@@ -1,5 +1,6 @@
 // The curriculum graph (P2-T5). Pure data plus two small functions: the graph says which items
-// exist and what must be stable before they unlock; `unlockNext` says which to unlock now.
+// exist and what must be stable before they unlock; `unlockNext` says which to unlock now, stage
+// by stage (P2-T40: note names, scales, triads, chords in a key, 7ths).
 // Item IDs follow docs/learning-design.md. The session builder (P2-T6) calls `unlockNext`, and
 // the progress view (P2-T7) reads `CURRICULUM` and `unitProgress`.
 
@@ -25,7 +26,10 @@ export interface Unit {
 export const UNLOCK = {
   /** FSRS stability in days (days until recall drops to 90%) for one item to count as stable. */
   stableDays: 7,
-  /** The share of a prerequisite unit's items that must be stable: 0.5 is "about six keys" of 12. */
+  /**
+   * The share of a prerequisite unit's items that must be stable: 0.5 is "about six keys" of 12.
+   * A stage is stable once all its units are.
+   */
   share: 0.5,
   /** New items per session: learning-design.md allows 2 to 4. */
   perSession: 3,
@@ -192,10 +196,53 @@ export function unitProgress(unit: Unit, items: readonly Progress[]): number {
 }
 
 /**
+ * The stages new items open in (P2-T40, the user's order): note names, the scales, triads, chords
+ * in a key, then 7th chords. A unit's stage is its track's, or a later one if a prerequisite sits
+ * later (so the Roman-numeral 7ths wait with the 7th chords).
+ */
+export const STAGES: readonly TrackId[] = [
+  'geography',
+  'scales',
+  'triads',
+  'chordsInKey',
+  'sevenths',
+]
+
+/** Each unit's stage, as an index into STAGES. Assumes a valid graph (validateCurriculum). */
+export function stagesOf(units: readonly Unit[] = CURRICULUM): Map<string, number> {
+  const byId = new Map(units.map((x) => [x.id, x]))
+  const stage = new Map<string, number>()
+  const of = (unit: Unit): number => {
+    if (!stage.has(unit.id))
+      stage.set(
+        unit.id,
+        Math.max(STAGES.indexOf(unit.track), ...unit.after.map((p) => of(byId.get(p)!))),
+      )
+    return stage.get(unit.id)!
+  }
+  for (const unit of units) of(unit)
+  return stage
+}
+
+/**
+ * The stage new items come from: the first with a unit that isn't stable yet, by the rule a
+ * prerequisite uses (UNLOCK.share of its items at UNLOCK.stableDays). STAGES.length once all are.
+ */
+export function currentStage(
+  items: readonly Progress[],
+  units: readonly Unit[] = CURRICULUM,
+): number {
+  const stage = stagesOf(units)
+  const unstable = units.filter((x) => unitProgress(x, items) < UNLOCK.share)
+  return Math.min(STAGES.length, ...unstable.map((x) => stage.get(x.id)!))
+}
+
+/**
  * The item IDs to unlock now, at most `cap`: the next locked items of units whose prerequisites are
- * stable, in unit and item order, each slot from the track with the fewest unlocked items so far
- * (a session mixes tracks and none starves).
- * shortcut: throws on a graph with an unknown prerequisite; run validateCurriculum on custom graphs.
+ * stable, in stages up to the current one, earlier stages first, then in unit and item order.
+ * Items already open in a later stage stay open and come back as reviews; nothing new opens there.
+ * shortcut: throws on an unknown prerequisite and overflows the stack on a cycle; run
+ * validateCurriculum on custom graphs.
  */
 export function unlockNext(
   items: readonly Progress[],
@@ -206,27 +253,11 @@ export function unlockNext(
   const byId = new Map(units.map((x) => [x.id, x]))
   const ready = (unit: Unit) =>
     unit.after.every((p) => unitProgress(byId.get(p)!, items) >= UNLOCK.share)
-
-  const perTrack = new Map<TrackId, string[]>()
-  for (const unit of units) {
-    if (!ready(unit)) continue
-    const next = unit.items.filter((id) => !open.has(id))
-    perTrack.set(unit.track, [...(perTrack.get(unit.track) ?? []), ...next])
-  }
-  // each slot goes to the ready track with the fewest unlocked items, so no track starves
-  const count = new Map<TrackId, number>()
-  for (const unit of units) {
-    const n = unit.items.filter((id) => open.has(id)).length
-    count.set(unit.track, (count.get(unit.track) ?? 0) + n)
-  }
-  const out: string[] = []
-  while (out.length < cap) {
-    let best: TrackId | null = null
-    for (const [track, q] of perTrack)
-      if (q.length && (best === null || count.get(track)! < count.get(best)!)) best = track
-    if (best === null) break
-    out.push(perTrack.get(best)!.shift()!)
-    count.set(best, count.get(best)! + 1)
-  }
-  return out
+  const stage = stagesOf(units)
+  const now = currentStage(items, units)
+  return units
+    .filter((x) => stage.get(x.id)! <= now && ready(x))
+    .sort((a, b) => stage.get(a.id)! - stage.get(b.id)!) // stable: unit order within a stage
+    .flatMap((x) => x.items.filter((id) => !open.has(id)))
+    .slice(0, cap)
 }
