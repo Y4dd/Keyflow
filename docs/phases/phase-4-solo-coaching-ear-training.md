@@ -125,10 +125,27 @@ The research side job (2026-12-04) found it small: **Splendid Grand Piano** (an 
 
 **Built:** **19 samples, not 23** (1.4 MB): the Mp keycenter nearest each 3-semitone step from 37 to 94 (`pitch_keycenter` in the repo's `Data/MP.txt`, since the file names' octaves read one low), so no key in 36–96 is repitched more than 2 semitones; "every other file" would have left gaps up to 5. Files are named by MIDI note (`60.mp3`), as the source names carry `#` and spaces. `scripts/encode-piano.sh` pins the repo's commit, downloads to a temp folder and runs the research's ffmpeg command (8 s, 1 s fade, 96 kbps stereo); A4's sample measures about 441 Hz. **Prompt-only:** `GRAND_PIANO` (kind `sampled`, id `grand-piano`) is kept out of `PRESETS` and `PresetId`, so the sound picker, settings, Sleeve art and sound colours are untouched; `getPreset` finds it, and `PRESETS` is typed without it. Bending is a no-op (a `shortcut` until the piano joins the picker in Phase 6; prompts don't bend). **Loading:** the instrument builds its `Tone.Sampler` (MIDI-keyed urls under `import.meta.env.BASE_URL`, so Pages' sub-path works) on first use and drops notes until its own `onload`; a failed file resolves `loaded` false with no rejection. `engine.playCue(notes, sound)` picks once per prompt: the piano if loaded, else EP Keys for the whole prompt, never a switch mid-prompt; `ear.play` waits up to 3 s (`PIANO_WAIT_MS`, untimed like the engine loading, on Hear it again too) for the piano first, so a quick load gives a piano prompt, and picking the piano with sound on starts the load at once. Level −8 dB, as the samples peak near 0 dBFS and EP Keys about −6 dB (the taste step asks about it); release 0.7 s, the SFZ's default. **Audition:** a temporary **Prompt sound** select beside Hear it again (EP keys by default, so P4-T4's waiting check holds), kept in localStorage outside settings and backup like P4-T7's, with "Loading the piano…" or "The piano didn't load, so EP keys plays." under it. Automated: `presets.test.ts` (every note has its file and the script makes the same set, 2-semitone reach, out of the picker), `piano.spec.ts` in both browsers (loads on first use and plays, a delayed load plays EP Keys then the next prompt the piano, a failed load stays on EP Keys). Manual: [`P4-T10.md`](../manual-tests/P4-T10.md), one must-pass (the piano in tune, nothing lost or ringing) and the taste pick.
 
-### P4-T9: Design round
+### P4-T9: Design round [done 2026-12-04]
 **Depends on:** every other Phase 4 task. **Model:** Opus.
 
 The phase's one Impeccable audit, over the ear games, the exercises and the degree colours: at most three fix tasks, the rest to `docs/backlog.md`. Theme changes go to the user as one taste round.
+
+**Built:** The report is [`docs/design/audit-2026-12-04-p4.md`](../design/audit-2026-12-04-p4.md) (technical audit 15/20, no P0, nothing red; the detector clean but for sanctioned glows and known false positives), with its shots in `docs/design/audit-2026-12-04-p4/`. It is docs only: no fix lands with it. **Fix tasks:** P4-T12 (three ear games' hint keys in the degree colours), P4-T13 (an exercise's verdict at reading size, and the run's line and card), P4-T14 (`design.json` regenerated, the front matter's type steps). **No theme round:** nothing found asks for a theme change. Four findings went to `docs/backlog.md`. No manual check: without a theme round there is no taste step.
+
+### P4-T12: Ear hint keys in the degree colours (from P4-T9)
+**Depends on:** P4-T9. **Model:** Opus.
+
+Scale degree, call and response, and find the key mark their hint keys in the plain tag, while chord quality passes each key's `degree` (P4-T7). Give the three games' hint keys their `degree`, from the mapping Learn's tones use, so ♭3, ♭7, 2, 4 and 6 match Learn's row. The labels stay; find the key's `?` anchor stays uncoloured, since its colour would answer. Unit tests on each game's hint degrees; an e2e check that a hint tag's centre is its `--deg-*` token.
+
+### P4-T13: An exercise's verdict at reading size (from P4-T9)
+**Depends on:** P4-T9. **Model:** Opus.
+
+An exercise's verdict is a 16px line under the roll, with no live region, and the run's line in the top bar is cut at 1280 while the Takes card says "No takes yet". Show the verdict at Comp's reading size (22–28px, `aria-live="polite"`), two lines at most at 1280×720, its height reserved so the "Landed on a tag" swap doesn't jump; fit the run's line at 1280 and let the card say what the run listens for. Measured with the longest name and verdict at both sizes; `exercises.spec.ts` keeps its text prefixes. Manual check: one taste step from the stand.
+
+### P4-T14: `design.json` and the front matter's type steps (from P4-T9)
+**Depends on:** P4-T9. **Model:** Sonnet.
+
+`.impeccable/design.json` dates from 2026-11-30 (Crate Dig, no `--deg-*`). Regenerate it whole from the shipped `:root` and components, as P2-T35 did, and add the 15, 22, 24 and 32px steps to DESIGN.md's front matter so `impeccable detect src` drops its 16 false positives. DESIGN.md's rules and prose don't change. The backlog entry goes.
 
 ---
 
