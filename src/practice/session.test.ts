@@ -134,6 +134,18 @@ describe('buildSession', () => {
   })
 })
 
+// P3-T4: a progression item has no drill until the comping run (P3-T11), so sessions skip it
+describe('progression items', () => {
+  const progs = CURRICULUM.filter((x) => x.track === 'progressions').flatMap((x) => x.items)
+
+  it('are left out of a session while open and due', () => {
+    const items = progs.map((id) => due(id))
+    const prog = (d: { item: string }) => d.item.startsWith('prog:')
+    expect(buildSession(items, [], NOW).filter(prog)).toEqual([])
+    expect(planSession(items, [], NOW).drills.filter(prog)).toEqual([])
+  })
+})
+
 describe('jamOf', () => {
   const jam = (...items: Item[]) => jamOf(buildSession(items, [], NOW), GROOVES)
 

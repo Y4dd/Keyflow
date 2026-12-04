@@ -238,8 +238,8 @@ export type StageId = TrackId | 'variations'
 /**
  * The stages new items open in (P2-T40, P2-T41, the user's order): note names, the scales (major
  * and minor first), major and minor triads, chords in a key, 7th chords, then the triads'
- * variations (inversions, sus, dim), then the progressions (P3-T4). A unit's stage is its own `stage` or its track's, or a later
- * one if a prerequisite sits later (so the Roman-numeral 7ths wait with the 7th chords).
+ * variations (inversions, sus, dim), then the progressions (P3-T4). A unit's stage is its own
+ * `stage` or its track's, or a later one if a prerequisite sits later (so the Roman-numeral 7ths wait with the 7th chords).
  */
 export const STAGES: readonly StageId[] = [
   'geography',
