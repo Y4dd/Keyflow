@@ -230,6 +230,15 @@ export const CURRICULUM: readonly Unit[] = [
   // length adapts, so it needn't wait for them), the others once their unit is stable.
   u('ear-home', 'ear', 'Hear 1, 5 and 3', degrees(['1', '5', '3']), 'geo-white'),
   u('phrase-home', 'ear', 'Play back 1, 3 and 5', ['ear:phrase:home'], 'geo-white'),
+  // P4-T6: chord quality, answered with any root, so one known major and minor shape will do
+  u('chord-majmin', 'ear', 'Hear major and minor', ['ear:chord:maj', 'ear:chord:min'], 'geo-white'),
+  u(
+    'chord-sevenths',
+    'ear',
+    'Hear the 7ths',
+    ['ear:chord:7', 'ear:chord:m7', 'ear:chord:maj7'],
+    'chord-majmin',
+  ),
   u('ear-major', 'ear', 'Hear 2, 4, 6 and 7', degrees(['2', '4', '6', '7']), 'ear-home'),
   u('phrase-major', 'ear', 'Play back major phrases', ['ear:phrase:major'], 'ear-major'),
   u('ear-blue', 'ear', 'Hear ♭3, ♭7 and ♭5', degrees(['b3', 'b7', 'b5']), 'ear-major'),

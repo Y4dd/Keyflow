@@ -16,6 +16,7 @@ import {
 import type { InputEvent } from '../input/types.ts'
 import { degreesOf, type Degree } from '../music/degrees.ts'
 import { chordOf, pc } from '../music/harmony.ts'
+import { chordDrill } from './ear/chord.ts'
 import { degreeDrill } from './ear/degree.ts'
 import { phraseDrill } from './ear/phrase.ts'
 import type { CueNote } from './ear/shell.ts'
@@ -150,6 +151,7 @@ const EAR_GAMES: Record<
 > = {
   degree: degreeDrill,
   phrase: phraseDrill,
+  chord: chordDrill,
 }
 
 const pretty = (n: string) => n[0] + n.slice(1).replaceAll('b', '♭').replaceAll('#', '♯')

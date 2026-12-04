@@ -181,3 +181,33 @@ test('a session sizes a phrase by its attempts (P4-T3)', async ({ page }) => {
   await expect(page.getByTestId('session-count')).toHaveText('Session: 1 of 1')
   await expect(page.locator('.drill-detail')).toContainText('then 3 notes play')
 })
+
+test('a chord’s quality is answered on another root, and a wrong one named (P4-T6)', async ({
+  page,
+}) => {
+  await page.goto('/#/jam')
+  await page.waitForFunction(() => (window as DevWindow).__keyflow !== undefined)
+  await page.keyboard.press('Enter') // starts sound
+  await expect(page.getByTestId('audio-status')).toHaveAttribute('data-status', 'running')
+  await page.goto('/#/practice')
+  const d = await page.evaluate(() =>
+    (window as DevWindow).__keyflow!.drill('ear:chord:m7', { tonic: 2 }),
+  )
+  await expect(page.getByTestId('drill-prompt')).toHaveText('Play a chord of the kind you hear')
+  await expect.poll(() => cueHeld(page)).toBeGreaterThan(0)
+  const chord = (notes: number[], at: number) =>
+    page.evaluate(
+      ([notes, at]) =>
+        (window as DevWindow).__keyflow!.inject([
+          ...notes.map((note) => ({ kind: 'noteOn', note, velocity: 0.8, at })),
+          ...notes.map((note) => ({ kind: 'noteOff', note, at: at + 200 })),
+        ]),
+      [notes, at] as const,
+    )
+  await chord([50, 54, 57, 60], d.askAt * 1000 + 300) // D7, after the broken chord
+  await expect(page.getByTestId('drill-result')).toContainText('That’s a dominant 7th.')
+  await chord([57, 60, 64, 67], 0) // Am7: same kind, another root
+  await expect(page.getByTestId('drill-result')).toContainText('Right')
+  await expect(page.getByTestId('drill-result')).toContainText('a minor 7th, on D')
+  await expect.poll(() => cueHeld(page), { timeout: 5000 }).toBe(0)
+})
