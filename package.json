@@ -19,7 +19,10 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
-    "check:rules": "node scripts/check-rules.ts"
+    "check:rules": "node scripts/check-rules.ts",
+    "check": "npm run typecheck && npm run lint && npm run format:check && npm test && npm run check:rules",
+    "status": "node scripts/status.ts",
+    "prepare": "git config core.hooksPath .githooks || true"
   },
   "dependencies": {
     "@tonejs/midi": "2.0.28",

@@ -4,7 +4,7 @@ Keyflow is a browser app that teaches piano to adults through a MIDI keyboard, a
 
 It is a personal tool first, released as open source (MIT) for others to enjoy.
 
-> **This file is the single source of truth for phase status, decisions and open questions.** Phase details live in `docs/phases/`. Phases are open to discussion: to change one, propose the change, then update the phase file **and** add a line to the decisions log below.
+> **This file holds the phases, the decisions that reach beyond one task, and open questions.** Phase details and each task's own decisions live in `docs/phases/`; `npm run status` prints each phase's open tasks and the manual checks waiting. Phases are open to discussion: to change one, propose the change, then update the phase file **and** add a line to the decisions log below.
 
 ---
 
@@ -49,15 +49,15 @@ Learning principles behind all of this: [`docs/learning-design.md`](docs/learnin
 
 ## Phases
 
-Each phase file stands alone: goal, scope, tasks with IDs and acceptance criteria, open questions and done-when. Each session takes **one task ID**. Tasks run in the order listed unless their `Depends on:` lines let several run at once (see "Parallel tasks" in `CLAUDE.md`).
+Each phase file stands alone: goal, scope, tasks with IDs and acceptance criteria, open questions and done-when. Each session takes **one task ID**. Tasks run in the order listed unless their `Depends on:` lines let several run at once (see "Parallel" in the `main-agent` skill).
 
-**Task status** is tracked in each phase file by adding a marker after the task heading, e.g. `### P0-T3: Input bus and MIDI layer [done 2026-12-01]` or `[in progress]`, or `[built 2026-12-01, manual check pending]` when only the user's manual check is left. Headings with no marker are not started. This table tracks phase-level status.
+**Task status** is tracked in each phase file by adding a marker after the task heading, e.g. `### P0-T3: Input bus and MIDI layer [done 2026-12-01]` or `[in progress]`, or `[built 2026-12-01, manual check pending]` when only the user's manual check is left. Headings with no marker are not started. This table tracks phase-level status only; `npm run status` gives the tasks.
 
 | # | Phase | Status | File |
 |---|---|---|---|
 | 0 | Foundation: hardware check, MIDI, synth, split, pedal, latency | Done (2026-11-25) | [phase-0-foundation.md](docs/phases/phase-0-foundation.md) |
 | 1 | Jam mode: grooves, highlighting, record and replay | Done (2026-11-27) | [phase-1-jam-mode.md](docs/phases/phase-1-jam-mode.md) |
-| 2 | Drills and curriculum: spaced review, soloing scales, chords | In progress (reopened for P2-T41, the curriculum's two gaps; then Phase 3) | [phase-2-drills-curriculum.md](docs/phases/phase-2-drills-curriculum.md) |
+| 2 | Drills and curriculum: spaced review, soloing scales, chords | In progress (reopened for P2-T41, the curriculum's two gaps, and P2-T42, the bundled text font; then Phase 3) | [phase-2-drills-curriculum.md](docs/phases/phase-2-drills-curriculum.md) |
 | 3 | Comping mode | Not started | [phase-3-comping.md](docs/phases/phase-3-comping.md) |
 | 4 | Solo coaching and ear training | Not started | [phase-4-solo-coaching-ear-training.md](docs/phases/phase-4-solo-coaching-ear-training.md) |
 | 5 | Song import | Not started | [phase-5-song-import.md](docs/phases/phase-5-song-import.md) |
@@ -69,20 +69,18 @@ Status values: `Not started`, `In progress (task X)`, `Done`, `Revised (see log)
 
 ## Manual checks waiting
 
-Checks only the user can do (hands, ears, the real YPT-380). Work carries on past them until a stop rule in `CLAUDE.md` applies ("Manual checks" there says how they're written and reported). Scripts live in [`docs/manual-tests/`](docs/manual-tests/README.md), one file per waiting task, and the Task cell links it. Reply with shorthand: `P0-T6 pass`, `P0-T6 3 fail: <what happened>`, `P0-T6 taste: <choice>`.
-
-| Task | Must-pass steps | Taste steps | Blocks | Browsers | Minutes |
-|---|---|---|---|---|---|
+Checks only the user can do (hands, ears, the real YPT-380). Work carries on past them until a stop rule in `CLAUDE.md` applies ("Manual checks" there says how they're written and reported). Scripts live in [`docs/manual-tests/`](docs/manual-tests/README.md), one file per waiting task, each with a **Queue** line (must-pass and taste steps, blocks, browsers, minutes). `npm run status` lists them. Reply with shorthand: `P0-T6 pass`, `P0-T6 3 fail: <what happened>`, `P0-T6 taste: <choice>`.
 
 ---
 
 ## Decisions log
 
-Newest last. Format: `YYYY-MM-DD: decision. Reason.` This log holds the current phase and anything newer. When a phase is done, the Main Agent moves its entries to `docs/decisions/phase-N.md`, where they stay in force: grep there for the area a task touches. Archived so far: [Phase 0 and the workflow before it](docs/decisions/phase-0.md), [Phase 1](docs/decisions/phase-1.md).
+Newest last. Format: `YYYY-MM-DD: decision. Reason.` This log holds only decisions that reach beyond one task: rules, the workflow, anything a later phase must know. A task's own decisions go in its phase-file section (`Built:` line). At each phase end, or sooner if this file nears its 12 KB cap (`check:rules` fails past it), the Main Agent moves the entries to `docs/decisions/phase-N.md`, where they stay in force: grep there for the area a task touches. Archived so far: [Phase 0 and the workflow before it](docs/decisions/phase-0.md), [Phase 1](docs/decisions/phase-1.md).
 
 Phase 2's entries up to its close are in [`docs/decisions/phase-2.md`](docs/decisions/phase-2.md).
 
 - 2026-12-03: **Phase 2 reopens for P2-T41 (the user).** P2-T40's two gaps are fixed before Phase 3: the scales stage gains major and natural minor scales, first; the triads stage keeps only major and minor root-position triads, and inversions, sus and the other variations move to a stage after the 7th chords (basic chords, then functions, then advanced variations).
+- 2026-12-04: **Workflow revision (the user: all nine changes from a workflow review).** (1) One Impeccable round per phase, at its end, with at most three fix tasks; the rest goes to `docs/backlog.md`. Reversible design calls inside a task are the builder's, and a new screen gets a look-from-the-stand taste step. (2) At each phase end the user's backup export, kept in the gitignored `local/`, shows what is actually hard; it yields at most three tasks. (3) P2-T42 bundles a text font, so fit checks lay out the same on Windows, CI and other systems. (4) `PLAN.md` holds only decisions that cross tasks, capped at 12 KB, and `CLAUDE.md` at 13 KB, both by `check:rules`; the session loops moved to the `task-session` and `main-agent` skills. (5) `npm run status` replaces the hand-kept queue table, reading a **Queue** line in each manual-test file. (6) `npm run check`, a pre-push hook (`.githooks`, set by `npm ci`) and a `reviewer` agent (`.claude/agents/`). (7) If `main` still goes red after P2-T42, gate it on a branch run (in the backlog). (8) Finished sessions' merged worktrees are removed at phase end. (9) Commit subjects are 72 characters at most. Reason: Phase 2 grew from 13 tasks to 41, mostly polish rounds; 8 of 35 CI runs on `main` failed between 11-28 and 12-03, most of them fit checks that depend on the font; and every session read about 40k tokens of docs.
 
 ---
 

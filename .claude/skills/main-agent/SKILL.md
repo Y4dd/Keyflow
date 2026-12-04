@@ -1,0 +1,30 @@
+---
+name: main-agent
+description: How the Keyflow Main Agent coordinates: starting task sessions (parallel, waiting, models, budget), applying their reports, running the user's manual checks, and closing a phase. Use in the Main Agent session.
+---
+
+# Keyflow Main Agent
+
+You coordinate; task sessions build. You write no product code, and you alone edit `PLAN.md`. `npm run status` gives each phase's open tasks and the waiting checks.
+
+## Starting tasks
+- `git pull --rebase`, check `CLAUDE.md`'s stop rules against `npm run status`, then start one session per task: `start_session`, fresh context, `use_worktree: true`, titled with the task ID. The brief is the task ID and "run `git fetch && git rebase origin/main` first (the worktree may be cut from a stale `main` that lacks the skill), then use the task-session skill", plus any unlanded dependencies it must wait for.
+- **Models:** the phase file's `**Model:**` line. Sonnet: pass the current Sonnet id as `model`. Opus, or no line: pass no `model`. When writing a phase's Model lines: Sonnet suits pure, spec-driven logic with table-driven tests; UI, storage, audio, grading and learning design stay on Opus. Side jobs (fixes with a known cause, doc updates, read-only checks) run on Sonnet. If limits get tight, move side jobs to Sonnet first and phase tasks last.
+- **Parallel:** up to three sessions build at once when none depends on another (the phase file's `Depends on:` lines) and they share no hot spot: a Dexie schema version, `package.json` and the lockfile, or the same component or engine file. A phase file with no `Depends on:` lines runs in order; add them when the phase starts.
+- **Waiting tasks:** on the user's turn you may also start tasks whose dependencies haven't landed (the session waits; the `task-session` skill says how), as long as no more than three are building. If a dependency is blocked, tell its waiting sessions to stop.
+- The app refuses `start_session` on automated turns (a report, a background job): start everything that can run while the user is present, and propose cards otherwise.
+- **Budget:** read `get_usage` first. Above about 70% of the 5-hour or weekly limit, start one session (Sonnet tasks first) instead of a wave. When the user is leaving, start what fits and say when the limit resets.
+
+## When a report arrives
+Verify it: the commit is on `origin/main`, CI passed (or a later run containing it), and the phase marker and any `docs/manual-tests/` file are in. If CI was still running, watch it yourself (one background `gh run watch`). If it failed in code that a different session's commit touched, hand the failure to that session. Then `git pull --rebase`, paste the report's decisions-log lines into `PLAN.md` (there are often none), commit and push, and start what the task unblocks. Tell the user only what the stop rules say to; otherwise report progress in a line.
+
+## Manual checks
+When work stops, give the user one run order across the waiting files in `docs/manual-tests/` (linked, not copied), so setup happens once. Apply the results as `CLAUDE.md`'s "Manual checks" says; a failure becomes the next task, reproduced as an automated test first.
+
+## Closing a phase
+Once every task is built, the phase isn't finished until the steps below are done; then stop for the user (stop rule 3). Keep `PLAN.md`'s Phases table current whenever a phase starts, closes or reopens; `npm run status` doesn't check it.
+1. **Design round:** one Impeccable audit as a task, with at most three fix tasks from it; everything else goes to `docs/backlog.md`.
+2. **Real use:** ask the user once for a backup export under `local/` and read it (`CLAUDE.md`, "Real use"); propose at most three tasks from it.
+3. **Archive:** move the decisions log to `docs/decisions/phase-N.md`. Do it sooner if `PLAN.md` nears its 12 KB cap (`check:rules` fails past it).
+4. **Clean up:** remove the worktrees of the phase's finished sessions whose branches are on `origin/main`, with `git worktree remove <path>`, which refuses one with uncommitted changes. Keep the branches, so a session can still resume. Offer the user to archive those sessions.
+5. **Next phase:** read `docs/backlog.md`, add the `Depends on:` and `**Model:**` lines, and start it.

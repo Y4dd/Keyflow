@@ -8,7 +8,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { posix } from 'node:path'
 
-export type RuleId = 'tone-now' | 'pure-module' | 'hot-path' | 'license' | 'notation'
+export type RuleId = 'tone-now' | 'pure-module' | 'hot-path' | 'license' | 'notation' | 'doc-size'
 
 export interface Violation {
   rule: RuleId
@@ -393,6 +393,23 @@ export function checkPackageJson(
     }))
 }
 
+/**
+ * Every session reads these files whole, so they stay small (CLAUDE.md, "Before any work"). When
+ * PLAN.md hits its cap, its decisions log moves to `docs/decisions/`.
+ */
+export const DOC_CAPS: Record<string, number> = { 'PLAN.md': 12_000, 'CLAUDE.md': 13_000 }
+
+export function checkDocSizes(sizes: Record<string, number>): Violation[] {
+  return Object.entries(DOC_CAPS)
+    .filter(([file, cap]) => (sizes[file] ?? 0) > cap)
+    .map(([file, cap]) => ({
+      rule: 'doc-size' as const,
+      file,
+      line: 0,
+      message: `${sizes[file]} bytes, over the ${cap}-byte cap; archive or move detail out`,
+    }))
+}
+
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir, { recursive: true, withFileTypes: true })
     .filter((entry) => entry.isFile() && /\.([cm]?ts|tsx)$/.test(entry.name))
@@ -405,6 +422,9 @@ export function checkRepo(): Violation[] {
     ...files.flatMap((file) => checkSource(file, readFileSync(file, 'utf8'))),
     ...checkLockfile(JSON.parse(readFileSync('package-lock.json', 'utf8'))),
     ...checkPackageJson(JSON.parse(readFileSync('package.json', 'utf8'))),
+    ...checkDocSizes(
+      Object.fromEntries(Object.keys(DOC_CAPS).map((f) => [f, readFileSync(f).byteLength])),
+    ),
   ]
 }
 

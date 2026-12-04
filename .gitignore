@@ -31,3 +31,6 @@ dist-e2e
 
 # Claude Code settings for this machine only (e.g. ECC hook flags)
 .claude/settings.local.json
+
+# The user's own data (backup exports read at phase end); never committed
+local/

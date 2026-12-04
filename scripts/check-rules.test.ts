@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   blank,
+  checkDocSizes,
   checkLockfile,
   checkPackageJson,
   checkRepo,
@@ -223,6 +224,15 @@ describe('notation', () => {
     expect(checkPackageJson({ dependencies: { vexflow: '1', tone: '1' } })).toHaveLength(1)
     expect(checkPackageJson({ devDependencies: { abcjs: '1' } })).toHaveLength(1)
     expect(checkPackageJson({ peerDependencies: { verovio: '1' } })).toHaveLength(1)
+  })
+})
+
+describe('doc-size', () => {
+  it('flags a capped doc over its cap and nothing at or under it', () => {
+    expect(checkDocSizes({ 'PLAN.md': 12_001, 'CLAUDE.md': 13_000 })).toMatchObject([
+      { rule: 'doc-size', file: 'PLAN.md' },
+    ])
+    expect(checkDocSizes({})).toEqual([])
   })
 })
 

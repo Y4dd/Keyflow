@@ -16,7 +16,7 @@ Comping and voicing drills in time (Phase 3), ear training (Phase 4), licks (Pha
 
 ## Tasks
 
-Each task names the tasks it needs. Tasks whose dependencies are done can run at the same time (see "Parallel tasks" in `CLAUDE.md`): first P2-T1 and P2-T2, then P2-T3, P2-T5 and P2-T8, then P2-T4 and P2-T7, then P2-T6. The follow-ups run P2-T12 alone, then P2-T9, P2-T11 and P2-T13, then P2-T10. After the audit (P2-T15): P2-T16, P2-T20 and P2-T21 at once, then P2-T17 and P2-T19, then P2-T18. Then P2-T22, then P2-T23, then P2-T24, then P2-T25, P2-T26 and P2-T27 at once, then P2-T28, then P2-T29 and P2-T30 at once, then P2-T31. Then P2-T33 and P2-T34 at once, then P2-T35. Then P2-T36 and P2-T37 at once, then P2-T38, then P2-T39 and P2-T40 at once; then Phase 2 closes. P2-T14 moved to after Phase 3. **Model** is the session's: Sonnet for pure, spec-driven logic with table-driven tests; Opus for UI, storage, audio, grading and learning design.
+Each task names the tasks it needs. Tasks whose dependencies are done can run at the same time (see "Parallel" in the `main-agent` skill): first P2-T1 and P2-T2, then P2-T3, P2-T5 and P2-T8, then P2-T4 and P2-T7, then P2-T6. The follow-ups run P2-T12 alone, then P2-T9, P2-T11 and P2-T13, then P2-T10. After the audit (P2-T15): P2-T16, P2-T20 and P2-T21 at once, then P2-T17 and P2-T19, then P2-T18. Then P2-T22, then P2-T23, then P2-T24, then P2-T25, P2-T26 and P2-T27 at once, then P2-T28, then P2-T29 and P2-T30 at once, then P2-T31. Then P2-T33 and P2-T34 at once, then P2-T35. Then P2-T36 and P2-T37 at once, then P2-T38, then P2-T39 and P2-T40 at once; then Phase 2 closes. P2-T14 moved to after Phase 3. **Model** is the session's: Sonnet for pure, spec-driven logic with table-driven tests; Opus for UI, storage, audio, grading and learning design.
 
 ### P2-T1: Item model and FSRS [done 2026-11-27]
 **Depends on:** none. Adds the Dexie schema version for this phase; no other Phase 2 task changes the schema. **Model:** Opus.
@@ -491,6 +491,14 @@ Added 2026-12-03, after Phase 2 closed, at the user's request (P2-T40 found both
 - **Basic triads first:** today inversions, sus and diminished triads sit in the triads stage, so chords in a key wait for all of them. The triads stage becomes major and minor triads in root position; inversions, sus and the other variations move to a stage after the 7th chords (the user's order: basic chords, then functions, then advanced variations). Where a function needs a variation (vii°, say), resolve it the way P2-T40 resolved `rn-sevenths`, and say what you chose.
 - **Never break user data:** items a learner already opened stay opened with their schedules; no Dexie schema change unless needed, then a versioned migration. Update `docs/learning-design.md` and the pace estimate.
 - **Automated:** table-driven unit tests for the new order and the moved items, and the existing stage tests green. **Manual:** none.
+
+### P2-T42: A bundled text font, so every screen lays out the same everywhere
+**Depends on:** none (shares no files with P2-T41). **Model:** Opus.
+
+Added 2026-12-04 from the workflow review (the user). `--text` is Segoe UI, which only Windows has, so Linux CI (and Mac and Linux players) lay text out in a wider fallback: most of the failed CI runs on `main` from 11-28 to 12-03 were fit checks that passed locally. Big Shoulders Display is already self-hosted (`src/index.css`, `src/assets/LICENSES.md`).
+- **Taste:** 3–4 candidate text fonts that suit Crate Dig (`docs/design/theme.md`: warm, grown-up, read from the stand), SIL OFL 1.1 or a permissive license, each one Latin woff2 self-hosted like Big Shoulders, on temporary chips. The pick becomes `--text` (current stack as fallback) and the rest go. This task is the user's theme call. Ask the user before each download, naming the file, its source and its size.
+- **Same layout everywhere:** fit checks wait for `document.fonts.ready`, and the Verdana overrides in `tests/e2e/practice.spec.ts` and `tests/e2e/setup.spec.ts` go. Log the license in `src/assets/LICENSES.md`.
+- **Automated:** `fit.ts` and every e2e spec green in both browsers, locally and in CI. **Manual:** the font audition (taste), from the stand.
 
 ---
 
