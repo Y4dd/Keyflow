@@ -1,6 +1,5 @@
 import { useRef, useState } from 'react'
 import { exportBackup, importBackup, readBackup } from '../state/backup.ts'
-import { GROUNDS, useViewStore, view } from '../state/view.ts'
 
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
 
@@ -15,7 +14,6 @@ function fileName() {
 export function DataPanel() {
   const fileRef = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState(false)
-  const ground = useViewStore((s) => s.ground)
   const [message, setMessage] = useState<string | null>(null)
 
   async function onExport() {
@@ -89,21 +87,6 @@ export function DataPanel() {
           }}
         />
       </div>
-      {/* shortcut: P3-T15's audition, removed with the grounds not picked; a select, since three
-          chips wrap to a second row and a settled Setup no longer fits 1280×720 */}
-      <label className="ground-field">
-        Ground
-        <select
-          value={ground}
-          onChange={(e) => view.setGround(e.target.value as keyof typeof GROUNDS)}
-        >
-          {Object.entries(GROUNDS).map(([id, name]) => (
-            <option key={id} value={id}>
-              {name}
-            </option>
-          ))}
-        </select>
-      </label>
       {message && (
         <p className="hint" role="status">
           {message}

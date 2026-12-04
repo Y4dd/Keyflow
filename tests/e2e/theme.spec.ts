@@ -8,9 +8,7 @@ type DevWindow = Window & {
   }
 }
 
-// P3-T10, P3-T15: the canvases draw from the theme's tokens; the ground audition's select (Setup →
-// Your data) switches the ground, kept across a reload. shortcut: the select goes with the pick; the
-// token and fit checks stay.
+// P3-T10, P3-T15: the canvases draw from the theme's tokens, and every view fits.
 
 /** The canvas keyboard's colour at a white key's middle (C4's area), as drawn. */
 const ivory = (page: Page) =>
@@ -28,13 +26,8 @@ const block = (page: Page) =>
     return [d[0], d[1], d[2]]
   })
 
-test('the keys and the lane follow the tokens, and a ground stays after a reload', async ({
-  page,
-}) => {
+test('the keys and the lane follow the tokens', async ({ page }) => {
   await page.goto('/#/setup')
-  const ground = page.getByRole('combobox', { name: 'Ground' })
-  await expect(ground).toHaveValue('espresso')
-  await expect(page.locator('html')).not.toHaveAttribute('data-ground')
   await expect.poll(() => ivory(page)).toEqual([228, 218, 203]) // --key-white
 
   // the "?" tip's sentence has an edge, so it reads over the lane's blocks (P3-T15)
@@ -44,17 +37,8 @@ test('the keys and the lane follow the tokens, and a ground stays after a reload
   await expect(tip).toHaveCSS('border-top-width', '1px')
   await expect(tip).toHaveCSS('border-top-color', 'rgb(138, 116, 98)') // --line
 
-  await page.goto('/#/setup')
-  await ground.selectOption({ label: 'Midnight' })
-  await expect(page.locator('html')).toHaveAttribute('data-ground', 'midnight')
-  await page.reload()
-  await expect(page.locator('html')).toHaveAttribute('data-ground', 'midnight')
-  await page.goto('/#/comp')
-  await expect.poll(() => block(page)).toEqual([26, 28, 36]) // its --card
-  await expect.poll(() => ivory(page)).toEqual([228, 218, 203])
-
   // The theme keeps the views fitting, with their largest type: every heatmap track open and a
-  // drill's prompt on the stage. (A ground changes colours only, so one pass covers all three.)
+  // drill's prompt on the stage.
   await page.waitForFunction(() => (window as DevWindow).__keyflow !== undefined)
   const scales = ['major', 'minor', 'minPent', 'blues', 'dorian', 'majPent', 'mixolydian']
   const triads = ['min:root', 'maj:root', 'dim:root', 'sus2:root', 'sus4:root']

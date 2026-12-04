@@ -8,7 +8,6 @@ import { chordSymbol, keyName, noteNames } from '../music/spelling.ts'
 import { RUN } from '../practice/comprun.ts'
 import { useAudioStore } from '../state/audio.ts'
 import { useCompRunStore, type CompRunState } from '../state/comprun.ts'
-import { useViewStore } from '../state/view.ts'
 import {
   groove,
   looping,
@@ -72,7 +71,6 @@ function loopOf(): Loop {
  * them (laneOnsets).
  */
 export function ChordAlong() {
-  const ground = useViewStore((s) => s.ground)
   // a finished run's result, once (not per note): it takes the head row's place (P3-T16)
   const result = useCompRunStore((s) => (s.running ? null : s.result))
   const canvasRef = useRef<HTMLCanvasElement>(null)
@@ -267,7 +265,7 @@ export function ChordAlong() {
       observer.disconnect()
       cancelAnimationFrame(frame)
     }
-  }, [ground]) // a new ground's tokens; shortcut: goes with the ground audition
+  }, [])
 
   return (
     <section className="chord-along" aria-label="Chord along" data-testid="chord-along">

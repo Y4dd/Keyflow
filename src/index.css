@@ -18,7 +18,7 @@
 }
 
 :root {
-  /* the ground's ladder, Espresso; the audition's other two are at the end of the file */
+  /* the ground's ladder: Espresso (P3-T15) */
   --bin: #140e0b;
   --well: #0b0806;
   --card: #221a15;
@@ -2402,35 +2402,4 @@ a:hover {
   min-width: 44px;
   padding: 6px 10px;
   text-align: center;
-}
-
-/* ── P3-T15's ground audition: Espresso (the :root above), Soot and Midnight, picked in Setup →
-   Your data (src/state/view.ts). shortcut: the two not picked go with the chips after the taste
-   step. */
-:root[data-ground='soot'] {
-  --bin: #0d0a09;
-  --well: #070504;
-  --card: #1c1714;
-  --card-raised: #251e1a;
-  --rule: #2e2520;
-}
-
-:root[data-ground='midnight'] {
-  --bin: #0e1016;
-  --well: #08090d;
-  --card: #1a1c24;
-  --card-raised: #23252f;
-  --rule: #2e313c;
-}
-
-/* One row, so a settled Setup still fits 1280×720. */
-.ground-field {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 12px;
-}
-
-.ground-field select {
-  min-width: 0;
 }

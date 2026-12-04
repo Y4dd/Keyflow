@@ -1,7 +1,7 @@
 // The canvases' colours, read from the theme's tokens in src/index.css (P3-T10), so the keyboard,
 // the roll and the lane follow the theme instead of holding copies of it. The defaults are the
 // theme's :root values (P3-T15), which unit tests and a page without the tokens draw with. Call
-// loadPalette() once the ground is on the root element, then redraw.
+// loadPalette() once at startup, before the first draw.
 
 import type { PresetId } from '../../audio/presets/types.ts'
 import type { Rgb } from './keys.ts'

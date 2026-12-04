@@ -11,9 +11,9 @@ import { midi } from './state/midi.ts'
 import { startRoute } from './state/route.ts'
 import { startSettings } from './state/settings.ts'
 import { takes } from './state/takes.ts'
-import { useViewStore, view } from './state/view.ts'
+import { loadPalette } from './ui/canvas/palette.ts'
 
-view.setGround(useViewStore.getState().ground, false) // before the first draw, so canvases match
+loadPalette() // the theme's tokens, before the first draw, so canvases match
 
 // Outside React so StrictMode's double effects can't start them twice.
 // The audio controller subscribes first, so notes reach the engine before anything else.

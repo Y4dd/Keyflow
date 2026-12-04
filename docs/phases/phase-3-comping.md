@@ -155,6 +155,8 @@ The user's pick: **After hours**, its layout and design, with two changes. Its b
 
 **Manual check (2026-12-04):** pass, with no ground named, so the default **Espresso** stays; the keys, roll and tip read well and the three glows are as wanted. A side job makes Espresso the only ground and removes the Ground select, Soot, Midnight and the colour re-read on change.
 
+**Cleanup (2026-12-04):** Espresso is the only ground. The Ground select, the Soot and Midnight blocks, `setGround`, ChordAlong's re-read dependency and the select's e2e steps are gone; `main.tsx` calls `loadPalette()` once at startup. An old `keyflow-ground` value in localStorage is never read, so it is harmless. Automated in `theme.spec.ts`; no manual check.
+
 ### P3-T16: Comp's finished run (P3-T10's fix task F1) [built 2026-12-04, manual check deferred by the user]
 **Depends on:** P3-T12 (the result line's content), P3-T13 (the same Comp row), P3-T15 (the theme). **Model:** Opus.
 
