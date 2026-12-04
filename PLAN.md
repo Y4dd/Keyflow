@@ -58,7 +58,7 @@ Each phase file stands alone: goal, scope, tasks with IDs and acceptance criteri
 | 0 | Foundation: hardware check, MIDI, synth, split, pedal, latency | Done (2026-11-25) | [phase-0-foundation.md](docs/phases/phase-0-foundation.md) |
 | 1 | Jam mode: grooves, highlighting, record and replay | Done (2026-11-27) | [phase-1-jam-mode.md](docs/phases/phase-1-jam-mode.md) |
 | 2 | Drills and curriculum: spaced review, soloing scales, chords | Done (2026-12-04) | [phase-2-drills-curriculum.md](docs/phases/phase-2-drills-curriculum.md) |
-| 3 | Comping mode | In progress (P3-T3) | [phase-3-comping.md](docs/phases/phase-3-comping.md) |
+| 3 | Comping mode | In progress (P3-T1) | [phase-3-comping.md](docs/phases/phase-3-comping.md) |
 | 4 | Solo coaching and ear training | Not started | [phase-4-solo-coaching-ear-training.md](docs/phases/phase-4-solo-coaching-ear-training.md) |
 | 5 | Song import | Not started | [phase-5-song-import.md](docs/phases/phase-5-song-import.md) |
 | 6 | Sound lab and leads library | Not started | [phase-6-sound-lab-leads.md](docs/phases/phase-6-sound-lab-leads.md) |
@@ -81,6 +81,7 @@ Phase 2's entries up to its close are in [`docs/decisions/phase-2.md`](docs/deci
 
 - 2026-12-04: **Workflow revision (the user: all nine changes from a workflow review).** (1) One Impeccable round per phase, at its end, with at most three fix tasks; the rest goes to `docs/backlog.md`. Reversible design calls inside a task are the builder's, and a new screen gets a look-from-the-stand taste step. (2) At each phase end the user's backup export, kept in the gitignored `local/`, shows what is actually hard; it yields at most three tasks. (3) P2-T42 bundles a text font, so fit checks lay out the same on Windows, CI and other systems. (4) `PLAN.md` holds only decisions that cross tasks, capped at 12 KB, and `CLAUDE.md` at 13 KB, both by `check:rules`; the session loops moved to the `task-session` and `main-agent` skills. (5) `npm run status` replaces the hand-kept queue table, reading a **Queue** line in each manual-test file. (6) `npm run check`, a pre-push hook (`.githooks`, set by `npm ci`) and a `reviewer` agent (`.claude/agents/`). (7) If `main` still goes red after P2-T42, gate it on a branch run (in the backlog). (8) Finished sessions' merged worktrees are removed at phase end. (9) Commit subjects are 72 characters at most. Reason: Phase 2 grew from 13 tasks to 41, mostly polish rounds; 8 of 35 CI runs on `main` failed between 11-28 and 12-03, most of them fit checks that depend on the font; and every session read about 40k tokens of docs.
 - 2026-12-04: **Phase 3 planned (the user).** Added P3-T11, the comping run, which ties the chord-along view, comping scoring and `prog:` items into a played, rated run; P3-T5, T6 and T7 build on it. P3-T10 doubles as the phase's design round. P3-T8 runs first. Reason: no task wired scoring to a run the user can play.
+- 2026-12-04: **P3-T3 voicing vocabulary.** New chord quality `7sus4` and variants `guide` (3rd+7th of m7/7/maj7) and `rootless` (3rd, 5th, 7th, 9th of m9/9/maj9), checked by `ChordMode` `rootless` (root optional, nothing else allowed). A new `voicings` stage (7 of 8) sits before the progressions and holds them back by about 120 items; P3-T11 may move the progressions earlier. P3-T1, T7 and T11 can reuse these IDs for suggested voicings.
 
 ---
 
