@@ -1,11 +1,19 @@
 import { useEffect, useRef, useState } from 'react'
-import { spansOf, type ChordSpan } from '../analysis/comping.ts'
-import { harmonyAt, PPQ, type Groove } from '../grooves/groove.ts'
-import { laneAt, laneBlocks, laneEnd } from '../grooves/lane.ts'
+import { spansOf, type ChordSpan, type RhythmPattern } from '../analysis/comping.ts'
+import { harmonyAt, PPQ, STEPS_PER_BEAT, type Groove } from '../grooves/groove.ts'
+import { laneAt, laneBlocks, laneEnd, laneOnsets } from '../grooves/lane.ts'
+import { RHYTHMS } from '../grooves/rhythms.ts'
 import { PROGRESSIONS, progOf } from '../music/progressions.ts'
 import { chordSymbol, keyName, noteNames } from '../music/spelling.ts'
 import { useCompRunStore } from '../state/comprun.ts'
-import { groove, looping, playTick, shownGroove, useGrooveStore } from '../state/groove.ts'
+import {
+  groove,
+  looping,
+  playTick,
+  shownGroove,
+  shownRhythm,
+  useGrooveStore,
+} from '../state/groove.ts'
 import { loadItems } from '../storage/db.ts'
 
 /** The lane's reach: beats shown before the playhead and in all. */
@@ -20,21 +28,29 @@ interface Loop {
   groove: Groove
   spans: ChordSpan[]
   symbols: string[]
+  rhythm: RhythmPattern | null
+  /** Each rhythm onset's length in ticks, by its tick in the bar. */
+  lengths: Map<number, number>
 }
 
 const loopKey = () => {
-  const { grooveId, tonic, scale, prog } = useGrooveStore.getState()
-  return `${grooveId} ${tonic} ${scale} ${prog}`
+  const { grooveId, tonic, scale, prog, rhythm } = useGrooveStore.getState()
+  return `${grooveId} ${tonic} ${scale} ${prog} ${rhythm}`
 }
 
 function loopOf(): Loop {
-  const { scale } = useGrooveStore.getState()
+  const { scale, rhythm: id } = useGrooveStore.getState()
   const groove = shownGroove()
   const names = noteNames(groove.key, scale)
   const length = groove.progression.reduce((sum, s) => sum + s.beats, 0) * PPQ
   const spans = spansOf(groove.progression, groove.key.tonic, length)
   const symbols = spans.map((s) => chordSymbol(harmonyAt(groove, s.start, scale), names))
-  return { at: loopKey(), groove, spans, symbols }
+  const rhythm = shownRhythm()
+  const hits = RHYTHMS.find((r) => r.id === id)?.hits ?? []
+  const lengths = new Map(
+    rhythm?.onsets.map((o, i) => [o.tick, (hits[i]!.length * PPQ) / STEPS_PER_BEAT]),
+  )
+  return { at: loopKey(), groove, spans, symbols, rhythm, lengths }
 }
 
 /**
@@ -46,6 +62,8 @@ function loopOf(): Loop {
  * announced.
  * With a progression chosen (P3-T11) the lane is the whole run, and each span gets its mark once
  * its score is final; a finished run's lane shows the whole run at once, marked.
+ * With a rhythm pattern chosen (P3-T5) its hits run along the lane's foot, where scoring expects
+ * them (laneOnsets).
  */
 export function ChordAlong() {
   const canvasRef = useRef<HTMLCanvasElement>(null)
@@ -163,6 +181,26 @@ export function ChordAlong() {
           }
         }
       }
+      // The rhythm pattern along the foot, over the beat marks: a pill per hit, as long as it's
+      // held; an accent taller and in bone (shape and tone), the rest in bone-muted.
+      if (run.rhythm) {
+        const end = laneEnd(run.spans, tick, looping())
+        const countIn = s.countIn || s.prog !== null
+        const onsets = laneOnsets(run.rhythm, from, to, end, countIn)
+        for (const o of onsets) {
+          const length =
+            run.lengths.get((o.tick + run.rhythm.length) % run.rhythm.length) ??
+            PPQ / STEPS_PER_BEAT
+          const [left, right] = [x(o.tick), Math.min(x(o.tick + length), x(end))]
+          const tall = o.accent ? 18 : 10
+          ctx.fillStyle = o.accent ? bone : muted
+          ctx.beginPath()
+          ctx.roundRect(left, height - 4 - tall, Math.max(right - left - 2, 4), tall, 2)
+          ctx.fill()
+        }
+        // for e2e, stopped: the onsets in view
+        if (!s.playing) canvas.dataset.onsets = onsets.map((o) => o.tick).join(' ')
+      } else delete canvas.dataset.onsets
       if (whole) return
       // Behind the playhead is played: dimmed toward the well.
       ctx.globalAlpha = 0.55
@@ -230,10 +268,11 @@ const RATING_WORDS = ['', 'Again', 'Hard', 'Good', 'Easy']
 /**
  * The run's row: which chords to comp (the groove's own, or a progression from the library as a
  * scored run in the transport's key, a due one marked and opened in its due key), then the last
- * run's rating and its one suggestion.
+ * run's rating and its one suggestion. The Rhythm picker (P3-T5) sets the pattern to comp to.
  */
 function RunRow() {
   const prog = useGrooveStore((s) => s.prog)
+  const rhythm = useGrooveStore((s) => s.rhythm)
   const locked = useGrooveStore((s) => s.playing && s.prog !== null)
   const result = useCompRunStore((s) => s.result)
   const saved = useCompRunStore((s) => s.saved)
@@ -279,6 +318,28 @@ function RunRow() {
               {p.title}
               {due.has(p.id) ? ` (due in ${keyName({ tonic: due.get(p.id)!, mode: p.mode })})` : ''}
             </option>
+          ))}
+        </select>
+      </label>
+      <label className="field">
+        Rhythm
+        <select
+          value={rhythm ?? ''}
+          disabled={locked}
+          onChange={(e) => {
+            groove.setRhythm(e.target.value || null)
+            e.currentTarget.blur()
+          }}
+        >
+          <option value="">On the changes</option>
+          {(['Soul', 'Funk'] as const).map((style) => (
+            <optgroup key={style} label={style}>
+              {RHYTHMS.filter((r) => r.style === style).map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.name}
+                </option>
+              ))}
+            </optgroup>
           ))}
         </select>
       </label>

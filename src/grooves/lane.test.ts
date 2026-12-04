@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { spansOf } from '../analysis/comping.ts'
+import { scoreComping, spansOf } from '../analysis/comping.ts'
+import { TAKE_FORMAT, type Take } from '../analysis/take.ts'
+import { PROGRESSIONS, progItemsOf } from '../music/progressions.ts'
+import { runGroove, runSpans } from '../practice/comprun.ts'
+import { GROOVES } from './library.ts'
+import { RHYTHMS, rhythmOf, rhythmPattern } from './rhythms.ts'
 import { PPQ } from './groove.ts'
-import { laneAt, laneBlocks, laneEnd } from './lane.ts'
+import { laneAt, laneBlocks, laneEnd, laneOnsets } from './lane.ts'
 
 // One loop of the vamp (i7 for 8 beats, IV7 for 8) and of a four-chord soul loop, in C.
 const vamp = spansOf(
@@ -57,6 +62,52 @@ describe('laneBlocks', () => {
     expect(laneEnd(soul, -PPQ, false)).toBe(16 * PPQ)
     expect(laneBlocks(soul, 15 * PPQ, Math.min(31 * PPQ, laneEnd(soul, 15 * PPQ, false)))).toEqual([
       { index: 3, start: 12 * PPQ, end: 16 * PPQ },
+    ])
+  })
+})
+
+describe('laneOnsets', () => {
+  it('draws the onsets a run’s scoring expects: the pickup, and no push into the end', () => {
+    for (const base of GROOVES)
+      for (const r of RHYTHMS)
+        for (const p of PROGRESSIONS) {
+          const g = runGroove(base, progItemsOf(p)[0]!)
+          const spans = runSpans(g)
+          const pattern = rhythmPattern(r, g.swing)
+          const end = spans.at(-1)!.end
+          // with nothing played, every onset scoring expects is missed
+          const silent: Take = {
+            format: TAKE_FORMAT,
+            createdAt: 1,
+            grooveId: g.id,
+            tonic: g.key.tonic,
+            bpm: 100,
+            scale: 'major',
+            countIn: true,
+            lengthMs: 60_000,
+            events: [],
+            offsetMs: null,
+            offsetLeadMs: null,
+            leadMs: null,
+          }
+          const expected = scoreComping(silent, spans, pattern).flatMap((s) =>
+            s.rhythm!.missed.map((m) => m.tick),
+          )
+          const drawn = laneOnsets(pattern, -Infinity, Infinity, end, true).map((o) => o.tick)
+          expect(drawn).toEqual(expected)
+        }
+  })
+
+  it('keeps to the window, and leaves the pickup out with no count-in', () => {
+    const pattern = rhythmPattern(rhythmOf('soul-push')!, 0)
+    expect(laneOnsets(pattern, -4 * PPQ, 4 * PPQ, Infinity, true).map((o) => o.tick)).toEqual([
+      -PPQ / 2,
+      1.5 * PPQ,
+      3.5 * PPQ,
+    ])
+    expect(laneOnsets(pattern, -4 * PPQ, 4 * PPQ, Infinity, false).map((o) => o.tick)).toEqual([
+      1.5 * PPQ,
+      3.5 * PPQ,
     ])
   })
 })

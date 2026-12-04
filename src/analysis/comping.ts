@@ -80,12 +80,25 @@ export interface SpanScore {
   hits: CompHit[]
   /** Every hit's voicing against the chord: ok when each has the required tones; null if no hit. */
   chord: { ok: boolean; missing: number[]; extra: number[] } | null
-  /** The first hit against the nearest expected onset (the span's start without a pattern). */
+  /**
+   * The first hit against the nearest expected onset (the span's start without a pattern). With a
+   * pattern, the first hit that matched an onset, if any: a hit off the pattern, such as one on the
+   * change in place of a push, is the rhythm's to report, not a late chord.
+   */
   timing: { offsetMs: number; verdict: Verdict } | null
   /** From the previous span's last voicing to this span's first; null when either has no hit. */
   leap: { semitones: number; big: boolean } | null
-  /** With a pattern: its onsets in this span, how many a hit matched, and hits matching none. */
-  rhythm: { expected: number; matched: number; extra: number } | null
+  /**
+   * With a pattern: its onsets in this span, how many a hit matched, hits matching none, and the
+   * onsets no hit matched, each with how far off the nearest unmatched hit within a 16th of it
+   * was (a hit just outside the tolerance), or null if none was that near.
+   */
+  rhythm: {
+    expected: number
+    matched: number
+    extra: number
+    missed: { tick: number; offsetMs: number | null }[]
+  } | null
   /** Hits at accent and ghost velocity; with a pattern, matched hits whose accent is wrong. */
   dynamics: { accents: number; ghosts: number; wrongAccents: number | null }
 }
@@ -135,6 +148,18 @@ export function moves(a: readonly number[], b: readonly number[]): number[] {
   if (a.length === b.length) return a.map((n, i) => Math.abs(n - b[i]!))
   const [more, fewer] = a.length > b.length ? [a, b] : [b, a]
   return more.map((n) => Math.min(...fewer.map((m) => Math.abs(n - m))))
+}
+
+/** A pattern's onsets, looping from groove tick 0, in groove ticks [from, to), in order. */
+export function patternOnsets(pattern: RhythmPattern, from: number, to: number): Onset[] {
+  const out: Onset[] = []
+  const first = Math.floor(from / pattern.length) * pattern.length
+  for (let base = first; base < to; base += pattern.length)
+    for (const o of pattern.onsets) {
+      const tick = base + o.tick
+      if (tick >= from && tick < to) out.push({ tick, accent: o.accent })
+    }
+  return out
 }
 
 /** The take's hits, in time order. */
@@ -191,15 +216,12 @@ export function scoreComping(
   }
 
   const onsets: (Onset & { span: number })[] = []
+  // a push into the run's end has no next chord: dropped
   if (pattern)
-    for (let base = -pattern.length; base < runEnd; base += pattern.length)
-      for (const o of pattern.onsets) {
-        const tick = base + o.tick
-        // a push into the run's end has no next chord: dropped
-        if (tick < takeStart || tick >= runEnd - COMPING.pushTicks) continue
-        const span = spanAt(tick, COMPING.pushTicks, () => true)
-        if (span >= 0) onsets.push({ tick, accent: o.accent, span })
-      }
+    for (const o of patternOnsets(pattern, takeStart, runEnd - COMPING.pushTicks)) {
+      const span = spanAt(o.tick, COMPING.pushTicks, () => true)
+      if (span >= 0) onsets.push({ ...o, span })
+    }
 
   // Each onset takes the nearest hit within the tolerance; a matched hit goes with its onset.
   const matchOf = new Map<CompHit, Onset & { span: number }>()
@@ -214,6 +236,8 @@ export function scoreComping(
         best = h
     if (best) matchOf.set(best, o)
   }
+
+  const loose = hits.filter((h) => !matchOf.has(h))
 
   const bySpan = spans.map((): CompHit[] => [])
   for (const h of hits) {
@@ -236,17 +260,19 @@ export function scoreComping(
   return spans.map((s, i) => {
     const own = bySpan[i]!
     const first = own[0]
-    const expected = onsets.filter((o) => o.span === i).map((o) => o.tick)
+    const timed = own.find((h) => matchOf.has(h)) ?? first
+    const mine = onsets.filter((o) => o.span === i)
+    const expected = mine.map((o) => o.tick)
     const checks = own.map((h) => checkVoicing(h.voicing, s.tones))
     const union = (xs: number[][]) => [...new Set(xs.flat())].sort((a, b) => a - b)
 
     let timing: SpanScore['timing'] = null
-    if (first) {
+    if (timed) {
       const targets = expected.length ? expected : [s.start]
       const near = targets.reduce((a, b) =>
-        Math.abs(b - first.tick) < Math.abs(a - first.tick) ? b : a,
+        Math.abs(b - timed.tick) < Math.abs(a - timed.tick) ? b : a,
       )
-      const offsetMs = (first.tick - near) * msPerTick
+      const offsetMs = (timed.tick - near) * msPerTick
       const verdict =
         offsetMs < -COMPING.toleranceMs
           ? 'early'
@@ -276,7 +302,20 @@ export function scoreComping(
         big: Math.max(...steps) > COMPING.bigLeap,
       },
       rhythm: pattern
-        ? { expected: expected.length, matched: matched.length, extra: own.length - matched.length }
+        ? {
+            expected: expected.length,
+            matched: matched.length,
+            extra: own.length - matched.length,
+            missed: mine
+              .filter((o) => !matched.some((h) => matchOf.get(h) === o))
+              .map((o) => {
+                const off = loose
+                  .map((h) => h.tick - o.tick)
+                  .filter((d) => Math.abs(d) <= PPQ / 4)
+                  .sort((a, b) => Math.abs(a) - Math.abs(b))[0]
+                return { tick: o.tick, offsetMs: off === undefined ? null : off * msPerTick }
+              }),
+          }
         : null,
       dynamics: {
         accents: own.filter(accent).length,

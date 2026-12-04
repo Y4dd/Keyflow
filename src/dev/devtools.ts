@@ -14,7 +14,7 @@ import type { AttemptResult, Item, ReviewLog } from '../practice/items.ts'
 import { dumpAll, loadItem, loadReviewLogs } from '../storage/db.ts'
 import type { Dump } from '../storage/backup.ts'
 import type { Grade } from 'ts-fsrs'
-import { shownHarmony, useGrooveStore } from '../state/groove.ts'
+import { shownGroove, shownHarmony, useGrooveStore } from '../state/groove.ts'
 import { flushSettings } from '../state/settings.ts'
 import { tierOf, type Tier } from '../music/highlight.ts'
 import { ZONE_STRIP } from '../ui/canvas/keyboard.ts'
@@ -80,6 +80,8 @@ export interface KeyflowDevApi {
     heldCount(): number
     /** A comping run's transport start (performance ms) while one plays, else null (P3-T11). */
     runOrigin(): number | null
+    /** The chord stabs a bar of the groove plays: none while a rhythm pattern is set (P3-T5). */
+    chordHits(): number
   }
   /** Renders a preset offline and measures it (src/dev/render.ts). Loads Tone.js. */
   render(spec: RenderSpec): Promise<RenderResult>
@@ -167,6 +169,7 @@ export function installDevTools() {
       ticks: () => audio.engine()?.groove().ticks() ?? null,
       heldCount: () => audio.engine()?.groove().heldCount() ?? 0,
       runOrigin: compRun.origin,
+      chordHits: () => shownGroove().chords.hits.length,
     },
     // Imported on demand: importing Tone creates the AudioContext, which must wait for a click.
     render: (spec) => import('./render.ts').then((m) => m.renderPreset(spec)),

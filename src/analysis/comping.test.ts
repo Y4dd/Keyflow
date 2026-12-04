@@ -330,9 +330,9 @@ describe('scoreComping', () => {
       // ii's own push belongs to V, so ii has 2 onsets and V 3; the last push, into the run's
       // end, is dropped, so I has 3 too. With no count-in there is no pickup before ii.
       expect(s.map((x) => x.rhythm)).toEqual([
-        { expected: 2, matched: 2, extra: 0 },
-        { expected: 3, matched: 3, extra: 0 },
-        { expected: 3, matched: 3, extra: 0 },
+        { expected: 2, matched: 2, extra: 0, missed: [] },
+        { expected: 3, matched: 3, extra: 0, missed: [] },
+        { expected: 3, matched: 3, extra: 0, missed: [] },
       ])
       expect(s.map((x) => x.chord?.ok)).toEqual([true, true, true])
       expect(s[1]!.timing).toEqual({ offsetMs: 0, verdict: 'onTime' }) // the push, on its onset
@@ -349,7 +349,7 @@ describe('scoreComping', () => {
         SPANS,
         PATTERN,
       )
-      expect(s[0]!.rhythm).toEqual({ expected: 2, matched: 2, extra: 1 })
+      expect(s[0]!.rhythm).toEqual({ expected: 2, matched: 2, extra: 1, missed: [] })
       expect(s[0]!.dynamics.wrongAccents).toBe(1)
     })
 
@@ -367,7 +367,7 @@ describe('scoreComping', () => {
         SPANS,
         PATTERN,
       )
-      expect(s[0]!.rhythm).toEqual({ expected: 3, matched: 3, extra: 0 })
+      expect(s[0]!.rhythm).toEqual({ expected: 3, matched: 3, extra: 0, missed: [] })
       expect(s[0]!.timing!.verdict).toBe('onTime')
     })
 

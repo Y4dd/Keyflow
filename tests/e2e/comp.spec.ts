@@ -123,7 +123,7 @@ test('playing, the chord, the next and the beats move with the groove, and the l
 // (the sim stamps each event with its intended time), so the scoring sees exact timing.
 type RunWindow = Window & {
   __keyflow?: {
-    groove: { runOrigin(): number | null }
+    groove: { runOrigin(): number | null; chordHits(): number }
     inject(events: unknown[], start?: number): Promise<void>
     items: {
       logs(id: string): Promise<{ rating: number; hintLevel: number; wrongNotes: number }[]>
@@ -132,21 +132,24 @@ type RunWindow = Window & {
 }
 
 /** The Dorian vamp in D, a bar a chord for eight bars: Dm7 and G7 in close voicings. */
-async function playRun(page: Page, bpm: number, shiftMs: number) {
+async function playRun(page: Page, bpm: number, shiftMs: number, beats = [0]) {
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
   await page.keyboard.press('Enter')
   const origin = await page
     .waitForFunction(() => (window as RunWindow).__keyflow!.groove.runOrigin())
     .then((h) => h.jsonValue())
   const beat = 60_000 / bpm
+  // each bar's hits at `beats` into it, each held to just before the next
   const events = Array.from({ length: 8 }, (_, i) => {
     const notes = i % 2 ? [59, 65, 67, 74] : [60, 65, 69, 74]
-    const at = (4 + 4 * i) * beat + shiftMs
-    const off = (8 + 4 * i) * beat - 60
-    return notes.flatMap((note) => [
-      { kind: 'noteOn', note, velocity: 0.6, at },
-      { kind: 'noteOff', note, at: off },
-    ])
+    return beats.flatMap((b, j) => {
+      const at = (4 + 4 * i + b) * beat + shiftMs
+      const off = (4 + 4 * i + (beats[j + 1] ?? 4)) * beat - 60
+      return notes.flatMap((note) => [
+        { kind: 'noteOn', note, velocity: 0.6, at },
+        { kind: 'noteOff', note, at: off },
+      ])
+    })
   }).flat()
   await page.evaluate(
     ([events, origin]) =>
@@ -201,4 +204,44 @@ test('a scored run marks each chord as it goes, then rates it and gives one sugg
   await expect(page.getByTestId('chord-along')).toHaveCount(0)
   await page.evaluate(() => (location.hash = '#/comp'))
   await expect(page.getByRole('combobox', { name: 'Chords' })).toHaveValue('')
+})
+
+// P3-T5: a run to a rhythm pattern. Soul hold strikes on 1 and the and of 3 (both 8ths, so the
+// vamp's swing doesn't move them); the lane draws them, and a run on the changes only misses one.
+test('a run to a rhythm pattern shows its hits on the lane and scores them', async ({ page }) => {
+  test.setTimeout(90_000)
+  await open(page)
+  await page.keyboard.press('Enter') // starts sound
+  await expect(page.getByTestId('audio-status')).toHaveAttribute('data-status', 'running')
+  await help(page, 'Off')
+  await card(page).getByLabel('Tempo').fill('140')
+  await page.getByRole('combobox', { name: 'Chords' }).selectOption({ label: 'Dorian funk vamp' })
+  const lane = page.locator('.along-lane canvas')
+  const stabs = () => page.evaluate(() => (window as RunWindow).__keyflow!.groove.chordHits())
+  expect(await stabs()).toBeGreaterThan(0)
+  await expect(lane).not.toHaveAttribute('data-onsets')
+  await page.getByRole('combobox', { name: 'Rhythm' }).selectOption({ label: 'Soul hold' })
+  expect(await stabs()).toBe(0) // you are the chord part: the backing's stabs drop out
+  // stopped, 16 beats from 2 before the first chord: a hit on 1 and the and of 3 in each bar
+  await expect(lane).toHaveAttribute('data-onsets', '0 480 768 1248 1536 2016 2304')
+
+  await playRun(page, 140, 0, [0, 2.5])
+  await expect(page.getByTestId('along-result')).toHaveText(
+    'Easy. Clean run. Try it a few BPM faster.',
+    { timeout: 20_000 },
+  )
+  await expect(lane).toHaveAttribute('data-marks', Array(8).fill('good').join(' '))
+
+  // On the changes only: every and of 3 goes by.
+  await playRun(page, 140, 0)
+  await expect(page.getByTestId('along-result')).toHaveText(
+    'Hard. Catch the hit on the “and” of 3: it went by 8 times.',
+    { timeout: 25_000 },
+  )
+
+  // Leaving Comp puts the rhythm back to the changes, so Jam's backing has its chords.
+  await page.evaluate(() => (location.hash = '#/jam'))
+  await page.evaluate(() => (location.hash = '#/comp'))
+  await expect(page.getByRole('combobox', { name: 'Rhythm' })).toHaveValue('')
+  expect(await stabs()).toBeGreaterThan(0)
 })

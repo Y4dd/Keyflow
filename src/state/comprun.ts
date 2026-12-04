@@ -10,7 +10,7 @@
 // shortcut: a run isn't kept as a take; save it to the takes table if replaying runs is wanted.
 
 import type { Grade } from 'ts-fsrs'
-import { COMPING, scoreComping, type ChordSpan } from '../analysis/comping.ts'
+import { COMPING, scoreComping, type ChordSpan, type RhythmPattern } from '../analysis/comping.ts'
 import { heard } from '../analysis/stats.ts'
 import { createTakeRecorder, TAKE_FORMAT, tickAt, type Take } from '../analysis/take.ts'
 import { contextToPerfMs } from '../audio/latency.ts'
@@ -22,7 +22,7 @@ import { markOf, runResult, runSpans, type Mark } from '../practice/comprun.ts'
 import { create } from 'zustand'
 import { audio } from './audio.ts'
 import { useCalibrationStore } from './calibration.ts'
-import { groove, runItem, shownGroove, useGrooveStore } from './groove.ts'
+import { groove, runItem, shownGroove, shownRhythm, useGrooveStore } from './groove.ts'
 
 /** How often the take so far is scored while a run plays, ms. */
 const SCORE_EVERY_MS = 100
@@ -52,6 +52,7 @@ let run: {
   origin: number
   header: Omit<Take, 'events' | 'lengthMs' | 'createdAt'>
   spans: ChordSpan[]
+  pattern: RhythmPattern | null
   recorder: ReturnType<typeof createTakeRecorder>
   hint: number
   timer: number
@@ -87,6 +88,7 @@ function begin() {
       leadMs: clock.outputTimestampLeadMs,
     },
     spans,
+    pattern: shownRhythm(),
     recorder,
     hint: g.wheels,
     timer: window.setInterval(score, SCORE_EVERY_MS),
@@ -108,7 +110,7 @@ function score() {
   const { marks } = useCompRunStore.getState()
   const next = r.spans.findIndex((s, i) => marks[i] === null && s.end <= final)
   if (next === -1) return
-  const scores = scoreComping(take, r.spans)
+  const scores = scoreComping(take, r.spans, r.pattern)
   set({ marks: r.spans.map((s, i) => marks[i] ?? (s.end <= final ? markOf(scores[i]!) : null)) })
 }
 
@@ -126,7 +128,7 @@ function end() {
   const endMs = ((BAR_TICKS + r.spans.at(-1)!.end) / PPQ) * (60_000 / r.header.bpm)
   const now = performance.now()
   const take = takeOf(r, r.recorder.finish(Math.max(now, r.origin + endMs)))
-  const scores = scoreComping(take, r.spans)
+  const scores = scoreComping(take, r.spans, r.pattern)
   const g = shownGroove()
   const names = noteNames(g.key, r.header.scale)
   const symbols = r.spans.map((s) => chordSymbol(harmonyAt(g, s.start, r.header.scale), names))
@@ -144,10 +146,14 @@ function end() {
 }
 
 export const compRun = {
-  /** Leaving Comp: a run playing stops unrated, and the groove's own chords come back. */
+  /**
+   * Leaving Comp: a run playing stops unrated, and the groove's own chords come back, its chord
+   * stabs too (a rhythm pattern mutes them).
+   */
   leave() {
     if (run) groove.stop()
     if (useGrooveStore.getState().prog !== null) groove.setProg(null)
+    if (useGrooveStore.getState().rhythm !== null) groove.setRhythm(null)
   },
   /** The run's transport start, performance ms, while one plays (e2e times its input from it). */
   origin: () => run?.origin ?? null,
@@ -159,7 +165,10 @@ useGrooveStore.subscribe((s, prev) => {
   // a new choice clears the last run's marks and result
   else if (
     !s.playing &&
-    (s.prog !== prev.prog || s.tonic !== prev.tonic || s.grooveId !== prev.grooveId)
+    (s.prog !== prev.prog ||
+      s.rhythm !== prev.rhythm ||
+      s.tonic !== prev.tonic ||
+      s.grooveId !== prev.grooveId)
   )
     set({ marks: [], result: null })
 })

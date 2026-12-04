@@ -2,7 +2,13 @@
 // It reads one loop of ChordSpans (spansOf: contiguous groove ticks from 0), so a groove and a
 // `prog:` item (P3-T11) feed it alike.
 
-import type { ChordSpan } from '../analysis/comping.ts'
+import {
+  COMPING,
+  patternOnsets,
+  type ChordSpan,
+  type Onset,
+  type RhythmPattern,
+} from '../analysis/comping.ts'
 import { PPQ } from './groove.ts'
 
 export interface LaneAt {
@@ -45,3 +51,21 @@ export function laneBlocks(spans: readonly ChordSpan[], from: number, to: number
     }
   return blocks
 }
+
+/**
+ * The rhythm pattern's onsets the lane draws over groove ticks [from, to): as P3-T2 expects them
+ * (lane.test.ts holds the two together), a pickup push only with a count-in, and none within
+ * COMPING.pushTicks of `end`, the run's end (`laneEnd`), where a push has no next chord.
+ */
+export const laneOnsets = (
+  pattern: RhythmPattern,
+  from: number,
+  to: number,
+  end: number,
+  countIn: boolean,
+): Onset[] =>
+  patternOnsets(
+    pattern,
+    Math.max(from, countIn ? -COMPING.pushTicks : 0),
+    Math.min(to, end - COMPING.pushTicks),
+  )

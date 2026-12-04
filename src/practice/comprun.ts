@@ -10,8 +10,9 @@
 // item's stability if logged runs show it never fades.
 
 import type { Grade } from 'ts-fsrs'
-import { spansOf, type ChordSpan, type SpanScore } from '../analysis/comping.ts'
+import { COMPING, spansOf, type ChordSpan, type SpanScore } from '../analysis/comping.ts'
 import { BEATS_PER_BAR, PPQ, type Groove } from '../grooves/groove.ts'
+import { countName } from '../grooves/rhythms.ts'
 import { progOf } from '../music/progressions.ts'
 import { RATING } from './grading.ts'
 import type { AttemptResult } from './items.ts'
@@ -71,6 +72,8 @@ export interface RunResult {
   attempt: AttemptResult
 }
 
+const BAR = BEATS_PER_BAR * PPQ
+
 /** "B", "B and F", "A, C and E". */
 const list = (xs: string[]) =>
   xs.length < 2 ? (xs[0] ?? '') : `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}`
@@ -92,13 +95,18 @@ export function runResult(
   const leaps = scores.filter((s) => s.leap)
   const big = leaps.filter((s) => s.leap!.big).length
   const rhythms = scores.flatMap((s) => (s.rhythm ? [s.rhythm] : []))
-  const expected = rhythms.reduce((a, r) => a + r.expected, 0)
+  const sum = (f: (r: (typeof rhythms)[number]) => number) => rhythms.reduce((a, r) => a + f(r), 0)
+  // the pattern's hits caught, out of its hits or of yours if you played more: striking every
+  // 16th catches every onset, but isn't the pattern
+  const room = sum((r) => Math.max(r.expected, r.matched + r.extra))
 
+  // in tie order: with a pattern a span with no hit on it is late or early by the rhythm's
+  // onsets, which the rhythm's suggestion names better ("Catch the push…")
   const shares = {
     chord: right / n,
+    rhythm: room ? sum((r) => r.matched) / room : 1,
     timing: (played.length - off.length) / n,
     leaps: leaps.length ? 1 - big / leaps.length : 1,
-    rhythm: expected ? rhythms.reduce((a, r) => a + r.matched, 0) / expected : 1,
   }
   const onTime = Math.min(shares.timing, shares.rhythm)
   const rating =
@@ -112,7 +120,7 @@ export function runResult(
             ? RATING.good
             : RATING.hard
 
-  // The weakest, the earlier on a tie: chord, timing, leaps, rhythm.
+  // The weakest, the earlier on a tie: chord, rhythm, timing, leaps.
   const weakest = (Object.keys(shares) as (keyof typeof shares)[]).reduce((a, b) =>
     shares[b] < shares[a] ? b : a,
   )
@@ -155,7 +163,30 @@ export function runResult(
     const size = (s: SpanScore) => (s.leap?.big ? s.leap.semitones : -1)
     const i = scores.reduce((a, s, j) => (size(s) > size(scores[a]!) ? j : a), 0)
     text = `Move less from ${symbols[i - 1]} to ${symbols[i]}: keep the shared notes and step the rest.`
-  } else text = 'Catch more of the rhythm’s hits: play with the pattern, not only on the change.'
+  } else if (sum((r) => r.extra) > sum((r) => r.missed.length)) {
+    // a hit just outside the tolerance is both missed and extra: it isn't between the hits
+    const near = sum((r) => r.missed.filter((m) => m.offsetMs !== null).length)
+    text = `Leave the gaps: ${sum((r) => r.extra) - near} hits came between the rhythm’s.`
+  } else {
+    // the place in the bar missed most, the earliest in the bar on a tie
+    const at = (t: number) => ((t % BAR) + BAR) % BAR
+    const misses = new Map<number, (number | null)[]>()
+    for (const m of rhythms.flatMap((r) => r.missed).sort((a, b) => at(a.tick) - at(b.tick)))
+      misses.set(at(m.tick), [...(misses.get(at(m.tick)) ?? []), m.offsetMs])
+    const [t, offs] = [...misses].reduce((a, b) => (b[1].length > a[1].length ? b : a))
+    const k = offs.length
+    const what = t >= BAR - COMPING.pushTicks ? 'push' : 'hit'
+    // mostly struck, just off it: say which way, by the mean offset
+    const near = offs.filter((o) => o !== null)
+    const mean = near.reduce((a, o) => a + o, 0) / near.length
+    const ms = Math.round(Math.abs(mean) / 10) * 10
+    text =
+      near.length * 2 > k
+        ? `Catch the ${what} on ${countName(t)}: you were about ${ms} ms ${mean > 0 ? 'late' : 'early'}.`
+        : what === 'push'
+          ? `Catch the push on ${countName(t)}: play the next chord there, ahead of the change.`
+          : `Catch the hit on ${countName(t)}: it went by ${k} ${k === 1 ? 'time' : 'times'}.`
+  }
 
   return {
     rating,

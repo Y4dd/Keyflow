@@ -11,6 +11,8 @@ import { harmonyAt, previewTick, transpose, type Groove } from '../grooves/groov
 import type { Wheels } from '../music/highlight.ts'
 import { scalePcs, type HarmonyAt, type ScaleId } from '../music/harmony.ts'
 import { GROOVES } from '../grooves/library.ts'
+import { rhythmOf, rhythmPattern } from '../grooves/rhythms.ts'
+import type { RhythmPattern } from '../analysis/comping.ts'
 import { progItem } from '../music/progressions.ts'
 import { runGroove } from '../practice/comprun.ts'
 import type { GrooveSettings } from '../audio/tone/groove.ts'
@@ -36,6 +38,11 @@ export interface GrooveState {
    * scored run: Loop off, count-in on.
    */
   prog: string | null
+  /**
+   * Comp's rhythm pattern (P3-T5), by id, or null to comp on the changes. While set, the lane
+   * shows it, a run scores it, and the backing's own chord stabs drop out: you are the chord part.
+   */
+  rhythm: string | null
 }
 
 const first = GROOVES[0]!
@@ -52,6 +59,7 @@ export const useGrooveStore = create<GrooveState>(() => ({
   // shortcut: the learner fades it by hand; fade it from drill progress if they forget to.
   wheels: 3,
   prog: null,
+  rhythm: null,
 }))
 
 const set = useGrooveStore.setState
@@ -72,11 +80,13 @@ export const looping = (): boolean => get().loop && get().prog === null
 // built again only when the choice changes, since the keyboard reads it every frame.
 let based: { at: string; groove: Groove } | null = null
 function baseGroove(): Groove {
-  const { grooveId } = get()
+  const { grooveId, rhythm } = get()
   const item = runItem()
-  const at = `${grooveId} ${item}`
-  if (based?.at !== at)
-    based = { at, groove: item ? runGroove(grooveOf(grooveId), item) : grooveOf(grooveId) }
+  const at = `${grooveId} ${item} ${rhythm}`
+  if (based?.at !== at) {
+    const g = item ? runGroove(grooveOf(grooveId), item) : grooveOf(grooveId)
+    based = { at, groove: rhythm ? { ...g, chords: { ...g.chords, hits: [] } } : g }
+  }
   return based.groove
 }
 
@@ -127,6 +137,12 @@ export const playTick = (): number | null =>
 export function shownGroove(): Groove {
   const g = baseGroove()
   return transpose(g, get().tonic - g.key.tonic)
+}
+
+/** The chosen rhythm pattern, swung like the groove, or null to comp on the changes. */
+export const shownRhythm = (): RhythmPattern | null => {
+  const r = rhythmOf(get().rhythm)
+  return r && rhythmPattern(r, baseGroove().swing)
 }
 
 export const shownHarmony = (): HarmonyAt => harmonyAt(shownGroove(), shownTick(), get().scale)
@@ -188,6 +204,11 @@ export const groove = {
   setProg(prog: string | null, tonic?: number) {
     if (get().playing) groove.stop()
     set({ prog, ...(tonic === undefined ? {} : { tonic }) })
+  },
+  /** Comp's rhythm pattern (null: on the changes). A playing groove stops, as for setProg. */
+  setRhythm(rhythm: string | null) {
+    if (get().playing) groove.stop()
+    set({ rhythm })
   },
   /** Applies from the next play. */
   setCountIn: (countIn: boolean) => set({ countIn }),

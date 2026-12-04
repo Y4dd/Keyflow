@@ -76,7 +76,7 @@ Each attempt produces a rating:
 
 Starting target times: single notes 2 s, triads 3 s, 7th chords 4 s, one-octave scales measured at the target tempo. Store the thresholds in config, not in code.
 
-A comping run (P3-T11) is rated by its spans instead (`RUN`, `src/practice/comprun.ts`): Again under half the chords right, Easy with every chord right, 90% on time and no big leap, Good with 7 in 8 right and 75% on time, else Hard. Help on the keys during the run is its hint level and caps it at Hard (never Again: the voicing shown still has to be played in time).
+A comping run (P3-T11) is rated by its spans instead (`RUN`, `src/practice/comprun.ts`): Again under half the chords right, Easy with every chord right, 90% on time and no big leap, Good with 7 in 8 right and 75% on time, else Hard. With a rhythm pattern (P3-T5), "on time" is also the share of its hits caught, out of its hits or of yours if you struck more, so striking every 16th isn't the pattern; accents aren't rated yet. Help on the keys during the run is its hint level and caps it at Hard (never Again: the voicing shown still has to be played in time).
 
 ## Hint ladder (scaffold, then fade)
 

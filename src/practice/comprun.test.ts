@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { scoreComping, spansOf } from '../analysis/comping.ts'
+import { COMPING, scoreComping, spansOf } from '../analysis/comping.ts'
 import { TAKE_FORMAT, type Take, type TakeEvent } from '../analysis/take.ts'
-import { BEATS_PER_BAR, harmonyAt, PPQ } from '../grooves/groove.ts'
-import { ELECTRO_FUNK_VAMP, SOUL_GROOVE } from '../grooves/library.ts'
+import { BEATS_PER_BAR, harmonyAt, PPQ, stepTick, type Groove } from '../grooves/groove.ts'
+import { laneOnsets } from '../grooves/lane.ts'
+import { countName, RHYTHMS, rhythmOf, rhythmPattern } from '../grooves/rhythms.ts'
+import { BAR_TICKS } from '../grooves/schedule.ts'
+import { voiceLead } from '../music/voicing.ts'
+import { ELECTRO_FUNK_VAMP, GROOVES, SOUL_GROOVE } from '../grooves/library.ts'
 import { PROGRESSIONS, progItem, progItemsOf } from '../music/progressions.ts'
 import { chordSymbol, noteNames } from '../music/spelling.ts'
 import { markOf, RUN, runGroove, runResult, runSpans } from './comprun.ts'
@@ -199,5 +203,133 @@ describe('runResult', () => {
   it('reads the spans spansOf gives for the run', () => {
     const length = GROOVE.progression.reduce((sum, s) => sum + s.beats, 0) * PPQ
     expect(SPANS).toEqual(spansOf(GROOVE.progression, GROOVE.key.tonic, length))
+  })
+})
+
+// P3-T5: runs comped to a rhythm pattern, at 120 BPM after a count-in bar. Each onset the lane
+// draws is struck with its chord's voicing (the push with the next chord's), accents loud.
+describe('runResult with a rhythm pattern', () => {
+  const BEAT = 500
+  const msOf = (tick: number) => ((tick + BAR_TICKS) / PPQ) * BEAT
+
+  function comp(
+    base: Groove,
+    item: string,
+    rhythm: string,
+    {
+      skip = (_tick: number) => false,
+      also = [] as number[],
+      shift = (_tick: number) => 0,
+    }: { skip?: (tick: number) => boolean; also?: number[]; shift?: (tick: number) => number } = {},
+  ) {
+    const g = runGroove(base, item)
+    const spans = runSpans(g)
+    const pattern = rhythmPattern(rhythmOf(rhythm)!, g.swing)
+    const end = spans.at(-1)!.end
+    const voiced = voiceLead(spans.map((s) => s.tones))
+    // the span a tick's chord belongs to: the next one from a push ahead of its change
+    const spanOf = (tick: number) => spans.findIndex((s) => tick + COMPING.pushTicks < s.end)
+    const events: TakeEvent[] = []
+    const strike = (tick: number, velocity: number) => {
+      for (const note of voiced[spanOf(tick)]!)
+        events.push(
+          { kind: 'noteOn', note, velocity, at: msOf(tick) + shift(tick) },
+          { kind: 'noteOff', note, at: msOf(tick) + shift(tick) + 100 },
+        )
+    }
+    for (const o of laneOnsets(pattern, -Infinity, Infinity, end, true))
+      if (!skip(o.tick)) strike(o.tick, o.accent ? 0.9 : 0.5)
+    for (const tick of also) strike(tick, 0.5)
+    const t: Take = {
+      format: TAKE_FORMAT,
+      createdAt: 1,
+      grooveId: g.id,
+      tonic: g.key.tonic,
+      bpm: 120,
+      scale: 'major',
+      countIn: true,
+      lengthMs: msOf(end),
+      events: events.sort((a, b) => a.at - b.at),
+      offsetMs: null,
+      offsetLeadMs: null,
+      leadMs: null,
+    }
+    const scores = scoreComping(t, spans, pattern)
+    const names = noteNames(g.key, 'major')
+    const symbols = spans.map((s) => chordSymbol(harmonyAt(g, s.start), names))
+    return { scores, result: runResult(scores, symbols, names, 0), g, end }
+  }
+
+  it('rates every pattern played as drawn Easy, over every groove and progression', () => {
+    for (const base of GROOVES)
+      for (const r of RHYTHMS)
+        for (const p of PROGRESSIONS)
+          for (const item of progItemsOf(p).slice(0, 2)) {
+            const { scores, result } = comp(base, item, r.id)
+            expect(
+              scores.map(markOf).every((m) => m === 'good'),
+              `${base.id} ${r.id} ${item}`,
+            ).toBe(true)
+            expect(
+              scores.every((s) => s.rhythm!.missed.length === 0 && s.rhythm!.extra === 0),
+            ).toBe(true)
+            expect(result.text).toBe('Clean run. Try it a few BPM faster.')
+            expect(result.rating).toBe(RATING.easy)
+          }
+  })
+
+  it('names the push when the pushes go by', () => {
+    const { result } = comp(SOUL_GROOVE, 'prog:ii-V-I:C', 'funk-push', {
+      skip: (t) => countName(t) === 'the “and” of 4',
+    })
+    expect(result.text).toBe(
+      'Catch the push on the “and” of 4: play the next chord there, ahead of the change.',
+    )
+    // a quarter of the hits missed is still Good (RUN.goodOnTime)
+    expect(result.rating).toBe(RATING.good)
+  })
+
+  it('names the push, not the timing, when the chord comes on the change instead', () => {
+    const { result } = comp(SOUL_GROOVE, 'prog:ii-V-I:C', 'soul-push', {
+      skip: (t) => countName(t) === 'the “and” of 4',
+      also: runSpans(runGroove(SOUL_GROOVE, 'prog:ii-V-I:C')).map((s) => s.start),
+    })
+    expect(result.text).toBe(
+      'Catch the push on the “and” of 4: play the next chord there, ahead of the change.',
+    )
+  })
+
+  it('says how far off a hit struck just outside the tolerance was', () => {
+    const late = (t: number) => (countName(t) === 'the “and” of 3' ? 60 : 0)
+    const { result } = comp(SOUL_GROOVE, 'prog:ii-V-I:C', 'soul-hold', { shift: late })
+    expect(result.text).toBe('Catch the hit on the “and” of 3: you were about 60 ms late.')
+  })
+
+  it('names the hit missed most, with how often it went by', () => {
+    // nine bars of the ii–V–I: the and of 3 goes by in each
+    const { result } = comp(SOUL_GROOVE, 'prog:ii-V-I:C', 'soul-hold', {
+      skip: (t) => countName(t) === 'the “and” of 3',
+    })
+    expect(result.text).toBe('Catch the hit on the “and” of 3: it went by 9 times.')
+    expect(result.rating).toBe(RATING.hard)
+  })
+
+  it('doesn’t count striking every 16th as the pattern', () => {
+    const { g, end } = comp(SOUL_GROOVE, 'prog:ii-V-I:C', 'soul-hold')
+    const sixteenths = Array.from(
+      { length: (end / PPQ) * 4 },
+      (_, i) => stepTick(i % 16, g.swing) + Math.floor(i / 16) * BAR_TICKS,
+    ).filter(
+      (t) =>
+        t % BAR_TICKS < BAR_TICKS - COMPING.pushTicks && // struck ahead of a change, they'd read as early
+        countName(t) !== 'beat 1' &&
+        countName(t) !== 'the “and” of 3',
+    )
+    const { result, scores } = comp(SOUL_GROOVE, 'prog:ii-V-I:C', 'soul-hold', {
+      also: sixteenths,
+    })
+    expect(scores.every((s) => s.rhythm!.missed.length === 0)).toBe(true)
+    expect(result.text).toMatch(/^Leave the gaps: \d+ hits came between the rhythm’s\.$/)
+    expect(result.rating).toBe(RATING.hard)
   })
 })
