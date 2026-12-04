@@ -438,6 +438,7 @@ for (const size of FIT_SIZES) {
         pill: document.querySelector('.pedal-button')!.getBoundingClientRect().left,
         zones: document.querySelector('.zone-buttons')!.getBoundingClientRect().left,
       }))
+    await expectTextFont(page) // measured in the bundled face, not a fallback that swaps in later
     const before = await left()
     await page.locator('.readout').getByRole('button', { name: 'Start audio' }).click()
     await expect(page.getByTestId('audio-status')).toHaveAttribute('data-status', 'running')
