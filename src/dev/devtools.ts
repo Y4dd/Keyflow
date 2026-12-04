@@ -78,6 +78,7 @@ export interface KeyflowDevApi {
     paused: boolean
     duration: number
     sampleRate: number | null
+    loop: { start: number; end: number } | null
   } | null
   /** Opens a drill for an item ID (P2-T3), timed from now; returns it (an ear phrase's cue, P4-T3). */
   drill(item: string, opts?: DrillOptions): Drill
@@ -189,6 +190,7 @@ export function installDevTools() {
             paused: el.paused,
             duration,
             sampleRate: buffer?.sampleRate ?? null,
+            loop: useSongStore.getState().loop,
           }
         : null
     },

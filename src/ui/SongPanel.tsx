@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { loopFrom, setEdge, snap, type Loop } from '../analysis/loop.ts'
 import { SPEEDS, song, useSongStore } from '../state/song.ts'
 import { drawWaveform, timeAt } from './canvas/waveform.ts'
 import { SongKey } from './SongKey.tsx'
@@ -8,6 +9,13 @@ import { SongKey } from './SongKey.tsx'
 // like Learn: the top bar names it. P5-T3's key line (SongKey) sits under the waveform, and the
 // waveform canvas is where P5-T2's loop and P5-T4's grid draw.
 
+/** How far, CSS px, a press moves before it's a loop drag rather than a click. */
+const DRAG_PX = 4
+/** A loop end within this of a grid time snaps to it, CSS px. */
+const SNAP_PX = 8
+/** shortcut: no grid yet, so nothing snaps; P5-T4 passes its beat times here. */
+const GRID: readonly number[] = []
+
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
 
 /** The waveform and the time readout, redrawn in an animation frame when the playhead or size moved. */
@@ -15,6 +23,8 @@ function Waveform() {
   const { peaks, duration, name } = useSongStore()
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const timeRef = useRef<HTMLSpanElement>(null)
+  /** A press on the waveform: where it started and is now, CSS px. Read by the frame, not React. */
+  const drag = useRef<{ from: number; to: number } | null>(null)
   useEffect(() => {
     const canvas = canvasRef.current!
     const ctx = canvas.getContext('2d')
@@ -23,14 +33,23 @@ function Waveform() {
       frame = requestAnimationFrame(tick)
       const { width, height } = canvas.getBoundingClientRect()
       const time = song.time()
-      const key = `${width}x${height}@${time}`
+      const d = drag.current
+      const dragged = d && Math.abs(d.to - d.from) >= DRAG_PX
+      // a drag shows its loop as it goes; otherwise the stored one
+      const loop: Loop | null = dragged
+        ? {
+            start: timeAt(Math.min(d.from, d.to), duration, width),
+            end: timeAt(Math.max(d.from, d.to), duration, width),
+          }
+        : useSongStore.getState().loop
+      const key = `${width}x${height}@${time}:${loop?.start}-${loop?.end}`
       if (!ctx || key === drawn) return
       drawn = key
       const dpr = window.devicePixelRatio || 1
       if (canvas.width !== Math.round(width * dpr)) canvas.width = Math.round(width * dpr)
       if (canvas.height !== Math.round(height * dpr)) canvas.height = Math.round(height * dpr)
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-      drawWaveform(ctx, width, height, peaks, duration, time)
+      drawWaveform(ctx, width, height, peaks, duration, time, loop)
       timeRef.current!.textContent = `${clock(time)} / ${clock(duration)}`
       canvas.setAttribute('aria-valuenow', String(Math.round(time)))
       canvas.setAttribute('aria-valuetext', clock(time))
@@ -48,17 +67,47 @@ function Waveform() {
         ref={canvasRef}
         className="song-wave"
         data-testid="song-wave"
-        // a slider over the song: a click plays from there, the arrow keys step 5 s
+        // A slider over the song: a click plays from there, a drag loops that part (P5-T2); the
+        // arrow keys step 5 s, [ and ] set the loop's ends at the playhead, Delete clears it.
         role="slider"
         tabIndex={0}
         aria-label={`Play ${name} from`}
         aria-valuemin={0}
         aria-valuemax={Math.round(duration)}
-        onClick={(e) => {
-          const r = e.currentTarget.getBoundingClientRect()
-          song.seek(timeAt(e.clientX - r.left, duration, r.width))
+        onPointerDown={(e) => {
+          if (e.button !== 0) return
+          e.currentTarget.setPointerCapture(e.pointerId)
+          const x = e.clientX - e.currentTarget.getBoundingClientRect().left
+          drag.current = { from: x, to: x }
         }}
+        onPointerMove={(e) => {
+          if (drag.current)
+            drag.current.to = e.clientX - e.currentTarget.getBoundingClientRect().left
+        }}
+        onPointerUp={(e) => {
+          const d = drag.current
+          drag.current = null
+          if (!d) return
+          const { width } = e.currentTarget.getBoundingClientRect()
+          const at = (x: number) =>
+            snap(timeAt(x, duration, width), GRID, (SNAP_PX / width) * duration)
+          // a press too short for a loop (under 4 px, or 0.5 s) is a click: play from there
+          const loop =
+            Math.abs(d.to - d.from) < DRAG_PX ? null : loopFrom(at(d.from), at(d.to), duration)
+          if (loop) song.setLoop(loop)
+          else song.seek(timeAt(d.from, duration, width))
+        }}
+        onPointerCancel={() => (drag.current = null)}
         onKeyDown={(e) => {
+          const edge = { BracketLeft: 'start', BracketRight: 'end' } as const
+          if (e.code in edge) {
+            e.preventDefault()
+            const { loop } = useSongStore.getState()
+            const next = setEdge(loop, edge[e.code as keyof typeof edge], song.time(), duration)
+            if (next) song.setLoop(next) // too short to loop: nothing changes
+            return
+          }
+          if (e.key === 'Delete') return song.setLoop(null)
           const to = {
             ArrowLeft: song.time() - 5,
             ArrowRight: song.time() + 5,
@@ -75,7 +124,7 @@ function Waveform() {
 }
 
 export function SongPanel() {
-  const { status, name, playing, rate } = useSongStore()
+  const { status, name, playing, rate, loop } = useSongStore()
   const [over, setOver] = useState(false)
   const pick = useRef<HTMLInputElement>(null)
   const playRef = useRef<HTMLButtonElement>(null)
@@ -182,6 +231,20 @@ export function SongPanel() {
                 </label>
               ))}
             </div>
+            {loop ? (
+              <div className="song-loop" data-testid="song-loop">
+                <span>
+                  Loop {clock(loop.start)}–{clock(loop.end)}
+                </span>
+                <button type="button" onClick={() => song.setLoop(null)}>
+                  Clear loop
+                </button>
+              </div>
+            ) : (
+              <span className="muted" data-testid="song-loop">
+                Drag on the waveform to loop a part
+              </span>
+            )}
             {choose}
           </div>
         </>

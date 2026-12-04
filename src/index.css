@@ -2570,6 +2570,14 @@ a:hover {
   margin-left: auto;
 }
 
+/* The A/B loop's span and its Clear (P5-T2), or the line saying how to make one. */
+.song-loop {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
 /* Play and Pause the same width, so the chips don't shift as it plays. */
 .song-play {
   min-width: 7.5em;

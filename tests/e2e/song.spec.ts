@@ -14,6 +14,7 @@ interface SongInfo {
   paused: boolean
   duration: number
   sampleRate: number | null
+  loop: { start: number; end: number } | null
 }
 type DevWindow = Window & { __keyflow?: { song(): SongInfo | null } }
 
@@ -186,4 +187,87 @@ test('the key finder offers likely keys, and the user confirms one or picks anot
   await expect(key).toHaveAttribute('data-status', 'done')
   await expect(key.getByRole('radio', { name: 'E♭ major' })).toHaveCount(0)
   await expect(key.locator('input:checked')).toHaveCount(0)
+})
+
+// The A/B loop (P5-T2): dragged on the waveform, or set with [ and ] at the playhead.
+test('a drag on the waveform loops that part, and play stays inside it', async ({ page }) => {
+  await open(page)
+  await load(page, 'tone6.ogg') // a 6 s tone
+  await expect(page.getByTestId('song')).toHaveAttribute('data-status', 'ready')
+  await expect(page.getByTestId('song-loop')).toHaveText('Drag on the waveform to loop a part')
+
+  // drag from a quarter to a half: about 1.5 s to 3 s
+  const wave = page.getByTestId('song-wave')
+  const box = (await wave.boundingBox())!
+  const y = box.y + box.height / 2
+  await page.mouse.move(box.x + box.width * 0.5, y)
+  await page.mouse.down()
+  await page.mouse.move(box.x + box.width * 0.35, y, { steps: 3 })
+  await page.mouse.move(box.x + box.width * 0.25, y, { steps: 3 })
+  await page.mouse.up()
+  const { loop } = (await info(page))!
+  expect(loop!.start).toBeCloseTo(1.5, 1)
+  expect(loop!.end).toBeCloseTo(3, 1)
+  await expect.poll(async () => (await info(page))!.time).toBeCloseTo(loop!.start, 2) // moved in
+  await expect(page.getByTestId('song-loop')).toContainText('Loop 0:01–0:03')
+
+  // played, the time drops back to the start at least once and never runs far past the end
+  await page.getByRole('button', { name: 'Play' }).click()
+  const seen = await page.evaluate(async () => {
+    const times: number[] = []
+    const end = performance.now() + 3500
+    while (performance.now() < end) {
+      times.push((window as DevWindow).__keyflow!.song()!.time)
+      await new Promise((r) => setTimeout(r, 20))
+    }
+    return times
+  })
+  await page.getByRole('button', { name: 'Pause' }).click()
+  const wraps = seen.filter((t, i) => i > 0 && t < seen[i - 1] - 0.5).length
+  expect(wraps).toBeGreaterThan(0)
+  expect(Math.max(...seen)).toBeLessThan(loop!.end + 0.25)
+  expect(Math.min(...seen)).toBeGreaterThan(loop!.start - 0.05)
+
+  // a click past the loop comes back to its start; with Clear loop, a click plays from there
+  await wave.click({ position: { x: box.width * 0.75, y: box.height / 2 } })
+  await expect.poll(async () => (await info(page))!.time).toBeCloseTo(loop!.start, 2)
+  await page.getByRole('button', { name: 'Clear loop' }).click()
+  expect((await info(page))!.loop).toBeNull()
+  await wave.click({ position: { x: box.width * 0.75, y: box.height / 2 } })
+  await expect.poll(async () => (await info(page))!.time).toBeCloseTo(4.5, 1)
+
+  // the keys: ] at the playhead ends a loop from the song's start, [ starts one, Delete clears;
+  // a loop's end at the playhead sends it back to the start, as reaching the end does
+  await wave.focus()
+  await page.keyboard.press('Home')
+  await expect.poll(async () => (await info(page))!.time).toBe(0)
+  await page.keyboard.press('ArrowRight') // 5 s
+  await expect.poll(async () => (await info(page))!.time).toBe(5) // Firefox seeks a moment later
+  await page.keyboard.press(']')
+  expect((await info(page))!.loop).toEqual({ start: 0, end: 5 })
+  await expect.poll(async () => (await info(page))!.time).toBe(0) // back to its start
+  await page.keyboard.press('Delete')
+  expect((await info(page))!.loop).toBeNull()
+  await page.keyboard.press('ArrowRight') // 5 s
+  await expect.poll(async () => (await info(page))!.time).toBe(5)
+  await page.keyboard.press('[')
+  expect((await info(page))!.loop).toEqual({ start: 5, end: 6 })
+  // a loop to the song's end restarts from it, and keeps playing
+  await page.getByRole('button', { name: 'Play' }).click()
+  const tail = await page.evaluate(async () => {
+    const times: number[] = []
+    const end = performance.now() + 2500
+    while (performance.now() < end) {
+      times.push((window as DevWindow).__keyflow!.song()!.time)
+      await new Promise((r) => setTimeout(r, 20))
+    }
+    return times
+  })
+  expect(tail.filter((t, i) => i > 0 && t < tail[i - 1] - 0.5).length).toBeGreaterThan(0)
+  expect((await info(page))!.paused).toBe(false)
+  await page.getByRole('button', { name: 'Pause' }).click()
+  await wave.focus()
+  await page.keyboard.press('Delete')
+  expect((await info(page))!.loop).toBeNull()
+  await expectViewFitsEverywhere(page, 'with a loop')
 })

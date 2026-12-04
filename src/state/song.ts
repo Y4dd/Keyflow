@@ -5,6 +5,7 @@
 // canvas reads `song.time()`).
 
 import { create } from 'zustand'
+import { loopBack, type Loop } from '../analysis/loop.ts'
 import { peaks } from '../analysis/waveform.ts'
 import { groove, useGrooveStore } from './groove.ts'
 
@@ -28,6 +29,8 @@ export interface SongState {
   peaks: Float32Array
   playing: boolean
   rate: number
+  /** The A/B loop (P5-T2), or null: playing back to its start each time it reaches its end. */
+  loop: Loop | null
 }
 
 export const useSongStore = create<SongState>(() => ({
@@ -38,6 +41,7 @@ export const useSongStore = create<SongState>(() => ({
   peaks: new Float32Array(0),
   playing: false,
   rate: 1,
+  loop: null,
 }))
 
 const set = useSongStore.setState
@@ -49,10 +53,40 @@ function element(): HTMLAudioElement {
   if (media) return media
   media = new Audio()
   media.preservesPitch = true
-  media.onplay = () => set({ playing: true })
+  media.onplay = () => {
+    set({ playing: true })
+    // one watch at a time: a restart from `ended` plays again before the old one sees a pause
+    cancelAnimationFrame(frame)
+    frame = requestAnimationFrame(watch)
+  }
   media.onpause = () => set({ playing: false })
-  media.onended = () => set({ playing: false })
+  // a loop running to the song's end: the element stops first, so start it again from the loop
+  media.onended = () => {
+    if (useSongStore.getState().loop) void song.toggle()
+    else set({ playing: false })
+  }
+  // Also on timeupdate (a few times a second), expected to keep firing where frames stop, as in a
+  // hidden tab (not verified); there the wrap can overshoot by up to its interval.
+  media.ontimeupdate = keepInLoop
   return media
+}
+
+/** Back to the loop's start once playback reaches its end. */
+function keepInLoop() {
+  const to = media && loopBack(media.currentTime, useSongStore.getState().loop)
+  if (media && to !== null && to !== undefined) media.currentTime = to
+}
+
+/**
+ * Checks the loop every frame while playing. shortcut: a frame's lateness (about 16 ms) plus the
+ * seek's own is the seam at the wrap; a sample-exact loop would need the song in a buffer source,
+ * which loses preservesPitch. Upgrade if the seam is heard (P5-T2's manual check).
+ */
+let frame = 0
+function watch() {
+  if (!media || media.paused) return
+  keepInLoop()
+  frame = requestAnimationFrame(watch)
 }
 
 // A groove and the song never play over each other.
@@ -86,6 +120,7 @@ export const song = {
         buffer: decoded,
         peaks: peaks(channels, PEAKS),
         playing: false,
+        loop: null,
       })
     } catch {
       if (n === loads) set({ status: 'error', buffer: null, peaks: new Float32Array(0) })
@@ -94,16 +129,29 @@ export const song = {
   toggle() {
     const el = media
     if (!el || useSongStore.getState().status !== 'ready') return
-    if (!el.paused) return el.pause()
+    const { loop } = useSongStore.getState()
+    if (!el.paused && !el.ended) return el.pause()
     if (useGrooveStore.getState().playing) groove.stop()
-    // a media element that can't play this format (or a blocked autoplay) leaves it paused
-    el.play().catch(() => set({ playing: false }))
+    // from the loop's start when outside it (or at the song's end)
+    if (loop && (el.ended || el.currentTime < loop.start || el.currentTime >= loop.end))
+      el.currentTime = loop.start
+    // a media element that can't play this format (or a blocked autoplay) stays paused
+    el.play().catch(() => {
+      el.pause()
+      set({ playing: false })
+    })
   },
   pause() {
     media?.pause()
   },
   seek(time: number) {
     if (media) media.currentTime = time
+  },
+  /** Sets or clears the loop; a playhead outside the new loop moves to its start. */
+  setLoop(loop: Loop | null) {
+    set({ loop })
+    if (media && loop && (media.currentTime < loop.start || media.currentTime >= loop.end))
+      media.currentTime = loop.start
   },
   setRate(rate: number) {
     if (media) media.playbackRate = rate

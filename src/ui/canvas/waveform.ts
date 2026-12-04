@@ -1,8 +1,10 @@
 // The Song view's waveform (P5-T1): one bar per peak slice, the part already played in bone and
-// the rest in line, and a bone playhead. Time maps to x linearly across the whole width, so a loop
-// region (P5-T2) and a beat grid (P5-T4) draw over it with the same `xAt` and read clicks with
-// `timeAt`. The caller reads the playhead each frame and redraws; colours are the theme's.
+// the rest in line, and a bone playhead. The A/B loop (P5-T2) is a lighter band with bone-muted
+// edges, its unplayed bars bone-muted too; never yellow, which means the next step. Time maps to x
+// linearly across the whole width, so the loop and a beat grid (P5-T4) draw with the same `xAt` and
+// read clicks with `timeAt`. The caller reads the playhead each frame and redraws; colours are the theme's.
 
+import type { Loop } from '../../analysis/loop.ts'
 import { css, palette } from './palette.ts'
 
 /** x (CSS px) of a time in a song `duration` s long drawn `width` px wide. */
@@ -13,7 +15,7 @@ export const xAt = (time: number, duration: number, width: number): number =>
 export const timeAt = (x: number, duration: number, width: number): number =>
   width > 0 ? Math.min(Math.max(x / width, 0), 1) * duration : 0
 
-/** Draws `peaks` (min, max pairs from src/analysis/waveform.ts) and the playhead at `time`. */
+/** Draws `peaks` (min, max pairs from src/analysis/waveform.ts), the loop and the playhead. */
 export function drawWaveform(
   ctx: CanvasRenderingContext2D,
   width: number,
@@ -21,8 +23,18 @@ export function drawWaveform(
   peaks: Float32Array,
   duration: number,
   time: number,
+  loop: Loop | null,
 ): void {
   ctx.clearRect(0, 0, width, height)
+  if (loop) {
+    const a = xAt(loop.start, duration, width)
+    const b = xAt(loop.end, duration, width)
+    ctx.fillStyle = css(palette.bone, 0.12)
+    ctx.fillRect(a, 0, b - a, height)
+    ctx.fillStyle = css(palette['bone-muted'])
+    ctx.fillRect(a, 0, 2, height)
+    ctx.fillRect(b - 2, 0, 2, height)
+  }
   const bars = peaks.length / 2
   // scaled to the loudest swing, so a quiet master still shows its shape
   let loudest = 0.05
@@ -35,7 +47,9 @@ export function drawWaveform(
     const x = b * step
     const top = mid - peaks[b * 2 + 1] * scale
     const bottom = mid - peaks[b * 2] * scale
-    ctx.fillStyle = css(x < head ? palette.bone : palette.line)
+    const inLoop =
+      loop !== null && x >= xAt(loop.start, duration, width) && x < xAt(loop.end, duration, width)
+    ctx.fillStyle = css(x < head ? palette.bone : inLoop ? palette['bone-muted'] : palette.line)
     // at least a hairline, so silence still shows where the song runs
     ctx.fillRect(x, top, Math.max(1, step - 1), Math.max(1, bottom - top))
   }
