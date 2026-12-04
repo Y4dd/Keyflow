@@ -58,7 +58,7 @@ Each phase file stands alone: goal, scope, tasks with IDs and acceptance criteri
 | 0 | Foundation: hardware check, MIDI, synth, split, pedal, latency | Done (2026-11-25) | [phase-0-foundation.md](docs/phases/phase-0-foundation.md) |
 | 1 | Jam mode: grooves, highlighting, record and replay | Done (2026-11-27) | [phase-1-jam-mode.md](docs/phases/phase-1-jam-mode.md) |
 | 2 | Drills and curriculum: spaced review, soloing scales, chords | Done (2026-12-04) | [phase-2-drills-curriculum.md](docs/phases/phase-2-drills-curriculum.md) |
-| 3 | Comping mode | In progress (P3-T11 next) | [phase-3-comping.md](docs/phases/phase-3-comping.md) |
+| 3 | Comping mode | In progress (P3-T5 next) | [phase-3-comping.md](docs/phases/phase-3-comping.md) |
 | 4 | Solo coaching and ear training | Not started | [phase-4-solo-coaching-ear-training.md](docs/phases/phase-4-solo-coaching-ear-training.md) |
 | 5 | Song import | Not started | [phase-5-song-import.md](docs/phases/phase-5-song-import.md) |
 | 6 | Sound lab and leads library | Not started | [phase-6-sound-lab-leads.md](docs/phases/phase-6-sound-lab-leads.md) |
@@ -83,6 +83,8 @@ Phase 2's entries up to its close are in [`docs/decisions/phase-2.md`](docs/deci
 - 2026-12-04: **Phase 3 planned (the user).** Added P3-T11, the comping run, which ties the chord-along view, comping scoring and `prog:` items into a played, rated run; P3-T5, T6 and T7 build on it. P3-T10 doubles as the phase's design round. P3-T8 runs first. Reason: no task wired scoring to a run the user can play.
 - 2026-12-04: **P3-T3 voicing vocabulary.** New chord quality `7sus4` and variants `guide` (3rd+7th of m7/7/maj7) and `rootless` (3rd, 5th, 7th, 9th of m9/9/maj9), checked by `ChordMode` `rootless` (root optional, nothing else allowed). A new `voicings` stage (7 of 8) sits before the progressions and holds them back by about 120 items; P3-T11 may move the progressions earlier. P3-T1, T7 and T11 can reuse these IDs for suggested voicings.
 - 2026-12-03: **Comp is a top-bar view (P3-T1).** `#/comp` sits after Jam and uses Jam's dock (transport, Enter, Groove options). P3-T11's run and P3-T5's rhythm lane go there. The lane reads one loop of `ChordSpan`s (`src/grooves/lane.ts`). The suggested voicing (`voiceLead`, `src/music/voicing.ts`) fades with Help on the keys; P3-T11 can drive that level from the `prog:` item's stability. Reason: comping is its own pillar, and later Phase 3 tasks build on this screen.
+- 2026-12-03: **Comping runs live in Comp (P3-T11).** Comp's Chords picker plays a `prog:` item as a scored run and marks the due ones; Practice sessions still skip `prog:` items, so the progressions stage stays last (moved earlier, it would hold the voicings back behind items Practice can't serve). Reason: the run needs the groove and the lane, which only Comp has.
+- 2026-12-03: **How a comping run is rated (P3-T11).** Again under half the chords right, Easy with every chord right, 90% on time and no big leap, Good with 7 in 8 right and 75% on time, else Hard (`RUN` in `src/practice/comprun.ts`). Help on the keys is the run's hint level and caps it at Hard, never Again; help fades by hand, prompted by a clean run's suggestion. Reason: playing the shown voicing in time is still the skill; P3-T5, T6 and T7 rate through this.
 
 ---
 
