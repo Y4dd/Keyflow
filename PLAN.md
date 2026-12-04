@@ -58,7 +58,7 @@ Each phase file stands alone: goal, scope, tasks with IDs and acceptance criteri
 | 0 | Foundation: hardware check, MIDI, synth, split, pedal, latency | Done (2026-11-25) | [phase-0-foundation.md](docs/phases/phase-0-foundation.md) |
 | 1 | Jam mode: grooves, highlighting, record and replay | Done (2026-11-27) | [phase-1-jam-mode.md](docs/phases/phase-1-jam-mode.md) |
 | 2 | Drills and curriculum: spaced review, soloing scales, chords | Done (2026-12-04) | [phase-2-drills-curriculum.md](docs/phases/phase-2-drills-curriculum.md) |
-| 3 | Comping mode | In progress (P3-T10; checks waiting) | [phase-3-comping.md](docs/phases/phase-3-comping.md) |
+| 3 | Comping mode | In progress (P3-T10, then P3-T12–T14) | [phase-3-comping.md](docs/phases/phase-3-comping.md) |
 | 4 | Solo coaching and ear training | Not started | [phase-4-solo-coaching-ear-training.md](docs/phases/phase-4-solo-coaching-ear-training.md) |
 | 5 | Song import | Not started | [phase-5-song-import.md](docs/phases/phase-5-song-import.md) |
 | 6 | Sound lab and leads library | Not started | [phase-6-sound-lab-leads.md](docs/phases/phase-6-sound-lab-leads.md) |
@@ -86,6 +86,7 @@ Phase 2's entries up to its close are in [`docs/decisions/phase-2.md`](docs/deci
 - 2026-12-03: **Comping runs live in Comp (P3-T11).** Comp's Chords picker plays a `prog:` item as a scored run and marks the due ones; Practice sessions still skip `prog:` items, so the progressions stage stays last (moved earlier, it would hold the voicings back behind items Practice can't serve). Reason: the run needs the groove and the lane, which only Comp has.
 - 2026-12-03: **How a comping run is rated (P3-T11).** Again under half the chords right, Easy with every chord right, 90% on time and no big leap, Good with 7 in 8 right and 75% on time, else Hard (`RUN` in `src/practice/comprun.ts`). Help on the keys is the run's hint level and caps it at Hard, never Again; help fades by hand, prompted by a clean run's suggestion. Reason: playing the shown voicing in time is still the skill; P3-T5, T6 and T7 rate through this.
 - 2026-12-03: **Tempo ramp's pass (P3-T6).** Comp's Ramp tempo starts a progression's runs at 70% of the groove's tempo (the slider's low end) and moves up 5% of it after each pass: Good or better by `RUN`'s thresholds before Help on the keys caps the rating (`RunResult.pass`); the logged rating is unchanged. Reason: help is on by default and fades only by hand, so the capped rating would never let the ramp climb; P3-T7 rates through the same `pass`.
+- 2026-12-04: **Phase 3 checks, first run (the user).** P3-T1, T9 and T6 pass. P3-T11 and P3-T5 fail step 1: every chord marked green, yet the run read Hard for timing or an extra hit; P3-T12 fixes that, first as an automated test. Added at the user's request: P3-T13 (a "?" with one plain sentence beside Comp's options) and P3-T14 (Learn's "This groove" row picks its own groove). Chord tones coloured by degree went to the backlog, to discuss with the user. Reason: a run's result must agree with its marks and with what the player heard.
 
 ---
 
