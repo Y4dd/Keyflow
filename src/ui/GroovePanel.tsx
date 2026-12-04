@@ -219,6 +219,7 @@ export function GrooveNote() {
   const running = useAudioStore((s) => s.status === 'running')
   const recording = useTakesStore((s) => s.recording)
   const replaying = useTakesStore((s) => s.replaying !== null)
+  const soloRun = useGrooveStore((s) => s.solo) // a free take started in Comp is no run
   const route = useRoute()
   // an exercise (P4-T2) is Jam's: Comp's Record is a free take
   const exercise = useTakesStore((s) =>
@@ -236,14 +237,14 @@ export function GrooveNote() {
         : 'comp the chords'
   return (
     <p className="jam-line" data-testid="jam-line">
-      {recording && exercise
-        ? `${exercise.name}: ${EXERCISE.bars} bars after the count-in, then it stops and checks the take.`
+      {recording && exercise && soloRun
+        ? `${exercise.name}: ${EXERCISE.bars} bars after the count-in, then it stops.`
         : recording
           ? 'Recording: play over the groove. Stop or Save take keeps it.'
           : replaying
             ? 'Replaying a take over its groove, key and tempo.'
             : exercise && running
-              ? `Press Record for ${exercise.name}: ${EXERCISE.bars} bars, ${solo}.`
+              ? `Press Record for ${exercise.name}: ${EXERCISE.bars} bars, then a check.`
               : !running
                 ? `Start audio, then press Play and ${solo}.`
                 : playing

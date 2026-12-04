@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { expectTextFont, expectViewFits, FIT_SIZES } from './fit.ts'
 
 // Soloing exercises (P4-T2): Jam's Exercise picker makes Record a run of the groove's chords to 8
 // bars after a count-in; a run that plays to its end is checked, its verdict shown as the take's
@@ -80,10 +81,14 @@ test('an exercise run is checked at its end, shown and rated; one stopped early 
     /^Space: At most 4 notes in any bar/,
   )
   await expect(page.getByTestId('jam-line')).toHaveText(/^Press Record for Space: 8 bars/)
+  await expectLineFits(page, 'Press Record for Play two, rest two: 8 bars, then a check.')
 
   await groove.getByRole('button', { name: 'Record', exact: true }).click()
   await expect(picker).toBeDisabled()
   await expect(page.getByTestId('jam-line')).toHaveText(/^Space: 8 bars after the count-in/)
+  await expectLineFits(page, 'Play two, rest two: 8 bars after the count-in, then it stops.')
+  // the card says what the run listens for, in the take's place (P4-T13)
+  await expect(takes.getByTestId('exercise-goal')).toHaveText(/^Space\. At most 4 notes in any bar/)
   await playRun(page, 3, true) // the left hand's notes don't count
   // It stops by itself after its 8 bars, Loop on or not.
   await expect(groove.getByRole('button', { name: 'Record', exact: true })).toBeVisible({
@@ -101,6 +106,10 @@ test('an exercise run is checked at its end, shown and rated; one stopped early 
   await playRun(page, 6)
   await expect(result).toHaveAttribute('data-met', 'false', { timeout: 30_000 })
   await expect(result).toHaveText(/^Space: not yet\. Bar \d had 6 notes/)
+  await expect(takes.getByTestId('exercise-goal')).toHaveCount(0)
+  // said as it lands, from a live region that stays mounted
+  await expect(takes.locator('[aria-live]')).toHaveText(/^Space: not yet\. Bar \d had 6 notes/)
+  await expectVerdictReadable(page)
   await expect.poll(() => logs(page, 'solo:space').then((l) => l.length)).toBe(3)
   expect((await logs(page, 'solo:space')).at(-1)).toMatchObject({ rating: 1, wrongNotes: 16 })
 
@@ -129,3 +138,69 @@ test('an exercise run is checked at its end, shown and rated; one stopped early 
   expect(await page.evaluate(() => (window as DevWindow).__keyflow!.groove.runOrigin())).toBeNull()
   await groove.getByRole('button', { name: 'Save take' }).click()
 })
+
+/** Where the roll, the verdict and the stats sit, and the verdict's size. */
+const boxes = (page: Page) =>
+  page.getByTestId('takes').evaluate((t) => {
+    const box = (sel: string) => {
+      const r = [...t.querySelectorAll<HTMLElement>(sel)].find((e) => e.offsetParent)!
+      return r.getBoundingClientRect().toJSON() as DOMRect
+    }
+    const tip = box('.take-tip')
+    const px = parseFloat(getComputedStyle(t.querySelector('.take-verdict')!).fontSize)
+    return { roll: box('.roll'), tip, stats: box('.take-stats'), px }
+  })
+
+/**
+ * P4-T13: the verdict is read from the stand, at reading size, and the longest one there is
+ * (Slide into it, not yet, with two-digit counts) holds two lines under the roll at both sizes,
+ * clear of the roll and the stats, with the roll at its 96px floor or more and the view unscrolled.
+ * Measured on a copy standing in the verdict's place, so React's own line is left alone. Then
+ * pointing at Landed on a tag swaps its line in without moving the roll.
+ */
+async function expectVerdictReadable(page: Page) {
+  const longest =
+    '<strong>Slide into it: not yet.</strong> 10 of 12 phrases slid into a chord tone. Hold a note and press a chord tone before you let go, so the lead slides into it.'
+  const verdict = page.getByTestId('exercise-result')
+  for (const size of FIT_SIZES) {
+    await page.setViewportSize(size)
+    await verdict.evaluate((p: HTMLElement, html) => {
+      const copy = p.cloneNode() as HTMLElement
+      copy.removeAttribute('data-testid')
+      copy.dataset.measure = ''
+      copy.innerHTML = html
+      p.hidden = true
+      p.after(copy)
+    }, longest)
+    const { roll, tip, stats, px } = await boxes(page)
+    const at = `at ${size.width}×${size.height}`
+    expect(px, `reading size ${at}`).toBeGreaterThanOrEqual(22)
+    expect(Math.round(tip.height / (1.25 * px)), `the longest verdict's lines ${at}`).toBe(2)
+    expect(tip.right, `the verdict clear of the stats ${at}`).toBeLessThanOrEqual(stats.left)
+    expect(tip.top, `the verdict under the roll ${at}`).toBeGreaterThanOrEqual(roll.bottom)
+    expect(roll.height, `the roll's floor ${at}`).toBeGreaterThanOrEqual(96)
+    await expectViewFits(page, `with the longest verdict ${at}`)
+    await page.locator('[data-measure]').evaluate((c) => c.remove())
+    await verdict.evaluate((p: HTMLElement) => (p.hidden = false))
+  }
+  await page.setViewportSize(FIT_SIZES[0])
+  const before = await boxes(page)
+  await page.getByTestId('takes').locator('.take-landed').focus()
+  await expect(page.getByTestId('takes').locator('.take-why')).toBeVisible()
+  const during = await boxes(page)
+  expect(during.roll).toEqual(before.roll)
+  expect(during.tip.top).toBe(before.tip.top)
+  await page.getByTestId('takes').locator('.take-landed').blur()
+}
+
+/** P4-T13: the line for the longest exercise name fits the top bar at 1280, unellipsised. */
+async function expectLineFits(page: Page, text: string) {
+  await expectTextFont(page)
+  const { width, room, font } = await page.getByTestId('jam-line').evaluate((line, text) => {
+    const ctx = document.createElement('canvas').getContext('2d')!
+    ctx.font = getComputedStyle(line).font
+    return { width: ctx.measureText(text).width, room: line.clientWidth, font: ctx.font }
+  }, text)
+  expect(font).toContain('Source Sans 3') // measured in the line's own face
+  expect(width, `"${text}" in ${room}px`).toBeLessThanOrEqual(room)
+}

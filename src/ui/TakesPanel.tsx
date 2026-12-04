@@ -20,7 +20,7 @@ import { keyName, noteNames } from '../music/spelling.ts'
 import { EXERCISE, EXERCISES, exerciseItem, type ExerciseId } from '../practice/exercises.ts'
 import { loadItems, type StoredTake } from '../storage/db.ts'
 import { useAudioStore } from '../state/audio.ts'
-import { groove, grooveOf } from '../state/groove.ts'
+import { groove, grooveOf, useGrooveStore } from '../state/groove.ts'
 import { canReplay, takes, useTakesStore } from '../state/takes.ts'
 import { drawRoll, noteLabel, type RollFocus } from './canvas/roll.ts'
 import { HelpTip } from './HelpTip.tsx'
@@ -266,7 +266,7 @@ function Tip({ take, a, why }: { take: StoredTake; a: Analysis; why: string }) {
   return (
     <>
       {result ? (
-        <p className="take-tip" data-testid="exercise-result" data-met={result.met}>
+        <p className="take-tip take-verdict" data-testid="exercise-result" data-met={result.met}>
           <strong>
             {name}: {result.met ? 'met' : 'not yet'}.
           </strong>{' '}
@@ -473,15 +473,28 @@ function ExerciseRow({ recording }: { recording: boolean }) {
 /** Saved takes: pick one to see its piano roll, replay it over its groove, or export it. No tab:
  *  Jam's Takes · Mix chips name the panel (P2-T25). */
 export function TakesPanel() {
-  const { takes: list, selected, recording, error } = useTakesStore()
+  const { takes: list, selected, recording, error, exercise, result } = useTakesStore()
   const running = useAudioStore((s) => s.status === 'running')
   const take = list.find((t) => t.id === selected) ?? list[0]
+  // a run's goal, read from the stand while it plays, in the take's place (P4-T13); a free take
+  // from Comp records with an exercise chosen too
+  const run = useGrooveStore((s) => s.solo)
+  const goal = recording && run ? EXERCISES.find((e) => e.id === exercise) : undefined
+  const verdict = EXERCISES.find((e) => e.id === result?.exercise)?.name
 
   return (
     <section className="card takes" aria-label="Takes" data-testid="takes">
       <ExerciseRow recording={recording} />
       {error && <p className="hint">{error}</p>}
-      {!take ? (
+      {/* never unmounted, so a run's verdict is announced as it lands; the take shows it */}
+      <p className="visually-hidden" aria-live="polite">
+        {result && `${verdict}: ${result.met ? 'met' : 'not yet'}. ${result.text}`}
+      </p>
+      {goal ? (
+        <p className="take-goal" data-testid="exercise-goal">
+          <strong>{goal.name}.</strong> {goal.about} Then it stops and checks the take.
+        </p>
+      ) : !take ? (
         <p className="blurb takes-empty">
           No takes yet. Press <strong>Record</strong> over the keys, play over the groove, then{' '}
           <strong>Save take</strong>: it lands here, to replay over its groove or export as a MIDI

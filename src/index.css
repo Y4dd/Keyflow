@@ -123,6 +123,8 @@ strong {
 
 .shell {
   --gutter: 24px;
+  /* a result read from the stand: Comp's finished run, an exercise's verdict (P4-T13) */
+  --result-size: clamp(22px, 3.2vh, 28px);
   display: flex;
   flex-direction: column;
   height: 100vh;
@@ -419,14 +421,13 @@ strong {
 }
 
 .along-head {
-  --along-result: clamp(22px, 3.2vh, 28px);
   display: flex;
   align-items: baseline;
   justify-content: space-between;
   gap: 8px 32px;
   flex-wrap: wrap;
   /* two lines of a finished run's result, so the lane keeps its place when one shows (P3-T16) */
-  min-height: calc(2 * 1.25 * var(--along-result));
+  min-height: calc(2 * 1.25 * var(--result-size));
 }
 
 /* the flex rules below would show a hidden now or next */
@@ -439,7 +440,7 @@ strong {
 .along-result {
   flex: 1 1 auto;
   min-width: 0;
-  font-size: var(--along-result);
+  font-size: var(--result-size);
   line-height: 1.25;
   text-wrap: pretty;
 }
@@ -1795,6 +1796,32 @@ select:disabled,
 
 .take-body:has(.take-landed:is(:hover, :focus)) .take-why {
   display: block;
+}
+
+/* An exercise's verdict (P4-T13), read from the stand as Comp's result is: at reading size, two
+   lines held, so the line Landed on a tag swaps in doesn't move the roll; under the roll only, as
+   the stats run down beside both. */
+.take-verdict {
+  font-size: var(--result-size);
+  line-height: 1.25;
+  text-wrap: pretty;
+}
+
+.take-body:has(.take-verdict) {
+  grid-template-areas: 'roll stats' 'tip stats';
+}
+
+.take-body:has(.take-verdict) .take-tip {
+  min-height: calc(2 * 1.25 * var(--result-size));
+}
+
+/* A run's goal while it plays (P4-T13), in the take's place: what it listens for. */
+.take-goal {
+  margin: 0;
+  max-width: 48em;
+  font-size: var(--result-size);
+  line-height: 1.25;
+  text-wrap: pretty;
 }
 
 /* Mix (P1-T6): four rows (a level and a mute each) at a readable width, and "you play bass" with
