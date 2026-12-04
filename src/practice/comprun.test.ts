@@ -473,7 +473,7 @@ describe('runResult with a rhythm pattern', () => {
   })
 
   it('names the push, not the timing, when the chord comes on the change instead', () => {
-    const { result } = comp(SOUL_GROOVE, 'prog:ii-V-I:C', 'soul-push', {
+    const { result } = comp(SOUL_GROOVE, 'prog:ii-V-I:C', 'funk-push', {
       skip: (t) => countName(t) === 'the “and” of 4',
       also: runSpans(runGroove(SOUL_GROOVE, 'prog:ii-V-I:C')).map((s) => s.start),
     })

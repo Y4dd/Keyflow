@@ -99,14 +99,18 @@ describe('laneOnsets', () => {
   })
 
   it('keeps to the window, and leaves the pickup out with no count-in', () => {
-    const pattern = rhythmPattern(rhythmOf('soul-push')!, 0)
+    const pattern = rhythmPattern(rhythmOf('funk-push')!, 0)
     expect(laneOnsets(pattern, -4 * PPQ, 4 * PPQ, Infinity, true).map((o) => o.tick)).toEqual([
       -PPQ / 2,
+      0.75 * PPQ,
       1.5 * PPQ,
+      2.5 * PPQ,
       3.5 * PPQ,
     ])
     expect(laneOnsets(pattern, -4 * PPQ, 4 * PPQ, Infinity, false).map((o) => o.tick)).toEqual([
+      0.75 * PPQ,
       1.5 * PPQ,
+      2.5 * PPQ,
       3.5 * PPQ,
     ])
   })

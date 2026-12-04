@@ -156,10 +156,12 @@ The user's pick: **After hours**, its layout and design, with two changes. Its b
 
 F1 in [`docs/design/audit-2026-12-04.md`](../design/audit-2026-12-04.md): the finished run's result shown large and led by a count rather than a rating word, bigger marks, and a list of misses a screen reader can read. Its "disabled options say why" item went to P3-T13.
 
-### P3-T17: Soul pushes that sound good (from P3-T5's check)
+### P3-T17: Soul pushes that sound good (from P3-T5's check) [built 2026-12-04, manual check pending]
 **Depends on:** none (`src/grooves/rhythms.ts` only; P3-T15 and T16 don't touch it). **Model:** Opus.
 
 The user, 2026-12-04: Soul pushes "doesn't sound good". Build 3 reworked candidates of the pattern, each selectable in Rhythm for one audition step, over the Soul groove; the pick replaces Soul pushes and the rest are removed. If none sounds good, drop Soul pushes (Funk pushes still teaches the push).
+
+**Built:** The likely culprit, found before choosing: the Soul groove's bass plays the old chord's 7th on steps 14–15, so a push on the "and" of 4 sat for an 8th over it, on most changes a half step from the new chord's 3rd (D under Cm7, E♭ under B♭7, A♭ under E♭maj7); every bar was pushed, so beat 1 never had a chord, and the two 2-beat off-beat holds left no air. The bass stays as it is (`library.ts` untouched); the three candidates in `RHYTHMS` each test a different fix, all 8ths or straight 16ths: **A** (`soul-push-a`) strikes 1 with the kick and bass root, then pushes beat 3 early on the "a" of 2, where the kick and the bass's root land, with no push over the bar line; **B** (`soul-push-b`) pushes over the bar line only a 16th early, on the "a" of 4, so it barely overlaps the bass's approach note, held to beat 2, then a softer beat 3; **C** (`soul-push-c`) keeps the "and" of 4 push but makes it the bar's only hit, held to beat 4, to tell the clash from the busyness. Named Soul pushes A/B/C for shorthand answers, with `shortcut:` marking them temporary. The two tests that named `soul-push` (the lane's window test, the push suggestion) now use `funk-push`, so the pick or a drop is a `rhythms.ts`-only edit. **The pick:** the winner takes id `soul-push` and name "Soul pushes", the comment goes and the other two are deleted; on "none" all three go. Automated: every candidate played as drawn rates Easy over every groove and progression (`comprun.test.ts`), its "?" names each off-beat hit, and `comp.spec.ts` in Chromium. Manual check: one taste step.
 
 ### P3-T10: Visual refresh and design round (moved from Phase 2's P2-T14) [done 2026-12-04]
 **Depends on:** every other Phase 3 task (it covers comping's screens too), except P3-T12–T14, added after it ran. **Model:** Opus.
