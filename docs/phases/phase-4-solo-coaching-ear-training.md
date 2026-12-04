@@ -25,7 +25,7 @@ Song import (Phase 5), licks (Phase 6), and the sound overhaul (a grand piano an
 
 Each degree's tag gets its own colour: R, 3, 5, 7 and 9 (and the other extensions), wherever a tag shows: Jam's live highlighting, Comp's suggested voicing, Learn and the drill hints. The label text stays, so colour is a second cue and reads for colour-blind players too; no degree is red (the No Red rule), and out-of-scale notes stay dimmed. The colours come from the After hours theme's palette. The palette is a taste call: 3 candidates selectable in the app, one audition step from the stand; the pick stays and the rest go.
 
-### P4-T1: Extended take analysis
+### P4-T1: Extended take analysis [done 2026-12-04]
 **Depends on:** none (pure, in `src/analysis/`). **Model:** Sonnet.
 
 Pure functions over a recorded take plus the groove's harmony timeline:
@@ -35,6 +35,16 @@ Pure functions over a recorded take plus the groove's harmony timeline:
 - note density per bar, range and contour
 - use of glide, bends and the blue note
 - **Automated:** unit tests with fixture takes.
+
+**Built:** `analyzeSolo(take, groove | null)` in `src/analysis/solo.ts` (17 tests in `solo.test.ts`) returns one object P4-T2's exercises read from. No manual check: pure logic only. Choices:
+- Everything is in groove ticks *as heard* (`heard` + `tickAt`, the clock `noteMarks` uses), and each note carries `noteMarks`' own flags (`strong`, `chordTone`, `inScale`), so the exercises and the Takes card can't count a note two ways.
+- **Landings:** strong beats as `takeStats` counts them; chord changes as a list (`ChangeLanding`): the first note from `STRONG_BEAT_WINDOW` before the change to a beat after, with `toneIndex` in the new chord (0 root, 1 3rd, 2 5th, 3 7th, −1 none) so "target the 3rd" needs no extra pass. A change with no note is `note: null`, not a miss in a rate.
+- **Phrases:** a rest is every key up for `SOLO.phraseRestBeats` (1) or more, so a held key carries over a short press (as `longestRest` does). Phrases carry count, length, the gap since the one before, a contour (rising, falling, arch, valley, flat) and glide count.
+- **Motif:** per bar, the set of 16th slots played (pitch ignored); two bars share a rhythm at Jaccard 0.75, and a bar needs 3 slots to carry one. Bar-aligned only, so a motif that slides across bar lines isn't seen (a `shortcut` in `motifOf`: compare onsets relative to each phrase if T2's rhythm-motif exercise needs it).
+- **Density:** notes started per bar; a press within `STRONG_BEAT_WINDOW` before a bar line belongs to that bar (a pickup), count-in presses (bar −1) are dropped from it.
+- **Glide** is a legato press: any earlier key (a held drone too, as the sound's note stack glides) still down, and the press ≥ 40 ms after the one before it (closer is a chord). The take doesn't store the pedal mode, so a Glide-hold pedal glide isn't seen (module `shortcut`). **Bends** count gestures (leave 0 until back at 0) and the deepest.
+- **Blue note** is the tonic's flat fifth in any scale (`blueNote`). A landing is on beat 1 or 3 (read from the tick alone, so it works without the groove), the last note of its phrase, or held a beat; any other is passing.
+- Thresholds are in `SOLO` (starting values, tuned with real takes like `SUGGEST`).
 
 ### P4-T4: Scale-degree hearing, and the ear shell
 **Depends on:** none. **Model:** Opus.
