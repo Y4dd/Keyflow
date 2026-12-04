@@ -305,6 +305,29 @@ describe('scoreComping', () => {
     expect(at(BAR + settleMs(full.bpm))).toEqual(whole)
   })
 
+  it('joins a note added to a held chord to its hit, but not a legato change', () => {
+    // C added 80 ms after D F A, past the roll window, with them still down: one Dm7 hit
+    const added = scoreComping(
+      take([...hit([62, 65, 69], 0), ...hit([72], 80, BAR - 180), ...hit(G7, BAR)]),
+      SPANS,
+    )
+    expect(added[0]!.hits).toHaveLength(1)
+    expect(added[0]!.chord!.ok).toBe(true)
+    // Dm7 restruck 100 ms before the change with D and F kept down, G7's G and B on the change,
+    // A and C lifted 30 ms later: the G7 is its own hit, on time
+    const legato = scoreComping(
+      take([
+        ...hit(DM7, 0, BAR - 300),
+        ...hit([62, 65], BAR - 100, BAR),
+        ...hit([69, 72], BAR - 100, 130),
+        ...hit([67, 71], BAR),
+      ]),
+      SPANS,
+    )
+    expect(legato[1]!.chord!.ok).toBe(true)
+    expect(legato[1]!.timing!.verdict).toBe('onTime')
+  })
+
   describe('with a rhythm pattern', () => {
     // A bar: an accent on 1, a ghost on the and of 2, and an accented push on the and of 4.
     const PATTERN: RhythmPattern = {

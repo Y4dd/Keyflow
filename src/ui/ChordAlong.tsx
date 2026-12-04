@@ -172,7 +172,7 @@ export function ChordAlong() {
         if (right - label > 48)
           ctx.fillText(run.symbols[b.index]!, label, top / 2 - 4, right - label - 8)
         // The run's mark, by shape as well as tone (never red): right on the change a filled
-        // dot, right but early or late a ring, not the chord a dash.
+        // dot, right but early, late or off the rhythm a ring, not the chord a dash.
         const mark = marks[b.index]
         if (mark && right - left > 28) {
           const [cx, cy] = [right - 16, 16]

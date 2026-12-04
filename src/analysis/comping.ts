@@ -21,7 +21,7 @@ import { takeNotes, tickAt, type Take } from './take.ts'
 export const COMPING = {
   /** A hit this close to an expected onset is on time, and matches it for the rhythm, ms. */
   toleranceMs: 40,
-  /** Presses within this of a hit's first press are the same hit (a rolled chord), ms. */
+  /** Presses within this of a hit's first press are the same hit (a rolled chord), ms; see compHits. */
   chordWindowMs: 60,
   /** A key held from before a hit and released within this after it is legato overlap, ms. */
   legatoMs: 80,
@@ -63,7 +63,7 @@ export interface RhythmPattern {
   onsets: Onset[]
 }
 
-/** One hit: the presses within COMPING.chordWindowMs of each other. */
+/** One hit: the presses compHits groups (a rolled chord, or a note added to a held one). */
 export interface CompHit {
   /** Keys down at the hit, lowest first: those struck in it and those still held from before. */
   voicing: number[]
@@ -184,7 +184,9 @@ export function compHits(take: Take): CompHit[] {
     const since = g ? n.start - g[0]!.start : Infinity
     if (
       since <= COMPING.chordWindowMs ||
-      (since < sixteenthMs(take.bpm) && g!.every((m) => m.end > n.start))
+      // "still down" as `held` means it: not a key lifted within the legato window (a change)
+      (since < sixteenthMs(take.bpm) &&
+        g!.every((m) => m.end > n.start + COMPING.legatoMs || m.end >= take.lengthMs))
     )
       g!.push(n)
     else groups.push([n])

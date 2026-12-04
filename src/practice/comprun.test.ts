@@ -393,12 +393,14 @@ describe('runResult with a rhythm pattern', () => {
       also = [] as number[],
       shift = (_tick: number) => 0,
       add = [] as TakeEvent[],
+      hold = 100,
       hint = 0,
     }: {
       skip?: (tick: number) => boolean
       also?: number[]
       shift?: (tick: number) => number
       add?: TakeEvent[]
+      hold?: number
       hint?: number
     } = {},
   ) {
@@ -414,7 +416,7 @@ describe('runResult with a rhythm pattern', () => {
       for (const note of voiced[spanOf(tick)]!)
         events.push(
           { kind: 'noteOn', note, velocity, at: msOf(tick) + shift(tick) },
-          { kind: 'noteOff', note, at: msOf(tick) + shift(tick) + 100 },
+          { kind: 'noteOff', note, at: msOf(tick) + shift(tick) + hold },
         )
     }
     for (const o of laneOnsets(pattern, -Infinity, Infinity, end, true))
@@ -538,9 +540,9 @@ describe('runResult with a rhythm pattern', () => {
     // 80 ms after the first hit, past COMPING.chordWindowMs, while its keys are still down
     const add: TakeEvent[] = [
       { kind: 'noteOn', note: 86, velocity: 0.5, at: msOf(0) + 80 },
-      { kind: 'noteOff', note: 86, at: msOf(0) + 100 },
+      { kind: 'noteOff', note: 86, at: msOf(0) + 400 },
     ]
-    const { result, scores } = comp(SOUL_GROOVE, 'prog:ii-V-I:C', 'soul-hold', { add })
+    const { result, scores } = comp(SOUL_GROOVE, 'prog:ii-V-I:C', 'soul-hold', { add, hold: 400 })
     expect(scores[0]!.rhythm!.extra).toBe(0)
     expect(scores[0]!.hits[0]!.voicing).toContain(86)
     expect(result.text).toBe('Clean run. Try it a few BPM faster.')
