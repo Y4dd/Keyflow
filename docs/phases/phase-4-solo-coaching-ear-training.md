@@ -96,6 +96,15 @@ From P3-T8's report: in inversion drills, hint step 2's half-step ruler starts a
 
 Built: in `hintsFor` (`src/practice/grading.ts`) an inversion (1st to 3rd) takes the answer's notes, bass first, as its stack, so step 1 lights the bass and step 2's ruler and counts run from it. The step 2 line reads "From the bass, E: +3, +5 half-steps." since the formula text counts from the root. Root position and every other drill kind are unchanged. Tests: one per inversion (C major 1st and 2nd, F m7 3rd) plus root position.
 
+### P4-T11: Learn explains what it shows (the user, 2026-12-04)
+**Depends on:** none (`LearnPanel` and a pure helper; rebase over P4-T7's tag colours). **Model:** Opus.
+
+Under Learn's selected chord or scale, a short plain explanation of how it is built, in words and note names, no notation:
+- **Chords:** stacked from the scale: a triad is the 1st, 3rd and 5th; a 7th chord adds the 7th; a 9th adds the 9th; each quality names its intervals (a minor triad's 3rd is flat). Shown with the chord's own notes ("C major: C, E, G").
+- **Inversions:** which chord tone is in the bass: root position has the root lowest, 1st inversion the 3rd, 2nd inversion the 5th, 3rd inversion the 7th.
+- **Scales:** the whole- and half-step pattern (major W W H W W W H; natural minor W H W W H W W; the modes and pentatonics likewise), with the scale's notes.
+- The text comes from one pure, tested helper over the existing chord and scale data (`src/practice/`), so it can never disagree with what the keys show. The degree colours (P4-T7) can tie the words to the tags.
+
 ### P4-T10: A grand piano for ear prompts (the user, after research)
 **Depends on:** P4-T4 (it plays the ear prompts). **Model:** Opus.
 
