@@ -4,6 +4,7 @@
 // loadPalette() once at startup, before the first draw.
 
 import type { PresetId } from '../../audio/presets/types.ts'
+import type { Degree } from '../../music/degrees.ts'
 import type { Rgb } from './keys.ts'
 
 export const THEME = {
@@ -23,12 +24,28 @@ export const THEME = {
   keys: [124, 196, 242],
   round: [162, 139, 255],
   tines: [63, 207, 192],
+  'deg-r': [251, 169, 82],
+  'deg-3': [253, 149, 220],
+  'deg-5': [115, 237, 250],
+  'deg-7': [210, 246, 107],
+  'deg-9': [104, 143, 232],
+  'deg-ext': [204, 177, 160],
 } satisfies Record<string, Rgb>
 
 export type Token = keyof typeof THEME
 
 /** The live palette: the drawing code reads it at each draw. */
 export const palette: Record<Token, Rgb> = { ...THEME }
+
+/** Each degree's tag colour (P4-T7). */
+export const DEGREE_TOKEN: Record<Degree, Token> = {
+  R: 'deg-r',
+  '3': 'deg-3',
+  '5': 'deg-5',
+  '7': 'deg-7',
+  '9': 'deg-9',
+  ext: 'deg-ext',
+}
 
 /** Each sound's token (One Colour Per Sound). */
 export const SOUND_TOKEN: Record<PresetId, Token> = {

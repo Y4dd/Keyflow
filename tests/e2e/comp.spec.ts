@@ -6,7 +6,12 @@ import { expectViewFitsEverywhere, FIT_SIZES } from './fit.ts'
 // beats to go in time with a playing groove, the lane scrolls, and the keyboard's suggested
 // voicing follows the chord and fades with Help on the keys. Browsers are muted.
 
-type DevWindow = Window & { __keyflow?: { groove: { heldCount(): number } } }
+type DevWindow = Window & {
+  __keyflow?: {
+    groove: { heldCount(): number }
+    pianoKey(note: number): { tag: number[] } | null
+  }
+}
 
 async function open(page: Page) {
   await page.goto('/#/comp')
@@ -48,6 +53,18 @@ test('stopped, Comp shows the first chord, the next, and a voicing that fades wi
     ((await ghost(page).getAttribute('data-ghost')) ?? '').split(' ').filter(Boolean).map(Number)
   await expect.poll(async () => (await notes()).length).toBe(4)
   expect(new Set((await notes()).map((n) => n % 12))).toEqual(new Set([2, 5, 9, 0]))
+  // each voice's tag in its degree's colour (P4-T7): D the root, F the 3rd, A the 5th, C the 7th
+  const deg = (d: string) =>
+    page.evaluate((x) => {
+      const hex = getComputedStyle(document.documentElement).getPropertyValue(`--deg-${x}`).trim()
+      return [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))
+    }, d)
+  const DEGREE: Record<number, string> = { 2: 'r', 5: '3', 9: '5', 0: '7' }
+  await help(page, 'Tags') // the tags without names, so their middles show the colour
+  for (const n of await notes()) {
+    const tag = await page.evaluate((x) => (window as DevWindow).__keyflow!.pianoKey(x)!.tag, n)
+    expect(tag, `note ${n}`).toEqual(await deg(DEGREE[n % 12]!))
+  }
   await help(page, 'Chord tones only')
   await expect(page.locator('#help-text')).toHaveText(
     'Only the voicing’s guide tones, the 3rd and the 7th.',

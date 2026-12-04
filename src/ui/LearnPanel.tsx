@@ -88,7 +88,9 @@ export function LearnPanel() {
   useEffect(() => {
     library.stop()
     useLibraryStore.setState({
-      marks: new Map(entry.tones.map((t) => [t.note, `${t.name}\n${t.degree}`])),
+      marks: new Map(
+        entry.tones.map((t) => [t.note, { label: `${t.name}\n${t.degree}`, degree: t.tag }]),
+      ),
     })
   }, [entry])
   useEffect(

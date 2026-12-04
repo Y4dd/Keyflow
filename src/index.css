@@ -37,6 +37,13 @@
   --tines: #3fcfc0;
   --now: #ffd25a;
   --done: #7fd49b;
+  /* Chord-tone tags by degree (P4-T7): stickers with `bin` text, none red, none a sound's. */
+  --deg-r: #fba952;
+  --deg-3: #fd95dc;
+  --deg-5: #73edfa;
+  --deg-7: #d2f66b;
+  --deg-9: #688fe8;
+  --deg-ext: #ccb1a0;
 
   --display: 'Big Shoulders Display', 'Arial Narrow', sans-serif;
   --text:
@@ -2402,4 +2409,67 @@ a:hover {
   min-width: 44px;
   padding: 6px 10px;
   text-align: center;
+}
+
+/* The tag colours' key (P4-T7), in Groove options: one sticker per degree, its number in `bin`,
+   so the colours can be learned (Shape Too: the number is the cue, the colour the shortcut). */
+.degree-key {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  color: var(--bone-muted);
+}
+
+.degree-key > span:first-child {
+  margin-right: 4px;
+}
+
+.degree-key [data-degree] {
+  min-width: 28px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  color: var(--bin);
+  font-weight: 650;
+  text-align: center;
+}
+
+.degree-key [data-degree='R'] {
+  background: var(--deg-r);
+}
+.degree-key [data-degree='3'] {
+  background: var(--deg-3);
+}
+.degree-key [data-degree='5'] {
+  background: var(--deg-5);
+}
+.degree-key [data-degree='7'] {
+  background: var(--deg-7);
+}
+.degree-key [data-degree='9'] {
+  background: var(--deg-9);
+}
+.degree-key [data-degree='ext'] {
+  background: var(--deg-ext);
+}
+
+/* P4-T7's audition: Neon is :root's; the pick becomes :root's and these blocks go. Guide tones
+   keeps the frame (R, 5) quiet and the 3rd and 7th loud; Chalk is soft pastel stickers. */
+:root[data-degrees='guide'] {
+  --deg-r: #e3bd8a;
+  --deg-3: #e289f0;
+  --deg-5: #eee4cf;
+  --deg-7: #3fe4ec;
+  --deg-9: #dcf278;
+  --deg-ext: #6c84c3;
+}
+
+:root[data-degrees='chalk'] {
+  --deg-r: #ffc298;
+  --deg-3: #e8a2e5;
+  --deg-5: #a8face;
+  --deg-7: #95ddf7;
+  --deg-9: #9d94d9;
+  --deg-ext: #adaf83;
 }

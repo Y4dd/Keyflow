@@ -7,6 +7,7 @@ import { inputBus } from '../input/bus.ts'
 import { createSimPlayer, type SimPlayer } from '../input/sim/player.ts'
 import type { SimEvent } from '../input/sim/script.ts'
 import type { LibraryKey, Pick } from '../practice/library.ts'
+import type { Mark } from '../ui/canvas/keys.ts'
 import { audio } from './audio.ts'
 
 export const useLibraryStore = create<{
@@ -14,8 +15,8 @@ export const useLibraryStore = create<{
   key: LibraryKey | null
   /** What Learn shows, null for the key's home chord; kept so it's there after Drill this and back. */
   pick: Pick | null
-  /** Keys to mark (note → label, a note name over its degree), or null outside Learn. */
-  marks: ReadonlyMap<number, string> | null
+  /** Keys to mark (note → a note name over its degree, and the tag's colour), or null outside Learn. */
+  marks: ReadonlyMap<number, Mark> | null
   hearing: boolean
 }>(() => ({
   key: null,

@@ -1,7 +1,8 @@
 // Draws the 61-key keyboard: held keys lit by velocity in the colour of the sound playing them, a
 // strip naming each zone's sound in its colour, a line at the split point, and jam mode's
-// highlighting in the chosen look (keys.ts: idleFill and marksOf): Tags (a dark tag on each chord
-// tone holding its name) or Spotlight (brightness alone), other keys dimmed toward the well
+// highlighting in the chosen look (keys.ts: idleFill and marksOf): Tags (a tag on each chord tone
+// holding its name, in its degree's colour, P4-T7) or Spotlight (brightness alone), other keys
+// dimmed toward the well
 // (never red), and note names at training wheels 3. A drill hint (P2-T4) marks its own keys as
 // chord tones with its labels instead (Spotlight dims the rest as at training wheels 1), and hint
 // step 2's half-step ruler (P3-T8) counts 1…n at the names' height on the keys above its anchor.
@@ -11,6 +12,7 @@ import { Note } from 'tonal'
 import { getPreset } from '../../audio/presets/index.ts'
 import type { PresetId } from '../../audio/presets/types.ts'
 import { zoneOf, type KeyboardLayout, type ZoneSound } from '../../audio/zones.ts'
+import type { Degree } from '../../music/degrees.ts'
 import type { HarmonyAt } from '../../music/harmony.ts'
 import { tierOf, type Wheels } from '../../music/highlight.ts'
 import {
@@ -25,9 +27,10 @@ import {
   nameY,
   type KeyRect,
   type Look,
+  type Mark,
   type Rgb,
 } from './keys.ts'
-import { css, palette, SOUND_TOKEN } from './palette.ts'
+import { css, DEGREE_TOKEN, palette, SOUND_TOKEN } from './palette.ts'
 
 /** Height of the zone strip above the keys, CSS px. */
 export const ZONE_STRIP = 20
@@ -45,13 +48,22 @@ export interface KeyboardView {
   layout: KeyboardLayout
   /** Computer-key letters by note; empty when they're hidden. */
   letters: ReadonlyMap<number, string>
-  /** What to highlight: the shown harmony, the level, note names by pitch class, and the look. */
-  jam: { harmony: HarmonyAt; wheels: Wheels; names: readonly string[]; look: Look }
+  /**
+   * What to highlight: the shown harmony, the level, note names and the chord tones' degrees by
+   * pitch class, and the look.
+   */
+  jam: {
+    harmony: HarmonyAt
+    wheels: Wheels
+    names: readonly string[]
+    degrees: ReadonlyMap<number, Degree>
+    look: Look
+  }
   /**
    * Keys to mark and their labels (a drill hint's, or the library's "E♭\n♭3": a second line is
    * drawn above the first), in place of the jam highlighting; or null.
    */
-  hint: ReadonlyMap<number, string> | null
+  hint: ReadonlyMap<number, Mark> | null
   /** Hint step 2's half-step ruler: counts 1…n on the keys above `from`; or null. */
   ruler: { from: number; n: number } | null
 }
@@ -127,14 +139,25 @@ export function drawKeyboard(ctx: CanvasRenderingContext2D, view: KeyboardView) 
     }
     const chord = tier === 'chord'
     const marked = chord || tier === 'scale'
+    // A chord tone's tag takes its degree's colour, a sticker with dark text; on a white key a
+    // `bin` ring keeps its edge off the ivory. Without a degree (an anchor) it stays as it was.
+    const degree = !chord
+      ? undefined
+      : hint
+        ? hint.get(k.note)!.degree
+        : jam.degrees.get(k.note % 12)
     // A held key's fill covers its marks.
     if (marked && !lit) {
-      ctx.fillStyle = markColor(k.black, chord)
+      ctx.fillStyle = degree ? css(palette[DEGREE_TOKEN[degree]]) : markColor(k.black, chord)
+      ctx.strokeStyle = BIN
+      ctx.lineWidth = 1.5
       for (const r of marksOf(k, jam.look, chord, named)) {
         ctx.beginPath()
         ctx.roundRect(r.x, r.y, r.w, r.h, r.h / 2)
         ctx.fill()
+        if (degree && !k.black) ctx.stroke()
       }
+      ctx.lineWidth = 1
     }
     if (!labels) continue
     const light = lum(fill) >= 120 // dark text on light fills
@@ -145,8 +168,8 @@ export function drawKeyboard(ctx: CanvasRenderingContext2D, view: KeyboardView) 
         chord && !k.black
           ? '700 13px system-ui, sans-serif'
           : `${chord ? 700 : 600} 12px system-ui, sans-serif`
-      ctx.fillStyle = inTag ? (k.black ? BIN : BONE) : light ? BIN : BONE
-      const [text, over] = (hint ? hint.get(k.note)! : jam.names[k.note % 12]!).split('\n')
+      ctx.fillStyle = inTag ? (k.black || degree ? BIN : BONE) : light ? BIN : BONE
+      const [text, over] = (hint ? hint.get(k.note)!.label : jam.names[k.note % 12]!).split('\n')
       const y = nameY(k, jam.look)
       ctx.fillText(text!, k.x + k.w / 2, y, nameWidth(k))
       if (over) {

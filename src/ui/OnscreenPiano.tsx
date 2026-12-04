@@ -4,6 +4,8 @@ import { attachWheelBend } from '../input/computer/bend.ts'
 import { KEY_OFFSETS } from '../input/computer/keyboard.ts'
 import { harmonyAt, stepIndexAt, type Groove } from '../grooves/groove.ts'
 import type { KeyboardLayout } from '../audio/zones.ts'
+import { ChordType } from 'tonal'
+import { degreesOf, type Degree } from '../music/degrees.ts'
 import { chordOf } from '../music/harmony.ts'
 import type { Wheels } from '../music/highlight.ts'
 import { ghostNotes, voiceLead, VOICING } from '../music/voicing.ts'
@@ -17,7 +19,7 @@ import { laptopBend, pointerPiano } from '../state/input.ts'
 import { toggleDrawer } from '../state/route.ts'
 import { useViewStore } from '../state/view.ts'
 import { drawKeyboard, ZONE_STRIP } from './canvas/keyboard.ts'
-import { HIGH_NOTE, keyRects, LOW_NOTE, noteAt, type KeyRect } from './canvas/keys.ts'
+import { HIGH_NOTE, keyRects, LOW_NOTE, noteAt, type KeyRect, type Mark } from './canvas/keys.ts'
 
 const KEY_LABELS: [code: string, label: string][] = Object.keys(KEY_OFFSETS).map((code) => [
   code,
@@ -63,6 +65,8 @@ export function OnscreenPiano({
     let namesFor = '' // the key and scale \`names\` was spelled for: it changes only with them
     let voicings: number[][] = []
     let voicedFor = '' // the groove, key and register `voicings` were led for
+    let degrees = new Map<number, Degree>()
+    let degreesFor = '' // the chord `degrees` was found for: it changes only with the chord
     // Comp's suggested voicing (P3-T1): the chord's voice-led voicing, in the main zone, faded by
     // Help on the keys (named at 3, whole at 2, guide tones at 1), marked like a hint's keys.
     // With two hands (P3-T7) the root shows too, the left zone's highest, from 1 up: it's required.
@@ -72,7 +76,7 @@ export function OnscreenPiano({
       step: number,
       tones: number[],
       wheels: Wheels,
-    ): Map<number, string> => {
+    ): Map<number, Mark> => {
       // In the main zone, but never past the top key (a split above F♯5 leaves under 2 octaves)
       const low = Math.min(
         Math.max(VOICING.low, layout.split ? layout.splitNote : 0),
@@ -88,7 +92,12 @@ export function OnscreenPiano({
       const notes = ghostNotes(voicings[step]!, tones, wheels)
       const bass = layout.splitNote - 1 - ((layout.splitNote - 1 - tones[0]! + 120) % 12)
       if (wheels > 0 && twoHanded() && bass >= LOW_NOTE) notes.unshift(bass)
-      return new Map(notes.map((n) => [n, wheels === 3 ? names[n % 12]! : '']))
+      return new Map(
+        notes.map((n) => [
+          n,
+          { label: wheels === 3 ? names[n % 12]! : '', degree: degrees.get(n % 12) },
+        ]),
+      )
     }
     const draw = () => {
       frame = 0
@@ -118,9 +127,14 @@ export function OnscreenPiano({
       const mode = modeRef.current
       const shown = mode === 'jam' && !drill ? wheels : 0
       const harmony = harmonyAt(g, tick, scale)
-      const jam = { harmony, wheels: shown, names, look }
+      const { chordRoot, chordQuality } = harmony
+      if (degreesFor !== `${chordRoot} ${chordQuality}`) {
+        degrees = degreesOf(chordRoot, ChordType.get(chordQuality).intervals)
+        degreesFor = `${chordRoot} ${chordQuality}`
+      }
+      const jam = { harmony, wheels: shown, names, degrees, look }
       const marks = hint
-        ? new Map(hint.keys.map((k) => [k.note, k.label]))
+        ? new Map(hint.keys.map((k) => [k.note, k]))
         : mode === 'comp'
           ? ghost(g, layout, shownStep, harmony.chordTones, wheels)
           : useLibraryStore.getState().marks

@@ -11,9 +11,10 @@ import { midi } from './state/midi.ts'
 import { startRoute } from './state/route.ts'
 import { startSettings } from './state/settings.ts'
 import { takes } from './state/takes.ts'
-import { loadPalette } from './ui/canvas/palette.ts'
+import { useViewStore, view } from './state/view.ts'
 
-loadPalette() // the theme's tokens, before the first draw, so canvases match
+// the theme's tokens with the degree colours picked (P4-T7), before the first draw, so canvases match
+view.setDegrees(useViewStore.getState().degrees, false)
 
 // Outside React so StrictMode's double effects can't start them twice.
 // The audio controller subscribes first, so notes reach the engine before anything else.

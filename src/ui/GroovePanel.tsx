@@ -21,8 +21,19 @@ import {
 } from '../state/groove.ts'
 import { useRoute, useShellStore } from '../state/route.ts'
 import { takes, useTakesStore } from '../state/takes.ts'
-import { useViewStore, view } from '../state/view.ts'
+import { DEGREE_SETS, useViewStore, view, type DegreeSet } from '../state/view.ts'
+import type { Degree } from '../music/degrees.ts'
 import type { Look } from './canvas/keys.ts'
+
+/** The tags' colour key (P4-T7): each degree's number on its colour. */
+const DEGREE_KEY: [Degree, string][] = [
+  ['R', 'R'],
+  ['3', '3'],
+  ['5', '5'],
+  ['7', '7'],
+  ['9', '9'],
+  ['ext', '11 13'],
+]
 
 const SCALE_NAMES: Record<ScaleId, string> = {
   'minor pentatonic': 'Minor pentatonic',
@@ -296,6 +307,8 @@ export function Transport() {
   const g = grooveOf(grooveId)
   const [min, max] = tempoRange(g)
   const { value: helpNow, wheels: wheelsNow, help } = useHelp()
+  const look = useViewStore((s) => s.look)
+  const degrees = useViewStore((s) => s.degrees)
   const route = useRoute()
   const recording = useTakesStore((s) => s.recording)
   const replaying = useTakesStore((s) => s.replaying !== null)
@@ -467,6 +480,33 @@ export function Transport() {
           <p className="help-text" id="help-text">
             {route === 'comp' ? COMP_HELP[wheelsNow] : help.text}
           </p>
+          {look === 'tags' && wheelsNow > 0 && (
+            <p className="degree-key">
+              <span>Tag colours by degree:</span>
+              {DEGREE_KEY.map(([d, text]) => (
+                <span key={d} data-degree={d}>
+                  {text}
+                </span>
+              ))}
+            </p>
+          )}
+          {/* shortcut: P4-T7's audition, removed with the colours not picked */}
+          <label className="field">
+            Tag colours
+            <select
+              value={degrees}
+              onChange={(e) => {
+                view.setDegrees(e.target.value as DegreeSet)
+                blur(e)
+              }}
+            >
+              {Object.entries(DEGREE_SETS).map(([id, name]) => (
+                <option key={id} value={id}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          </label>
           <label className="check">
             <input
               type="checkbox"

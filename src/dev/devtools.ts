@@ -18,7 +18,7 @@ import { shownGroove, shownHarmony, useGrooveStore } from '../state/groove.ts'
 import { flushSettings } from '../state/settings.ts'
 import { tierOf, type Tier } from '../music/highlight.ts'
 import { ZONE_STRIP } from '../ui/canvas/keyboard.ts'
-import { idleFill, keyPoint, keyRects } from '../ui/canvas/keys.ts'
+import { idleFill, keyPoint, keyRects, tagY } from '../ui/canvas/keys.ts'
 import { useViewStore } from '../state/view.ts'
 import type { ExpressionTargets } from '../audio/expression.ts'
 import type { LatencyReadout } from '../audio/latency.ts'
@@ -99,9 +99,11 @@ export interface KeyflowDevApi {
    * A key of the canvas keyboard: a point on it in client px (to click), its highlight tier now
    * (P1-T4; null when unmarked), and whether it's drawn lit (its pixel there isn't the unheld
    * colour for that tier, so a key the canvas hasn't redrawn for the shown chord reads lit too).
-   * Null if the note isn't on the keyboard.
+   * `tag` is the colour at its tag's middle (P4-T7). Null if the note isn't on the keyboard.
    */
-  pianoKey(note: number): { x: number; y: number; lit: boolean; tier: Tier | null } | null
+  pianoKey(
+    note: number,
+  ): { x: number; y: number; lit: boolean; tier: Tier | null; tag: number[] } | null
 }
 
 function pianoKey(note: number) {
@@ -111,9 +113,9 @@ function pianoKey(note: number) {
   if (!canvas || !rect || !key) return null
   const p = keyPoint(key)
   const dpr = canvas.width / rect.width
-  const pixel = canvas
-    .getContext('2d')!
-    .getImageData(Math.floor(p.x * dpr), Math.floor(p.y * dpr), 1, 1).data
+  const at = (x: number, y: number) =>
+    canvas.getContext('2d')!.getImageData(Math.floor(x * dpr), Math.floor(y * dpr), 1, 1).data
+  const pixel = at(p.x, p.y)
   // As the canvas: the groove's highlighting shows only in Jam (P2-T16)
   const jam = /^#\/?jam$/.test(location.hash)
   const wheels = jam ? useGrooveStore.getState().wheels : 0
@@ -124,6 +126,7 @@ function pianoKey(note: number) {
     y: rect.top + p.y,
     lit: idle.some((c, i) => c !== pixel[i]),
     tier,
+    tag: [...at(key.x + key.w / 2, tagY(key)).slice(0, 3)],
   }
 }
 

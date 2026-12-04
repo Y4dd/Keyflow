@@ -87,14 +87,14 @@ describe('hintsFor', () => {
     expect(ladder[0]!.say).toBe('Start from D.')
     expect(ladder[1]!.say).toBe('From D: root, +3 half-steps, +4 half-steps. On the ruler: 3, 7.')
     // step 2 lights only the anchor; the ruler counts the keys above it (review D7)
-    expect(ladder[1]!.keys).toEqual([{ note: 62, label: 'D' }])
+    expect(ladder[1]!.keys).toEqual([{ note: 62, label: 'D', degree: 'R' }])
     expect(ladder[1]!.ruler).toEqual({ from: 62, n: 12 })
     expect(ladder[2]!.keys.map((k) => k.label)).toEqual(['D', 'F', 'A'])
   })
 
   it('anchors a voicing without its root on the root below it (P3-T3)', () => {
     const ladder = hintsFor(drillOf('chord:D:m7:guide'))
-    expect(ladder[0]!.keys).toEqual([{ note: 50, label: 'D' }]) // under F3 C4
+    expect(ladder[0]!.keys).toEqual([{ note: 50, label: 'D', degree: 'R' }]) // under F3 C4
     expect(ladder[1]!.say).toBe('From D: root, +3 half-steps, +7 half-steps. On the ruler: 3, 10.')
     expect(ladder[1]!.ruler).toEqual({ from: 50, n: 12 })
     expect(ladder[2]!.keys.map((k) => k.label)).toEqual(['F', 'C'])
@@ -111,10 +111,10 @@ describe('hintsFor', () => {
 
   it('shows an inversion’s shape at step 3, bass first', () => {
     expect(keys('chord:F:m7:inv1', 3)).toEqual([
-      { note: 56, label: 'A♭' },
-      { note: 60, label: 'C' },
-      { note: 63, label: 'E♭' },
-      { note: 65, label: 'F' },
+      { note: 56, label: 'A♭', degree: '3' },
+      { note: 60, label: 'C', degree: '5' },
+      { note: 63, label: 'E♭', degree: '7' },
+      { note: 65, label: 'F', degree: 'R' },
     ])
   })
 
@@ -163,6 +163,8 @@ describe('hintsFor', () => {
       'It’s built on E: root, +3 half-steps, +4 half-steps. On the ruler: 3, 7.',
     )
     expect(hintsFor(drillOf('rn:A:minor:bVII'))[0]!.say).toBe('Count up the A minor scale from A.')
+    // the tonic is Em's 3rd, and colouring it so would answer the riddle (P4-T7)
+    expect(ladder[0]!.keys[0]!).not.toHaveProperty('degree')
   })
 
   it('steps a scale up from its root', () => {
@@ -171,8 +173,16 @@ describe('hintsFor', () => {
     expect(ladder[1]!.say).toBe(
       'Up from A: +3, +2, +2, +3, +2 half-steps. On the ruler: 3, 5, 7, 10, 12.',
     )
-    expect(ladder[1]!.keys).toEqual([{ note: 57, label: 'A' }])
+    expect(ladder[1]!.keys).toEqual([{ note: 57, label: 'A', degree: 'R' }])
     expect(ladder[1]!.ruler).toEqual({ from: 57, n: 12 })
     expect(ladder[2]!.keys.map((k) => k.note)).toEqual([57, 60, 62, 64, 67, 69])
+    // each scale tone its degree's colour, the 4th an extension (P4-T7)
+    expect(ladder[2]!.keys.map((k) => k.degree)).toEqual(['R', '3', 'ext', '5', '7', 'R'])
+    // Find the note's anchors and step 3 have no degree to colour
+    expect(hintsFor(drillOf('geo:E')).flatMap((h) => h.keys.map((k) => k.degree))).toEqual([
+      undefined,
+      undefined,
+      undefined,
+    ])
   })
 })

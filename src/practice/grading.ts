@@ -4,6 +4,7 @@
 
 import { Note } from 'tonal'
 import type { Grade } from 'ts-fsrs'
+import type { Degree } from '../music/degrees.ts'
 import { pc } from '../music/harmony.ts'
 import { SCALE_BPM, type Drill } from './drills.ts'
 
@@ -83,8 +84,11 @@ export function hintDelays(stability: number, pacing: Pacing, steps: number): nu
 export interface Hint {
   level: 1 | 2 | 3
   say: string
-  /** Keys to mark on the canvas keyboard, each with its label. */
-  keys: { note: number; label: string }[]
+  /**
+   * Keys to mark on the canvas keyboard, each with its label, and its degree in the chord or
+   * scale for the tag's colour (P4-T7); none on an anchor that isn't the root.
+   */
+  keys: { note: number; label: string; degree?: Degree }[]
   /** Step 2's half-step ruler: counts 1…n on the keys above `from` (review D7). */
   ruler?: { from: number; n: number }
 }
@@ -108,7 +112,11 @@ const AGAIN = 'then once more on your own.'
  */
 export function hintsFor(drill: Drill): Hint[] {
   const name = (note: number) => drill.names[pc(note)]!
-  const mark = (note: number, label = name(note)) => ({ note, label })
+  const mark = (note: number, label = name(note)) => ({
+    note,
+    label,
+    degree: drill.kind === 'note' ? undefined : drill.degrees.get(pc(note)),
+  })
   let ladder: Hint[]
 
   if (drill.kind === 'note') {
@@ -174,7 +182,8 @@ export function hintsFor(drill: Drill): Hint[] {
         {
           level: 1,
           say: `Count up the ${name(tonic)} ${mode} scale from ${name(tonic)}.`,
-          keys: [mark(tonic)],
+          // no colour: the tonic's degree in the chord would answer the riddle
+          keys: [{ note: tonic, label: name(tonic) }],
         },
         {
           level: 2,

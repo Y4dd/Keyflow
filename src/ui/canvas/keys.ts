@@ -2,6 +2,7 @@
 // hits, and how jam mode's highlighting fills and marks it. Pure (no DOM), so it's unit-tested;
 // src/ui/canvas/keyboard.ts draws with it.
 
+import type { Degree } from '../../music/degrees.ts'
 import type { Tier, Wheels } from '../../music/highlight.ts'
 import { palette } from './palette.ts'
 
@@ -72,6 +73,12 @@ export function keyPoint(k: KeyRect): { x: number; y: number } {
 export const LOOKS = ['tags', 'spotlight'] as const
 export type Look = (typeof LOOKS)[number]
 
+/** A marked key's label (a second line is drawn above the tag), and its degree's tag colour. */
+export interface Mark {
+  label: string
+  degree?: Degree
+}
+
 export interface Rect {
   x: number
   y: number
@@ -84,7 +91,7 @@ const centred = (k: KeyRect, cy: number, w: number, h: number): Rect[] =>
   w > 0 ? [{ x: k.x + (k.w - w) / 2, y: cy - h / 2, w, h }] : []
 
 /** Where a key's tag sits: centred, above the key letters. */
-const tagY = (k: KeyRect) => k.y + k.h - (k.black ? 26 : 40)
+export const tagY = (k: KeyRect) => k.y + k.h - (k.black ? 26 : 40)
 
 /**
  * The marks an unheld chord or scale tone carries, as round-ended rectangles: in Tags, a pill on

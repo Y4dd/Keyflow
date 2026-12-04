@@ -8,7 +8,7 @@ import { expect, test, type Page } from '@playwright/test'
 
 type Tier = 'chord' | 'scale' | 'other' | null
 interface DevApi {
-  pianoKey(note: number): { x: number; y: number; lit: boolean; tier: Tier } | null
+  pianoKey(note: number): { x: number; y: number; lit: boolean; tier: Tier; tag: number[] } | null
   groove: { ticks(): number | null }
 }
 type DevWindow = Window & { __keyflow?: DevApi }
@@ -231,4 +231,41 @@ test('the computer-key letters show only while no MIDI keyboard is connected (D6
   // Turned off, the drawing is the one the connected keyboard had: only the letters differed.
   await toggle.uncheck()
   await expect.poll(() => image(page)).toBe(connected)
+})
+
+// P4-T7: each chord tone's tag wears its degree's colour, from the theme's tokens, and the
+// audition's Tag colours select changes them at once.
+test('chord tones’ tags are coloured by degree', async ({ page }) => {
+  await open(page)
+  await wheels(page, 'No names')
+  const tokens = () =>
+    page.evaluate(() => {
+      const s = getComputedStyle(document.documentElement)
+      return Object.fromEntries(
+        ['r', '3', '5', '7', '9', 'ext'].map((d) => {
+          const hex = s.getPropertyValue(`--deg-${d}`).trim()
+          return [d, [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))]
+        }),
+      )
+    })
+  const tags = async () => {
+    const out: number[][] = []
+    for (let n = 48; n < 72; n++) {
+      const k = await key(page, n)
+      if (k.tier === 'chord') out.push(k.tag)
+    }
+    return out
+  }
+  const neon = await tokens()
+  const seen = await tags()
+  expect(seen.length).toBeGreaterThanOrEqual(6) // two octaves of a chord
+  for (const t of seen) expect(Object.values(neon)).toContainEqual(t)
+  expect(seen).toContainEqual(neon.r) // the root
+  expect(new Set(seen.map(String)).size).toBeGreaterThanOrEqual(3) // R, 3 and 5 at least
+
+  await card(page).getByRole('combobox', { name: 'Tag colours' }).selectOption({ label: 'Chalk' })
+  const chalk = await tokens()
+  expect(chalk.r).not.toEqual(neon.r)
+  await expect.poll(tags).toContainEqual(chalk.r)
+  await expect(card(page).locator('.degree-key [data-degree]')).toHaveCount(6)
 })

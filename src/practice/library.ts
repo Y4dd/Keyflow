@@ -4,6 +4,7 @@
 
 import { ChordType, Interval, Note, Scale } from 'tonal'
 import { chord, sequence, type SimEvent } from '../input/sim/script.ts'
+import type { Degree } from '../music/degrees.ts'
 import { chordOf, pc, type Key, type KeyMode } from '../music/harmony.ts'
 import { keyName, pretty } from '../music/spelling.ts'
 import { CURRICULUM } from './curriculum.ts'
@@ -54,6 +55,8 @@ export interface Tone {
   name: string
   /** "R", "♭3", "5", "♭7". */
   degree: string
+  /** Its tag's colour (P4-T7). */
+  tag: Degree
 }
 
 export interface Diatonic {
@@ -172,6 +175,7 @@ export function libraryEntry({ root, type, quality, inversion }: Pick, k: Librar
         note,
         name: d.names[pc(note)]!,
         degree: degreeOf(intervals[i] ?? '8P'),
+        tag: d.degrees.get(pc(note))!,
       })),
       inversions: 0,
       key,
@@ -199,6 +203,7 @@ export function libraryEntry({ root, type, quality, inversion }: Pick, k: Librar
       note,
       name: d.names[pc(note)]!,
       degree: degreeOf(intervals[d.tones.indexOf(pc(note))]!),
+      tag: d.degrees.get(pc(note))!,
     })),
     inversions: intervals.length,
     key,

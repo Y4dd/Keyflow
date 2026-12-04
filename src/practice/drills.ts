@@ -14,6 +14,7 @@ import {
   type PlayedNote,
 } from '../analysis/recognize.ts'
 import type { InputEvent } from '../input/types.ts'
+import { degreesOf, type Degree } from '../music/degrees.ts'
 import { chordOf, pc } from '../music/harmony.ts'
 
 // ---- Vocabulary (learning-design.md ids → tonal) ----
@@ -93,6 +94,8 @@ export type Drill =
       kind: 'chord' | 'build' | 'chordInKey'
       /** Pitch classes, root first. */
       tones: number[]
+      /** Each tone's degree by pitch class, for its tag's colour (P4-T7). */
+      degrees: ReadonlyMap<number, Degree>
       mode: ChordMode
       /** "E minor", "Fm7": the chord itself (for chord in key, the answer to the riddle). */
       chordName: string
@@ -105,6 +108,8 @@ export type Drill =
       kind: 'scale'
       /** The run as MIDI notes, in order; any starting octave counts. */
       target: number[]
+      /** Each scale tone's degree by pitch class, for its tag's colour (P4-T7). */
+      degrees: ReadonlyMap<number, Degree>
       bpm: number | null
     })
 
@@ -203,7 +208,9 @@ export function drillOf(item: string, opts: DrillOptions = {}): Drill {
     if (voicing ? !voicing.qualities.includes(seg[1]!) : !Object.hasOwn(INVERSIONS, seg[2]!))
       throw bad()
     const q = CHORDS[seg[1] as keyof typeof CHORDS]
-    const steps = semis(ChordType.get(q.tonal).intervals)
+    const intervals = ChordType.get(q.tonal).intervals
+    const steps = semis(intervals)
+    const degrees = degreesOf(r.pc, intervals)
     const names = namesFrom(Chord.getChord(q.tonal, r.name).notes)
     if (voicing) {
       const tones = steps.filter((s) => s === 0 || voicing.pick(s)).map((s) => pc(r.pc + s))
@@ -216,6 +223,7 @@ export function drillOf(item: string, opts: DrillOptions = {}): Drill {
         hintStart: 1,
         names,
         tones,
+        degrees,
         mode: { kind: 'rootless' },
         chordName: name,
         answer: stack(tones.slice(1), 0),
@@ -239,6 +247,7 @@ export function drillOf(item: string, opts: DrillOptions = {}): Drill {
       hintStart: opts.build ? 2 : 1,
       names,
       tones,
+      degrees,
       mode: inversion === null ? { kind: 'pcs' } : { kind: 'inversion', inversion },
       chordName: name,
       answer: stack(tones, inversion ?? 0),
@@ -268,6 +277,7 @@ export function drillOf(item: string, opts: DrillOptions = {}): Drill {
       hintStart: 1,
       names: namesFrom(Scale.get(`${r.name} ${s.tonal}`).notes),
       target,
+      degrees: degreesOf(r.pc, Scale.get(s.tonal).intervals),
       bpm: opts.bpm ?? null,
     }
   }
@@ -285,6 +295,7 @@ export function drillOf(item: string, opts: DrillOptions = {}): Drill {
       hintStart: 1,
       names,
       tones: chord.tones,
+      degrees: degreesOf(chord.root, ChordType.get(chord.quality).intervals),
       mode: { kind: 'pcs' },
       chordName: chordLabel(names[chord.root]!, chord.quality),
       answer: stack(chord.tones, 0),

@@ -61,6 +61,7 @@ describe('libraryEntry, chords', () => {
     const d = entry({ root: 'G', type: 'chord', quality: '7', inversion: 0 })
     expect(d.title).toBe('G7')
     expect(d.tones.map((t) => t.degree)).toEqual(['R', '3', '5', '♭7'])
+    expect(e.tones.map((t) => t.tag)).toEqual(['3', '5', 'R']) // each tag's colour (P4-T7)
   })
 
   it('opens the drill of the item shown', () => {
@@ -104,6 +105,7 @@ describe('libraryEntry, scales', () => {
       'A R',
     ])
     expect(e.formula).toBe('Blues: root, +3, +2, +1, +1, +3, +2 half-steps')
+    expect(e.tones.map((t) => t.tag)).toEqual(['R', '3', 'ext', '5', '5', '7', 'R'])
     const ons = e.hear.flatMap((x) => (x.kind === 'noteOn' ? [x.note] : []))
     const up = e.tones.map((t) => t.note)
     expect(ons).toEqual([...up, ...up.slice(0, -1).reverse()])
