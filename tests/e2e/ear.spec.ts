@@ -211,3 +211,46 @@ test('a chord’s quality is answered on another root, and a wrong one named (P4
   await expect(page.getByTestId('drill-result')).toContainText('a minor 7th, on D')
   await expect.poll(() => cueHeld(page), { timeout: 5000 }).toBe(0)
 })
+
+test('finding home loops a groove in the key, counts tries, and stops with the drill (P4-T5)', async ({
+  page,
+}) => {
+  await page.goto('/#/jam')
+  await page.waitForFunction(() => (window as DevWindow).__keyflow !== undefined)
+  await page.keyboard.press('Enter') // starts sound
+  await expect(page.getByTestId('audio-status')).toHaveAttribute('data-status', 'running')
+  await page.goto('/#/practice')
+  await page.evaluate(() => (window as DevWindow).__keyflow!.drill('ear:key:minor', { tonic: 2 }))
+  await expect(page.getByTestId('drill-prompt')).toHaveText('Find home in this groove')
+  await expect.poll(() => ticks(page)).not.toBeNull() // the groove loops…
+  expect(await cueHeld(page)).toBe(0) // …on the groove's own parts…
+  expect(await page.evaluate(() => (window as DevWindow).__keyflow!.audio.heldCount())).toBe(0) // …not your keys
+
+  await tap(page, 64, 0) // the hunt: free
+  await tap(page, 60, 200)
+  await tap(page, 60, 400) // C twice: a try
+  await expect(page.getByTestId('drill-result')).toContainText('Not home: 1 try so far.')
+  await tap(page, 62, 0)
+  await tap(page, 50, 200) // D twice, an octave apart
+  await expect(page.getByTestId('drill-result')).toContainText('Right')
+  await expect(page.getByTestId('drill-result')).toContainText('D is home, D minor')
+  await expect(page.getByTestId('drill-result')).toContainText('2 tries.')
+  expect(await ticks(page)).not.toBeNull() // it grooves on until you move on
+
+  await page.keyboard.press('Escape')
+  await expect.poll(() => ticks(page)).toBeNull()
+})
+
+test('finding home holds its first hint for the hunt’s target (P4-T5)', async ({ page }) => {
+  await page.goto('/#/jam')
+  await page.waitForFunction(() => (window as DevWindow).__keyflow !== undefined)
+  await page.keyboard.press('Enter') // starts sound
+  await expect(page.getByTestId('audio-status')).toHaveAttribute('data-status', 'running')
+  await page.goto('/#/practice')
+  await page.evaluate(() => (window as DevWindow).__keyflow!.drill('ear:key:major', { tonic: 0 }))
+  await expect.poll(() => ticks(page)).not.toBeNull()
+  // a new item's first hint would come at about 6 s; the hunt gets its 15 s target first
+  await page.waitForTimeout(8000)
+  await expect(page.getByTestId('drill-hint')).toBeEmpty()
+  await page.keyboard.press('Escape')
+})

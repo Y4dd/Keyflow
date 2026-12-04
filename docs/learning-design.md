@@ -45,6 +45,7 @@ Examples:
 - `prog:ii-V-I:Bb`: ii–V–I in B♭
 - `ear:degree:5`: hear scale degree 5 in a key
 - `ear:phrase:major`: play back a short phrase from the major scale, by ear (P4-T3; pools `home`, `major`, `blue`)
+- `ear:key:minor`: find home in a minor groove looping in a random key (P4-T5; also `major`)
 - `solo:space`: a soloing exercise (P4-T2), one goal over 8 bars of any groove in any key
 - `lick:<lickId>:<key>`: an original lick in a key (Phase 6)
 
@@ -61,7 +62,7 @@ Items unlock along a **curriculum graph** of prerequisites (Phase 2), in **stage
 
 **Soloing exercises** (P4-T2) are in no stage or track: each `solo:` item is made by its first run in Jam and comes back spaced, marked due in Jam's Exercise picker, never in a session (they are opt-in). Met is Good, not yet Again, and their ratings don't pace the drills' new items.
 
-Beside the stages, the **ear track** (P4-T4): scale degrees by ear, home and the tonic triad (1, 5, 3) first, then 2, 4, 6, 7, then the soul and blues notes (♭3, ♭7, ♭5), then ♭2 and ♭6; and a phrase to play back from each of the first three units' notes (call and response, P4-T3): 1, 3 and 5 straight after those three open, the others once their unit is stable, 2 to 5 notes long, one length shared by the phrase items, growing after an Easy or three right in a row (an answer whose notes a hint showed doesn't count) and shrinking after an Again, which settles near 80% right when attempts come back to back (slower at FSRS's spacing). It waits only for the white keys, since every answer is played, and opens one item a session; ear items make up at most about a third of a session (the user, 2026-12-04).
+Beside the stages, the **ear track** (P4-T4): scale degrees by ear, home and the tonic triad (1, 5, 3) first, then 2, 4, 6, 7, then the soul and blues notes (♭3, ♭7, ♭5), then ♭2 and ♭6; and a phrase to play back from each of the first three units' notes (call and response, P4-T3): 1, 3 and 5 straight after those three open, the others once their unit is stable, 2 to 5 notes long, one length shared by the phrase items, growing after an Easy or three right in a row (an answer whose notes a hint showed doesn't count) and shrinking after an Again, which settles near 80% right when attempts come back to back (slower at FSRS's spacing); and, after 1, 5, 3, their phrase and the major and minor chords, finding home in a groove looping in a random key (P4-T5), minor grooves first. It waits only for the white keys, since every answer is played, and opens one item a session; ear items make up at most about a third of a session (the user, 2026-12-04).
 
 A stage's new items open only once the stage before is **stable**: every unit in it has half its items (`UNLOCK.share`) at an FSRS stability of 7 days or more (`UNLOCK.stableDays`), the same rule a unit's prerequisites use. Within a stage the graph still applies (the black keys after the white keys; `chord:*:7:any` after the major triads and the m7 chords). An earlier stage's remaining items open before the next stage's.
 

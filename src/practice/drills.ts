@@ -19,6 +19,7 @@ import { chordOf, pc } from '../music/harmony.ts'
 import { chordDrill } from './ear/chord.ts'
 import { degreeDrill } from './ear/degree.ts'
 import { phraseDrill } from './ear/phrase.ts'
+import { keyDrill } from './ear/key.ts'
 import type { CueNote } from './ear/shell.ts'
 import type { Hint } from './grading.ts'
 
@@ -122,6 +123,8 @@ export type Drill =
       kind: 'ear'
       /** What the prompt plays on the EP keys, the question included. */
       cue: CueNote[]
+      /** A groove that loops in this key instead, until the drill ends (P4-T5). */
+      loop?: { groove: string; tonic: number }
       /** When the question sounds, s from the cue's start: keys before it don't count. */
       askAt: number
       /** A judge for one attempt: 'right', a line for a wrong try, or null (nothing to say). */
@@ -152,6 +155,7 @@ const EAR_GAMES: Record<
   degree: degreeDrill,
   phrase: phraseDrill,
   chord: chordDrill,
+  key: keyDrill,
 }
 
 const pretty = (n: string) => n[0] + n.slice(1).replaceAll('b', '♭').replaceAll('#', '♯')

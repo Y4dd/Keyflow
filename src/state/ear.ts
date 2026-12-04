@@ -4,9 +4,9 @@
 
 import { create } from 'zustand'
 import type { CueSound, Engine } from '../audio/tone/engine.ts'
-import type { CueNote } from '../practice/ear/shell.ts'
+import type { Drill } from '../practice/drills.ts'
 import { audio, useAudioStore } from './audio.ts'
-import { groove, useGrooveStore } from './groove.ts'
+import { groove, grooveOf, useGrooveStore } from './groove.ts'
 
 /**
  * P4-T10's audition: EP Keys or the Grand Piano for the prompts. shortcut: kept in localStorage,
@@ -49,6 +49,23 @@ function load(engine: Engine): Promise<unknown> {
   return Promise.race([loaded, new Promise((r) => setTimeout(r, PIANO_WAIT_MS))])
 }
 
+type Prompt = Pick<Drill & { kind: 'ear' }, 'cue' | 'loop'>
+
+/**
+ * A find-the-key groove (P4-T5), straight on the engine's player, not through the groove store:
+ * Jam's and Comp's choices (a progression, two hands) stay out of it, and nothing shows it playing.
+ * shortcut: it plays through the groove mix, so a part muted there is muted here too.
+ */
+function playLoop(engine: Engine, loop: NonNullable<Prompt['loop']>): () => void {
+  const g = grooveOf(loop.groove)
+  const player = engine.groove()
+  player.play({ groove: g, tonic: loop.tonic, bpm: g.tempo, loop: true, countIn: false }, () => {})
+  return () => {
+    player.stop()
+    engine.setTempo(useGrooveStore.getState().bpm) // a synced wobble follows Jam's tempo again
+  }
+}
+
 let stopCue: (() => void) | null = null
 let run = 0
 
@@ -58,7 +75,7 @@ export const ear = {
    * Resolves with how many ms after the call it started (the engine loading, the context
    * resuming, the piano loading); never resolves if it was stopped first or sound can't start.
    */
-  play(cue: readonly CueNote[]): Promise<number> {
+  play({ cue, loop }: Prompt): Promise<number> {
     ear.stop()
     if (useGrooveStore.getState().playing) groove.stop()
     const r = run
@@ -69,9 +86,11 @@ export const ear = {
       const go = () => {
         const engine = audio.engine()
         if (r !== run || useAudioStore.getState().status !== 'running' || !engine) return false
-        void load(engine).then(() => {
+        void (loop ? Promise.resolve() : load(engine)).then(() => {
           if (r !== run) return
-          stopCue = engine.playCue(cue, useEarStore.getState().sound)
+          stopCue = loop
+            ? playLoop(engine, loop)
+            : engine.playCue(cue, useEarStore.getState().sound)
           resolve(performance.now() - asked)
         })
         return true

@@ -298,7 +298,7 @@ export function DrillPanel() {
               <button type="button" onClick={drills.replay}>
                 Hear it again
               </button>
-              <CueSoundPick />
+              {!drill.loop && <CueSoundPick />}
             </div>
           )}
           {drill.kind === 'scale' && drill.bpm !== null && !calibrated && (

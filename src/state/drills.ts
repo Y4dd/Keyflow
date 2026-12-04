@@ -97,9 +97,12 @@ function schedule() {
   clearTimeout(timer)
   if (paused || graded || stability === null || next >= ladder.length) return
   const delays = hintDelays(stability, GRADING.pacing.steady, ladder.length) // the P2-T4 pick
-  // an ear prompt's wait starts once its question has sounded
+  // an ear prompt's wait starts once its question has sounded; a groove to hunt home in (P4-T5)
+  // gives the hunt its whole target first, so an unaided answer in time can still be Good
   const drill = useDrillStore.getState().drill
-  const cue = next === 0 && drill?.kind === 'ear' ? drill.askAt * 1000 : 0
+  const ask = drill?.kind === 'ear' ? drill.askAt * 1000 : 0
+  const loop = drill?.kind === 'ear' && drill.loop ? Math.max(0, drill.targetMs - delays[0]!) : 0
+  const cue = next === 0 ? ask + loop : 0
   timer = window.setTimeout(() => {
     useDrillStore.setState({ hint: ladder[next++]!, helped: true })
     schedule()
@@ -200,7 +203,14 @@ export const drills = {
         ms: a.ms,
         hint: null,
         rating,
-        say: slow ? `Aim for under ${(target.ms / 1000).toFixed(1)} s.` : null,
+        // an ear drill shows its tries too: P4-T5's hunt is scored on them
+        say:
+          [
+            drill.kind === 'ear' && (a.wrongNotes ? `${a.wrongNotes + 1} tries.` : 'First try.'),
+            slow && `Aim for under ${(target.ms / 1000).toFixed(1)} s.`,
+          ]
+            .filter(Boolean)
+            .join(' ') || null,
       })
       return arm()
     }
@@ -295,7 +305,7 @@ export const drills = {
  */
 function prompt(drill: Drill & { kind: 'ear' }, why: 'start' | 'resume' | 'replay') {
   const r = run
-  void ear.play(drill.cue).then((late) => {
+  void ear.play(drill).then((late) => {
     if (r !== run || !attempt) return
     const ask = drill.askAt * 1000
     const untimed = why === 'resume' ? late + ask : late

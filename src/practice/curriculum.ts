@@ -239,6 +239,8 @@ export const CURRICULUM: readonly Unit[] = [
     ['ear:chord:7', 'ear:chord:m7', 'ear:chord:maj7'],
     'chord-majmin',
   ),
+  // P4-T5: find home in a groove, minor first (the funk vamps), after the items above
+  u('ear-key', 'ear', 'Find home in a groove', ['ear:key:minor', 'ear:key:major'], 'geo-white'),
   u('ear-major', 'ear', 'Hear 2, 4, 6 and 7', degrees(['2', '4', '6', '7']), 'ear-home'),
   u('phrase-major', 'ear', 'Play back major phrases', ['ear:phrase:major'], 'ear-major'),
   u('ear-blue', 'ear', 'Hear ♭3, ♭7 and ♭5', degrees(['b3', 'b7', 'b5']), 'ear-major'),
