@@ -334,6 +334,25 @@ strong {
   gap: 12px;
 }
 
+/* The run row (P3-T11): the Chords picker, then the last run's rating and its one suggestion
+   as a plain 16px `bone` sentence (not a yellow hint: it isn't a setup step), like a take's. */
+.along-run {
+  display: flex;
+  align-items: center;
+  gap: 8px 24px;
+  min-height: 36px;
+}
+
+.along-result {
+  margin: 0;
+  min-width: 0;
+  font-size: 16px;
+}
+
+.along-result strong {
+  font-weight: 650;
+}
+
 .along-head {
   display: flex;
   align-items: baseline;

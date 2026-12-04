@@ -11,6 +11,8 @@ import { harmonyAt, previewTick, transpose, type Groove } from '../grooves/groov
 import type { Wheels } from '../music/highlight.ts'
 import { scalePcs, type HarmonyAt, type ScaleId } from '../music/harmony.ts'
 import { GROOVES } from '../grooves/library.ts'
+import { progItem } from '../music/progressions.ts'
+import { runGroove } from '../practice/comprun.ts'
 import type { GrooveSettings } from '../audio/tone/groove.ts'
 import { audio, useAudioStore } from './audio.ts'
 
@@ -28,6 +30,12 @@ export interface GrooveState {
   /** The solo scale the keyboard highlights: the groove's own or one of its alternatives. */
   scale: ScaleId
   wheels: Wheels
+  /**
+   * Comp's chosen progression (P3-T11), by id, or null for the groove's own chords. Its item is
+   * in the key above (`runItem`); while set, the groove plays the progression's chords as one
+   * scored run: Loop off, count-in on.
+   */
+  prog: string | null
 }
 
 const first = GROOVES[0]!
@@ -43,12 +51,34 @@ export const useGrooveStore = create<GrooveState>(() => ({
   // Full help until the saved level is applied (src/state/settings.ts).
   // shortcut: the learner fades it by hand; fade it from drill progress if they forget to.
   wheels: 3,
+  prog: null,
 }))
 
 const set = useGrooveStore.setState
 const get = useGrooveStore.getState
 
 export const grooveOf = (id: string): Groove => GROOVES.find((g) => g.id === id) ?? first
+
+/** The `prog:` item Comp's run plays, or null with no progression chosen. */
+export const runItem = (): string | null => {
+  const { prog, tonic } = get()
+  return prog && progItem(prog, tonic)
+}
+
+/** Loop as the player takes it: a run is one pass. */
+export const looping = (): boolean => get().loop && get().prog === null
+
+// The groove the player plays, untransposed: the chosen one, or the run's (in its own key),
+// built again only when the choice changes, since the keyboard reads it every frame.
+let based: { at: string; groove: Groove } | null = null
+function baseGroove(): Groove {
+  const { grooveId } = get()
+  const item = runItem()
+  const at = `${grooveId} ${item}`
+  if (based?.at !== at)
+    based = { at, groove: item ? runGroove(grooveOf(grooveId), item) : grooveOf(grooveId) }
+  return based.groove
+}
 
 /** The BPM range the tempo control offers for a groove: its tempo ±30%, whole BPM. */
 export const tempoRange = (groove: Groove): [number, number] => [
@@ -59,11 +89,11 @@ export const tempoRange = (groove: Groove): [number, number] => [
 function settings(): GrooveSettings {
   const s = get()
   return {
-    groove: grooveOf(s.grooveId),
+    groove: baseGroove(),
     tonic: s.tonic,
     bpm: s.bpm,
-    loop: s.loop,
-    countIn: s.countIn,
+    loop: looping(),
+    countIn: s.countIn || s.prog !== null,
   }
 }
 
@@ -95,13 +125,20 @@ export const playTick = (): number | null =>
 
 /** The chosen groove in the chosen key. */
 export function shownGroove(): Groove {
-  const g = grooveOf(get().grooveId)
+  const g = baseGroove()
   return transpose(g, get().tonic - g.key.tonic)
 }
 
 export const shownHarmony = (): HarmonyAt => harmonyAt(shownGroove(), shownTick(), get().scale)
 
+let startedAt: number | null = null
+let endedByItself = false
+
 export const groove = {
+  /** The audio-clock time the last play's transport started at (tick 0, the count-in). */
+  startedAt: () => startedAt,
+  /** Whether the last play ended by itself (Loop off, its last bar played), not by a stop. */
+  endedByItself: () => endedByItself,
   /**
    * Plays from the top; does nothing unless sound is running. Returns the audio-clock time the
    * transport starts at (a take's origin), or null when it didn't start.
@@ -109,7 +146,12 @@ export const groove = {
   play(): number | null {
     const engine = audio.engine()
     if (!engine || engine.state() !== 'running') return null
-    const start = engine.groove().play(settings(), () => set({ playing: false }))
+    endedByItself = false
+    const start = engine.groove().play(settings(), () => {
+      endedByItself = true
+      set({ playing: false })
+    })
+    startedAt = start
     set({ playing: true })
     return start
   },
@@ -139,6 +181,14 @@ export const groove = {
     if (scalesOf(grooveOf(get().grooveId)).includes(scale)) set({ scale })
   },
   setWheels: (wheels: Wheels) => set({ wheels }),
+  /**
+   * Comp's progression (null: the groove's own chords), in the key with tonic `tonic` when given.
+   * A playing groove stops: a run starts from Play, with its count-in.
+   */
+  setProg(prog: string | null, tonic?: number) {
+    if (get().playing) groove.stop()
+    set({ prog, ...(tonic === undefined ? {} : { tonic }) })
+  },
   /** Applies from the next play. */
   setCountIn: (countIn: boolean) => set({ countIn }),
 }

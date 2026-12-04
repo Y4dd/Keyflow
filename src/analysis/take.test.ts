@@ -47,6 +47,21 @@ function take(events: Take['events'], extra: Partial<Take> = {}): Take {
 }
 
 describe('createTakeRecorder', () => {
+  it('gives the take so far without ending it, a key still down left unreleased', () => {
+    const r = createTakeRecorder(ORIGIN)
+    r.add(on(60, ORIGIN + 500))
+    r.add(on(64, ORIGIN + 400)) // arrived late: the snapshot is in time order
+    expect(r.snapshot(ORIGIN + 600)).toEqual({
+      events: [
+        { kind: 'noteOn', note: 64, velocity: 0.5, at: 400 },
+        { kind: 'noteOn', note: 60, velocity: 0.5, at: 500 },
+      ],
+      lengthMs: 600,
+    })
+    r.add(off(60, ORIGIN + 700))
+    expect(r.finish(ORIGIN + 800).events).toHaveLength(4)
+  })
+
   it('times events from the origin, on a 0.001 ms grid', () => {
     const r = createTakeRecorder(ORIGIN)
     r.add(on(60, ORIGIN + 500.12345))

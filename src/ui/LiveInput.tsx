@@ -5,7 +5,7 @@ import { inputBus } from '../input/bus.ts'
 import { noteNames, spellNote } from '../music/spelling.ts'
 import { useAudioStore } from '../state/audio.ts'
 import { useDrillStore } from '../state/drills.ts'
-import { grooveOf, useGrooveStore } from '../state/groove.ts'
+import { shownGroove, useGrooveStore } from '../state/groove.ts'
 import { useLibraryStore } from '../state/library.ts'
 import { pillClick, useShellStore } from '../state/route.ts'
 import { useViewStore } from '../state/view.ts'
@@ -39,8 +39,8 @@ export function LiveInput() {
 
     const render = () => {
       frame = 0
-      const { tonic, scale, grooveId } = useGrooveStore.getState()
-      const groove = { tonic, mode: grooveOf(grooveId).key.mode }
+      const { tonic, scale } = useGrooveStore.getState()
+      const groove = { tonic, mode: shownGroove().key.mode } // a comping run's key has its own mode
       const learn = useLibraryStore.getState() // its marks are set only while Learn shows
       const key =
         learn.marks && learn.key

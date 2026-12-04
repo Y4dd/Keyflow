@@ -118,3 +118,87 @@ test('playing, the chord, the next and the beats move with the groove, and the l
     .poll(() => page.evaluate(() => (window as DevWindow).__keyflow!.groove.heldCount()))
     .toBe(0)
 })
+
+// P3-T11: a scored run of a `prog:` item. The input is timed from the run's own transport start
+// (the sim stamps each event with its intended time), so the scoring sees exact timing.
+type RunWindow = Window & {
+  __keyflow?: {
+    groove: { runOrigin(): number | null }
+    inject(events: unknown[], start?: number): Promise<void>
+    items: {
+      logs(id: string): Promise<{ rating: number; hintLevel: number; wrongNotes: number }[]>
+    }
+  }
+}
+
+/** The Dorian vamp in D, a bar a chord for eight bars: Dm7 and G7 in close voicings. */
+async function playRun(page: Page, bpm: number, shiftMs: number) {
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+  await page.keyboard.press('Enter')
+  const origin = await page
+    .waitForFunction(() => (window as RunWindow).__keyflow!.groove.runOrigin())
+    .then((h) => h.jsonValue())
+  const beat = 60_000 / bpm
+  const events = Array.from({ length: 8 }, (_, i) => {
+    const notes = i % 2 ? [59, 65, 67, 74] : [60, 65, 69, 74]
+    const at = (4 + 4 * i) * beat + shiftMs
+    const off = (8 + 4 * i) * beat - 60
+    return notes.flatMap((note) => [
+      { kind: 'noteOn', note, velocity: 0.6, at },
+      { kind: 'noteOff', note, at: off },
+    ])
+  }).flat()
+  await page.evaluate(
+    ([events, origin]) =>
+      void (window as RunWindow).__keyflow!.inject(events as unknown[], origin as number),
+    [events, origin] as const,
+  )
+}
+
+test('a scored run marks each chord as it goes, then rates it and gives one suggestion', async ({
+  page,
+}) => {
+  test.setTimeout(90_000)
+  await open(page)
+  await page.keyboard.press('Enter') // starts sound
+  await expect(page.getByTestId('audio-status')).toHaveAttribute('data-status', 'running')
+  await help(page, 'Off') // the voicing on the keys would cap the rating at Hard
+  await card(page).getByLabel('Tempo').fill('140')
+  await page.getByRole('combobox', { name: 'Chords' }).selectOption({ label: 'Dorian funk vamp' })
+  await expect(page.getByTestId('jam-line')).toHaveText(
+    'Press Play, then comp Dorian funk vamp as a scored run.',
+  )
+  await expect(page.getByTestId('along-now')).toHaveText('Dm7')
+  const lane = page.locator('.along-lane canvas')
+
+  // A good run: each chord lands on its change.
+  await playRun(page, 140, 0)
+  // marked live: the first chord's mark comes while the run still plays
+  await expect(lane).toHaveAttribute('data-marks', /^good /, { timeout: 10_000 })
+  await expect(card(page).locator('.transport-play')).toHaveAttribute('data-on', 'true')
+  await expect(page.getByTestId('along-result')).toHaveText(
+    'Easy. Clean run. Try it a few BPM faster.',
+    { timeout: 20_000 },
+  )
+  await expect(lane).toHaveAttribute('data-marks', Array(8).fill('good').join(' '))
+  const logs = () =>
+    page.evaluate(() => (window as RunWindow).__keyflow!.items.logs('prog:dorian-vamp:D'))
+  await expect.poll(async () => (await logs()).length).toBe(1)
+  expect((await logs())[0]).toMatchObject({ rating: 4, hintLevel: 0, wrongNotes: 0 })
+
+  // A late run: every chord 120 ms after its change.
+  await playRun(page, 140, 120)
+  await expect(page.getByTestId('along-result')).toHaveText(
+    'Hard. You came in late, about 120 ms: land each chord right on the change.',
+    { timeout: 25_000 },
+  )
+  await expect(lane).toHaveAttribute('data-marks', Array(8).fill('late').join(' '))
+  await expect.poll(async () => (await logs()).length).toBe(2)
+  expect((await logs())[1]).toMatchObject({ rating: 2, hintLevel: 0, wrongNotes: 0 })
+
+  // Leaving Comp brings the groove's own chords back.
+  await page.evaluate(() => (location.hash = '#/jam'))
+  await expect(page.getByTestId('chord-along')).toHaveCount(0)
+  await page.evaluate(() => (location.hash = '#/comp'))
+  await expect(page.getByRole('combobox', { name: 'Chords' })).toHaveValue('')
+})

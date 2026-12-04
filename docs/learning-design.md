@@ -55,7 +55,7 @@ Items unlock along a **curriculum graph** of prerequisites (Phase 2), in **stage
 5. 7th chords (and the Roman-numeral 7ths, which need them)
 6. The triads' variations: diminished, sus2 and sus4, first and second inversions
 7. Soul voicings (P3-T3): guide tones of the 7ths, the 7ths in 2nd inversion (a root moving up a 4th, the commonest move in the progressions, lands smoothest there from root position and back), rootless 9ths after their guide tones, and 7sus4
-8. Progressions (`prog:`, P3-T4): six chord changes in all 12 keys, the grooves' keys first (D, E♭, D♭, F), then around the circle of fifths. They need the Roman-numeral 7ths. A comping run (P3-T11) is what plays them; until then a session skips them.
+8. Progressions (`prog:`, P3-T4): six chord changes in all 12 keys, the grooves' keys first (D, E♭, D♭, F), then around the circle of fifths. They need the Roman-numeral 7ths. Comp's runs play them (P3-T11): a session skips them, and Comp's Chords picker marks the due ones.
 
 A stage's new items open only once the stage before is **stable**: every unit in it has half its items (`UNLOCK.share`) at an FSRS stability of 7 days or more (`UNLOCK.stableDays`), the same rule a unit's prerequisites use. Within a stage the graph still applies (the black keys after the white keys; `chord:*:7:any` after the major triads and the m7 chords). An earlier stage's remaining items open before the next stage's.
 
@@ -75,6 +75,8 @@ Each attempt produces a rating:
 | Easy | Correct with no hints, under half the target time, no wrong notes |
 
 Starting target times: single notes 2 s, triads 3 s, 7th chords 4 s, one-octave scales measured at the target tempo. Store the thresholds in config, not in code.
+
+A comping run (P3-T11) is rated by its spans instead (`RUN`, `src/practice/comprun.ts`): Again under half the chords right, Easy with every chord right, 90% on time and no big leap, Good with 7 in 8 right and 75% on time, else Hard. Help on the keys during the run is its hint level and caps it at Hard (never Again: the voicing shown still has to be played in time).
 
 ## Hint ladder (scaffold, then fade)
 

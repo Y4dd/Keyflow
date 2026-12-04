@@ -11,23 +11,27 @@ export interface Progression {
   title: string
   /** One chord per entry, in the key's tonic-relative numerals (harmony.chordOf reads them). */
   numerals: readonly string[]
+  /** The key the item's key segment names: a minor progression reads D as D minor. */
+  mode: 'major' | 'minor'
 }
 
 export const PROGRESSIONS: readonly Progression[] = [
-  { id: 'dorian-vamp', title: 'Dorian funk vamp', numerals: ['i7', 'IV7'] },
-  { id: 'ii-V-I', title: 'ii–V–I', numerals: ['ii7', 'V7', 'Imaj7'] },
+  { id: 'dorian-vamp', title: 'Dorian funk vamp', numerals: ['i7', 'IV7'], mode: 'minor' },
+  { id: 'ii-V-I', title: 'ii–V–I', numerals: ['ii7', 'V7', 'Imaj7'], mode: 'major' },
   {
     id: 'turnaround',
     title: 'I–vi–ii–V turnaround',
     numerals: ['Imaj7', 'vi7', 'ii7', 'V7'],
+    mode: 'major',
   },
   {
     id: 'neo-descent',
     title: 'Neo-soul descent',
     numerals: ['IVmaj7', 'iii7', 'ii7', 'Imaj7'],
+    mode: 'major',
   },
-  { id: 'minor-iv', title: 'Minor i–iv', numerals: ['i7', 'iv7'] },
-  { id: 'maj-IV', title: 'Major I–IV', numerals: ['Imaj7', 'IVmaj7'] },
+  { id: 'minor-iv', title: 'Minor i–iv', numerals: ['i7', 'iv7'], mode: 'minor' },
+  { id: 'maj-IV', title: 'Major I–IV', numerals: ['Imaj7', 'IVmaj7'], mode: 'major' },
 ]
 
 /** The curriculum's root spellings: the grooves' keys first, then around the circle of fifths. */
@@ -54,3 +58,7 @@ export function progOf(item: string): {
     chords: progression.numerals.map((rn) => chordOf(rn, tonic)),
   }
 }
+
+/** The item for a progression in the key with tonic `tonic` (a pitch class), as PROG_KEYS spells it. */
+export const progItem = (id: string, tonic: number): string =>
+  `prog:${id}:${PROG_KEYS.find((k) => Note.chroma(k) === ((tonic % 12) + 12) % 12)!}`

@@ -7,7 +7,9 @@ import type { ScaleId } from '../music/harmony.ts'
 import type { Wheels } from '../music/highlight.ts'
 import { harmonyAt, nextChangeAt, stepIndexAt } from '../grooves/groove.ts'
 import { isTextEntry } from '../input/computer/keyboard.ts'
+import { PROGRESSIONS } from '../music/progressions.ts'
 import { chordSymbol, keyName, noteNames } from '../music/spelling.ts'
+import { useCompRunStore } from '../state/comprun.ts'
 import {
   groove,
   grooveOf,
@@ -201,13 +203,20 @@ export function Mix() {
 
 /** Jam's top line: what is playing, or the one next step. */
 export function GrooveNote() {
-  const { grooveId, tonic, scale, playing } = useGrooveStore()
+  const { grooveId, tonic, scale, playing, prog } = useGrooveStore()
   const running = useAudioStore((s) => s.status === 'running')
   const recording = useTakesStore((s) => s.recording)
   const replaying = useTakesStore((s) => s.replaying !== null)
   const g = grooveOf(grooveId)
-  const root = keyName({ tonic, mode: g.key.mode })
-  const solo = useRoute() === 'comp' ? 'comp the chords' : `solo in ${root} ${SCALE_PHRASE[scale]}`
+  const mode = shownGroove().key.mode // a run's progression has its own
+  const root = keyName({ tonic, mode })
+  const run = PROGRESSIONS.find((p) => p.id === prog)
+  const solo =
+    useRoute() !== 'comp'
+      ? `solo in ${root} ${SCALE_PHRASE[scale]}`
+      : run
+        ? `comp ${run.title} as a scored run`
+        : 'comp the chords'
   return (
     <p className="jam-line" data-testid="jam-line">
       {recording
@@ -217,7 +226,7 @@ export function GrooveNote() {
           : !running
             ? `Start audio, then press Play and ${solo}.`
             : playing
-              ? `${g.name} in ${root} ${g.key.mode}: ${solo}.`
+              ? `${g.name} in ${root} ${mode}: ${solo}.`
               : `Press Play, then ${solo}.`}
     </p>
   )
@@ -282,7 +291,7 @@ export function GrooveChord() {
  * set-once Groove options (scale, help on the keys, loop, count-in), which rise over the view.
  */
 export function Transport() {
-  const { grooveId, tonic, bpm, loop, countIn, playing, scale } = useGrooveStore()
+  const { grooveId, tonic, bpm, loop, countIn, playing, scale, prog } = useGrooveStore()
   const running = useAudioStore((s) => s.status === 'running')
   const g = grooveOf(grooveId)
   const [min, max] = tempoRange(g)
@@ -290,8 +299,11 @@ export function Transport() {
   const route = useRoute()
   const recording = useTakesStore((s) => s.recording)
   const replaying = useTakesStore((s) => s.replaying !== null)
-  // A take keeps one groove, key and tempo (src/analysis/take.ts), and a replay plays the take's.
-  const locked = recording || replaying
+  const inRun = useCompRunStore((s) => s.running)
+  // A take keeps one groove, key and tempo (src/analysis/take.ts), and a replay plays the take's;
+  // so does a comping run (P3-T11).
+  const locked = recording || replaying || inRun
+  const mode = shownGroove().key.mode
   const options = useRef<HTMLDetailsElement>(null)
 
   // Like the sound drawer, open options close on Escape or a press outside them, and give way to
@@ -354,7 +366,7 @@ export function Transport() {
         type="button"
         className="transport-record"
         data-on={recording}
-        disabled={!running || replaying}
+        disabled={!running || replaying || prog !== null}
         onClick={recording ? groove.stop : takes.record}
       >
         <RecordIcon />
@@ -389,7 +401,7 @@ export function Transport() {
         >
           {Array.from({ length: 12 }, (_, pc) => (
             <option key={pc} value={pc}>
-              {keyName({ tonic: pc, mode: g.key.mode })} {g.key.mode}
+              {keyName({ tonic: pc, mode })} {mode}
             </option>
           ))}
         </select>
@@ -458,7 +470,8 @@ export function Transport() {
           <label className="check">
             <input
               type="checkbox"
-              checked={loop}
+              checked={loop && prog === null}
+              disabled={prog !== null} // a run is one pass
               onChange={(e) => groove.setLoop(e.target.checked)}
             />
             Loop
@@ -466,7 +479,8 @@ export function Transport() {
           <label className="check">
             <input
               type="checkbox"
-              checked={countIn}
+              checked={countIn || prog !== null}
+              disabled={prog !== null} // a run always counts in
               onChange={(e) => groove.setCountIn(e.target.checked)}
             />
             Count-in

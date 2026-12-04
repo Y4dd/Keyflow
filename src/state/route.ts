@@ -6,6 +6,7 @@ import { create } from 'zustand'
 import type { ZoneId } from '../audio/zones.ts'
 import { useAudioStore } from './audio.ts'
 import { calibration } from './calibration.ts'
+import { compRun } from './comprun.ts'
 import { drills } from './drills.ts'
 import { session, useSessionStore } from './session.ts'
 
@@ -36,6 +37,7 @@ function leave(from: Route | null, to: Route | null) {
   if (to === 'practice' && !drills.resume() && useSessionStore.getState().status === 'on')
     session.leave()
   if (from === 'setup') calibration.cancel()
+  if (from === 'comp') compRun.leave()
 }
 
 window.addEventListener('hashchange', () => {

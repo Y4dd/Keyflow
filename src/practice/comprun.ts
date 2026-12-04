@@ -1,0 +1,171 @@
+// The comping run (P3-T11): a `prog:` item played over a groove in Comp, scored span by span
+// (analysis/comping.ts), then one suggestion and an FSRS rating on the item. Pure: no DOM, no
+// Tone, no React.
+//
+// A run is one pass with Loop off: the progression a bar a chord, repeated to at least
+// RUN.minBars, after a count-in. Help on the keys is the run's hint level: a voicing shown (2, 3)
+// or its guide tones (1) caps the rating at Hard, as a hint caps a drill's. It never makes it
+// Again, as a drill's answer step does: the voicing played in time is still the skill.
+// shortcut: Help fades only by hand (a clean run with help asks for less); drive it from the
+// item's stability if logged runs show it never fades.
+
+import type { Grade } from 'ts-fsrs'
+import { spansOf, type ChordSpan, type SpanScore } from '../analysis/comping.ts'
+import { BEATS_PER_BAR, PPQ, type Groove } from '../grooves/groove.ts'
+import { progOf } from '../music/progressions.ts'
+import { RATING } from './grading.ts'
+import type { AttemptResult } from './items.ts'
+
+/** Starting values, to be tuned from logged runs (the open question in phase-3-comping.md). */
+export const RUN = {
+  beatsPerChord: 4,
+  /** A run repeats the progression to at least this many bars. */
+  minBars: 8,
+  /** Under this share of chords right the run is Again. */
+  againBelow: 0.5,
+  /** Good needs this share of chords right and `goodOnTime` of the changes on time. */
+  goodChords: 0.875,
+  goodOnTime: 0.75,
+  /** Easy needs every chord right, this share on time, and no big leap. */
+  easyOnTime: 0.9,
+}
+
+/**
+ * The groove playing `item`: its drums, bass and chord patterns, the item's chords in its key,
+ * a bar each, repeated to RUN.minBars or more. Its id differs from the groove's, since the
+ * keyboard's suggested voicing is cached by groove id.
+ */
+export function runGroove(base: Groove, item: string): Groove {
+  const { progression, tonic } = progOf(item)
+  const passes = Math.ceil(
+    (RUN.minBars * BEATS_PER_BAR) / (progression.numerals.length * RUN.beatsPerChord),
+  )
+  const steps = Array.from({ length: passes }, () =>
+    progression.numerals.map((rn) => ({ rn, beats: RUN.beatsPerChord })),
+  ).flat()
+  return {
+    ...base,
+    id: `${base.id} ${item}`,
+    key: { tonic, mode: progression.mode },
+    bars: (steps.length * RUN.beatsPerChord) / BEATS_PER_BAR,
+    progression: steps,
+  }
+}
+
+/** The whole run's spans, from the first chord after the count-in to the run's end. */
+export const runSpans = (g: Groove): ChordSpan[] =>
+  spansOf(g.progression, g.key.tonic, g.bars * BEATS_PER_BAR * PPQ)
+
+/** A span as the lane marks it: the chord right on the change, right but early or late, or not. */
+export type Mark = 'good' | 'early' | 'late' | 'wrong'
+
+export const markOf = (s: SpanScore): Mark =>
+  !s.chord?.ok ? 'wrong' : s.timing?.verdict === 'onTime' ? 'good' : s.timing!.verdict
+
+export interface RunResult {
+  rating: Grade
+  /** The one suggestion: whichever of the chord, the timing, the leaps or the rhythm is weakest. */
+  text: string
+  /** As logged: ms is the mean distance of each change's first hit from it; wrong notes are the
+   *  spans without their chord. */
+  attempt: AttemptResult
+}
+
+/** "B", "B and F", "A, C and E". */
+const list = (xs: string[]) =>
+  xs.length < 2 ? (xs[0] ?? '') : `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}`
+
+/**
+ * Rates a finished run and picks its one suggestion. `symbols` name each span's chord and `names`
+ * the 12 pitch classes (both spelled by the key); `hintLevel` is Help on the keys during the run.
+ */
+export function runResult(
+  scores: readonly SpanScore[],
+  symbols: readonly string[],
+  names: readonly string[],
+  hintLevel: number,
+): RunResult {
+  const n = scores.length
+  const right = scores.filter((s) => s.chord?.ok).length
+  const played = scores.filter((s) => s.timing)
+  const off = played.filter((s) => s.timing!.verdict !== 'onTime')
+  const leaps = scores.filter((s) => s.leap)
+  const big = leaps.filter((s) => s.leap!.big).length
+  const rhythms = scores.flatMap((s) => (s.rhythm ? [s.rhythm] : []))
+  const expected = rhythms.reduce((a, r) => a + r.expected, 0)
+
+  const shares = {
+    chord: right / n,
+    timing: (played.length - off.length) / n,
+    leaps: leaps.length ? 1 - big / leaps.length : 1,
+    rhythm: expected ? rhythms.reduce((a, r) => a + r.matched, 0) / expected : 1,
+  }
+  const onTime = Math.min(shares.timing, shares.rhythm)
+  const rating =
+    shares.chord < RUN.againBelow
+      ? RATING.again
+      : hintLevel > 0
+        ? RATING.hard
+        : shares.chord === 1 && onTime >= RUN.easyOnTime && big === 0
+          ? RATING.easy
+          : shares.chord >= RUN.goodChords && onTime >= RUN.goodOnTime
+            ? RATING.good
+            : RATING.hard
+
+  // The weakest, the earlier on a tie: chord, timing, leaps, rhythm.
+  const weakest = (Object.keys(shares) as (keyof typeof shares)[]).reduce((a, b) =>
+    shares[b] < shares[a] ? b : a,
+  )
+  let text: string
+  if (shares[weakest] === 1)
+    text = hintLevel
+      ? 'Clean run. Try it with less help on the keys.'
+      : 'Clean run. Try it a few BPM faster.'
+  else if (weakest === 'chord') {
+    if (!played.length)
+      text = 'Play a chord on every change: the lane shows when the next one comes.'
+    else {
+      // the chord most often not right, the first to come on a tie
+      const misses = new Map<string, number>()
+      for (const [i, s] of scores.entries())
+        if (!s.chord?.ok) misses.set(symbols[i]!, (misses.get(symbols[i]!) ?? 0) + 1)
+      const worst = [...misses].reduce((a, b) => (b[1] > a[1] ? b : a))[0]
+      const missing = [
+        ...new Set(
+          scores.flatMap((s, i) => (symbols[i] === worst && s.chord ? s.chord.missing : [])),
+        ),
+      ]
+      text = missing.length
+        ? `Check ${worst}: it needs ${list(missing.map((p) => names[p]!))}.`
+        : `Play ${worst} too: it went by with no chord.`
+    }
+  } else if (weakest === 'timing') {
+    // the commoner side (late on a tie), and how far off it was on average
+    const late = off.filter((s) => s.timing!.verdict === 'late')
+    const early = off.filter((s) => s.timing!.verdict === 'early')
+    const side = late.length >= early.length ? late : early
+    const mean = side.reduce((a, s) => a + Math.abs(s.timing!.offsetMs), 0) / side.length
+    const ms = Math.round(mean / 10) * 10
+    text =
+      side === late
+        ? `You came in late, about ${ms} ms: land each chord right on the change.`
+        : `You came in early, about ${ms} ms: wait for the change.`
+  } else if (weakest === 'leaps') {
+    // the big leap that moved the most (a smooth move can total more over four voices)
+    const size = (s: SpanScore) => (s.leap?.big ? s.leap.semitones : -1)
+    const i = scores.reduce((a, s, j) => (size(s) > size(scores[a]!) ? j : a), 0)
+    text = `Move less from ${symbols[i - 1]} to ${symbols[i]}: keep the shared notes and step the rest.`
+  } else text = 'Catch more of the rhythm’s hits: play with the pattern, not only on the change.'
+
+  return {
+    rating,
+    text,
+    attempt: {
+      ms: played.length
+        ? Math.round(played.reduce((a, s) => a + Math.abs(s.timing!.offsetMs), 0) / played.length)
+        : null,
+      hintLevel,
+      wrongNotes: n - right,
+    },
+  }
+}

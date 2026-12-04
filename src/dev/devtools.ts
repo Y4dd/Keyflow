@@ -7,6 +7,7 @@ import { createSimPlayer } from '../input/sim/player.ts'
 import { chord, sequence, type SimEvent } from '../input/sim/script.ts'
 import { audio } from '../state/audio.ts'
 import { calibration } from '../state/calibration.ts'
+import { compRun } from '../state/comprun.ts'
 import { drills } from '../state/drills.ts'
 import { drillOf, type DrillOptions } from '../practice/drills.ts'
 import type { AttemptResult, Item, ReviewLog } from '../practice/items.ts'
@@ -35,8 +36,11 @@ export const simPlayer = createSimPlayer(
 )
 
 export interface KeyflowDevApi {
-  /** Emits sim events onto the input bus; see SimEvent. Resolves after the last one. */
-  inject(events: SimEvent[]): Promise<void>
+  /**
+   * Emits sim events onto the input bus; see SimEvent. Their `at` counts from `start`
+   * (performance ms; default now). Resolves after the last one.
+   */
+  inject(events: SimEvent[], start?: number): Promise<void>
   /** Replays a fixture object (parsed JSON from tests/fixtures/) through the MIDI parser. */
   replay(fixture: unknown): Promise<void>
   /** Cancels pending sim events and releases what the sim holds. */
@@ -74,6 +78,8 @@ export interface KeyflowDevApi {
     ticks(): number | null
     /** Notes the groove's bass and chords hold; 0 before audio or the first play. */
     heldCount(): number
+    /** A comping run's transport start (performance ms) while one plays, else null (P3-T11). */
+    runOrigin(): number | null
   }
   /** Renders a preset offline and measures it (src/dev/render.ts). Loads Tone.js. */
   render(spec: RenderSpec): Promise<RenderResult>
@@ -125,7 +131,7 @@ declare global {
 
 export function installDevTools() {
   window.__keyflow = {
-    inject: (events) => simPlayer.play(events),
+    inject: (events, start) => simPlayer.play(events, start),
     replay: (fixture) => simPlayer.play(fixtureToSimEvents(parseFixture(fixture))),
     stop: () => simPlayer.stop(),
     heldNotes: () => simPlayer.heldNotes(),
@@ -160,6 +166,7 @@ export function installDevTools() {
     groove: {
       ticks: () => audio.engine()?.groove().ticks() ?? null,
       heldCount: () => audio.engine()?.groove().heldCount() ?? 0,
+      runOrigin: compRun.origin,
     },
     // Imported on demand: importing Tone creates the AudioContext, which must wait for a click.
     render: (spec) => import('./render.ts').then((m) => m.renderPreset(spec)),

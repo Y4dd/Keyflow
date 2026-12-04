@@ -1,9 +1,12 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { spansOf, type ChordSpan } from '../analysis/comping.ts'
 import { harmonyAt, PPQ, type Groove } from '../grooves/groove.ts'
 import { laneAt, laneBlocks, laneEnd } from '../grooves/lane.ts'
-import { chordSymbol, noteNames } from '../music/spelling.ts'
-import { playTick, shownGroove, useGrooveStore } from '../state/groove.ts'
+import { PROGRESSIONS, progOf } from '../music/progressions.ts'
+import { chordSymbol, keyName, noteNames } from '../music/spelling.ts'
+import { useCompRunStore } from '../state/comprun.ts'
+import { groove, looping, playTick, shownGroove, useGrooveStore } from '../state/groove.ts'
+import { loadItems } from '../storage/db.ts'
 
 /** The lane's reach: beats shown before the playhead and in all. */
 const BEHIND = 2
@@ -19,14 +22,19 @@ interface Loop {
   symbols: string[]
 }
 
+const loopKey = () => {
+  const { grooveId, tonic, scale, prog } = useGrooveStore.getState()
+  return `${grooveId} ${tonic} ${scale} ${prog}`
+}
+
 function loopOf(): Loop {
-  const { grooveId, tonic, scale } = useGrooveStore.getState()
+  const { scale } = useGrooveStore.getState()
   const groove = shownGroove()
   const names = noteNames(groove.key, scale)
   const length = groove.progression.reduce((sum, s) => sum + s.beats, 0) * PPQ
   const spans = spansOf(groove.progression, groove.key.tonic, length)
   const symbols = spans.map((s) => chordSymbol(harmonyAt(groove, s.start, scale), names))
-  return { at: `${grooveId} ${tonic} ${scale}`, groove, spans, symbols }
+  return { at: loopKey(), groove, spans, symbols }
 }
 
 /**
@@ -36,7 +44,8 @@ function loopOf(): Loop {
  * ready before the change). One animation frame a frame while playing draws the lane; the text
  * is written to the DOM only when it changes, never through React, and only the chord is
  * announced.
- * shortcut: it follows the groove's own progression; P3-T11 feeds it a `prog:` item's.
+ * With a progression chosen (P3-T11) the lane is the whole run, and each span gets its mark once
+ * its score is final; a finished run's lane shows the whole run at once, marked.
  */
 export function ChordAlong() {
   const canvasRef = useRef<HTMLCanvasElement>(null)
@@ -51,13 +60,14 @@ export function ChordAlong() {
     if (!ctx) return
     const style = getComputedStyle(canvas)
     const token = (name: string) => style.getPropertyValue(`--${name}`).trim()
-    const [card, raised, line, bone, muted, well] = [
+    const [card, raised, line, bone, muted, well, done] = [
       'card',
       'card-raised',
       'line',
       'bone',
       'bone-muted',
       'well',
+      'done',
     ].map(token)
     const font = (size: number, weight = 700) => `${weight} ${size}px ${token('text')}`
     let size = { width: 0, height: 0 }
@@ -71,9 +81,12 @@ export function ChordAlong() {
     const draw = () => {
       frame = 0
       const s = useGrooveStore.getState()
-      if (run.at !== `${s.grooveId} ${s.tonic} ${s.scale}`) run = loopOf()
+      if (run.at !== loopKey()) run = loopOf()
       const tick = playTick() ?? 0
-      const lane = laneAt(run.spans, tick, s.loop)
+      const lane = laneAt(run.spans, tick, looping())
+      const { marks } = useCompRunStore.getState()
+      // a finished run, stopped: the whole run in view, marked
+      const whole = !s.playing && marks.length === run.spans.length
 
       const now = lane.now === null ? '' : run.symbols[lane.now]!
       const next = lane.next === null ? '' : run.symbols[lane.next]!
@@ -92,21 +105,26 @@ export function ChordAlong() {
 
       // The lane: a beat is width / WIDTH px; the playhead stands BEHIND beats in.
       const { width, height } = size
-      const beat = width / WIDTH
-      const x = (t: number) => ((t - tick) / PPQ + BEHIND) * beat
+      const [shown, behind] = whole ? [run.spans.at(-1)!.end / PPQ, 0] : [WIDTH, BEHIND]
+      const beat = width / shown
+      const x = (t: number) => ((t - tick) / PPQ + behind) * beat
       ctx.clearRect(0, 0, width, height)
       ctx.fillStyle = well
       ctx.fillRect(0, 0, width, height)
       ctx.textBaseline = 'middle'
-      const from = tick - BEHIND * PPQ
-      const to = from + WIDTH * PPQ
+      const from = tick - behind * PPQ
+      const to = from + shown * PPQ
       if (tick < 0) {
         ctx.font = font(16, 600)
         ctx.fillStyle = muted
         ctx.fillText('Count-in', Math.max(x(from), 0) + 12, height / 2)
       }
-      for (const b of laneBlocks(run.spans, from, Math.min(to, laneEnd(run.spans, tick, s.loop)))) {
-        const current = lane.now === b.index && b.start <= tick && tick < b.end
+      for (const b of laneBlocks(
+        run.spans,
+        from,
+        Math.min(to, laneEnd(run.spans, tick, looping())),
+      )) {
+        const current = !whole && lane.now === b.index && b.start <= tick && tick < b.end
         const [left, right] = [x(b.start), x(b.end)]
         ctx.fillStyle = current ? raised : card
         ctx.fillRect(left + 1, 0, right - left - 2, height)
@@ -124,7 +142,28 @@ export function ChordAlong() {
         // squeezed to its block, and left out where it would be a sliver
         if (right - label > 48)
           ctx.fillText(run.symbols[b.index]!, label, height / 2 - 4, right - label - 8)
+        // The run's mark, by shape as well as tone (never red): right on the change a filled
+        // dot, right but early or late a ring, not the chord a dash.
+        const mark = marks[b.index]
+        if (mark && right - left > 28) {
+          const [cx, cy] = [right - 16, 16]
+          ctx.beginPath()
+          if (mark === 'wrong') {
+            ctx.fillStyle = line
+            ctx.fillRect(cx - 6, cy - 1, 12, 2)
+          } else if (mark === 'good') {
+            ctx.fillStyle = done
+            ctx.arc(cx, cy, 6, 0, 2 * Math.PI)
+            ctx.fill()
+          } else {
+            ctx.strokeStyle = done
+            ctx.lineWidth = 2
+            ctx.arc(cx, cy, 5, 0, 2 * Math.PI)
+            ctx.stroke()
+          }
+        }
       }
+      if (whole) return
       // Behind the playhead is played: dimmed toward the well.
       ctx.globalAlpha = 0.55
       ctx.fillStyle = well
@@ -152,9 +191,14 @@ export function ChordAlong() {
     observer.observe(canvas)
     resize()
     const unsubscribe = useGrooveStore.subscribe(redraw)
+    const unsubscribeRun = useCompRunStore.subscribe(({ marks }) => {
+      canvas.dataset.marks = marks.map((m) => m ?? '-').join(' ') // for e2e
+      redraw()
+    })
     void document.fonts.ready.then(redraw) // the symbols in the bundled face, not a fallback
     return () => {
       unsubscribe()
+      unsubscribeRun()
       observer.disconnect()
       cancelAnimationFrame(frame)
     }
@@ -162,6 +206,7 @@ export function ChordAlong() {
 
   return (
     <section className="chord-along" aria-label="Chord along" data-testid="chord-along">
+      <RunRow />
       <div className="along-head">
         <p className="along-now" aria-live="polite" aria-atomic="true">
           <span ref={nowRef} className="along-chord" data-testid="along-now" />
@@ -177,5 +222,73 @@ export function ChordAlong() {
         <canvas ref={canvasRef} aria-hidden="true" />
       </div>
     </section>
+  )
+}
+
+const RATING_WORDS = ['', 'Again', 'Hard', 'Good', 'Easy']
+
+/**
+ * The run's row: which chords to comp (the groove's own, or a progression from the library as a
+ * scored run in the transport's key, a due one marked and opened in its due key), then the last
+ * run's rating and its one suggestion.
+ */
+function RunRow() {
+  const prog = useGrooveStore((s) => s.prog)
+  const locked = useGrooveStore((s) => s.playing && s.prog !== null)
+  const result = useCompRunStore((s) => s.result)
+  const saved = useCompRunStore((s) => s.saved)
+  const running = useCompRunStore((s) => s.running)
+  // the most overdue key of each progression with one due, as a tonic
+  const [due, setDue] = useState(new Map<string, number>())
+  useEffect(() => {
+    let live = true
+    const now = new Date()
+    loadItems()
+      .then((items) => {
+        const map = new Map<string, number>()
+        for (const i of items
+          .filter((i) => i.id.startsWith('prog:') && i.unlocked && i.card.dueAt <= now)
+          .sort((a, b) => b.card.dueAt.getTime() - a.card.dueAt.getTime())) {
+          const p = progOf(i.id)
+          map.set(p.progression.id, p.tonic) // the most overdue is set last
+        }
+        if (live) setDue(map)
+      })
+      .catch(() => {}) // storage unavailable: nothing is marked due
+    return () => {
+      live = false
+    }
+  }, [saved])
+
+  return (
+    <div className="along-run">
+      <label className="field">
+        Chords
+        <select
+          value={prog ?? ''}
+          disabled={locked}
+          onChange={(e) => {
+            const id = e.target.value || null
+            groove.setProg(id, id === null ? undefined : due.get(id))
+            e.currentTarget.blur() // a focused menu takes the computer keys
+          }}
+        >
+          <option value="">The groove’s own</option>
+          {PROGRESSIONS.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.title}
+              {due.has(p.id) ? ` (due in ${keyName({ tonic: due.get(p.id)!, mode: p.mode })})` : ''}
+            </option>
+          ))}
+        </select>
+      </label>
+      <p className="along-result" data-testid="along-result" aria-live="polite">
+        {result && !running && (
+          <>
+            <strong>{RATING_WORDS[result.rating]}.</strong> {result.text}
+          </>
+        )}
+      </p>
+    </div>
   )
 }

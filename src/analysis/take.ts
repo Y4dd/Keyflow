@@ -103,6 +103,11 @@ export function createTakeRecorder(origin: number) {
           break
       }
     },
+    /** The take so far, up to `now` (performance ms), with keys still down left unreleased. */
+    snapshot(now: number): { events: TakeEvent[]; lengthMs: number } {
+      const sorted = [...events].sort((a, b) => a.at - b.at)
+      return { events: sorted, lengthMs: Math.max(at(now), sorted.at(-1)?.at ?? 0) }
+    },
     /** Ends the take at `end` (performance ms). */
     finish(end: number): { events: TakeEvent[]; lengthMs: number } {
       if (!done) {
