@@ -1,6 +1,6 @@
 // The curriculum graph (P2-T5). Pure data plus two small functions: the graph says which items
 // exist and what must be stable before they unlock; `unlockNext` says which to unlock now, stage
-// by stage (P2-T40: note names, scales, triads, chords in a key, 7ths).
+// by stage (P2-T40, P2-T41: note names, scales, triads, chords in a key, 7ths, chord variations).
 // Item IDs follow docs/learning-design.md. The session builder (P2-T6) calls `unlockNext`, and
 // the progress view (P2-T7) reads `CURRICULUM` and `unitProgress`.
 
@@ -16,6 +16,8 @@ export interface Unit {
   items: readonly string[]
   /** Units that must be stable first (see UNLOCK); none for a track's start. */
   after: readonly string[]
+  /** The stage it opens in when not its track's (P2-T41: inversions, sus and dim after the 7ths). */
+  stage?: StageId
 }
 
 /**
@@ -65,12 +67,23 @@ const u = (
   items: string[],
   ...after: string[]
 ): Unit => ({ id, track, title, items, after })
+/** A triads unit that opens after the 7th chords (P2-T41): basic chords, functions, then these. */
+const variation = (unit: Unit): Unit => ({ ...unit, stage: 'variations' })
 
 // shortcut: scales are the ascending-octave item only; add desc1 and updown1 units once those
 // feel worth drilling separately.
 export const CURRICULUM: readonly Unit[] = [
   u('geo-white', 'geography', 'White keys', geo(WHITE)),
   u('geo-black', 'geography', 'Black keys, sharp and flat names', geo(BLACK), 'geo-white'),
+
+  // the scales the keys are named for open first in the scales stage, major and minor side by side
+  u(
+    'major-minor',
+    'scales',
+    'Major and natural minor scales',
+    ROOTS.flatMap((r) => [`scale:${r}:major:asc1`, `scale:${r}:minor:asc1`]),
+    'geo-white',
+  ),
 
   u(
     'minpent-groove',
@@ -96,29 +109,46 @@ export const CURRICULUM: readonly Unit[] = [
 
   u('triads-min', 'triads', 'Minor triads in all 12 keys', chords('min', 'root'), 'geo-white'),
   u('triads-maj', 'triads', 'Major triads in all 12 keys', chords('maj', 'root'), 'geo-white'),
-  u('triads-dim', 'triads', 'Diminished triads', chords('dim', 'root'), 'triads-min', 'triads-maj'),
-  u(
-    'triads-sus',
-    'triads',
-    'Sus2 and sus4',
-    [...chords('sus2', 'root'), ...chords('sus4', 'root')],
-    'triads-min',
-    'triads-maj',
+  // the variations stay in the triads track (Learn and the heatmap group them there) but open in
+  // the last stage; no Roman numeral here needs one (no vii° or ii°)
+  variation(
+    u(
+      'triads-dim',
+      'triads',
+      'Diminished triads',
+      chords('dim', 'root'),
+      'triads-min',
+      'triads-maj',
+    ),
   ),
-  u(
-    'triads-inv1',
-    'triads',
-    'First inversions',
-    [...chords('maj', 'inv1'), ...chords('min', 'inv1')],
-    'triads-min',
-    'triads-maj',
+  variation(
+    u(
+      'triads-sus',
+      'triads',
+      'Sus2 and sus4',
+      [...chords('sus2', 'root'), ...chords('sus4', 'root')],
+      'triads-min',
+      'triads-maj',
+    ),
   ),
-  u(
-    'triads-inv2',
-    'triads',
-    'Second inversions',
-    [...chords('maj', 'inv2'), ...chords('min', 'inv2')],
-    'triads-inv1',
+  variation(
+    u(
+      'triads-inv1',
+      'triads',
+      'First inversions',
+      [...chords('maj', 'inv1'), ...chords('min', 'inv1')],
+      'triads-min',
+      'triads-maj',
+    ),
+  ),
+  variation(
+    u(
+      'triads-inv2',
+      'triads',
+      'Second inversions',
+      [...chords('maj', 'inv2'), ...chords('min', 'inv2')],
+      'triads-inv1',
+    ),
   ),
 
   u('m7', 'sevenths', 'Minor 7th chords', chords('m7', 'any'), 'triads-min'),
@@ -195,17 +225,21 @@ export function unitProgress(unit: Unit, items: readonly Progress[]): number {
   return unit.items.filter((id) => stable.has(id)).length / unit.items.length
 }
 
+export type StageId = TrackId | 'variations'
+
 /**
- * The stages new items open in (P2-T40, the user's order): note names, the scales, triads, chords
- * in a key, then 7th chords. A unit's stage is its track's, or a later one if a prerequisite sits
- * later (so the Roman-numeral 7ths wait with the 7th chords).
+ * The stages new items open in (P2-T40, P2-T41, the user's order): note names, the scales (major
+ * and minor first), major and minor triads, chords in a key, 7th chords, then the triads'
+ * variations (inversions, sus, dim). A unit's stage is its own `stage` or its track's, or a later
+ * one if a prerequisite sits later (so the Roman-numeral 7ths wait with the 7th chords).
  */
-export const STAGES: readonly TrackId[] = [
+export const STAGES: readonly StageId[] = [
   'geography',
   'scales',
   'triads',
   'chordsInKey',
   'sevenths',
+  'variations',
 ]
 
 /** Each unit's stage, as an index into STAGES. Assumes a valid graph (validateCurriculum). */
@@ -216,7 +250,10 @@ export function stagesOf(units: readonly Unit[] = CURRICULUM): Map<string, numbe
     if (!stage.has(unit.id))
       stage.set(
         unit.id,
-        Math.max(STAGES.indexOf(unit.track), ...unit.after.map((p) => of(byId.get(p)!))),
+        Math.max(
+          STAGES.indexOf(unit.stage ?? unit.track),
+          ...unit.after.map((p) => of(byId.get(p)!)),
+        ),
       )
     return stage.get(unit.id)!
   }

@@ -44,19 +44,20 @@ Examples:
 - `ear:degree:5`: hear scale degree 5 in a key
 - `lick:<lickId>:<key>`: an original lick in a key (Phase 6)
 
-Items unlock along a **curriculum graph** of prerequisites (Phase 2), in **stages** (P2-T40):
+Items unlock along a **curriculum graph** of prerequisites (Phase 2), in **stages** (P2-T40, P2-T41):
 
 1. Note names on the keyboard (`geo:`)
-2. The scales of each key
-3. Triads
+2. The scales of each key: major and natural minor first, in all 12 keys side by side (D major, D minor, E♭ major…), then the pentatonics, blues, Dorian and Mixolydian
+3. Major and minor triads in root position
 4. Chords in a key (Roman numerals, the functions)
 5. 7th chords (and the Roman-numeral 7ths, which need them)
+6. The triads' variations: diminished, sus2 and sus4, first and second inversions
 
 A stage's new items open only once the stage before is **stable**: every unit in it has half its items (`UNLOCK.share`) at an FSRS stability of 7 days or more (`UNLOCK.stableDays`), the same rule a unit's prerequisites use. Within a stage the graph still applies (the black keys after the white keys; `chord:*:7:any` after the major triads and the m7 chords). An earlier stage's remaining items open before the next stage's.
 
-Why: the learner found sessions that jumped from a scale to a maj7 to "iv of F" too scattered, and wants the keyboard known first, then the basic chords, then functions, then the richer chords. New material arrives in one area at a time, so each new item builds on something already known.
+Why: the learner found sessions that jumped from a scale to a maj7 to "iv of F" too scattered, and wants the keyboard known first, then the basic chords, then functions, then the richer chords. New material arrives in one area at a time, so each new item builds on something already known. The major and minor scales come first because the keys are named for them, and the pentatonics and modes are read off them. Only major and minor triads stand between the scales and the functions, since every Roman numeral drilled (ii, iii, IV, V, vi; iv, v, ♭III, ♭VI, ♭VII) is one of them; a diminished numeral (vii°, ii°) would need the diminished triads, so it would sit in stage 6 with them, the way the Roman-numeral 7ths wait for the 7th chords. Inversions, sus and diminished come last, as variations on chords already known.
 
-How this sits with interleaving: staging limits what is **new**, not what is **reviewed**. Due reviews from every opened stage keep coming in each session, mixed as before, so practice still interleaves across everything learned so far. Items already opened in a later stage (from before the staging, or from Learn's Drill this) stay open with their schedules; nothing new opens there until its stage comes. The cost is pace: a stage waits on 7-day stability, and 77 note-name and scale items open at about 3 a session, so the first triads come roughly five to six weeks of daily sessions in (an estimate, not measured). The stage is worked out from today's stabilities, so a lapse that drops an earlier stage's unit below half pauses new items until that item is stable again; reviews and Practice more carry on meanwhile.
+How this sits with interleaving: staging limits what is **new**, not what is **reviewed**. Due reviews from every opened stage keep coming in each session, mixed as before, so practice still interleaves across everything learned so far. Items already opened in a later stage (from before the staging, or from Learn's Drill this) stay open with their schedules; nothing new opens there until its stage comes. The cost is pace: a stage waits on 7-day stability, and 101 note-name and scale items open at about 3 a session, so the first triads come roughly six to seven weeks of daily sessions in (about 34 sessions to open them, plus a week or two for the last scales to turn stable, and short pauses while a unit waits on its prerequisites; an estimate, not measured, and up from five to six before P2-T41). The triads stage is then 24 items, not 108, so the functions follow two to three weeks later (eight sessions to open them, then the wait for stability). A learner who was past the scales before the major and minor scales were added (P2-T41) goes back to stage 2: their open items stay and keep coming as reviews, and new items are the major and minor scales until half of them are stable. The stage is worked out from today's stabilities, so a lapse that drops an earlier stage's unit below half pauses new items until that item is stable again; reviews and Practice more carry on meanwhile.
 
 ## Grading → FSRS rating
 

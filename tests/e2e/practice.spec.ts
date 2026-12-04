@@ -340,6 +340,8 @@ test('the whole Practice start fits: 16 items, every triad and scale, every type
   // every scale and triad type, 7ths still to open: the tallest track and the count line, with
   // nine days in a row so the days line is at its longest
   const rest = [
+    'scale:C:major:asc1',
+    'scale:C:minor:asc1',
     'scale:C:blues:asc1',
     'scale:C:dorian:asc1',
     'scale:C:majPent:asc1',
@@ -358,7 +360,7 @@ test('the whole Practice start fits: 16 items, every triad and scale, every type
   await expect(page.getByTestId('progress-more')).toHaveText('3 more types open as you go.')
   await expectStartFits(page, 'with every triad and scale open')
 
-  // one item of each of the 17 types: three tracks, every row
+  // one item of each of the 19 types: three tracks, every row
   for (const id of ['chord:C:m7:any', 'chord:C:7:any', 'chord:C:maj7:any']) await record(id)
   await expect(row('chord:C:maj7:any')).toBeVisible()
   await expect(page.locator('table.heatmap')).toHaveCount(3)

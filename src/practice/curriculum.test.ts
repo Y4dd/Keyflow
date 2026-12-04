@@ -97,14 +97,19 @@ describe('stages', () => {
   it.each([
     ['geo-white', 0],
     ['geo-black', 0],
+    ['major-minor', 1],
     ['minpent-groove', 1],
     ['mixolydian', 1],
     ['triads-min', 2],
-    ['triads-inv2', 2],
+    ['triads-maj', 2],
     ['rn-triads', 3],
     ['m7', 4],
     ['maj7', 4],
     ['rn-sevenths', 4], // chords in key, but it needs the 7th chords
+    ['triads-dim', 5], // P2-T41: the triads' variations open after the 7ths
+    ['triads-sus', 5],
+    ['triads-inv1', 5],
+    ['triads-inv2', 5],
   ])('%s is in stage %i', (id, n) => expect(stage.get(id)).toBe(n))
 
   it('every unit needs only units of its own or an earlier stage', () => {
@@ -122,7 +127,8 @@ describe('stages', () => {
       0,
     ],
     ['everything up to chords in key stable', stableAll(stageItems(4)), 4],
-    ['everything stable', stableAll(stageItems(5)), 5],
+    ['everything up to the 7ths stable', stableAll(stageItems(5)), 5],
+    ['everything stable', stableAll(stageItems(6)), 6],
   ])('currentStage: %s', (_name, items, n) => expect(currentStage(items)).toBe(n))
 })
 
@@ -157,8 +163,8 @@ describe('unlockNext', () => {
     expect(currentStage(items)).toBe(1)
     expect(unlockNext(items, 5)).toEqual([
       ...black.slice(7),
-      'scale:D:minPent:asc1',
-      'scale:F:minPent:asc1',
+      'scale:D:major:asc1',
+      'scale:D:minor:asc1',
     ])
   })
 
@@ -174,9 +180,11 @@ describe('unlockNext', () => {
   })
 
   it('opens the groove keys first in each stage', () => {
-    expect(unlockNext(stableAll(stageItems(1)), 2)).toEqual([
-      'scale:D:minPent:asc1',
-      'scale:F:minPent:asc1',
+    expect(unlockNext(stableAll(stageItems(1)), 4)).toEqual([
+      'scale:D:major:asc1',
+      'scale:D:minor:asc1',
+      'scale:Eb:major:asc1',
+      'scale:Eb:minor:asc1',
     ])
     expect(unlockNext(stableAll(stageItems(2)), 4)).toEqual([
       'chord:D:min:root',
@@ -219,6 +227,41 @@ describe('unlockNext', () => {
     expect(currentStage([...rest, lapsed])).toBe(0)
     // the white keys still locked (stage 0) can open, but no scale
     expect(unlockNext([...rest, lapsed], 99)).toEqual(white.slice(4))
+  })
+
+  // P2-T41: the scales stage starts with major and natural minor; the triads stage is root-position
+  // major and minor only, the rest waits for the 7ths
+  it.each([
+    ['scale:D:major:asc1', 1],
+    ['scale:F#:minor:asc1', 1],
+    ['chord:D:min:root', 2],
+    ['chord:Eb:maj:root', 2],
+    ['chord:D:dim:root', 5],
+    ['chord:D:sus4:root', 5],
+    ['chord:D:maj:inv1', 5],
+    ['chord:D:min:inv2', 5],
+  ])('%s opens in stage %i', (id, n) => expect(stageOfItem.get(id)).toBe(n))
+
+  it('opens every major and minor scale, all 12 keys, before any other scale', () => {
+    const picks = unlockNext(stableAll(stageItems(1)), 30)
+    expect(picks.slice(0, 24)).toEqual(unitOf('major-minor').items)
+    expect(new Set(picks.slice(0, 24).map((id) => id.split(':')[1]))).toHaveProperty('size', 12)
+    expect(picks[24]).toBe('scale:D:minPent:asc1')
+  })
+
+  it('opens chords in a key right after major and minor triads, without the variations', () => {
+    const triads = [...unitOf('triads-min').items, ...unitOf('triads-maj').items]
+    const items = stableAll([...stageItems(2), ...triads])
+    expect(currentStage(items)).toBe(3)
+    expect(unlockNext(items)).toEqual(unitOf('rn-triads').items.slice(0, 3))
+  })
+
+  it('a learner past the scales before P2-T41: open items stay, new major and minor scales come first', () => {
+    // the old stages 0 and 1 stable, triads open: the new scales unit isn't, so stage 1 again
+    const old = stageItems(2).filter((id) => !unitOf('major-minor').items.includes(id))
+    const items = [...stableAll(old), ...unitOf('triads-inv1').items.map((id) => known(id, 0))]
+    expect(currentStage(items)).toBe(1)
+    expect(unlockNext(items)).toEqual(unitOf('major-minor').items.slice(0, 3))
   })
 
   it('returns nothing once everything is unlocked', () => {

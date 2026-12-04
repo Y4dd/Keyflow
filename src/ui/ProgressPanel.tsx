@@ -14,7 +14,7 @@ import { watchProgress } from '../storage/db.ts'
 const DAYS = 14
 
 const TRACKS: Record<string, string> = {
-  scales: 'Soloing scales',
+  scales: 'Scales',
   triads: 'Triads',
   sevenths: '7th chords',
 }

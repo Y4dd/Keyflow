@@ -82,8 +82,8 @@ describe('heatmap', () => {
       newItem('geo:C', DAY0, DAY0),
     ]
     const minor = heatmap(stored)
-      .flatMap((g) => g.rows)
-      .find((r) => r.label === 'Minor')!
+      .find((g) => g.track === 'triads')!
+      .rows.find((r) => r.label === 'Minor')!
     expect(minor.cells[KEYS.indexOf('E')]).toMatchObject({
       item: 'chord:E:min:root',
       level: 'cold',

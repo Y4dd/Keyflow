@@ -15,11 +15,11 @@ const every: Pick[] = LIBRARY.flatMap((g) =>
 )
 
 describe('LIBRARY', () => {
-  it('is the curriculum’s triads, 7ths and soloing scales', () => {
+  it('is the curriculum’s triads, 7ths and scales', () => {
     expect(LIBRARY.map((g) => g.qualities)).toEqual([
       ['min', 'maj', 'dim', 'sus2', 'sus4'],
       ['m7', '7', 'maj7'],
-      ['minPent', 'blues', 'dorian', 'majPent', 'mixolydian'],
+      ['major', 'minor', 'minPent', 'blues', 'dorian', 'majPent', 'mixolydian'],
     ])
   })
 
