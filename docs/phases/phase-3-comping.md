@@ -125,12 +125,22 @@ From the user's checks on the real keyboard, calibrated, on 2026-12-04: P3-T11 s
 ### P3-T13: A "?" beside Comp's options (the user, 2026-12-04)
 **Depends on:** P3-T10, P3-T12 (the same Comp row and result line). **Model:** Opus.
 
-From P3-T5's check: someone new to the app wouldn't know what Comp, Soul hold or Ramp tempo mean. A small "?" beside the Comp tab's run row options (Chords, Rhythm, Ramp tempo, Two hands) and Comp itself shows one plain sentence on hover and on keyboard focus; each rhythm says what it is (Soul hold: "Strike on 1, again softer on the and of 3"). Build it as one reusable piece, so later screens can use it; other screens' jargon goes to `docs/backlog.md`.
+From P3-T5's check: someone new to the app wouldn't know what Comp, Soul hold or Ramp tempo mean. A small "?" beside the Comp tab's run row options (Chords, Rhythm, Ramp tempo, Two hands) and Comp itself shows one plain sentence on hover and on keyboard focus; each rhythm says what it is (Soul hold: "Strike on 1, again softer on the and of 3"). Build it as one reusable piece, so later screens can use it; other screens' jargon goes to `docs/backlog.md`. It also takes P3-T10's F1 item "a disabled option says why it's off" (the same "?" can say it).
 
 ### P3-T14: Learn's "This groove" row picks its groove (the user, 2026-12-04)
 **Depends on:** P3-T10 (it restyles Learn). **Model:** Opus.
 
 From P3-T9's check: going back to Jam to change the groove before its chords show in Learn is unintuitive. The row gets its own groove picker in Learn; whether it changes Jam's groove too is the builder's call, recorded in `Built:`.
+
+### P3-T15: The picked look becomes the theme (from P3-T10)
+**Depends on:** the user's answer to P3-T10's step 1. **Model:** Opus.
+
+The look the user picks becomes the theme: remove the other looks and the Look picker, and update `DESIGN.md`. What to remove is listed in [`docs/design/audit-2026-12-04.md`](../design/audit-2026-12-04.md).
+
+### P3-T16: Comp's finished run (P3-T10's fix task F1)
+**Depends on:** P3-T12 (the result line's content), P3-T13 (the same Comp row), P3-T15 (the theme). **Model:** Opus.
+
+F1 in [`docs/design/audit-2026-12-04.md`](../design/audit-2026-12-04.md): the finished run's result shown large and led by a count rather than a rating word, bigger marks, and a list of misses a screen reader can read. Its "disabled options say why" item went to P3-T13.
 
 ### P3-T10: Visual refresh and design round (moved from Phase 2's P2-T14) [built 2026-12-04, manual check pending]
 **Depends on:** every other Phase 3 task (it covers comping's screens too), except P3-T12–T14, added after it ran. **Model:** Opus.
