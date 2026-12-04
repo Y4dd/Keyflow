@@ -13,7 +13,7 @@ import { startSettings } from './state/settings.ts'
 import { takes } from './state/takes.ts'
 import { useViewStore, view } from './state/view.ts'
 
-view.setTheme(useViewStore.getState().theme, false) // before the first draw, so canvases match
+view.setGround(useViewStore.getState().ground, false) // before the first draw, so canvases match
 
 // Outside React so StrictMode's double effects can't start them twice.
 // The audio controller subscribes first, so notes reach the engine before anything else.

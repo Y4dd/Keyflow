@@ -72,7 +72,7 @@ function loopOf(): Loop {
  * them (laneOnsets).
  */
 export function ChordAlong() {
-  const theme = useViewStore((s) => s.theme)
+  const ground = useViewStore((s) => s.ground)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const nowRef = useRef<HTMLSpanElement>(null)
   const rnRef = useRef<HTMLSpanElement>(null)
@@ -257,7 +257,7 @@ export function ChordAlong() {
       observer.disconnect()
       cancelAnimationFrame(frame)
     }
-  }, [theme]) // a new theme's tokens
+  }, [ground]) // a new ground's tokens; shortcut: goes with the ground audition
 
   return (
     <section className="chord-along" aria-label="Chord along" data-testid="chord-along">

@@ -2,16 +2,16 @@
 name: Keyflow
 description: Synth soloing and comping over funk and soul grooves, played on a MIDI keyboard in a dim room.
 colors:
-  bin: "#1c1512"
-  well: "#120d0b"
-  card: "#2a201a"
-  card-raised: "#352920"
-  rule: "#3d2f26"
+  bin: "#140e0b"
+  well: "#0b0806"
+  card: "#221a15"
+  card-raised: "#2c221c"
+  rule: "#382c24"
   line: "#8a7462"
   kraft: "#c8a271"
   bone: "#f1e8da"
   bone-muted: "#bfb09c"
-  key-white: "#efe6d6"
+  key-white: "#e4dacb"
   key-letter: "#6b5a4c"
   funk: "#ff7b2e"
   wobble: "#ff7fae"
@@ -88,10 +88,10 @@ components:
     rounded: "{rounded.card}"
     padding: "26px 20px 18px"
   card-tab:
-    backgroundColor: "{colors.kraft}"
-    textColor: "{colors.bin}"
+    backgroundColor: "transparent"
+    textColor: "{colors.kraft}"
     typography: "{typography.headline-tab}"
-    padding: "3px 12px 0"
+    padding: "0"
   select:
     backgroundColor: "{colors.card-raised}"
     textColor: "{colors.bone}"
@@ -126,20 +126,20 @@ components:
 
 # Design System: Keyflow
 
-The approved theme is [docs/design/theme.md](docs/design/theme.md) (Crate Dig, chosen 2026-11-25), with its [mood board](docs/design/mood-board.html). This file records what the build ships; where the two differ, this file follows the code (`src/index.css`, `src/ui/`, `src/ui/canvas/keyboard.ts`). A change to the theme is the user's call.
+The approved theme is [docs/design/theme.md](docs/design/theme.md) (Crate Dig, chosen 2026-11-25), with its [mood board](docs/design/mood-board.html), in its **after hours** direction since P3-T15 (the user's pick in P3-T10's round, 2026-12-04: [audit](docs/design/audit-2026-12-04.md) section 5). This file records what the build ships; where the two differ, this file follows the code (`src/index.css`, `src/ui/`, `src/ui/canvas/keyboard.ts`). A change to the theme is the user's call.
 
 ## Overview
 
-**Creative North Star: "Crate Dig"**
+**Creative North Star: "Crate Dig, after hours"**
 
-A neighbourhood record shop after closing: warm dark wood bins, kraft divider cards lettered in condensed capitals, a few bright price stickers, and the record you are about to play pulled up out of the crate. The app is played in a dim room from a stand's distance, so it is dark only, roomy, and set in text large enough to read from there.
+A neighbourhood record shop after closing, the lights down: warm dark bins, the kraft dividers' condensed capitals standing out as lettering, a few bright price stickers, and the record you are about to play pulled up out of the crate. Colour shows as light, and only a few things glow: the next step, the view you are in, and the keyboard's stage in its sound's colour. The app is played in a dim room from a stand's distance, so it is dark only, roomy, and set in text large enough to read from there.
 
-The world lends colour, type, density and one signature move (the lifted sleeve), and nothing else. Controls stay ordinary native web controls styled in the palette; the page stays a plain single column. There are no crate graphics, wood grain or paper textures, no gradients outside sleeve art, and no shadow except the lifted sleeve's floor. Nothing moves while you play except the canvas keyboard, and in Jam the groove's chord in the readout, once per chord (P2-T29).
+The world lends colour, type, density and one signature move (the lifted sleeve), and nothing else. Controls stay ordinary native web controls styled in the palette; the page stays a plain single column. There are no crate graphics, wood grain or paper textures, no gradients outside sleeve art, and no shadow except the lifted sleeve's floor and the three glows (Elevation). Nothing moves while you play except the canvas keyboard, and in Jam the groove's chord in the readout, once per chord (P2-T29).
 
 It must never read as childish or gamified (badges, mascots, confetti, scores), as intimidating pro gear (DAW, rack, bezel, VU meters), or as generic SaaS (floating cards, gradients, a blue button).
 
 **Key Characteristics:**
-- Flat walnut-black ground with flat brown cards, each topped by a kraft tab.
+- A flat espresso-dark ground with flat brown cards a step above it, each named by kraft lettering over its edge.
 - Each sound owns one colour everywhere: sleeve, zone strip, lit keys, its sliders.
 - Yellow marks the next thing to do (plus the ON sticker and focus); green marks done.
 - Round stickers carry state, and state always shows in shape as well as colour.
@@ -166,13 +166,13 @@ A restrained warm-dark ground with a few committed sticker colours; every colour
 Each fills its sleeve art, its zone strip over the keyboard, the keys it lights, and the accent of its sliders (via `--sound` set by `data-sound`). The sleeve art may use one deeper shade of its own colour plus `bone` and `bin` (`src/ui/Sleeve.tsx`).
 
 ### Neutral
-- **Crate Wood** (`bin`): page ground; also the text on every sticker, tab and the primary button.
+- **Crate Wood** (`bin`): page ground, a warm dark (P3-T15: After hours' black, softened so it belongs with the kraft and bone); also the text on every sticker and the primary button.
 - **Keyboard Well** (`well`): the inset behind the canvas keyboard; the dev log.
 - **Divider Card** (`card`): every panel.
 - **Raised Card** (`card-raised`): selects, button hover, step pills, `kbd` keys.
 - **Hairline** (`rule`): decorative rules only (the top bar's bottom edge). Never a control outline.
-- **Control Line** (`line`): button, chip and select outlines, dashed "to do" stickers, the scrollbar thumb, and the one structural edge: a 1px rule along the top of the dock and of the sound drawer (P2-T16, 2026-11-28), since the instrument's boundary needs 3:1 and no tonal step reaches it (`line` is 3.6:1 on `card` and 4.1:1 on `bin`).
-- **Kraft** (`kraft`): divider tabs, the wordmark, text selection.
+- **Control Line** (`line`): button, chip and select outlines, dashed "to do" stickers, the scrollbar thumb, and the one structural edge: a 1px rule along the top of the dock and of the sound drawer (P2-T16, 2026-11-28), since the instrument's boundary needs 3:1 and no tonal step reaches it (`line` is 3.9:1 on `card`, 3.5:1 on `card-raised` and 4.3:1 on `bin`).
+- **Kraft** (`kraft`): the cards' tab lettering, the current view, the wordmark, text selection.
 - **Bone** (`bone`): text, and links (underlined in `line`, in `bone` on hover; P2-T19), so no link wears the browser's violet, which reads as Round Bass; the selected chip's fill; the native accent colour.
 - **Faded Bone** (`bone-muted`): secondary text, unselected sleeve names, readout labels.
 - **Ivory Key** (`key-white`) and **Key Letter** (`key-letter`): the canvas's idle white keys and the computer-key letters on them. Idle black keys use `card`.
@@ -193,7 +193,7 @@ Each fills its sleeve art, its zone strip over the keyboard, the keys it lights,
 **Display Font:** Big Shoulders Display ExtraBold (with Arial Narrow, sans-serif), self-hosted.
 **Body Font:** Source Sans 3, self-hosted (Latin, variable weight 200–900; SIL OFL 1.1, P2-T42), so every system lays text out the same. Segoe UI Variable Text, Segoe UI, system-ui, -apple-system and sans-serif follow as fallbacks.
 
-**Character:** Condensed hand-lettered capitals on the kraft tabs against a plain, legible humanist face for everything you actually read.
+**Character:** Condensed hand-lettered capitals in kraft on the tabs against a plain, legible humanist face for everything you actually read.
 
 ### Hierarchy
 - **Display** (800, 1, uppercase, +0.02em): the KEYFLOW wordmark only, 44px on the first visit and 24px in the top bar.
@@ -222,7 +222,7 @@ The window is one screen, and nothing in it scrolls at 1280×720 or larger (P2-T
 
 **Budget at 1280×720 (1536×730 adds 10px to the view), measured with 220px keys:** top bar 45 (49 with the setup sticker), dock 347 in Jam and Comp (transport 44, readout 36, keys 220) and 297 elsewhere, view 324–328 in Jam and Comp and 374–378 elsewhere. Each 20px of keyboard comes out of the view. A change that takes height from the view says where it gives it back.
 
-1. **Top bar:** 45px (49 with the setup sticker), padded 4px: the wordmark at 24px, then the four views (Jam, Comp, Practice, Learn) as divider tabs in Big Shoulders 20px capitals: the current one kraft with `bin` text, the others `bone-muted` (hover: `card` fill). In its middle, the view's one line, where a view has one (the Lead size, 18px 600, centred and ellipsised). At the right end, in this order: a small "Stop groove" pill while a groove plays outside Jam and Comp (their transport has its own Stop), the setup sticker (the next of Keyboard and Sound as a step pill linking to Setup, only while one isn't done; it drops its yellow ring on Setup, since the card it points to carries the one; it hides while a Start audio is the yellow step, the same step (in place in Jam, so the top bar keeps its height): the dock's in Jam with sound off, Setup's Sound card (P2-T29); under any other yellow step (Jam's Play, Practice's Start, Next or Back to Learn, the session's end, a Setup card's button; P2-T36) it keeps its place but drops the ring, and its yellow disc turns to the dashed "to do" look), and the Setup gear (a 36px circle, kraft when Setup is open). A `rule` hairline beneath. Things that come and go sit at the right end, so the view tabs never move.
+1. **Top bar:** 45px (49 with the setup sticker), padded 4px: the wordmark at 24px, then the four views (Jam, Comp, Practice, Learn) as lettering in Big Shoulders 20px capitals: the current one kraft with a kraft glow (P3-T15), the others `bone-muted` (hover: `card` fill). In its middle, the view's one line, where a view has one (the Lead size, 18px 600, centred and ellipsised). At the right end, in this order: a small "Stop groove" pill while a groove plays outside Jam and Comp (their transport has its own Stop), the setup sticker (the next of Keyboard and Sound as a step pill linking to Setup, only while one isn't done; it drops its yellow ring on Setup, since the card it points to carries the one; it hides while a Start audio is the yellow step, the same step (in place in Jam, so the top bar keeps its height): the dock's in Jam with sound off, Setup's Sound card (P2-T29); under any other yellow step (Jam's Play, Practice's Start, Next or Back to Learn, the session's end, a Setup card's button; P2-T36) it keeps its place but drops the ring, and its yellow disc turns to the dashed "to do" look), and the Setup gear (a 36px circle, kraft when Setup is open). A `rule` hairline beneath. Things that come and go sit at the right end, so the view tabs never move.
 2. **View:** never scrolls. 30px above (clearing the first card's tab), 16px below. Cards keep 28px between them for their tabs. A view with one card drops the card's tab: the top bar's view tab names it (Learn).
 3. **Dock:** on `card` with a 1px `line` top edge, padded 8px above, 10px below and 24px at the sides (the view's gutter, so the transport and readout line up with the cards; P2-T29), pinned at the bottom of every view and mounted once: Jam's transport strip (Jam only, one 44px row from 1280px wide), the readout line, then the canvas keyboard (`keys`, 220px, fixed: every stand check passed there, and label crowding is the same at every height; P2-T38, review D5) in its well, pulled out 8px each side so the keys keep the window's width less 48px.
    - **Readout:** always one line, 36px high (Start audio is padded to fit it), so nothing moves while you play (it wraps only under 960px wide). Start audio while sound is off (the yellow next step only in Jam; outlined in the other views, whose own next step keeps the yellow), then what is played (the readout chord, 22px), held notes spelled as the screen spells them (an open drill's own names, Learn's key in Learn, else the groove's key; P2-T28) with no MIDI numbers ("D4 F4 A4", ellipsised if they run long), in Jam the groove's chord and the next ("Groove Dm7 → G7": a 16px `bone-muted` label like the readout's others, the chord in the readout chord's 22px `bone`, the arrow and the next in `bone-muted`; P2-T29) in a fixed 16.5em box so a change moves nothing, written only when the chord moves on (half a beat ahead, with the keyboard's tags), announced through a polite `aria-live`, and blank while the groove is stopped (gone while Start audio shows, which needs its room at 1280px; P2-T38), then the Pedal pill (placed by CSS `order` after the groove's box, so it sits right before the zone pills and Start audio going moves nothing; P2-T39), and a pill per zone naming its sound with a dot in the sound's colour, pushed right. When notes arrive with sound off, one hint ("…click or press a computer key to hear it") takes the live items' place instead of wrapping beside them.
@@ -242,18 +242,21 @@ Grids use 28px row and 16px column gaps; the extra row gap leaves room for each 
 
 ## Elevation & Depth
 
-Flat. Depth comes from tonal steps (`well` below `bin` below `card` below `card-raised`), not shadows. The one structural edge is the 1px `line` rule along the top of the dock and the sound drawer, where the instrument meets the view. Rings that mark state are inset 2px yellow outlines, not elevation.
+Flat. Depth comes from tonal steps (`well` below `bin` below `card` below `card-raised`), not shadows. The one structural edge is the 1px `line` rule along the top of the dock and the sound drawer, where the instrument meets the view. Rings that mark state are inset 2px yellow outlines, not elevation. Colour as light (After hours, P3-T15): a few things glow, each a zero-offset soft halo in its own colour, and none moves.
 
 ### Shadow Vocabulary
 - **Sleeve floor** (`box-shadow: 0 12px 16px -8px rgb(0 0 0 / 0.7)`): under the chosen sleeve only, as it lifts 12px out of the row.
+- **Next-step glow:** the yellow button while enabled (`0 0 22px`, `now` at 40%) and the now card's ring (`now` at 30%), so it is still the one yellow thing.
+- **Current-view glow:** `text-shadow: 0 0 14px`, `kraft` at 60%, on the current view's name in the top bar.
+- **Stage glow:** `0 -1px 24px` in the main sound's colour at 22% around the keyboard's well (`--sound`, from `data-sound`), the one place a sound's colour lights the room.
 
 ### Named Rules
-**The One Shadow Rule.** The lifted sleeve's floor shadow is the only shadow in the system.
+**The Few Glows Rule.** Three things glow, and only they: the next step, the current view and the keyboard's stage. The lifted sleeve's floor is the one shadow. Nothing else gets a glow or shadow (not the wordmark, tabs, zone dots or chips), and a glow never animates.
 
 ## Shapes
 
 - **Cards:** gently squared (4px), flat, no border.
-- **Tabs:** 6px top corners only, sitting 14px above the card's top edge.
+- **Tabs:** lettering with no fill, sitting 24px above the card's top edge, clear of the now card's ring.
 - **Sleeves:** square (1:1), 3px corners, original geometric art in the sound's colour.
 - **Stickers:** circles (30px for steps, 40px for the ON sticker).
 - **Buttons, chips, step pills:** full pills (999px).
@@ -297,7 +300,7 @@ Ordinary native buttons, outlined pills.
 A "?" beside a control that a newcomer might not know, with one plain sentence about it.
 - **Shape:** a native button, a 24px outlined disc (1px `line`, `bone-muted` 14px 700 "?"); `bone` with a `bone-muted` edge on hover and focus. Named "About <the control>", the sentence its description.
 - **Place:** 8px after its control (`.tipped`), never inside the control's `<label>`; dimming a disabled control leaves its "?" at full strength.
-- **The sentence:** on `card-raised`, 16px `bone` at 1.4, up to 34ch, 8px under the "?", 4px corners, no shadow or yellow; shown on hover (the pointer can move onto it) and on keyboard focus, never on a pointer click's focus, which the "?" lets go of so Space and Enter keep their jobs. Escape hides it while focused. A disabled control's sentence starts with why ("Choose a progression in Chords to use this.").
+- **The sentence:** on `card-raised` in a 1px `line` edge (P3-T15: without it the sentence blurred into the card or lane under it), 16px `bone` at 1.4, up to 34ch, 8px under the "?", 4px corners, no shadow or yellow; shown on hover (the pointer can move onto it) and on keyboard focus, never on a pointer click's focus, which the "?" lets go of so Space and Enter keep their jobs. Escape hides it while focused. A disabled control's sentence starts with why ("Choose a progression in Chords to use this.").
 
 ### Cards / Containers (divider cards)
 - **Corner Style:** 4px.
@@ -362,7 +365,7 @@ The preset picker. Each preset is a square sleeve of original art over a hidden 
 - **Progress:** in Practice's start card, 16px under the Drills row; hidden while a drill has the stage. One row holds the days and the legend, kept to one line at 1280px: 14 dots, 6px apart, for the last 14 days, oldest first (a practised day is a solid `bone` 14px dot, any other a dashed `line` ring), one 16px `bone-muted` line ("Practised on 5 of the last 14 days, 3 in a row."; before any practice, where the days will show), and the legend at the right. There is no streak to lose: a missed day is an empty ring, "days in a row" shows only from two, and a day not yet played doesn't end it.
 - **Empty state (P2-T13):** until a chord or scale is open, the legend and grid give way to one 14px `bone-muted` line saying they fill in from today's session, instead of 204 dashed squares. It shows only once the database has answered, so a returning learner never sees it flash.
 - **Legend:** the four marks (18px here) with their names and counts (14px `bone-muted` names, 650 `bone` tabular counts), wrapping. "Not open yet" still counts every cell, drawn or not.
-- **Heatmap:** native tables, one per track (Scales, Triads, 7th chords), side by side in one row, each with 12 key columns (650 `bone-muted` 14px names, flats and sharps as ♭ and ♯) and one row per chord or scale type **with something open** (15px `bone` names in a 160px column, whose head names the track in 650 `bone-muted` capitals). A track with nothing open has no table. Under them, one 14px `bone-muted` line counts the types still to open ("14 more types open as you go."). Cells are 30px with 22px marks while they fit; when the room runs short (three tracks across 1280px, or every type open over 240px keys), the cells shrink to fit the height and width left, never under 16px, so nothing scrolls. With all four tracks open (Scales, Triads, 7th chords, Voicings; P3-T10) the rows show short names ("Major 1st inv.", "m7 2nd inv.", "maj9 rootless": 7th-family chords by symbol, since the track's head names them) at 14px in a 92px column, 16px between tracks, so 16px cells fit 1280×720; the full name stays each row's accessible name and tooltip. Below the size the fit is promised for (under 720px tall, or 1208px wide, where three tracks can't hold 16px cells) they stay 30px, the tracks wrap and the card stays whole, and the view scrolls, as it may there. Bone ramp only (no red, yellow, green or sound colour), and every level is a shape too: not open yet = dashed `line` outline at full strength (3.6:1; P2-T36, audit A3); new = solid `line` outline; shaky = a `bone-muted` outline partly filled by stability; known cold = solid `bone` with a drawn `bin` check. Each cell also carries its level as hidden text. Nothing animates.
+- **Heatmap:** native tables, one per track (Scales, Triads, 7th chords), side by side in one row, each with 12 key columns (650 `bone-muted` 14px names, flats and sharps as ♭ and ♯) and one row per chord or scale type **with something open** (15px `bone` names in a 160px column, whose head names the track in 650 `bone-muted` capitals). A track with nothing open has no table. Under them, one 14px `bone-muted` line counts the types still to open ("14 more types open as you go."). Cells are 30px with 22px marks while they fit; when the room runs short (three tracks across 1280px, or every type open over 240px keys), the cells shrink to fit the height and width left, never under 16px, so nothing scrolls. With all four tracks open (Scales, Triads, 7th chords, Voicings; P3-T10) the rows show short names ("Major 1st inv.", "m7 2nd inv.", "maj9 rootless": 7th-family chords by symbol, since the track's head names them) at 14px in a 92px column, 16px between tracks, so 16px cells fit 1280×720; the full name stays each row's accessible name and tooltip. Below the size the fit is promised for (under 720px tall, or 1208px wide, where three tracks can't hold 16px cells) they stay 30px, the tracks wrap and the card stays whole, and the view scrolls, as it may there. Bone ramp only (no red, yellow, green or sound colour), and every level is a shape too: not open yet = dashed `line` outline at full strength (3.9:1; P2-T36, audit A3); new = solid `line` outline; shaky = a `bone-muted` outline partly filled by stability; known cold = solid `bone` with a drawn `bin` check. Each cell also carries its level as hidden text. Nothing animates.
 - **Look:** Fill (squares filling from the bottom, the cell less 8px), picked in P2-T7's taste step.
 
 ## Do's and Don'ts
@@ -374,7 +377,7 @@ The preset picker. Each preset is a square sleeve of original art over a hidden 
 - **Do** use native controls (button, select, checkbox, radio, range) restyled with the tokens.
 - **Do** redraw the canvas keyboard only in an animation frame after a change.
 - **Do** dim out-of-scale notes toward `well` in jam mode.
-- **Do** put text on stickers, tabs and the primary button in `bin`, never white.
+- **Do** put text on stickers and the primary button in `bin`, never white.
 - **Do** self-host every font and list it in `src/assets/LICENSES.md`.
 - **Do** give height back: a change that adds to a view says where its height comes from, against the budget in Layout.
 
@@ -384,7 +387,7 @@ The preset picker. Each preset is a square sleeve of original art over a hidden 
 - **Don't** replace native controls with custom widgets, knobs or faders.
 - **Don't** use yellow for decoration, emphasis or a second action; its jobs are the next step, the ON sticker, hints and focus.
 - **Don't** add a light theme.
-- **Don't** add shadows, gradients, borders on cards, wood grain or paper textures. The dock's and the sound drawer's top edge is the one structural border.
+- **Don't** add shadows, glows, gradients, borders on cards, wood grain or paper textures. The sleeve's floor and the Few Glows Rule's three are the only ones; the dock's and the sound drawer's top edge is the one structural border.
 - **Don't** animate anything during play except the canvas keyboard (and Jam's groove chord, which changes once per chord, and Comp's chord lane, which scrolls with the beat).
 - **Don't** use Big Shoulders outside the wordmark and tabs, or set new DOM text below 14px.
 - **Don't** add badges, mascots, confetti or scores, or a DAW, rack or VU-meter look.

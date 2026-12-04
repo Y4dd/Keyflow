@@ -7,25 +7,24 @@ import type { Look } from '../ui/canvas/keys.ts'
 import { loadPalette } from '../ui/canvas/palette.ts'
 
 /**
- * P3-T10's taste round: the look as it is and three directions, each a `data-theme` block in
- * index.css. shortcut: kept in localStorage, outside the settings and the backup, since the pick
- * replaces this with one theme and the choice goes with it.
+ * P3-T15's audition of the theme's ground: Espresso is :root's, the others `data-ground` blocks at
+ * the end of index.css. shortcut: kept in localStorage, outside the settings and the backup; the
+ * pick becomes :root's and this goes with the other two.
  */
-export const THEMES = {
-  crate: 'Crate Dig, as it is',
-  pushed: 'Crate Dig pushed',
-  'after-hours': 'After hours',
-  liner: 'Liner notes',
+export const GROUNDS = {
+  espresso: 'Espresso',
+  soot: 'Soot',
+  midnight: 'Midnight',
 } as const
-export type Theme = keyof typeof THEMES
-const THEME_KEY = 'keyflow-theme'
+export type Ground = keyof typeof GROUNDS
+const GROUND_KEY = 'keyflow-ground'
 
-function storedTheme(): Theme {
+function storedGround(): Ground {
   try {
-    const t = localStorage.getItem(THEME_KEY)
-    return t !== null && t in THEMES ? (t as Theme) : 'crate'
+    const g = localStorage.getItem(GROUND_KEY)
+    return g !== null && g in GROUNDS ? (g as Ground) : 'espresso'
   } catch {
-    return 'crate' // no storage (tests in node, a locked-down browser)
+    return 'espresso' // no storage (tests in node, a locked-down browser)
   }
 }
 
@@ -35,30 +34,30 @@ export interface ViewState {
   look: Look
   /** Name what is held in the readout (P2-T9). */
   chordName: boolean
-  theme: Theme
+  ground: Ground
 }
 
 export const useViewStore = create<ViewState>(() => ({
   keyLetters: true,
   look: 'tags',
   chordName: true,
-  theme: storedTheme(),
+  ground: storedGround(),
 }))
 
 export const view = {
   setKeyLetters: (keyLetters: boolean) => useViewStore.setState({ keyLetters }),
   setLook: (look: Look) => useViewStore.setState({ look }),
   setChordName: (chordName: boolean) => useViewStore.setState({ chordName }),
-  /** Puts the theme on the root, reads its tokens for the canvases, and redraws them. */
-  setTheme: (theme: Theme, keep = true) => {
-    if (theme === 'crate') delete document.documentElement.dataset.theme
-    else document.documentElement.dataset.theme = theme
+  /** Puts the ground on the root, reads its tokens for the canvases, and redraws them. */
+  setGround: (ground: Ground, keep = true) => {
+    if (ground === 'espresso') delete document.documentElement.dataset.ground
+    else document.documentElement.dataset.ground = ground
     try {
-      if (keep) localStorage.setItem(THEME_KEY, theme)
+      if (keep) localStorage.setItem(GROUND_KEY, ground)
     } catch {
-      // not kept; the look still changes
+      // not kept; the ground still changes
     }
     loadPalette()
-    useViewStore.setState({ theme })
+    useViewStore.setState({ ground })
   },
 }

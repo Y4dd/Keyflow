@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { exportBackup, importBackup, readBackup } from '../state/backup.ts'
-import { THEMES, useViewStore, view, type Theme } from '../state/view.ts'
+import { GROUNDS, useViewStore, view } from '../state/view.ts'
 
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
 
@@ -15,7 +15,7 @@ function fileName() {
 export function DataPanel() {
   const fileRef = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState(false)
-  const theme = useViewStore((s) => s.theme)
+  const ground = useViewStore((s) => s.ground)
   const [message, setMessage] = useState<string | null>(null)
 
   async function onExport() {
@@ -89,10 +89,15 @@ export function DataPanel() {
           }}
         />
       </div>
-      <label className="look-field">
-        Look
-        <select value={theme} onChange={(e) => view.setTheme(e.target.value as Theme)}>
-          {Object.entries(THEMES).map(([id, name]) => (
+      {/* shortcut: P3-T15's audition, removed with the grounds not picked; a select, since three
+          chips wrap to a second row and a settled Setup no longer fits 1280×720 */}
+      <label className="ground-field">
+        Ground
+        <select
+          value={ground}
+          onChange={(e) => view.setGround(e.target.value as keyof typeof GROUNDS)}
+        >
+          {Object.entries(GROUNDS).map(([id, name]) => (
             <option key={id} value={id}>
               {name}
             </option>

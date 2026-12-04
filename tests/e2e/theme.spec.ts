@@ -8,9 +8,9 @@ type DevWindow = Window & {
   }
 }
 
-// P3-T10: the canvases draw from the theme's tokens, and the taste round's Look picker (Setup →
-// Your data) switches the theme, kept across a reload. shortcut: the picker goes with the pick;
-// the token test stays.
+// P3-T10, P3-T15: the canvases draw from the theme's tokens; the ground audition's select (Setup →
+// Your data) switches the ground, kept across a reload. shortcut: the select goes with the pick; the
+// token and fit checks stay.
 
 /** The canvas keyboard's colour at a white key's middle (C4's area), as drawn. */
 const ivory = (page: Page) =>
@@ -19,25 +19,42 @@ const ivory = (page: Page) =>
     return [d[0], d[1], d[2]]
   })
 
-test('Look switches the theme, the keys follow its tokens, and it stays after a reload', async ({
+/** Comp's lane at a chord block's middle that isn't sounding (stopped: the second chord's). */
+const block = (page: Page) =>
+  page.locator('.along-lane canvas').evaluate((c: HTMLCanvasElement) => {
+    const d = c
+      .getContext('2d')!
+      .getImageData(Math.round(c.width * 0.9), Math.round(c.height * 0.4), 1, 1).data
+    return [d[0], d[1], d[2]]
+  })
+
+test('the keys and the lane follow the tokens, and a ground stays after a reload', async ({
   page,
 }) => {
   await page.goto('/#/setup')
-  const look = page.getByRole('combobox', { name: /^Look/ })
-  await expect(look).toHaveValue('crate')
-  await expect(page.locator('html')).not.toHaveAttribute('data-theme')
-  await expect.poll(() => ivory(page)).toEqual([239, 230, 214]) // --key-white
+  const ground = page.getByRole('combobox', { name: 'Ground' })
+  await expect(ground).toHaveValue('espresso')
+  await expect(page.locator('html')).not.toHaveAttribute('data-ground')
+  await expect.poll(() => ivory(page)).toEqual([228, 218, 203]) // --key-white
 
-  await look.selectOption({ label: 'After hours' })
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'after-hours')
-  await expect.poll(() => ivory(page)).toEqual([228, 218, 203]) // its --key-white
+  // the "?" tip's sentence has an edge, so it reads over the lane's blocks (P3-T15)
+  await page.goto('/#/comp')
+  await expect.poll(() => block(page)).toEqual([34, 26, 21]) // --card
+  const tip = page.locator('.help-tip > [role="tooltip"]').first()
+  await expect(tip).toHaveCSS('border-top-width', '1px')
+  await expect(tip).toHaveCSS('border-top-color', 'rgb(138, 116, 98)') // --line
 
+  await page.goto('/#/setup')
+  await ground.selectOption({ label: 'Midnight' })
+  await expect(page.locator('html')).toHaveAttribute('data-ground', 'midnight')
   await page.reload()
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'after-hours')
+  await expect(page.locator('html')).toHaveAttribute('data-ground', 'midnight')
+  await page.goto('/#/comp')
+  await expect.poll(() => block(page)).toEqual([26, 28, 36]) // its --card
   await expect.poll(() => ivory(page)).toEqual([228, 218, 203])
 
-  // Every direction keeps the views fitting, with their largest type: every heatmap track open
-  // and a drill's prompt on the stage.
+  // The theme keeps the views fitting, with their largest type: every heatmap track open and a
+  // drill's prompt on the stage. (A ground changes colours only, so one pass covers all three.)
   await page.waitForFunction(() => (window as DevWindow).__keyflow !== undefined)
   const scales = ['major', 'minor', 'minPent', 'blues', 'dorian', 'majPent', 'mixolydian']
   const triads = ['min:root', 'maj:root', 'dim:root', 'sus2:root', 'sus4:root']
@@ -59,23 +76,18 @@ test('Look switches the theme, the keys follow its tokens, and it stays after a 
         }),
       id,
     )
-  for (const theme of ['Crate Dig pushed', 'After hours', 'Liner notes']) {
-    await page.goto('/#/setup')
-    await page.getByRole('combobox', { name: /^Look/ }).selectOption({ label: theme })
-    for (const view of ['jam', 'comp', 'practice', 'learn']) {
-      await page.goto(`/#/${view}`)
-      await expectViewFitsEverywhere(page, `in ${view}, ${theme}`)
-    }
-    await expect(page.locator('table.heatmap')).toHaveCount(0) // on Learn now
-    await page.goto('/#/practice')
-    await expect(page.locator('table.heatmap')).toHaveCount(4)
-    const across = await page
-      .locator('.heatmaps-row')
-      .evaluate((row) => row.scrollWidth - row.clientWidth)
-    expect(across, `the heatmap spills sideways, ${theme}`).toBeLessThanOrEqual(0)
-    await page.waitForFunction(() => (window as DevWindow).__keyflow !== undefined)
-    await page.evaluate(() => (window as DevWindow).__keyflow!.drill('chord:C:maj7:guide'))
-    await expect(page.getByTestId('drills')).toContainText('Cmaj7 guide tones')
-    await expectViewFitsEverywhere(page, `on the drill stage, ${theme}`)
+  for (const view of ['jam', 'comp', 'practice', 'learn']) {
+    await page.goto(`/#/${view}`)
+    await expectViewFitsEverywhere(page, `in ${view}`)
   }
+  await page.goto('/#/practice')
+  await expect(page.locator('table.heatmap')).toHaveCount(4)
+  const across = await page
+    .locator('.heatmaps-row')
+    .evaluate((row) => row.scrollWidth - row.clientWidth)
+  expect(across, 'the heatmap spills sideways').toBeLessThanOrEqual(0)
+  await page.waitForFunction(() => (window as DevWindow).__keyflow !== undefined)
+  await page.evaluate(() => (window as DevWindow).__keyflow!.drill('chord:C:maj7:guide'))
+  await expect(page.getByTestId('drills')).toContainText('Cmaj7 guide tones')
+  await expectViewFitsEverywhere(page, 'on the drill stage')
 })

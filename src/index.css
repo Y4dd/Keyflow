@@ -1,5 +1,5 @@
-/* Crate Dig: the design system (docs/design/theme.md, DESIGN.md). Dark only: the app is played
-   in a dim room. */
+/* Crate Dig, after hours: the design system (docs/design/theme.md, DESIGN.md). Dark only: the
+   app is played in a dim room. Kraft and bone on a warm dark, colour only as light (P3-T15). */
 
 @font-face {
   font-family: 'Big Shoulders Display';
@@ -18,16 +18,17 @@
 }
 
 :root {
-  --bin: #1c1512;
-  --well: #120d0b;
-  --card: #2a201a;
-  --card-raised: #352920;
-  --rule: #3d2f26;
+  /* the ground's ladder, Espresso; the audition's other two are at the end of the file */
+  --bin: #140e0b;
+  --well: #0b0806;
+  --card: #221a15;
+  --card-raised: #2c221c;
+  --rule: #382c24;
   --line: #8a7462;
   --kraft: #c8a271;
   --bone: #f1e8da;
   --bone-muted: #bfb09c;
-  --key-white: #efe6d6;
+  --key-white: #e4dacb;
   --key-letter: #6b5a4c;
   --funk: #ff7b2e;
   --wobble: #ff7fae;
@@ -148,7 +149,7 @@ strong {
   font-size: 24px;
 }
 
-/* The views are divider tabs: the current one is kraft, like a card's tab. */
+/* The views are lettering: the current one kraft and lit, the top bar's one glow. */
 .views {
   display: flex;
   gap: 4px;
@@ -177,8 +178,8 @@ strong {
 }
 
 .views a[aria-current='page'] {
-  background: var(--kraft);
-  color: var(--bin);
+  color: var(--kraft);
+  text-shadow: 0 0 14px color-mix(in srgb, var(--kraft) 60%, transparent);
 }
 
 /* The middle: a view's one line (Jam's), centred and ellipsised, so it never pushes anything. */
@@ -363,8 +364,9 @@ strong {
 }
 
 /* The "?" tip (P3-T13): a 24px outlined disc (WCAG 2.5.8's target) in bone-muted, bone on hover
-   and focus; its one sentence on card-raised under it, shown by hover or keyboard focus only, so
-   the pointer can move onto it. No shadow, no yellow (the outline is focus's own). */
+   and focus; its one sentence on card-raised under it in a 1px line edge, so it reads apart from
+   the card or lane it sits over (P3-T15), shown by hover or keyboard focus only, so the pointer
+   can move onto it. No shadow, no yellow (the outline is focus's own). */
 .help-tip {
   position: relative;
   display: inline-flex;
@@ -397,6 +399,7 @@ strong {
   max-width: 34ch;
   margin-top: 8px;
   padding: 10px 14px;
+  border: 1px solid var(--line);
   border-radius: 4px;
   background: var(--card-raised);
   color: var(--bone);
@@ -1073,20 +1076,21 @@ strong {
   background: var(--card);
 }
 
+/* The next step glows: its card's ring here, the yellow button (.primary) too. */
 .card[data-state='now'] {
-  box-shadow: inset 0 0 0 2px var(--now);
+  box-shadow:
+    inset 0 0 0 2px var(--now),
+    0 0 22px color-mix(in srgb, var(--now) 30%, transparent);
 }
 
 .tab {
   position: absolute;
-  top: -14px;
+  top: -24px; /* lettering over the card's edge, clear of the now step's ring */
   left: 12px;
   max-width: calc(100% - 24px);
   margin: 0;
-  padding: 3px 12px 0;
-  border-radius: 6px 6px 0 0;
-  background: var(--kraft);
-  color: var(--bin);
+  padding: 0;
+  color: var(--kraft);
   font: 800 18px/1.15 var(--display);
   text-transform: uppercase;
   letter-spacing: 0.02em;
@@ -1100,7 +1104,7 @@ strong {
   font: 600 14px/1 var(--text);
   text-transform: none;
   letter-spacing: 0;
-  color: color-mix(in srgb, var(--bin) 78%, var(--kraft));
+  color: var(--bone-muted);
 }
 
 .title {
@@ -1170,6 +1174,10 @@ button.primary {
   background: var(--now);
   color: var(--bin);
   font-weight: 700;
+}
+
+button.primary:not(:disabled) {
+  box-shadow: 0 0 22px color-mix(in srgb, var(--now) 40%, transparent); /* the next step glows */
 }
 
 button.primary:hover:not(:disabled) {
@@ -1418,6 +1426,8 @@ input[type='range'] {
   padding: 8px;
   border-radius: 6px;
   background: var(--well);
+  /* the live stage glows in the main sound's colour */
+  box-shadow: 0 -1px 24px color-mix(in srgb, var(--sound, var(--funk)) 22%, transparent);
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
@@ -2378,187 +2388,33 @@ a:hover {
   text-align: center;
 }
 
-/* ── P3-T10's taste round: three directions over the look as it is, picked in Setup → Your data
-   (src/state/view.ts). All stay dark; sound colours, yellow's jobs, the shapes and the fit are
-   unchanged. The pick becomes the theme and the other blocks go, with the picker. ── */
-
-/* 1. Crate Dig pushed: the keyboard a stage over its main sound's colour, edge to edge; the
-   display face on what is read from the stand (never uppercased: m and M differ); Takes · Mix
-   as kraft tabs on Jam's card (polish D11); Progress's tracks as divider tabs. */
-:root[data-theme='pushed'] .piano {
-  margin-inline: calc(-1 * var(--gutter));
-  padding: 8px var(--gutter) 10px;
-  border-radius: 0;
-  background: color-mix(in srgb, var(--sound, var(--funk)) 30%, var(--well));
+/* ── P3-T15's ground audition: Espresso (the :root above), Soot and Midnight, picked in Setup →
+   Your data (src/state/view.ts). shortcut: the two not picked go with the chips after the taste
+   step. */
+:root[data-ground='soot'] {
+  --bin: #0d0a09;
+  --well: #070504;
+  --card: #1c1714;
+  --card-raised: #251e1a;
+  --rule: #2e2520;
 }
 
-:root[data-theme='pushed'] :is(.drill-stage .drill-prompt, .along-chord) {
-  font-family: var(--display);
-  font-size: clamp(44px, 9vh, 76px);
-  font-weight: 800;
-  line-height: 1;
-  letter-spacing: 0.01em;
+:root[data-ground='midnight'] {
+  --bin: #0e1016;
+  --well: #08090d;
+  --card: #1a1c24;
+  --card-raised: #23252f;
+  --rule: #2e313c;
 }
 
-:root[data-theme='pushed'] :is(.along-next-chord, .learn-title) {
-  font-family: var(--display);
-  font-size: 40px;
-  font-weight: 800;
-  line-height: 1;
-  letter-spacing: 0.01em;
-}
-
-:root[data-theme='pushed'] .view[data-view='jam'] {
-  padding-top: 26px;
-}
-
-:root[data-theme='pushed'] .jam-chips {
-  top: 12px;
-  gap: 4px;
-}
-
-:root[data-theme='pushed'] .jam-chips .chip {
-  padding: 3px 12px 0;
-  border: 0;
-  border-radius: 6px 6px 0 0;
-  background: var(--card-raised);
-  color: var(--bone-muted);
-  font: 800 18px/1.15 var(--display);
-  text-transform: uppercase;
-  letter-spacing: 0.02em;
-}
-
-:root[data-theme='pushed'] .jam-chips .chip:has(input:checked) {
-  background: var(--kraft);
-  color: var(--bin);
-}
-
-:root[data-theme='pushed'] .heatmap th.track {
-  padding-left: 8px;
-  border-radius: 6px 6px 0 0;
-  background: var(--kraft);
-  color: var(--bin);
-  font: 800 16px/22px var(--display);
-}
-
-/* 2. After hours: full-bleed black, panels a breath above it, kraft tabs as lettering with no
-   card behind them, and colour only as light: the next step, the chosen view and the sounds glow. */
-:root[data-theme='after-hours'] {
-  --bin: #000000;
-  --well: #000000;
-  --card: #1a1512; /* a step above black, so the roll's scale rows and black keys still read */
-  --card-raised: #1e1915;
-  --rule: #2a221c;
-  --key-white: #e4dacb;
-}
-
-:root[data-theme='after-hours'] .wordmark {
-  text-shadow: 0 0 16px color-mix(in srgb, var(--kraft) 60%, transparent);
-}
-
-/* Lettering over the card's edge, clear of the yellow ring of the step that's now. */
-:root[data-theme='after-hours'] .tab {
-  top: -24px;
-  padding: 0;
-  background: none;
-  color: var(--kraft);
-  text-shadow: 0 0 14px color-mix(in srgb, var(--kraft) 55%, transparent);
-}
-
-:root[data-theme='after-hours'] .views a[aria-current='page'] {
-  background: none;
-  color: var(--kraft);
-  text-shadow: 0 0 14px color-mix(in srgb, var(--kraft) 60%, transparent);
-}
-
-:root[data-theme='after-hours'] .primary,
-:root[data-theme='after-hours'] .card[data-state='now'] {
-  box-shadow: 0 0 22px color-mix(in srgb, var(--now) 40%, transparent);
-}
-
-:root[data-theme='after-hours'] .card[data-state='now'] {
-  box-shadow:
-    inset 0 0 0 2px var(--now),
-    0 0 22px color-mix(in srgb, var(--now) 30%, transparent);
-}
-
-:root[data-theme='after-hours'] .zone-swatch {
-  box-shadow: 0 0 10px var(--sound);
-}
-
-:root[data-theme='after-hours'] .piano {
-  box-shadow: 0 -1px 24px color-mix(in srgb, var(--sound, var(--funk)) 22%, transparent);
-}
-
-/* 3. Liner notes: the record's back cover. Large light type for what is read from the stand,
-   cards opened out onto the ground under a hairline, small tracked capitals for the names. */
-:root[data-theme='liner'] .wordmark {
-  font: 300 22px/1 var(--text);
-  letter-spacing: 0.32em;
-}
-
-:root[data-theme='liner'] .views a {
-  font: 600 18px/1.15 var(--text);
-  text-transform: none;
-  letter-spacing: 0;
-}
-
-:root[data-theme='liner'] .views a[aria-current='page'] {
-  background: none;
-  color: var(--bone);
-  box-shadow: inset 0 -2px 0 var(--kraft);
-  border-radius: 0;
-}
-
-:root[data-theme='liner'] :is(.card, .panel) {
-  border-top: 1px solid var(--line);
-  border-radius: 0;
-  background: none;
-}
-
-:root[data-theme='liner'] .dock {
-  background: var(--bin);
-}
-
-:root[data-theme='liner'] .tab {
-  top: 8px;
-  left: 20px;
-  padding: 0;
-  background: none;
-  color: var(--kraft);
-  font: 650 13px/1 var(--text);
-  letter-spacing: 0.16em;
-}
-
-:root[data-theme='liner'] :is(.drill-stage .drill-prompt, .along-chord) {
-  font-size: clamp(44px, 9vh, 76px);
-  font-weight: 300;
-  line-height: 1.05;
-  letter-spacing: -0.01em;
-}
-
-:root[data-theme='liner'] :is(.along-next-chord, .learn-title) {
-  font-size: 38px;
-  font-weight: 300;
-  letter-spacing: -0.01em;
-}
-
-:root[data-theme='liner'] :is(.heatmap th.track, .readout dt, .readout .live dt) {
-  color: var(--kraft);
-  font-size: 14px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-}
-
-/* The taste round's picker (P3-T10), removed with the directions. */
 /* One row, so a settled Setup still fits 1280×720. */
-.look-field {
+.ground-field {
   display: flex;
   align-items: center;
   gap: 8px;
   margin-top: 12px;
 }
 
-.look-field select {
+.ground-field select {
   min-width: 0;
 }

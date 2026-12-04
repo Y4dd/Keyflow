@@ -2,6 +2,8 @@
 
 Chosen by the user on 2026-11-25 (P1-T0). This file is the theme: the mood, colours, type, spacing, shapes and motion every screen uses. The mood board ([`mood-board.html`](mood-board.html), rendered as [`mood-board.png`](mood-board.png)) shows them together. `DESIGN.md` at the repo root records the design system built from this theme. A change to the theme itself is the user's call.
 
+**Since 2026-12-04 (P3-T15): Crate Dig, after hours.** The user's pick in P3-T10's round: a softer warm-dark ground, the cards' tabs as kraft lettering with no fill, and three glows (the next step, the current view, the keyboard's stage). Where this file's colours or tab shapes differ, `DESIGN.md` and `src/index.css` are current.
+
 ## Mood
 
 **A neighbourhood record shop after closing.** Warm dark wood bins, kraft divider cards lettered by hand, a few bright price stickers, and the record you're about to play pulled up out of the crate. It's where funk and soul fans dig for records.

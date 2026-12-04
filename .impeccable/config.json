@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "dark-glow",
+        "value": "*",
+        "files": [
+          "dist-e2e/index.html"
+        ],
+        "createdAt": "2026-12-04T07:35:56.608Z",
+        "reason": "The user's P3-T10 taste pick (PLAN.md 2026-12-04): After hours' glow kept on a few chosen things; P3-T15 limits it to three"
+      }
+    ]
+  }
+}
