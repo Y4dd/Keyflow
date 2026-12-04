@@ -59,7 +59,7 @@ Each phase file stands alone: goal, scope, tasks with IDs and acceptance criteri
 | 1 | Jam mode: grooves, highlighting, record and replay | Done (2026-11-27) | [phase-1-jam-mode.md](docs/phases/phase-1-jam-mode.md) |
 | 2 | Drills and curriculum: spaced review, soloing scales, chords | Done (2026-12-04) | [phase-2-drills-curriculum.md](docs/phases/phase-2-drills-curriculum.md) |
 | 3 | Comping mode | Done (2026-12-04); P3-T16, T17 taste checks deferred | [phase-3-comping.md](docs/phases/phase-3-comping.md) |
-| 4 | Solo coaching and ear training | In progress (T1, T8 done; T3, T4, T7, T10, T11 built, checks pending; T2 in CI) | [phase-4-solo-coaching-ear-training.md](docs/phases/phase-4-solo-coaching-ear-training.md) |
+| 4 | Solo coaching and ear training | In progress (T1, T8 done; T2, T3, T4, T7, T10, T11 built, checks pending) | [phase-4-solo-coaching-ear-training.md](docs/phases/phase-4-solo-coaching-ear-training.md) |
 | 5 | Song import | Not started | [phase-5-song-import.md](docs/phases/phase-5-song-import.md) |
 | 6 | Sound lab and leads library | Not started | [phase-6-sound-lab-leads.md](docs/phases/phase-6-sound-lab-leads.md) |
 
@@ -83,6 +83,7 @@ Phase 2's entries up to its close are in [`docs/decisions/phase-2.md`](docs/deci
 - 2026-12-04: **A sampled grand piano (P4-T10).** Research found Splendid Grand Piano, public domain, its Mp layer about 1.3 MB as MP3; it is the app's first sampled sound (`Tone.Sampler`, files in `public/samples/`, lazy-loaded, the licence in `src/assets/LICENSES.md`). Salamander (CC BY 3.0) was passed over: it needs a licence decision. Reason: the user wants a grand piano if easy, and it is.
 - 2026-12-04: **The ear track runs beside the stages (P4-T4).** Ear units wait only for their own prerequisites (the first for the white keys); `currentStage` ignores them, and ear ratings are left out of the rate that paces the drills' new items. Ear items fill at most half as many slots as the other drills (about a third of a session), at least 2. Reason: the user wants ear items in every session without slowing the stages.
 - 2026-12-04: **Ear phrases (P4-T3).** They play in a random major key set by a cadence, not the groove's key (Practice plays no groove), and are scored on pitch only. Phrase length is one level shared by all `ear:phrase:` items, rebuilt from their review logs (no schema change). Its taste check has a single value to judge (pace or range), an exception to "taste in one round". Reason: FSRS spaces one item's reviews too far apart for its own staircase to move.
+- 2026-12-04: **Soloing exercises are opt-in `solo:` items (P4-T2).** They sit in no curriculum unit or stage: a run in Jam creates the item, Jam's Exercise picker marks it due, and sessions never play it. Met is Good, not yet is Again, and `loadRecentRatings` leaves `solo:` out, as it does `ear:`. Reason: a curriculum unit would take a new-item slot that a session then drops, as happens with `prog:` items.
 
 
 
