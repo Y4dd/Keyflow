@@ -460,12 +460,18 @@ strong {
     flex-basis: 100%;
     flex-wrap: wrap;
   }
+
+  /* Back in the first row with the sound button, as before the order above (P2-T39). */
+  .readout .pedal-button {
+    order: 0;
+  }
 }
 
 .zone-buttons {
   display: flex;
   flex: none;
   gap: 8px;
+  order: 2;
 }
 
 .zone-button {
@@ -492,6 +498,9 @@ strong {
    follows too: dashed before first use, a ring when up, filled when down. */
 .pedal-button {
   flex: none;
+  /* Right before the zone pills, after the groove chord whether its box shows or not, so Start
+     audio going moves nothing (P2-T39). */
+  order: 1;
 }
 
 .pedal-dot {
@@ -1755,17 +1764,6 @@ a:hover {
 /* Skip this one and Next take the same room, so the flip moves nothing beside it. */
 .drill-on {
   min-width: 10em;
-}
-
-/* shortcut: the beat's taste chips (P2-T19); they go once the user picks. */
-.drill-beats {
-  align-items: center;
-  color: var(--bone-muted);
-}
-
-.drill-beats .chip {
-  padding: 2px 12px;
-  color: var(--bone);
 }
 
 /* Centred in the room under the top row (P2-T33): margin-block auto, so a stage taller than a

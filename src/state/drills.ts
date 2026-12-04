@@ -45,12 +45,11 @@ export interface DrillState {
   rating: Grade | null
   /** Asked again unaided after the answer was shown (step 3); this answer isn't recorded. */
   retry: boolean
-  /** The beat between a right answer and a session's next drill, in ms. */
-  beat: number
 }
 
-/** The taste round's beats (P2-T19). shortcut: temporary chips; the pick becomes the only one. */
-export const BEATS = [600, 1000, 1500]
+/** The beat between a right answer and a session's next drill, in ms (the user's pick, P2-T39). */
+const BEAT_MS = 1000
+
 /**
  * A pedal pressed after the answer and lifted within this long, with every key up by the lift,
  * means Next. Judged at the lift, since a foot often lands before the last finger lifts (P2-T33).
@@ -67,9 +66,9 @@ const CLOSED = {
   helped: false,
   rating: null,
   retry: false,
-} satisfies Omit<DrillState, 'beat'>
+}
 
-export const useDrillStore = create<DrillState>(() => ({ ...CLOSED, beat: 1000 }))
+export const useDrillStore = create<DrillState>(() => ({ ...CLOSED }))
 
 // Tracked from load, so a drill knows which keys were already down when it started.
 const held = createHeldNotes(() => useAudioStore.getState().expression.pedalMode)
@@ -108,7 +107,7 @@ function arm() {
   clearTimeout(advance)
   const s = useDrillStore.getState()
   if (!onNext || !s.done || paused || held.notes().length) return
-  advance = window.setTimeout(drills.next, s.beat)
+  advance = window.setTimeout(drills.next, BEAT_MS)
 }
 
 /** Rates the attempt and records it (FSRS card and log) in the background. */
@@ -265,7 +264,6 @@ export const drills = {
     arm()
     return true
   },
-  setBeat: (beat: number) => useDrillStore.setState({ beat }),
 }
 
 /** A new attempt's counters. */

@@ -3,7 +3,7 @@ import { GROOVES } from '../grooves/library.ts'
 import { isTextEntry } from '../input/computer/keyboard.ts'
 import { pretty } from '../music/spelling.ts'
 import { useCalibrationStore } from '../state/calibration.ts'
-import { BEATS, drills, useDrillStore } from '../state/drills.ts'
+import { drills, useDrillStore } from '../state/drills.ts'
 import { useShellStore } from '../state/route.ts'
 import {
   session,
@@ -104,7 +104,7 @@ function usePlan(showing: boolean) {
  * never per note.
  */
 export function DrillPanel() {
-  const { drill, done, ms, say, hint, beat } = useDrillStore()
+  const { drill, done, ms, say, hint } = useDrillStore()
   const calibrated = useCalibrationStore((s) => s.offsetMs != null)
   const { status, at, total, extra, jam, tally } = useSessionStore()
   const stage = useDrillStage()
@@ -194,25 +194,6 @@ export function DrillPanel() {
                 {done ? 'Next' : 'Skip this one'}
                 {done && <Key k="Enter" />}
               </button>
-            </div>
-          )}
-          {inSession && (
-            // shortcut: the taste round's beat chips (P2-T19); the pick stays and they go
-            <div className="chips drill-beats" role="radiogroup" aria-labelledby="drill-beat">
-              <span className="drill-step" id="drill-beat">
-                Next after
-              </span>
-              {BEATS.map((b) => (
-                <label key={b} className="chip">
-                  <input
-                    type="radio"
-                    name="drill-beat"
-                    checked={beat === b}
-                    onChange={() => drills.setBeat(b)}
-                  />
-                  {b / 1000} s
-                </label>
-              ))}
             </div>
           )}
           {inSession ? (

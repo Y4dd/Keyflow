@@ -421,6 +421,28 @@ test('the groove chord box gives way to Start audio', async ({ page }) => {
   await expect(page.locator('.groove-chord')).not.toHaveCSS('display', 'none')
 })
 
+// Nothing in the line over the keys moves when Start audio goes (P2-T39): the Pedal pill's left
+// edge is the same before and after, and so is the zone pills' row.
+for (const size of FIT_SIZES) {
+  test(`at ${size.width}×${size.height} the Pedal pill holds its place when Start audio goes`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(size)
+    await page.goto('/#/jam')
+    await ready(page)
+    const left = () =>
+      page.evaluate(() => ({
+        pill: document.querySelector('.pedal-button')!.getBoundingClientRect().left,
+        zones: document.querySelector('.zone-buttons')!.getBoundingClientRect().left,
+      }))
+    const before = await left()
+    await page.locator('.readout').getByRole('button', { name: 'Start audio' }).click()
+    await expect(page.getByTestId('audio-status')).toHaveAttribute('data-status', 'running')
+    await expect(page.locator('.groove-chord')).not.toHaveCSS('display', 'none')
+    expect(await left()).toEqual(before)
+  })
+}
+
 // The longest Pedal pill fits Jam's readout beside the groove chord's box and both zone pills, and
 // the pedal drawer with its longest blurb fits without scrolling (P2-T38).
 for (const size of FIT_SIZES) {

@@ -133,7 +133,6 @@ test('one tap moves on one drill, with the beat around it', async ({ page }) => 
   await page.keyboard.press('Enter')
   const count = page.getByTestId('session-count')
   await expect(count).toHaveText('Session: 1 of 3')
-  await page.getByRole('radio', { name: '0.6 s' }).check()
   const replay = (messages: Msg[]) =>
     page.evaluate((f) => void (window as DevWindow).__keyflow!.replay(f), fixture(messages))
 
@@ -146,7 +145,7 @@ test('one tap moves on one drill, with the beat around it', async ({ page }) => 
 
   // the beat comes first, mid-tap: it moves on, and the lift on the next drill is nothing
   await replay([on(0, 62), off(100, 62), ...press(150), ...lift(900)])
-  await page.clock.runFor(1000)
+  await page.clock.runFor(1200)
   await expect(count).toHaveText('Session: 3 of 3')
   await page.clock.runFor(3000)
   await expect(count).toHaveText('Session: 3 of 3')
