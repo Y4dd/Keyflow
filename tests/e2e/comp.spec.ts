@@ -123,7 +123,7 @@ test('playing, the chord, the next and the beats move with the groove, and the l
 // (the sim stamps each event with its intended time), so the scoring sees exact timing.
 type RunWindow = Window & {
   __keyflow?: {
-    groove: { runOrigin(): number | null; chordHits(): number }
+    groove: { runOrigin(): number | null; chordHits(): number; bassNotes(): number }
     inject(events: unknown[], start?: number): Promise<void>
     items: {
       logs(id: string): Promise<{ rating: number; hintLevel: number; wrongNotes: number }[]>
@@ -131,8 +131,11 @@ type RunWindow = Window & {
   }
 }
 
-/** The Dorian vamp in D, a bar a chord for eight bars: Dm7 and G7 in close voicings. */
-async function playRun(page: Page, bpm: number, shiftMs: number, beats = [0]) {
+/**
+ * The Dorian vamp in D, a bar a chord for eight bars: Dm7 and G7 in close voicings, and with
+ * `bass` the left hand's D3 and G2 on each change.
+ */
+async function playRun(page: Page, bpm: number, shiftMs: number, beats = [0], bass = false) {
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
   await page.keyboard.press('Enter')
   const origin = await page
@@ -151,6 +154,14 @@ async function playRun(page: Page, bpm: number, shiftMs: number, beats = [0]) {
       ])
     })
   }).flat()
+  if (bass)
+    for (let i = 0; i < 8; i++) {
+      const note = i % 2 ? 43 : 50
+      events.push(
+        { kind: 'noteOn', note, velocity: 0.6, at: (4 + 4 * i) * beat },
+        { kind: 'noteOff', note, at: (4 + 4 * i + 2) * beat },
+      )
+    }
   await page.evaluate(
     ([events, origin]) =>
       void (window as RunWindow).__keyflow!.inject(events as unknown[], origin as number),
@@ -289,4 +300,45 @@ test('the tempo ramp starts a progression slow and speeds up after a clean run',
   await page.evaluate(() => (location.hash = '#/comp'))
   await expect(tempo).toHaveText('108 BPM')
   await expect(ramp).not.toBeChecked()
+})
+
+// P3-T7: two hands. The left zone (under the split, G3) is the bass: the backing's bass drops out,
+// the root shows on the keys, and a run scores it under each change.
+test('two hands mute the backing bass, show the root and score it', async ({ page }) => {
+  test.setTimeout(90_000)
+  await open(page)
+  await page.keyboard.press('Enter') // starts sound
+  await expect(page.getByTestId('audio-status')).toHaveAttribute('data-status', 'running')
+  await card(page).getByLabel('Tempo').fill('140')
+  await page.getByRole('combobox', { name: 'Chords' }).selectOption({ label: 'Dorian funk vamp' })
+  const hands = page.getByRole('checkbox', { name: 'Two hands' })
+  const bassNotes = () => page.evaluate(() => (window as RunWindow).__keyflow!.groove.bassNotes())
+  expect(await bassNotes()).toBeGreaterThan(0)
+  await expect(ghost(page)).not.toHaveAttribute('data-ghost', /(^| )50( |$)/)
+  await hands.check()
+  expect(await bassNotes()).toBe(0)
+  await expect(ghost(page)).toHaveAttribute('data-ghost', /^50 /) // D3, the root under Dm7
+  await help(page, 'Off')
+
+  await playRun(page, 140, 0, [0], true)
+  await expect(page.getByTestId('along-result')).toHaveText(
+    'Easy. Clean run. Try it a few BPM faster.',
+    { timeout: 20_000 },
+  )
+  const lane = page.locator('.along-lane canvas')
+  await expect(lane).toHaveAttribute('data-marks', Array(8).fill('good').join(' '))
+
+  // The same voicings with no bass: no chord is whole.
+  await playRun(page, 140, 0)
+  await expect(page.getByTestId('along-result')).toHaveText(
+    'Again. Put D under Dm7 with your left hand, on the change.',
+    { timeout: 25_000 },
+  )
+  await expect(lane).toHaveAttribute('data-marks', Array(8).fill('wrong').join(' '))
+
+  // Leaving Comp gives the backing its bass back.
+  await page.evaluate(() => (location.hash = '#/jam'))
+  await page.evaluate(() => (location.hash = '#/comp'))
+  await expect(hands).not.toBeChecked()
+  expect(await bassNotes()).toBeGreaterThan(0)
 })

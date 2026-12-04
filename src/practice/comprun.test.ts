@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { COMPING, scoreComping, spansOf } from '../analysis/comping.ts'
+import { COMPING, rightHand, scoreBass, scoreComping, spansOf } from '../analysis/comping.ts'
 import { TAKE_FORMAT, type Take, type TakeEvent } from '../analysis/take.ts'
 import { BEATS_PER_BAR, harmonyAt, PPQ, stepTick, type Groove } from '../grooves/groove.ts'
 import { laneOnsets } from '../grooves/lane.ts'
@@ -241,6 +241,95 @@ describe('runResult', () => {
   })
 })
 
+describe('runResult with two hands (P3-T7)', () => {
+  const SPLIT = 55
+  const ROOTS = [38, 43, 48] // D2, G2, C3 under Dm7, G7, Cmaj7
+  // the voicings over a left hand pressing `root(i)` at each span's start plus `shift(i)` ms
+  function both(shift: (i: number) => number | null, root = (i: number) => ROOTS[i % 3]!) {
+    const events: TakeEvent[] = []
+    SPANS.forEach((_, i) => {
+      const at = shift(i)
+      for (const note of VOICINGS[i % 3]!)
+        events.push(
+          { kind: 'noteOn', note, velocity: 0.6, at: BAR * (i + 1) },
+          { kind: 'noteOff', note, at: BAR * (i + 2) - 60 },
+        )
+      if (at !== null)
+        events.push(
+          { kind: 'noteOn', note: root(i), velocity: 0.6, at: BAR * (i + 1) + at },
+          { kind: 'noteOff', note: root(i), at: BAR * (i + 1) + at + 400 },
+        )
+    })
+    const t = take(events)
+    const scores = scoreComping(rightHand(t, SPLIT), SPANS)
+    const bass = scoreBass(t, SPANS, SPLIT)
+    return { scores, bass, result: runResult(scores, SYMBOLS, NAMES, 0, false, bass) }
+  }
+
+  it('rates both hands clean Easy', () => {
+    const { result, scores, bass } = both(() => 0)
+    expect(result.rating).toBe(RATING.easy)
+    expect(result.text).toBe('Clean run. Try it a few BPM faster.')
+    expect(scores.map((s, i) => markOf(s, bass[i]))).toEqual(SPANS.map(() => 'good'))
+  })
+
+  it('counts a span without its root as not right, and names the root', () => {
+    const none = both(() => null).result
+    expect(none.rating).toBe(RATING.again)
+    expect(none.pass).toBe(false)
+    expect(none.text).toBe('Put D under Dm7 with your left hand, on the change.')
+    expect(none.attempt.wrongNotes).toBe(SPANS.length)
+    // G7 over A: a third of the spans wrong
+    const { result, scores, bass } = both(
+      () => 0,
+      (i) => (i % 3 === 1 ? 45 : ROOTS[i % 3]!),
+    )
+    expect(result.rating).toBe(RATING.hard)
+    expect(result.text).toBe('Put G under G7 with your left hand, on the change.')
+    expect(markOf(scores[1]!, bass[1])).toBe('wrong')
+    expect(markOf(scores[1]!)).toBe('good')
+  })
+
+  it('counts a span with either hand wrong once, so hands failing apart rate as low', () => {
+    // G7's voicing wrong in the first pass, the bass under Cmaj7 wrong in the second: two of
+    // nine spans, Hard like one hand's two wrong chords, not Good
+    const scores = scoreComping(
+      rightHand(
+        take(
+          SPANS.flatMap((_, i) =>
+            (i === 1 ? [62, 65, 67, 69] : VOICINGS[i % 3]!).flatMap((note): TakeEvent[] => [
+              { kind: 'noteOn', note, velocity: 0.6, at: BAR * (i + 1) },
+              { kind: 'noteOff', note, at: BAR * (i + 2) - 60 },
+            ]),
+          ),
+        ),
+        SPLIT,
+      ),
+      SPANS,
+    )
+    const bass = both(
+      () => 0,
+      (i) => (i === 5 ? 50 : ROOTS[i % 3]!),
+    ).bass
+    const r = runResult(scores, SYMBOLS, NAMES, 0, false, bass)
+    expect(r.rating).toBe(RATING.hard)
+    expect(r.pass).toBe(false)
+    expect(r.attempt.wrongNotes).toBe(2)
+  })
+
+  it('times the bass with the chords', () => {
+    const { result, scores, bass } = both(() => 120)
+    expect(result.rating).toBe(RATING.hard)
+    expect(result.text).toBe(
+      'Your bass came in late, about 120 ms: land each root right on the change.',
+    )
+    expect(markOf(scores[0]!, bass[0])).toBe('late')
+    expect(both(() => -90).result.text).toBe(
+      'Your bass came in early, about 90 ms: wait for the change.',
+    )
+  })
+})
+
 describe('rampStep', () => {
   it('starts at 70% and climbs 5% of the groove’s tempo a pass, landing on it', () => {
     expect(rampStart(108)).toBe(76)
@@ -333,7 +422,7 @@ describe('runResult with a rhythm pattern', () => {
           for (const item of progItemsOf(p).slice(0, 2)) {
             const { scores, result } = comp(base, item, r.id)
             expect(
-              scores.map(markOf).every((m) => m === 'good'),
+              scores.map((s) => markOf(s)).every((m) => m === 'good'),
               `${base.id} ${r.id} ${item}`,
             ).toBe(true)
             expect(

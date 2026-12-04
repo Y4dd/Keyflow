@@ -49,6 +49,12 @@ export interface GrooveState {
    * shortcut: the ramp's place isn't saved; save it per item once coming back to one matters.
    */
   ramp: boolean
+  /**
+   * Comp's two hands (P3-T7): with the split on, the left zone is the bass and the right the
+   * voicings. The backing's bass drops out, a run scores the root under each change, and only
+   * the right hand counts as the voicing. Read it through `twoHanded()`.
+   */
+  twoHand: boolean
 }
 
 const first = GROOVES[0]!
@@ -67,6 +73,7 @@ export const useGrooveStore = create<GrooveState>(() => ({
   prog: null,
   rhythm: null,
   ramp: false,
+  twoHand: false,
 }))
 
 const set = useGrooveStore.setState
@@ -80,6 +87,9 @@ export const runItem = (): string | null => {
   return prog && progItem(prog, tonic)
 }
 
+/** Two hands in effect: chosen, and the split on (turned off, the left keys aren't the bass). */
+export const twoHanded = (): boolean => get().twoHand && useAudioStore.getState().layout.split
+
 /** Loop as the player takes it: a run is one pass. */
 export const looping = (): boolean => get().loop && get().prog === null
 
@@ -89,10 +99,19 @@ let based: { at: string; groove: Groove } | null = null
 function baseGroove(): Groove {
   const { grooveId, rhythm } = get()
   const item = runItem()
-  const at = `${grooveId} ${item} ${rhythm}`
+  const two = twoHanded()
+  const at = `${grooveId} ${item} ${rhythm} ${two}`
   if (based?.at !== at) {
     const g = item ? runGroove(grooveOf(grooveId), item) : grooveOf(grooveId)
-    based = { at, groove: rhythm ? { ...g, chords: { ...g.chords, hits: [] } } : g }
+    based = {
+      at,
+      groove: {
+        ...g,
+        // you are the chord part to a pattern, and the bass with two hands
+        chords: rhythm ? { ...g.chords, hits: [] } : g.chords,
+        bass: two ? { ...g.bass, notes: [] } : g.bass,
+      },
+    }
   }
   return based.groove
 }
@@ -155,6 +174,8 @@ export const shownRhythm = (): RhythmPattern | null => {
 export const shownHarmony = (): HarmonyAt => harmonyAt(shownGroove(), shownTick(), get().scale)
 
 let startedAt: number | null = null
+/** Two hands turned the split on, so turning them off turns it off again. */
+let splitForTwoHand = false
 let endedByItself = false
 
 export const groove = {
@@ -226,6 +247,19 @@ export const groove = {
     if (get().playing) groove.stop()
     set({ rhythm })
   },
+  /**
+   * Comp's two hands: on, the split comes on too. A playing groove stops, as for setRhythm:
+   * swapping the bass part mid-play could strand a note.
+   */
+  setTwoHand(twoHand: boolean) {
+    if (get().playing) groove.stop()
+    if (twoHand && !useAudioStore.getState().layout.split) {
+      audio.setSplit(true)
+      splitForTwoHand = true
+    } else if (!twoHand && splitForTwoHand) audio.setSplit(false) // as it was before
+    if (!twoHand) splitForTwoHand = false
+    set({ twoHand })
+  },
   /** Applies from the next play. */
   setCountIn: (countIn: boolean) => set({ countIn }),
 }
@@ -236,6 +270,8 @@ export const groove = {
 const soloScale = () => scalePcs(get().scale, get().tonic)
 useAudioStore.subscribe((s, prev) => {
   if (s.status !== 'running' && get().playing) set({ playing: false })
+  // the split moves two hands' bass part in or out: as setTwoHand, a playing groove stops
+  if (s.layout.split !== prev.layout.split && get().twoHand && get().playing) groove.stop()
   if (s.status === 'running' && prev.status !== 'running') {
     audio.engine()?.setTempo(get().bpm)
     audio.engine()?.setSoloScale(soloScale())

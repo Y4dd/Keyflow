@@ -5,6 +5,9 @@
 // picks one suggestion, and rates and logs the attempt on the `prog:` item. The store changes
 // when a span's mark or the result does, never per note: the bus subscriber only appends.
 //
+// With two hands (P3-T7), the keys below the split are the bass: scored for the root under each
+// change (scoreBass), and left out of the voicing, so a bass note is no leap.
+//
 // With the tempo ramp on (P3-T6), a run that passes (src/practice/comprun.ts) sets the next
 // run's tempo a step closer to the groove's own, and the result line says so.
 //
@@ -13,7 +16,14 @@
 // shortcut: a run isn't kept as a take; save it to the takes table if replaying runs is wanted.
 
 import type { Grade } from 'ts-fsrs'
-import { COMPING, scoreComping, type ChordSpan, type RhythmPattern } from '../analysis/comping.ts'
+import {
+  COMPING,
+  rightHand,
+  scoreBass,
+  scoreComping,
+  type ChordSpan,
+  type RhythmPattern,
+} from '../analysis/comping.ts'
 import { heard } from '../analysis/stats.ts'
 import { createTakeRecorder, TAKE_FORMAT, tickAt, type Take } from '../analysis/take.ts'
 import { contextToPerfMs } from '../audio/latency.ts'
@@ -23,9 +33,17 @@ import { inputBus } from '../input/bus.ts'
 import { chordSymbol, noteNames } from '../music/spelling.ts'
 import { markOf, rampStep, runResult, runSpans, type Mark } from '../practice/comprun.ts'
 import { create } from 'zustand'
-import { audio } from './audio.ts'
+import { audio, useAudioStore } from './audio.ts'
 import { useCalibrationStore } from './calibration.ts'
-import { groove, grooveOf, runItem, shownGroove, shownRhythm, useGrooveStore } from './groove.ts'
+import {
+  groove,
+  grooveOf,
+  runItem,
+  shownGroove,
+  shownRhythm,
+  twoHanded,
+  useGrooveStore,
+} from './groove.ts'
 
 /** How often the take so far is scored while a run plays, ms. */
 const SCORE_EVERY_MS = 100
@@ -56,6 +74,8 @@ let run: {
   header: Omit<Take, 'events' | 'lengthMs' | 'createdAt'>
   spans: ChordSpan[]
   pattern: RhythmPattern | null
+  /** With two hands, the split point as the run started (the layout can change mid-run). */
+  split: number | null
   recorder: ReturnType<typeof createTakeRecorder>
   hint: number
   ramp: boolean
@@ -65,6 +85,15 @@ let run: {
 
 const takeOf = (r: NonNullable<typeof run>, part: { events: Take['events']; lengthMs: number }) =>
   ({ ...r.header, createdAt: Date.now(), ...part }) satisfies Take
+
+/** The take's spans scored, with each one's bass when two hands play. */
+function scored(r: NonNullable<typeof run>, take: Take) {
+  const voicing = r.split === null ? take : rightHand(take, r.split)
+  return {
+    scores: scoreComping(voicing, r.spans, r.pattern),
+    bass: r.split === null ? undefined : scoreBass(take, r.spans, r.split),
+  }
+}
 
 function begin() {
   const engine = audio.engine()
@@ -93,6 +122,7 @@ function begin() {
     },
     spans,
     pattern: shownRhythm(),
+    split: twoHanded() ? useAudioStore.getState().layout.splitNote : null,
     recorder,
     hint: g.wheels,
     ramp: g.ramp,
@@ -115,8 +145,12 @@ function score() {
   const { marks } = useCompRunStore.getState()
   const next = r.spans.findIndex((s, i) => marks[i] === null && s.end <= final)
   if (next === -1) return
-  const scores = scoreComping(take, r.spans, r.pattern)
-  set({ marks: r.spans.map((s, i) => marks[i] ?? (s.end <= final ? markOf(scores[i]!) : null)) })
+  const { scores, bass } = scored(r, take)
+  set({
+    marks: r.spans.map(
+      (s, i) => marks[i] ?? (s.end <= final ? markOf(scores[i]!, bass?.[i]) : null),
+    ),
+  })
 }
 
 function end() {
@@ -133,16 +167,16 @@ function end() {
   const endMs = ((BAR_TICKS + r.spans.at(-1)!.end) / PPQ) * (60_000 / r.header.bpm)
   const now = performance.now()
   const take = takeOf(r, r.recorder.finish(Math.max(now, r.origin + endMs)))
-  const scores = scoreComping(take, r.spans, r.pattern)
+  const { scores, bass } = scored(r, take)
   const g = shownGroove()
   const names = noteNames(g.key, r.header.scale)
   const symbols = r.spans.map((s) => chordSymbol(harmonyAt(g, s.start, r.header.scale), names))
   const { tempo } = grooveOf(r.header.grooveId)
-  const result = runResult(scores, symbols, names, r.hint, r.ramp && r.header.bpm < tempo)
+  const result = runResult(scores, symbols, names, r.hint, r.ramp && r.header.bpm < tempo, bass)
   const step = r.ramp ? rampStep(tempo, r.header.bpm, result.pass) : null
   set({
     running: false,
-    marks: scores.map(markOf),
+    marks: scores.map((s, i) => markOf(s, bass?.[i])),
     result: { rating: result.rating, text: [result.text, step?.text].filter(Boolean).join(' ') },
   })
   // the player has already let go of the run's events, so the tempo can change now
@@ -157,12 +191,13 @@ function end() {
 export const compRun = {
   /**
    * Leaving Comp: a run playing stops unrated, and the groove's own chords come back, its chord
-   * stabs too (a rhythm pattern mutes them).
+   * stabs too (a rhythm pattern mutes them), and its bass (two hands mute it).
    */
   leave() {
     if (run) groove.stop()
     if (useGrooveStore.getState().prog !== null) groove.setProg(null)
     if (useGrooveStore.getState().rhythm !== null) groove.setRhythm(null)
+    if (useGrooveStore.getState().twoHand) groove.setTwoHand(false)
   },
   /** The run's transport start, performance ms, while one plays (e2e times its input from it). */
   origin: () => run?.origin ?? null,
@@ -176,6 +211,7 @@ useGrooveStore.subscribe((s, prev) => {
     !s.playing &&
     (s.prog !== prev.prog ||
       s.rhythm !== prev.rhythm ||
+      s.twoHand !== prev.twoHand ||
       s.tonic !== prev.tonic ||
       s.grooveId !== prev.grooveId)
   )

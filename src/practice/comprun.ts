@@ -10,7 +10,14 @@
 // item's stability if logged runs show it never fades.
 
 import type { Grade } from 'ts-fsrs'
-import { COMPING, spansOf, type ChordSpan, type SpanScore } from '../analysis/comping.ts'
+import {
+  COMPING,
+  spansOf,
+  type BassScore,
+  type ChordSpan,
+  type SpanScore,
+  type Verdict,
+} from '../analysis/comping.ts'
 import { BEATS_PER_BAR, PPQ, type Groove } from '../grooves/groove.ts'
 import { countName } from '../grooves/rhythms.ts'
 import { progOf } from '../music/progressions.ts'
@@ -82,20 +89,28 @@ export function runGroove(base: Groove, item: string): Groove {
 export const runSpans = (g: Groove): ChordSpan[] =>
   spansOf(g.progression, g.key.tonic, g.bars * BEATS_PER_BAR * PPQ)
 
-/** A span as the lane marks it: the chord right on the change, right but early or late, or not. */
+/**
+ * A span as the lane marks it: the chord right on the change, right but early or late, or not.
+ * With two hands (P3-T7, `bass` given) the root is part of the chord: either hand wrong or
+ * missing is wrong, either off the change is early or late (the voicing's side first).
+ */
 export type Mark = 'good' | 'early' | 'late' | 'wrong'
 
-export const markOf = (s: SpanScore): Mark =>
-  !s.chord?.ok ? 'wrong' : s.timing?.verdict === 'onTime' ? 'good' : s.timing!.verdict
+export function markOf(s: SpanScore, bass?: BassScore | null): Mark {
+  if (!s.chord?.ok || bass === null || (bass && !bass.ok)) return 'wrong'
+  const off = (v: Verdict | undefined) => (v === 'onTime' ? undefined : v)
+  return off(s.timing!.verdict) ?? off(bass?.timing.verdict) ?? 'good'
+}
 
 export interface RunResult {
   rating: Grade
   /** Good or better before help's cap: a pass, which moves a tempo ramp up. */
   pass: boolean
-  /** The one suggestion: whichever of the chord, the timing, the leaps or the rhythm is weakest. */
+  /** The one suggestion: whichever of the chord, the bass, the rhythm, the timing or the leaps
+   *  is weakest. */
   text: string
   /** As logged: ms is the mean distance of each change's first hit from it; wrong notes are the
-   *  spans without their chord. */
+   *  spans without their chord (or, with two hands, their root). */
   attempt: AttemptResult
 }
 
@@ -109,6 +124,9 @@ const list = (xs: string[]) =>
  * Rates a finished run and picks its one suggestion. `symbols` name each span's chord and `names`
  * the 12 pitch classes (both spelled by the key); `hintLevel` is Help on the keys during the run.
  * `ramping`: a tempo ramp speeds the next run up, so a clean run doesn't ask for that.
+ * `bass`: with two hands (P3-T7), each span's left-hand root (scoreBass). The root counts with
+ * the chord (a span without it isn't right) and its timing with the voicing's, and a bass weaker
+ * than the rest gets the suggestion.
  */
 export function runResult(
   scores: readonly SpanScore[],
@@ -116,9 +134,17 @@ export function runResult(
   names: readonly string[],
   hintLevel: number,
   ramping = false,
+  bass?: readonly (BassScore | null)[],
 ): RunResult {
   const n = scores.length
   const right = scores.filter((s) => s.chord?.ok).length
+  const roots = bass ? bass.filter((b) => b?.ok).length : n
+  const bassOff = bass ? bass.filter((b) => b && b.timing.verdict !== 'onTime') : []
+  // each span once, both hands in it: a span is right, or on time, only if both hands are
+  const whole = scores.filter((s, i) => s.chord?.ok && (!bass || bass[i]?.ok)).length
+  const together = scores.filter(
+    (s, i) => s.timing?.verdict === 'onTime' && (!bass?.[i] || bass[i].timing.verdict === 'onTime'),
+  ).length
   const played = scores.filter((s) => s.timing)
   const off = played.filter((s) => s.timing!.verdict !== 'onTime')
   const leaps = scores.filter((s) => s.leap)
@@ -133,22 +159,24 @@ export function runResult(
   // onsets, which the rhythm's suggestion names better ("Catch the push…")
   const shares = {
     chord: right / n,
+    bass: bass ? bass.filter((b) => b?.ok && b.timing.verdict === 'onTime').length / n : 1,
     rhythm: room ? sum((r) => r.matched) / room : 1,
     timing: (played.length - off.length) / n,
     leaps: leaps.length ? 1 - big / leaps.length : 1,
   }
-  const onTime = Math.min(shares.timing, shares.rhythm)
+  const chords = whole / n
+  const onTime = Math.min(together / n, shares.rhythm)
   const unhelped =
-    shares.chord < RUN.againBelow
+    chords < RUN.againBelow
       ? RATING.again
-      : shares.chord === 1 && onTime >= RUN.easyOnTime && big === 0
+      : chords === 1 && onTime >= RUN.easyOnTime && big === 0
         ? RATING.easy
-        : shares.chord >= RUN.goodChords && onTime >= RUN.goodOnTime
+        : chords >= RUN.goodChords && onTime >= RUN.goodOnTime
           ? RATING.good
           : RATING.hard
   const rating = hintLevel > 0 && unhelped !== RATING.again ? RATING.hard : unhelped
 
-  // The weakest, the earlier on a tie: chord, rhythm, timing, leaps.
+  // The weakest, the earlier on a tie: chord, bass, rhythm, timing, leaps.
   const weakest = (Object.keys(shares) as (keyof typeof shares)[]).reduce((a, b) =>
     shares[b] < shares[a] ? b : a,
   )
@@ -177,17 +205,32 @@ export function runResult(
         ? `Check ${worst}: it needs ${list(missing.map((p) => names[p]!))}.`
         : `Play ${worst} too: it went by with no chord.`
     }
-  } else if (weakest === 'timing') {
-    // the commoner side (late on a tie), and how far off it was on average
-    const late = off.filter((s) => s.timing!.verdict === 'late')
-    const early = off.filter((s) => s.timing!.verdict === 'early')
+  } else if (weakest === 'bass' && n - roots >= bassOff.length) {
+    // the chord most often without its root, the first to come on a tie; a symbol starts with
+    // its root's name (chordSymbol), the longest name it starts with
+    const misses = new Map<string, number>()
+    for (const [i, b] of bass!.entries())
+      if (!b?.ok) misses.set(symbols[i]!, (misses.get(symbols[i]!) ?? 0) + 1)
+    const worst = [...misses].reduce((a, b) => (b[1] > a[1] ? b : a))[0]
+    const root = names
+      .filter((x) => worst.startsWith(x))
+      .reduce((a, b) => (b.length > a.length ? b : a))
+    text = `Put ${root} under ${worst} with your left hand, on the change.`
+  } else if (weakest === 'timing' || weakest === 'bass') {
+    // the commoner side (late on a tie), and how far off it was on average, of the chords or
+    // (with the roots all there) of the bass
+    const bassy = weakest === 'bass'
+    const offsets = bassy ? bassOff.map((b) => b!.timing) : off.map((s) => s.timing!)
+    const late = offsets.filter((t) => t.verdict === 'late')
+    const early = offsets.filter((t) => t.verdict === 'early')
     const side = late.length >= early.length ? late : early
-    const mean = side.reduce((a, s) => a + Math.abs(s.timing!.offsetMs), 0) / side.length
+    const mean = side.reduce((a, t) => a + Math.abs(t.offsetMs), 0) / side.length
     const ms = Math.round(mean / 10) * 10
+    const [who, what] = bassy ? ['Your bass', 'root'] : ['You', 'chord']
     text =
       side === late
-        ? `You came in late, about ${ms} ms: land each chord right on the change.`
-        : `You came in early, about ${ms} ms: wait for the change.`
+        ? `${who} came in late, about ${ms} ms: land each ${what} right on the change.`
+        : `${who} came in early, about ${ms} ms: wait for the change.`
   } else if (weakest === 'leaps') {
     // the big leap that moved the most (a smooth move can total more over four voices)
     const size = (s: SpanScore) => (s.leap?.big ? s.leap.semitones : -1)
@@ -227,7 +270,7 @@ export function runResult(
         ? Math.round(played.reduce((a, s) => a + Math.abs(s.timing!.offsetMs), 0) / played.length)
         : null,
       hintLevel,
-      wrongNotes: n - right,
+      wrongNotes: n - whole,
     },
   }
 }

@@ -5,6 +5,8 @@ import {
   checkVoicing,
   compHits,
   requiredTones,
+  rightHand,
+  scoreBass,
   scoreComping,
   spansOf,
   type RhythmPattern,
@@ -378,5 +380,82 @@ describe('scoreComping', () => {
         wrongAccents: 1,
       })
     })
+  })
+})
+
+describe('two hands (P3-T7)', () => {
+  const SPLIT = 55 // G3: D2 (38), G2 (43) and C3 (48) are the left hand's roots
+  const roots = [...hit([38], 0), ...hit([43], BAR), ...hit([48], 2 * BAR)]
+  // guide tones over the bass, a step or less each: F C → F B → E B
+  const right = [...hit([65, 72], 0), ...hit([65, 71], BAR), ...hit([64, 71], 2 * BAR)]
+
+  it('scores only the right hand as the voicing, so the bass is no leap', () => {
+    const both = take([...roots, ...right])
+    const s = scoreComping(rightHand(both, SPLIT), SPANS)
+    expect(s.map((x) => x.chord!.ok)).toEqual([true, true, true])
+    expect(s.map((x) => x.leap?.big)).toEqual([undefined, false, false])
+    // the whole take reads D2 → G2 as a big leap
+    expect(scoreComping(both, SPANS)[1]!.leap!.big).toBe(true)
+  })
+
+  it('scores the root nearest each change, right and on time', () => {
+    const b = scoreBass(take([...roots, ...right]), SPANS, SPLIT)
+    expect(b.map((x) => x!.ok)).toEqual([true, true, true])
+    expect(b.map((x) => x!.timing.verdict)).toEqual(['onTime', 'onTime', 'onTime'])
+  })
+
+  it('marks a wrong root, a missing one and a late one', () => {
+    const b = scoreBass(
+      take([...hit([38], 0), ...hit([45], BAR), ...hit([48], 2 * BAR + 120)]),
+      SPANS,
+      SPLIT,
+    )
+    expect(b[0]).toMatchObject({ ok: true, note: 38 })
+    expect(b[1]).toMatchObject({ ok: false, note: 45 })
+    expect(b[2]!.timing.verdict).toBe('late')
+    expect(b[2]!.timing.offsetMs).toBeCloseTo(120)
+    expect(scoreBass(take(hit([38], 0)), SPANS, SPLIT).slice(1)).toEqual([null, null])
+  })
+
+  it('leaves a bassline free: only the note nearest the change counts', () => {
+    // root, 5th and octave; G2 a hair early is the next chord's
+    const line = [
+      ...hit([38], 0, 400),
+      ...hit([45], 1000, 400),
+      ...hit([50], 1500, 400),
+      ...hit([43], BAR - 20, 400),
+      ...hit([47], BAR + 1000, 400),
+      ...hit([48], 2 * BAR, 400),
+    ]
+    const b = scoreBass(take(line), SPANS, SPLIT)
+    expect(b.map((x) => x!.ok)).toEqual([true, true, true])
+    expect(b[1]!.timing.verdict).toBe('onTime')
+  })
+
+  it('takes a root up to an 8th early as the next chord’s, early; another note stays', () => {
+    const b = scoreBass(take([...hit([38], 0, 400), ...hit([43], BAR - 200, 400)]), SPANS, SPLIT)
+    expect(b[1]).toMatchObject({ ok: true, timing: { verdict: 'early' } })
+    expect(b[1]!.timing.offsetMs).toBeCloseTo(-200)
+    const a = scoreBass(take([...hit([38], 0, 400), ...hit([45], BAR - 200, 400)]), SPANS, SPLIT)
+    expect(a[1]).toBeNull()
+  })
+
+  it('takes a pushed root over a quick 5th after the change', () => {
+    const b = scoreBass(
+      take([...hit([43], BAR - 200, 150), ...hit([50], BAR + 60, 150)]),
+      SPANS,
+      SPLIT,
+    )
+    expect(b[1]).toMatchObject({ ok: true, note: 43, timing: { verdict: 'early' } })
+  })
+
+  it('never takes a right-hand note as the bass, and the right hand keeps the pedal', () => {
+    const t = take([
+      ...hit([62], 0),
+      { kind: 'pedal', down: true, at: 10 },
+      { kind: 'pedal', down: false, at: 20 },
+    ])
+    expect(scoreBass(t, SPANS, SPLIT)[0]).toBeNull()
+    expect(rightHand(t, SPLIT).events.filter((e) => e.kind === 'pedal')).toHaveLength(2)
   })
 })

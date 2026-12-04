@@ -82,6 +82,8 @@ export interface KeyflowDevApi {
     runOrigin(): number | null
     /** The chord stabs a bar of the groove plays: none while a rhythm pattern is set (P3-T5). */
     chordHits(): number
+    /** The bass notes a bar of the groove plays: none with two hands (P3-T7). */
+    bassNotes(): number
   }
   /** Renders a preset offline and measures it (src/dev/render.ts). Loads Tone.js. */
   render(spec: RenderSpec): Promise<RenderResult>
@@ -170,6 +172,7 @@ export function installDevTools() {
       heldCount: () => audio.engine()?.groove().heldCount() ?? 0,
       runOrigin: compRun.origin,
       chordHits: () => shownGroove().chords.hits.length,
+      bassNotes: () => shownGroove().bass.notes.length,
     },
     // Imported on demand: importing Tone creates the AudioContext, which must wait for a click.
     render: (spec) => import('./render.ts').then((m) => m.renderPreset(spec)),

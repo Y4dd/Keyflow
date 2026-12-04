@@ -189,6 +189,73 @@ export function compHits(take: Take): CompHit[] {
   })
 }
 
+/** Two hands (P3-T7): the take without the keys below `splitNote`, so the bass is no voice. */
+export const rightHand = (take: Take, splitNote: number): Take => ({
+  ...take,
+  events: take.events.filter(
+    (e) => (e.kind !== 'noteOn' && e.kind !== 'noteOff') || e.note >= splitNote,
+  ),
+})
+
+/** The left hand's note for a span: the chord's root or not, and when against the change. */
+export interface BassScore {
+  ok: boolean
+  note: number
+  timing: { offsetMs: number; verdict: Verdict }
+}
+
+/**
+ * Two hands (P3-T7): each span's bass, the key below `splitNote` struck nearest its change (a
+ * root up to COMPING.pushTicks plus the tolerance from it before any other note), else null. A press within the tolerance before a change is the new chord's; up to COMPING.pushTicks
+ * plus the tolerance before it, it is the new chord's only if it is that root and not the old
+ * one (early, as a pushed chord is). Any other left-hand notes are free, so a bassline of your
+ * own costs nothing as long as each change lands its root.
+ * shortcut: the bass is timed against the change, so a bass pushed with a rhythm pattern's push
+ * reads early; match it to the pattern's onsets too if logged runs show pushed bass notes.
+ */
+export function scoreBass(
+  take: Take,
+  spans: readonly ChordSpan[],
+  splitNote: number,
+): (BassScore | null)[] {
+  const msPerTick = 60_000 / (take.bpm * PPQ)
+  const tolTicks = COMPING.toleranceMs / msPerTick
+  const own = spans.map((): { note: number; tick: number }[] => [])
+  for (const n of takeNotes(take)) {
+    if (n.note >= splitNote) continue
+    const tick = tickAt(take, heard(take, n.start))
+    const root = (i: number) => spans[i]?.tones[0] === pc(n.note)
+    // the span it falls in, the tolerance before each change counting as the next
+    let i = spans.findIndex((s) => tick < s.end - tolTicks)
+    if (i === -1) continue
+    const ahead = (j: number) => spans[j]!.start - tick <= COMPING.pushTicks + tolTicks
+    if (tick < spans[i]!.start - tolTicks) {
+      if (!(ahead(i) && root(i))) continue // only before the first chord: a push into it
+    } else if (i + 1 < spans.length && ahead(i + 1) && root(i + 1) && !root(i)) i++
+    own[i]!.push({ note: n.note, tick })
+  }
+  return spans.map((s, i) => {
+    if (!own[i]!.length) return null
+    // a root near the change before any other note: a pushed root and a quick 5th after it
+    const roots = own[i]!.filter(
+      (o) =>
+        pc(o.note) === s.tones[0] && Math.abs(o.tick - s.start) <= COMPING.pushTicks + tolTicks,
+    )
+    const p = (roots.length ? roots : own[i]!).reduce((a, b) =>
+      Math.abs(b.tick - s.start) < Math.abs(a.tick - s.start) ? b : a,
+    )
+    const offsetMs = (p.tick - s.start) * msPerTick
+    return {
+      ok: pc(p.note) === s.tones[0],
+      note: p.note,
+      timing: { offsetMs, verdict: verdictOf(offsetMs) },
+    }
+  })
+}
+
+const verdictOf = (offsetMs: number): Verdict =>
+  offsetMs < -COMPING.toleranceMs ? 'early' : offsetMs > COMPING.toleranceMs ? 'late' : 'onTime'
+
 /** Scores each span of a run. `spans` are in order and contiguous; hits outside them are ignored. */
 export function scoreComping(
   take: Take,
@@ -273,13 +340,7 @@ export function scoreComping(
         Math.abs(b - timed.tick) < Math.abs(a - timed.tick) ? b : a,
       )
       const offsetMs = (timed.tick - near) * msPerTick
-      const verdict =
-        offsetMs < -COMPING.toleranceMs
-          ? 'early'
-          : offsetMs > COMPING.toleranceMs
-            ? 'late'
-            : 'onTime'
-      timing = { offsetMs, verdict }
+      timing = { offsetMs, verdict: verdictOf(offsetMs) }
     }
 
     const prev = bySpan[i - 1]?.at(-1)

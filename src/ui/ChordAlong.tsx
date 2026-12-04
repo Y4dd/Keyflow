@@ -5,6 +5,7 @@ import { laneAt, laneBlocks, laneEnd, laneOnsets } from '../grooves/lane.ts'
 import { RHYTHMS } from '../grooves/rhythms.ts'
 import { PROGRESSIONS, progOf } from '../music/progressions.ts'
 import { chordSymbol, keyName, noteNames } from '../music/spelling.ts'
+import { useAudioStore } from '../state/audio.ts'
 import { useCompRunStore } from '../state/comprun.ts'
 import {
   groove,
@@ -269,12 +270,15 @@ const RATING_WORDS = ['', 'Again', 'Hard', 'Good', 'Easy']
  * The run's row: which chords to comp (the groove's own, or a progression from the library as a
  * scored run in the transport's key, a due one marked and opened in its due key), then the last
  * run's rating and its one suggestion. The Rhythm picker (P3-T5) sets the pattern to comp to;
- * Ramp tempo (P3-T6) starts a progression's runs slow and speeds up each passing one.
+ * Two hands (P3-T7) makes the left zone the bass; Ramp tempo (P3-T6) starts a progression's runs
+ * slow and speeds up each passing one.
  */
 function RunRow() {
   const prog = useGrooveStore((s) => s.prog)
   const rhythm = useGrooveStore((s) => s.rhythm)
   const ramp = useGrooveStore((s) => s.ramp)
+  const twoHand = useGrooveStore((s) => s.twoHand)
+  const split = useAudioStore((s) => s.layout.split)
   const locked = useGrooveStore((s) => s.playing && s.prog !== null)
   const result = useCompRunStore((s) => s.result)
   const saved = useCompRunStore((s) => s.saved)
@@ -344,6 +348,18 @@ function RunRow() {
             </optgroup>
           ))}
         </select>
+      </label>
+      <label
+        className="check"
+        title="Left hand: the root on each change, under the split. Right hand: the voicing."
+      >
+        <input
+          type="checkbox"
+          checked={twoHand && split}
+          disabled={locked}
+          onChange={(e) => groove.setTwoHand(e.target.checked)}
+        />
+        Two hands
       </label>
       <label className="check">
         <input

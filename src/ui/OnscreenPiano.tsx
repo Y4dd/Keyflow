@@ -12,12 +12,12 @@ import { useAudioStore } from '../state/audio.ts'
 import { useDrillStore } from '../state/drills.ts'
 import { useLibraryStore } from '../state/library.ts'
 import { keyboardConnected, useMidiStore } from '../state/midi.ts'
-import { shownGroove, shownTick, useGrooveStore } from '../state/groove.ts'
+import { shownGroove, shownTick, twoHanded, useGrooveStore } from '../state/groove.ts'
 import { laptopBend, pointerPiano } from '../state/input.ts'
 import { toggleDrawer } from '../state/route.ts'
 import { useViewStore } from '../state/view.ts'
 import { drawKeyboard, ZONE_STRIP } from './canvas/keyboard.ts'
-import { HIGH_NOTE, keyRects, noteAt, type KeyRect } from './canvas/keys.ts'
+import { HIGH_NOTE, keyRects, LOW_NOTE, noteAt, type KeyRect } from './canvas/keys.ts'
 
 const KEY_LABELS: [code: string, label: string][] = Object.keys(KEY_OFFSETS).map((code) => [
   code,
@@ -63,6 +63,7 @@ export function OnscreenPiano({
     let voicedFor = '' // the groove, key and register `voicings` were led for
     // Comp's suggested voicing (P3-T1): the chord's voice-led voicing, in the main zone, faded by
     // Help on the keys (named at 3, whole at 2, guide tones at 1), marked like a hint's keys.
+    // With two hands (P3-T7) the root shows too, the left zone's highest, from 1 up: it's required.
     const ghost = (
       g: Groove,
       layout: KeyboardLayout,
@@ -83,6 +84,8 @@ export function OnscreenPiano({
         voicedFor = `${g.id} ${g.key.tonic} ${low}`
       }
       const notes = ghostNotes(voicings[step]!, tones, wheels)
+      const bass = layout.splitNote - 1 - ((layout.splitNote - 1 - tones[0]! + 120) % 12)
+      if (wheels > 0 && twoHanded() && bass >= LOW_NOTE) notes.unshift(bass)
       return new Map(notes.map((n) => [n, wheels === 3 ? names[n % 12]! : '']))
     }
     const draw = () => {
