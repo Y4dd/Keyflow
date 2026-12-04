@@ -21,6 +21,7 @@ import {
 } from '../state/groove.ts'
 import { useRoute, useShellStore } from '../state/route.ts'
 import { takes, useTakesStore } from '../state/takes.ts'
+import { EXERCISE, EXERCISES } from '../practice/exercises.ts'
 import { DEGREE_SETS, useViewStore, view, type DegreeSet } from '../state/view.ts'
 import type { Degree } from '../music/degrees.ts'
 import type { Look } from './canvas/keys.ts'
@@ -218,27 +219,36 @@ export function GrooveNote() {
   const running = useAudioStore((s) => s.status === 'running')
   const recording = useTakesStore((s) => s.recording)
   const replaying = useTakesStore((s) => s.replaying !== null)
+  const route = useRoute()
+  // an exercise (P4-T2) is Jam's: Comp records no takes
+  const exercise = useTakesStore((s) =>
+    route === 'jam' ? EXERCISES.find((e) => e.id === s.exercise) : undefined,
+  )
   const g = grooveOf(grooveId)
   const mode = shownGroove().key.mode // a run's progression has its own
   const root = keyName({ tonic, mode })
   const run = PROGRESSIONS.find((p) => p.id === prog)
   const solo =
-    useRoute() !== 'comp'
+    route !== 'comp'
       ? `solo in ${root} ${SCALE_PHRASE[scale]}`
       : run
         ? `comp ${run.title} as a scored run`
         : 'comp the chords'
   return (
     <p className="jam-line" data-testid="jam-line">
-      {recording
-        ? 'Recording: play over the groove. Stop or Save take keeps it.'
-        : replaying
-          ? 'Replaying a take over its groove, key and tempo.'
-          : !running
-            ? `Start audio, then press Play and ${solo}.`
-            : playing
-              ? `${g.name} in ${root} ${mode}: ${solo}.`
-              : `Press Play, then ${solo}.`}
+      {recording && exercise
+        ? `${exercise.name}: ${EXERCISE.bars} bars after the count-in, then it stops and checks the take.`
+        : recording
+          ? 'Recording: play over the groove. Stop or Save take keeps it.'
+          : replaying
+            ? 'Replaying a take over its groove, key and tempo.'
+            : exercise && running
+              ? `Press Record for ${exercise.name}: ${EXERCISE.bars} bars, ${solo}.`
+              : !running
+                ? `Start audio, then press Play and ${solo}.`
+                : playing
+                  ? `${g.name} in ${root} ${mode}: ${solo}.`
+                  : `Press Play, then ${solo}.`}
     </p>
   )
 }
@@ -302,7 +312,7 @@ export function GrooveChord() {
  * set-once Groove options (scale, help on the keys, loop, count-in), which rise over the view.
  */
 export function Transport() {
-  const { grooveId, tonic, bpm, loop, countIn, playing, scale, prog } = useGrooveStore()
+  const { grooveId, tonic, bpm, loop, countIn, playing, scale, prog, solo } = useGrooveStore()
   const running = useAudioStore((s) => s.status === 'running')
   const g = grooveOf(grooveId)
   const [min, max] = tempoRange(g)
@@ -510,8 +520,8 @@ export function Transport() {
           <label className="check">
             <input
               type="checkbox"
-              checked={loop && prog === null}
-              disabled={prog !== null} // a run is one pass
+              checked={loop && prog === null && !solo}
+              disabled={prog !== null || solo} // a run (Comp's, an exercise's) is one pass
               onChange={(e) => groove.setLoop(e.target.checked)}
             />
             Loop
@@ -519,8 +529,8 @@ export function Transport() {
           <label className="check">
             <input
               type="checkbox"
-              checked={countIn || prog !== null}
-              disabled={prog !== null} // a run always counts in
+              checked={countIn || prog !== null || solo}
+              disabled={prog !== null || solo} // a run always counts in
               onChange={(e) => groove.setCountIn(e.target.checked)}
             />
             Count-in

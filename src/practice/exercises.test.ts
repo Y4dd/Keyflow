@@ -1,0 +1,302 @@
+import { describe, expect, it } from 'vitest'
+import { analyzeSolo } from '../analysis/solo.ts'
+import { TAKE_FORMAT, type Take, type TakeEvent } from '../analysis/take.ts'
+import { ELECTRO_FUNK_VAMP } from '../grooves/library.ts'
+import { isItemId } from './items.ts'
+import {
+  EXERCISE,
+  EXERCISES,
+  checkExercise,
+  exerciseGroove,
+  exerciseItem,
+  exerciseOf,
+  exerciseResult,
+  type ExerciseId,
+} from './exercises.ts'
+
+// The electro-funk vamp in D minor: Dm7 (D F A C) for two bars, then G7 (G B D F), looping. At
+// 120 BPM a beat is 500 ms and a bar 2000 ms; with no count-in, bar n starts at n × 2000 ms.
+const VAMP = ELECTRO_FUNK_VAMP
+const BEAT = 500
+const BAR = 2000
+const D4 = 62
+const F4 = 65
+const G4 = 67
+const A4 = 69
+const C5 = 72
+const AB4 = 68 // the blue note in D: A♭
+
+function take(events: TakeEvent[]): Take {
+  return {
+    format: TAKE_FORMAT,
+    createdAt: 1,
+    grooveId: VAMP.id,
+    tonic: 2,
+    bpm: 120,
+    scale: 'minor blues',
+    countIn: false,
+    lengthMs: 8 * BAR,
+    events: events.sort((a, b) => a.at - b.at),
+    offsetMs: null,
+    offsetLeadMs: null,
+    leadMs: null,
+  }
+}
+
+const press = (note: number, start: number, length = 200): TakeEvent[] => [
+  { kind: 'noteOn', note, velocity: 0.5, at: start },
+  { kind: 'noteOff', note, at: start + length },
+]
+
+/** Each bar's notes, a beat apart from its start, as `pitches(bar)` gives them. */
+const bars = (pitches: (bar: number) => number[], which = [0, 1, 2, 3, 4, 5, 6, 7]) =>
+  which.flatMap((b) => pitches(b).flatMap((p, i) => press(p, b * BAR + i * BEAT)))
+
+const check = (id: ExerciseId, events: TakeEvent[]) =>
+  checkExercise(id, analyzeSolo(take(events), VAMP), { groove: VAMP, scale: 'minor blues' })
+
+describe('the exercises', () => {
+  it('each has an item, a name and a sentence for its "?"', () => {
+    for (const e of EXERCISES) {
+      expect(isItemId(exerciseItem(e.id))).toBe(true)
+      expect(exerciseOf(exerciseItem(e.id))).toBe(e)
+      expect(e.about).toMatch(/\.$/)
+    }
+    expect(new Set(EXERCISES.map((e) => e.name)).size).toBe(EXERCISES.length)
+    expect(exerciseOf('solo:nope')).toBeUndefined()
+  })
+
+  it('plays the groove once for EXERCISE.bars, its chords repeated', () => {
+    const g = exerciseGroove(VAMP)
+    expect(g.bars).toBe(EXERCISE.bars)
+    expect(g.progression.map((s) => s.rn)).toEqual(['i7', 'IV7', 'i7', 'IV7'])
+    expect(g.drums).toBe(VAMP.drums)
+  })
+
+  it('asks for enough notes to hear the idea, in every exercise', () => {
+    for (const e of EXERCISES) {
+      const r = check(e.id, [...press(D4, 0), ...press(F4, BAR)])
+      expect(r.met).toBe(false)
+      expect(r.text).toMatch(/2 notes/)
+    }
+  })
+
+  it('leaves out the count-in and what comes after the run', () => {
+    // with a count-in the take's first bar is bar −1: 5 notes there, and 6 in the bar after the run
+    const after = [0, 1, 2, 3, 4, 5].flatMap((i) => press(D4, 9 * BAR + i * 250, 100))
+    const counted = bars((b) => (b === 0 ? [D4, F4, A4, C5, D4] : [D4, F4]), [0, 1, 2, 3, 4, 5])
+    const t = { ...take([...counted, ...after]), countIn: true, lengthMs: 10 * BAR }
+    const r = checkExercise('space', analyzeSolo(t, VAMP), { groove: VAMP, scale: 'minor blues' })
+    expect(r).toMatchObject({ met: true, misses: 0 })
+  })
+})
+
+describe('three-note solo', () => {
+  it('meets with three notes in any octave', () => {
+    const r = check(
+      'three',
+      bars((b) => [D4, F4, b % 2 ? A4 - 12 : A4]),
+    )
+    expect(r).toMatchObject({ met: true, misses: 0 })
+  })
+
+  it('names the notes used and the three to keep', () => {
+    const r = check(
+      'three',
+      bars((b) => [D4, F4, A4, b === 3 ? C5 : D4]),
+    )
+    expect(r.met).toBe(false)
+    expect(r.misses).toBe(1)
+    expect(r.text).toBe(
+      'You used 4 notes: D, F, A and C. Keep to D, F and A, and let the rhythm do the work.',
+    )
+  })
+})
+
+describe('play two, rest two', () => {
+  const calls = (b: number) => [D4, F4, A4].slice(0, b % 4 < 2 ? 3 : 0)
+
+  it('meets with notes in bars 1–2 and 5–6 and none in 3–4 and 7–8', () => {
+    expect(check('rest', bars(calls))).toMatchObject({ met: true, misses: 0 })
+  })
+
+  it('names the first rest bar with notes', () => {
+    const r = check('rest', [...bars(calls), ...press(G4, 6 * BAR + BEAT)])
+    expect(r).toMatchObject({ met: false, misses: 1 })
+    expect(r.text).toMatch(/^Bar 7 had a note/)
+  })
+
+  it('needs both calls', () => {
+    const r = check('rest', bars(calls, [0, 1, 2, 3]))
+    expect(r.text).toMatch(/notes/)
+    const late = check('rest', [...bars(calls, [0, 1]), ...bars(() => [D4, F4], [4])])
+    expect(late.met).toBe(true)
+    const none = check(
+      'rest',
+      bars(() => [D4, F4, A4, C5], [0, 1]),
+    )
+    expect(none).toMatchObject({ met: false })
+    expect(none.text).toMatch(/^Play something in bars 5–6/)
+  })
+})
+
+describe('rhythm motif', () => {
+  it('meets with one rhythm in four bars, its notes changing', () => {
+    const r = check(
+      'motif',
+      bars((b) => [D4 + (b % 3), F4, A4]),
+    )
+    expect(r.met).toBe(true)
+  })
+
+  it('asks for new notes when the bars repeat exactly', () => {
+    const r = check(
+      'motif',
+      bars(() => [D4, F4, A4]),
+    )
+    expect(r.met).toBe(false)
+    expect(r.text).toMatch(/change the notes/)
+  })
+
+  it('asks for the rhythm when no two bars share one', () => {
+    // each bar three notes on its own 16th slots, so no two bars match
+    const slots = [
+      [0, 1, 2],
+      [0, 2, 4],
+      [0, 4, 8],
+      [0, 3, 6],
+      [1, 5, 9],
+      [2, 7, 12],
+      [0, 6, 13],
+      [3, 10, 14],
+    ]
+    const events = slots.flatMap((s, b) =>
+      s.flatMap((slot, i) => press(D4 + i, b * BAR + slot * 125, 100)),
+    )
+    const r = check('motif', events)
+    expect(r).toMatchObject({ met: false, misses: 4 })
+    expect(r.text).toMatch(/^No two bars shared a rhythm\. Pick one rhythm/)
+  })
+})
+
+describe('target the 3rd', () => {
+  // Dm7's 3rd is F, G7's is B
+  const third = (b: number) => (b % 4 < 2 ? F4 : 71)
+
+  it('meets when 3 of the 4 changes land on the 3rd', () => {
+    const r = check(
+      'third',
+      bars((b) => [b % 2 === 0 && b !== 6 ? third(b) : D4, A4]),
+    )
+    expect(r).toMatchObject({ met: true, misses: 1 })
+    expect(r.text).toBe('3 of 4 changes landed on the 3rd.')
+  })
+
+  it('names a missed chord and its 3rd', () => {
+    const r = check(
+      'third',
+      bars((b) => [b === 0 ? F4 : D4, A4]),
+    )
+    expect(r).toMatchObject({ met: false, misses: 3 })
+    expect(r.text).toBe(
+      '1 of 4 changes landed on the 3rd. On G7 the 3rd is B: aim for it right as the chord comes in.',
+    )
+  })
+})
+
+describe('slide into it', () => {
+  /** A phrase at `bar`: D4 held under a press of `to`, then a rest of a bar. */
+  const slide = (bar: number, to: number) => [
+    ...press(D4, bar * BAR, 400),
+    ...press(to, bar * BAR + 300, 200),
+    ...press(C5, bar * BAR + 750, 100),
+    ...press(G4, bar * BAR + 1000, 100),
+  ]
+
+  it('meets when every phrase slides into a chord tone', () => {
+    const r = check('slide', [...slide(0, F4), ...slide(2, 71), ...slide(4, A4), ...slide(6, 71)])
+    expect(r).toMatchObject({ met: true, misses: 0 })
+  })
+
+  it('counts a slide only into a tone of the chord under it', () => {
+    // E isn't in Dm7: a glide, but not into a target
+    const r = check('slide', [...slide(0, 64), ...slide(2, 71), ...slide(4, A4), ...slide(6, 71)])
+    expect(r).toMatchObject({ met: false, misses: 1 })
+    expect(r.text).toMatch(/^3 of 4 phrases/)
+  })
+
+  it('needs two phrases', () => {
+    const r = check(
+      'slide',
+      bars(() => [D4, F4, A4, C5]),
+    )
+    expect(r.met).toBe(false)
+    expect(r.text).toMatch(/rest/)
+  })
+})
+
+describe('space', () => {
+  it('meets with at most 4 notes a bar in 4 bars or more', () => {
+    expect(
+      check(
+        'space',
+        bars(() => [D4, F4, A4, C5]),
+      ),
+    ).toMatchObject({ met: true })
+  })
+
+  it('names the busiest bar', () => {
+    const busy = [0, 1, 2, 3, 4, 5].flatMap((i) => press(D4 + i, 2 * BAR + i * 250, 100))
+    const r = check('space', [...bars(() => [D4, F4], [0, 1, 3, 4]), ...busy])
+    expect(r).toMatchObject({ met: false, misses: 2 })
+    expect(r.text).toMatch(/^Bar 3 had 6 notes/)
+  })
+
+  it('asks for notes spread over 4 bars', () => {
+    const r = check(
+      'space',
+      bars(() => [D4, F4, A4, C5], [0, 1]),
+    )
+    expect(r.met).toBe(false)
+    expect(r.text).toMatch(/4 of the 8 bars/)
+  })
+})
+
+describe('blue note', () => {
+  it('meets when the ♭5 passes between notes and never lands', () => {
+    // G A♭ A on beats 2, 2-and, 3-and: A♭ off the strong beats, short, mid-phrase
+    const pass = (b: number) => [
+      ...press(G4, b * BAR + 500, 100),
+      ...press(AB4, b * BAR + 750, 100),
+      ...press(A4, b * BAR + 1250, 100),
+    ]
+    const r = check('blue', [0, 2, 4, 6].flatMap(pass))
+    expect(r).toMatchObject({ met: true, misses: 0 })
+  })
+
+  it('names a landing on it', () => {
+    const r = check('blue', [...bars(() => [D4, F4], [0, 1, 2, 3]), ...press(AB4, 4 * BAR, 600)])
+    expect(r).toMatchObject({ met: false, misses: 1 })
+    expect(r.text).toMatch(/^You landed on A♭ once/)
+  })
+
+  it('suggests where to use it when it never comes', () => {
+    const r = check(
+      'blue',
+      bars(() => [D4, F4]),
+    )
+    expect(r.met).toBe(false)
+    expect(r.text).toMatch(/A♭, on the way from G to A/)
+  })
+})
+
+describe('the rating', () => {
+  it('is Good when met and Again when not, the misses as its wrong notes', () => {
+    expect(exerciseResult({ met: true, misses: 0, text: '' })).toEqual({
+      rating: 3,
+      attempt: { ms: null, hintLevel: 0, wrongNotes: 0 },
+    })
+    expect(exerciseResult({ met: false, misses: 2, text: '' }).rating).toBe(1)
+    expect(exerciseResult({ met: false, misses: 2, text: '' }).attempt.wrongNotes).toBe(2)
+  })
+})

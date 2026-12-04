@@ -514,10 +514,8 @@ strong {
   right: calc(var(--gutter) + 20px);
 }
 
-/* The rows the chips stand over leave them room. */
-.view[data-view='jam'] .take-head,
-.view[data-view='jam'] .takes-empty,
-.view[data-view='jam'] .takes > .hint {
+/* The row the chips stand over leaves them room: the Exercise row, first in the card (P4-T2). */
+.view[data-view='jam'] .exercise-row {
   padding-right: 200px;
 }
 
@@ -1654,6 +1652,14 @@ select:disabled,
 .takes {
   display: flex;
   flex-direction: column;
+}
+
+/* The soloing exercise Record runs (P4-T2), and its "?", over the take (as Comp's run row). */
+.exercise-row {
+  display: flex;
+  align-items: center;
+  min-height: 36px;
+  margin-bottom: 12px;
 }
 
 .takes-empty {

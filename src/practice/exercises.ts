@@ -1,0 +1,323 @@
+// Soloing exercises (P4-T2): an opt-in challenge over a groove with one measurable goal, read
+// from P4-T1's analyzeSolo, then met or not yet with one tip, and an FSRS rating on its `solo:`
+// item so it comes back spaced. Pure: no DOM, no Tone, no React.
+//
+// A run is one pass of the groove, its chords repeated to EXERCISE.bars, after a count-in
+// (exerciseGroove); Jam's Record plays it and keeps it as a take. Only the run's bars count:
+// notes in the count-in, and after the last bar, are left out.
+// shortcut: the rating is two-valued (met is Good, not yet is Again), with no Easy for a goal
+// met with room to spare; add a margin per exercise if logged runs show them all due too soon.
+
+import type { Grade } from 'ts-fsrs'
+import { blueNote } from '../analysis/stats.ts'
+import { SOLO, type SoloAnalysis, type SoloNote } from '../analysis/solo.ts'
+import { BEATS_PER_BAR, harmonyAt, type Groove } from '../grooves/groove.ts'
+import { BAR_TICKS } from '../grooves/schedule.ts'
+import { pc, type ScaleId } from '../music/harmony.ts'
+import { chordSymbol, noteNames } from '../music/spelling.ts'
+import { RATING } from './grading.ts'
+import type { AttemptResult } from './items.ts'
+
+/** Starting values, to be tuned from logged runs. */
+export const EXERCISE = {
+  /** A run's length after the count-in. */
+  bars: 8,
+  /** Under this many notes there's too little to hear the idea, in every exercise. */
+  minNotes: 8,
+  /** Play two, rest two: notes each pair of playing bars needs. */
+  callNotes: 2,
+  /** Space: the most notes a bar, over at least this many bars. */
+  maxPerBar: 4,
+  spaceBars: 4,
+  /** Rhythm motif: bars that share a rhythm with another. */
+  motifBars: 4,
+  /** Target the 3rd: the share of changes that land on it ("each change", with one to spare). */
+  thirdShare: 0.75,
+  /** Slide into it: phrases of two notes or more, each sliding into a chord tone. */
+  slidePhrases: 2,
+}
+
+export type ExerciseId = 'three' | 'rest' | 'motif' | 'third' | 'slide' | 'space' | 'blue'
+
+export interface Exercise {
+  id: ExerciseId
+  name: string
+  /** What it asks, for its "?" (P3-T13), in the learner's words. */
+  about: string
+}
+
+const B = EXERCISE.bars
+
+export const EXERCISES: readonly Exercise[] = [
+  {
+    id: 'three',
+    name: 'Three-note solo',
+    about: `Solo for ${B} bars on three notes of your choice, in any octave, and make it move with rhythm alone.`,
+  },
+  {
+    id: 'rest',
+    name: 'Play two, rest two',
+    about: `Play for two bars, then rest for two while the groove answers, twice through the ${B} bars.`,
+  },
+  {
+    id: 'motif',
+    name: 'Rhythm motif',
+    about: `Pick one rhythm and play it in at least ${EXERCISE.motifBars} of the ${B} bars, with different notes each time.`,
+  },
+  {
+    id: 'third',
+    name: 'Target the 3rd',
+    about:
+      'Land on each chord’s 3rd right as the chord comes in, the note that says major or minor, at 3 changes in 4 or more.',
+  },
+  {
+    id: 'slide',
+    name: 'Slide into it',
+    about:
+      'In every phrase, hold a note and press a chord tone before you let go, so the lead slides into it.',
+  },
+  {
+    id: 'space',
+    name: 'Space',
+    about: `At most ${EXERCISE.maxPerBar} notes in any bar, over at least ${EXERCISE.spaceBars} of the ${B} bars: let the rests speak.`,
+  },
+  {
+    id: 'blue',
+    name: 'Blue note',
+    about:
+      'Use the blue note, the key’s ♭5, on the way between two notes, never as the note you stop on.',
+  },
+]
+
+export const exerciseItem = (id: ExerciseId) => `solo:${id}`
+
+export const exerciseOf = (item: string): Exercise | undefined =>
+  EXERCISES.find((e) => exerciseItem(e.id) === item)
+
+/** The groove an exercise plays: its own patterns, its chords repeated to EXERCISE.bars. */
+export function exerciseGroove(g: Groove): Groove {
+  const beats = g.progression.reduce((sum, s) => sum + s.beats, 0)
+  const passes = Math.ceil((B * BEATS_PER_BAR) / beats)
+  return {
+    ...g,
+    bars: (passes * beats) / BEATS_PER_BAR,
+    progression: Array.from({ length: passes }, () => g.progression).flat(),
+  }
+}
+
+export interface ExerciseCheck {
+  met: boolean
+  /** The one line under the verdict: what was met, or the one thing to try. */
+  text: string
+  /** How far off the goal, logged as the attempt's wrong notes for the real-use review. */
+  misses: number
+}
+
+/** "D, F, A and C". */
+const list = (names: readonly string[]) =>
+  names.length < 2 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`
+const notesCount = (n: number) => (n === 1 ? 'a note' : `${n} notes`)
+const times = (n: number) => (n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`)
+
+/**
+ * Whether the run met the exercise's goal. `a` is analyzeSolo of the take over the take's groove
+ * in its key (`ctx.groove`), with the left hand left out when it was split off; `bars` is the
+ * run's length, EXERCISE.bars unless the groove's chords make it longer.
+ */
+export function checkExercise(
+  id: ExerciseId,
+  a: SoloAnalysis,
+  ctx: { groove: Groove; scale: ScaleId; bars?: number },
+): ExerciseCheck {
+  const bars = ctx.bars ?? B
+  const g = ctx.groove
+  const names = noteNames(g.key, ctx.scale)
+  const run = (n: SoloNote) => n.bar >= 0 && n.bar < bars
+  const notes = a.notes.filter(run)
+  if (notes.length < EXERCISE.minNotes)
+    return {
+      met: false,
+      misses: 0,
+      text: `${notes.length === 1 ? '1 note is' : `${notes.length} notes are`} too few to hear the idea: keep playing through all ${bars} bars.`,
+    }
+  const perBar = Array.from({ length: bars }, (_, b) => notes.filter((n) => n.bar === b).length)
+
+  switch (id) {
+    case 'three': {
+      // pitch classes in the order first played; the three played most are the ones to keep
+      const used = [...new Set(notes.map((n) => pc(n.note.note)))]
+      const count = (p: number) => notes.filter((n) => pc(n.note.note) === p).length
+      const keep = [...used].sort((x, y) => count(y) - count(x)).slice(0, 3)
+      const misses = notes.filter((n) => !keep.includes(pc(n.note.note))).length
+      if (misses === 0)
+        return { met: true, misses, text: `Three notes for ${bars} bars: the rhythm carried it.` }
+      const named = (ps: number[]) => list(ps.map((p) => names[p]!))
+      return {
+        met: false,
+        misses,
+        text: `You used ${used.length} notes: ${named(used)}. Keep to ${named(used.filter((p) => keep.includes(p)))}, and let the rhythm do the work.`,
+      }
+    }
+
+    case 'rest': {
+      // bars 1–2 play, 3–4 rest, and again: in fours from the first bar
+      const rests = perBar.flatMap((_, b) => (b % 4 >= 2 ? [b] : []))
+      const pairs = perBar.flatMap((_, b) => (b % 4 === 0 ? [b] : []))
+      const busy = rests.find((b) => perBar[b]! > 0)
+      const empty = pairs.find((b) => perBar[b]! + (perBar[b + 1] ?? 0) < EXERCISE.callNotes)
+      const misses =
+        rests.reduce((sum, b) => sum + perBar[b]!, 0) +
+        pairs.filter((b) => perBar[b]! + (perBar[b + 1] ?? 0) < EXERCISE.callNotes).length
+      const restBars = list(rests.filter((b) => b % 4 === 2).map((b) => `${b + 1}–${b + 2}`))
+      if (busy !== undefined)
+        return {
+          met: false,
+          misses,
+          text: `Bar ${busy + 1} had ${notesCount(perBar[busy]!)}: leave bars ${restBars} empty while the groove answers.`,
+        }
+      if (empty !== undefined)
+        return {
+          met: false,
+          misses,
+          text: `Play something in bars ${empty + 1}–${empty + 2}, then rest two.`,
+        }
+      return {
+        met: true,
+        misses,
+        text: 'Two bars played, two left for the groove: a conversation.',
+      }
+    }
+
+    case 'motif': {
+      // shortcut: analyzeSolo's motif counts bars from the first to the take's end, so a pickup
+      // into the bar after the run can count; clamp motifOf to the run if that ever shows.
+      const { repeated } = a.motif
+      const sequences = new Set(
+        perBar.flatMap((count, b) =>
+          count >= SOLO.motifMinOnsets
+            ? [
+                notes
+                  .filter((n) => n.bar === b)
+                  .map((n) => n.note.note)
+                  .join(' '),
+              ]
+            : [],
+        ),
+      )
+      const misses = Math.max(0, EXERCISE.motifBars - repeated)
+      if (misses > 0)
+        return {
+          met: false,
+          misses,
+          text: `${repeated === 0 ? 'No two bars shared a rhythm.' : `${repeated} bars shared a rhythm.`} Pick one rhythm of ${SOLO.motifMinOnsets} notes or more and play it in at least ${EXERCISE.motifBars} bars, changing the notes.`,
+        }
+      if (sequences.size < 2)
+        return {
+          met: false,
+          misses: 1,
+          text: 'The rhythm repeats: now change the notes each time, and keep the rhythm.',
+        }
+      return {
+        met: true,
+        misses,
+        text: `${repeated} bars shared a rhythm, with new notes: that’s a motif.`,
+      }
+    }
+
+    case 'third': {
+      const changes = a.changes.filter((c) => c.tick >= 0 && c.tick < bars * BAR_TICKS)
+      const hits = changes.filter((c) => c.toneIndex === 1).length
+      const done = `${hits} of ${changes.length} changes landed on the 3rd.`
+      const miss = changes.find((c) => c.toneIndex !== 1)
+      if (!miss || hits / changes.length >= EXERCISE.thirdShare)
+        return { met: true, misses: changes.length - hits, text: done }
+      const h = harmonyAt(g, miss.tick, ctx.scale)
+      return {
+        met: false,
+        misses: changes.length - hits,
+        text: `${done} On ${chordSymbol(h, names)} the 3rd is ${names[h.chordTones[1]!]}: aim for it right as the chord comes in.`,
+      }
+    }
+
+    case 'slide': {
+      const phrases = a.phrases.filter((p) => run(a.notes[p.first]!) && p.count >= 2)
+      const slid = phrases.filter((p) =>
+        a.notes
+          .slice(p.first, p.last + 1)
+          .some(
+            (n) => n.glide && harmonyAt(g, n.tick, ctx.scale).chordTones.includes(pc(n.note.note)),
+          ),
+      ).length
+      const misses = phrases.length - slid
+      if (phrases.length < EXERCISE.slidePhrases)
+        return {
+          met: false,
+          misses,
+          text: `Play at least ${EXERCISE.slidePhrases} phrases with a rest between, each sliding into a chord tone.`,
+        }
+      if (misses > 0)
+        return {
+          met: false,
+          misses,
+          text: `${slid} of ${phrases.length} phrases slid into a chord tone. Hold a note and press a chord tone before you let go, so the lead slides into it.`,
+        }
+      return { met: true, misses, text: 'Every phrase slid into a chord tone.' }
+    }
+
+    case 'space': {
+      const max = EXERCISE.maxPerBar
+      const busiest = perBar.indexOf(Math.max(...perBar))
+      const misses = perBar.reduce((sum, n) => sum + Math.max(0, n - max), 0)
+      if (misses > 0)
+        return {
+          met: false,
+          misses,
+          text: `Bar ${busiest + 1} had ${perBar[busiest]} notes: keep to ${max} a bar, and let the rests speak.`,
+        }
+      if (perBar.filter((n) => n > 0).length < EXERCISE.spaceBars)
+        return {
+          met: false,
+          misses,
+          text: `Spread your notes over at least ${EXERCISE.spaceBars} of the ${bars} bars, ${max} at most in each.`,
+        }
+      return {
+        met: true,
+        misses,
+        text: `No bar over ${max} notes: the space makes each one count.`,
+      }
+    }
+
+    case 'blue': {
+      const tonic = g.key.tonic
+      const blue = names[blueNote(tonic)]!
+      const way = `from ${names[pc(tonic + 5)]} to ${names[pc(tonic + 7)]} or back`
+      const landing = notes.filter((n) => n.blue === 'landing').length
+      const passing = notes.filter((n) => n.blue === 'passing').length
+      if (landing > 0)
+        return {
+          met: false,
+          misses: landing,
+          text: `You landed on ${blue} ${times(landing)}: keep moving through it, ${way}.`,
+        }
+      if (passing === 0)
+        return {
+          met: false,
+          misses: 0,
+          text: `Pass through the blue note, ${blue}, on the way ${way}.`,
+        }
+      return {
+        met: true,
+        misses: 0,
+        text: `${blue} passed through ${times(passing)} and never landed: that’s the blue colour.`,
+      }
+    }
+  }
+}
+
+/** The run's rating and its log entry: met is Good, not yet is Again (it comes back soon). */
+export function exerciseResult(check: ExerciseCheck): { rating: Grade; attempt: AttemptResult } {
+  return {
+    rating: check.met ? RATING.good : RATING.again,
+    attempt: { ms: null, hintLevel: 0, wrongNotes: check.misses },
+  }
+}

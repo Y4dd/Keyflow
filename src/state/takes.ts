@@ -7,20 +7,38 @@
 //
 // shortcut: replay plays through the sounds, split, pedal mode and bend amount set now, not the
 // ones recorded with; store them in the take if replays should sound as recorded.
+//
+// A soloing exercise (P4-T2) chosen here makes Record its run: the groove plays its chords once to
+// the exercise's bars after a count-in (groove.ts's `solo`), the take is saved as any other, and
+// a run that played to its end is checked (src/practice/exercises.ts), its verdict and one tip
+// shown in place of the take's suggestion, and rated on its `solo:` item. A run stopped early
+// (Save take, Stop, leaving sound) is kept as a take, unrated, as a comping run is.
+// shortcut: the verdict lives for this visit only, as the take doesn't store its exercise; store
+// it in the take (with a TAKE_FORMAT migration) if reopening a take should show it.
 // shortcut: replay events fire on window timers, so they can land a few ms off the groove's
 // audio-clock schedule (a manual check listens for it); schedule them on the audio clock if it's
 // audible.
 
 import { create } from 'zustand'
+import { rightHand } from '../analysis/comping.ts'
+import { analyzeSolo } from '../analysis/solo.ts'
 import { createTakeRecorder, TAKE_FORMAT, type Take } from '../analysis/take.ts'
 import { contextToPerfMs } from '../audio/latency.ts'
+import { BEATS_PER_BAR, transpose } from '../grooves/groove.ts'
 import { GROOVES } from '../grooves/library.ts'
 import { inputBus } from '../input/bus.ts'
 import { createSimPlayer } from '../input/sim/player.ts'
 import { deleteTake, loadTakes, saveTake, type StoredTake } from '../storage/db.ts'
-import { audio } from './audio.ts'
+import {
+  checkExercise,
+  exerciseGroove,
+  exerciseItem,
+  exerciseResult,
+  type ExerciseId,
+} from '../practice/exercises.ts'
+import { audio, useAudioStore } from './audio.ts'
 import { useCalibrationStore } from './calibration.ts'
-import { groove, useGrooveStore } from './groove.ts'
+import { groove, grooveOf, useGrooveStore } from './groove.ts'
 
 /** How many takes the list shows, newest first. */
 export const TAKE_LIST_LIMIT = 20
@@ -35,6 +53,12 @@ export interface TakesState {
   selected: number | null
   /** What went wrong saving or reading takes, as one next step. */
   error: string | null
+  /** The soloing exercise Record runs (P4-T2), or null for a free take. */
+  exercise: ExerciseId | null
+  /** The last exercise run's verdict, on the take it made. */
+  result: { take: number; exercise: ExerciseId; met: boolean; text: string } | null
+  /** Exercise runs logged this visit: bumped once each is saved, so a due list can re-read. */
+  saved: number
 }
 
 export const useTakesStore = create<TakesState>(() => ({
@@ -43,6 +67,9 @@ export const useTakesStore = create<TakesState>(() => ({
   takes: [],
   selected: null,
   error: null,
+  exercise: null,
+  result: null,
+  saved: 0,
 }))
 
 const set = useTakesStore.setState
@@ -52,6 +79,8 @@ let recording: {
   recorder: ReturnType<typeof createTakeRecorder>
   header: Omit<Take, 'events' | 'lengthMs' | 'createdAt'>
   unsubscribe: () => void
+  /** An exercise's run: which, its bars, and the split point it started with (null: none). */
+  run: { exercise: ExerciseId; origin: number; bars: number; split: number | null } | null
 } | null = null
 
 const replayer = createSimPlayer(
@@ -89,7 +118,12 @@ async function finishRecording() {
   recording = null
   r.unsubscribe()
   set({ recording: false })
-  const { events, lengthMs } = r.recorder.finish(performance.now())
+  if (r.run) useGrooveStore.setState({ solo: false })
+  const run = r.run && groove.endedByItself() ? r.run : null
+  // the player ends a look-ahead before the last bar is heard: a run's take runs to its end
+  const endMs = run ? ((run.bars + 1) * BEATS_PER_BAR * 60_000) / r.header.bpm : 0
+  const end = Math.max(performance.now(), (run?.origin ?? 0) + endMs)
+  const { events, lengthMs } = r.recorder.finish(end)
   if (events.length === 0) return // nothing played: no take
   const take: Take = { ...r.header, createdAt: Date.now(), lengthMs, events }
   let id: number
@@ -104,6 +138,26 @@ async function finishRecording() {
     })
   }
   set((s) => ({ takes: [{ ...take, id }, ...s.takes].slice(0, TAKE_LIST_LIMIT), selected: id }))
+  if (run) rate(take, id, run)
+}
+
+/** Checks an exercise run's take, shows the verdict and logs the rating on its item. */
+function rate(take: Take, id: number, run: NonNullable<NonNullable<typeof recording>['run']>) {
+  const own = grooveOf(take.grooveId)
+  const shown = transpose(own, take.tonic - own.key.tonic)
+  const played = run.split === null ? take : rightHand(take, run.split)
+  const check = checkExercise(run.exercise, analyzeSolo(played, shown), {
+    groove: shown,
+    scale: take.scale,
+    bars: run.bars,
+  })
+  set({ result: { take: id, exercise: run.exercise, met: check.met, text: check.text } })
+  const { rating, attempt } = exerciseResult(check)
+  // on demand: state/items.ts loads the FSRS scheduler, which the app doesn't need at start
+  import('./items.ts')
+    .then((m) => m.recordAttempt(exerciseItem(run.exercise), rating, attempt))
+    .then(() => set((s) => ({ saved: s.saved + 1 })))
+    .catch((err: unknown) => console.error('Keyflow: could not save the exercise run', err))
 }
 
 function restoreLoop() {
@@ -139,12 +193,21 @@ export const takes = {
     }
   },
 
-  /** Plays the groove from the top and records until it stops. Needs sound running. */
+  /**
+   * Plays the groove from the top and records until it stops; with an exercise chosen, its run.
+   * Needs sound running.
+   */
   record() {
     if (recording || get().replaying !== null) return
+    const exercise = get().exercise
+    if (exercise) useGrooveStore.setState({ solo: true })
     const started = playFromTop()
-    if (!started) return
+    if (!started) {
+      useGrooveStore.setState({ solo: false })
+      return
+    }
     const g = useGrooveStore.getState()
+    const { split, splitNote } = useAudioStore.getState().layout
     const c = useCalibrationStore.getState()
     const recorder = createTakeRecorder(started.origin)
     recording = {
@@ -155,14 +218,20 @@ export const takes = {
         tonic: g.tonic,
         bpm: g.bpm,
         scale: g.scale,
-        countIn: g.countIn,
+        countIn: g.countIn || g.solo,
         offsetMs: c.offsetMs,
         offsetLeadMs: c.outputTimestampLeadMs,
         leadMs: started.lead,
       },
       unsubscribe: inputBus.subscribe(recorder.add),
+      run: exercise && {
+        exercise,
+        origin: started.origin,
+        bars: exerciseGroove(grooveOf(g.grooveId)).bars,
+        split: split ? splitNote : null,
+      },
     }
-    set({ recording: true, error: null })
+    set({ recording: true, error: null, result: null })
   },
 
   /** Replays a take over its groove; Stop (or its end) stops both. */
@@ -190,6 +259,14 @@ export const takes = {
   },
 
   select: (id: number) => set({ selected: id }),
+
+  /** An exercise run's transport start, performance ms, while one records (e2e times input). */
+  origin: () => recording?.run?.origin ?? null,
+
+  /** Chooses the exercise Record runs (null: a free take). Not while recording. */
+  setExercise(exercise: ExerciseId | null) {
+    if (!recording) set({ exercise, result: null })
+  },
 
   /**
    * Deletes a take from storage, then shows the one after it in the list (the one before, if it

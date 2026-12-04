@@ -15,6 +15,7 @@ import { rhythmOf, rhythmPattern } from '../grooves/rhythms.ts'
 import type { RhythmPattern } from '../analysis/comping.ts'
 import { progItem } from '../music/progressions.ts'
 import { rampStart, runGroove } from '../practice/comprun.ts'
+import { exerciseGroove } from '../practice/exercises.ts'
 import type { GrooveSettings } from '../audio/tone/groove.ts'
 import { audio, useAudioStore } from './audio.ts'
 
@@ -55,6 +56,11 @@ export interface GrooveState {
    * the right hand counts as the voicing. Read it through `twoHanded()`.
    */
   twoHand: boolean
+  /**
+   * A soloing exercise is recording (P4-T2, set by src/state/takes.ts): the groove plays its
+   * chords to the exercise's bars once, Loop off, count-in on.
+   */
+  solo: boolean
 }
 
 const first = GROOVES[0]!
@@ -74,6 +80,7 @@ export const useGrooveStore = create<GrooveState>(() => ({
   rhythm: null,
   ramp: false,
   twoHand: false,
+  solo: false,
 }))
 
 const set = useGrooveStore.setState
@@ -90,19 +97,20 @@ export const runItem = (): string | null => {
 /** Two hands in effect: chosen, and the split on (turned off, the left keys aren't the bass). */
 export const twoHanded = (): boolean => get().twoHand && useAudioStore.getState().layout.split
 
-/** Loop as the player takes it: a run is one pass. */
-export const looping = (): boolean => get().loop && get().prog === null
+/** Loop as the player takes it: a run (Comp's, an exercise's) is one pass. */
+export const looping = (): boolean => get().loop && get().prog === null && !get().solo
 
 // The groove the player plays, untransposed: the chosen one, or the run's (in its own key),
 // built again only when the choice changes, since the keyboard reads it every frame.
 let based: { at: string; groove: Groove } | null = null
 function baseGroove(): Groove {
-  const { grooveId, rhythm } = get()
+  const { grooveId, rhythm, solo } = get()
   const item = runItem()
   const two = twoHanded()
-  const at = `${grooveId} ${item} ${rhythm} ${two}`
+  const at = `${grooveId} ${item} ${rhythm} ${two} ${solo}`
   if (based?.at !== at) {
-    const g = item ? runGroove(grooveOf(grooveId), item) : grooveOf(grooveId)
+    const own = item ? runGroove(grooveOf(grooveId), item) : grooveOf(grooveId)
+    const g = solo ? exerciseGroove(own) : own
     based = {
       at,
       groove: {
@@ -129,7 +137,7 @@ function settings(): GrooveSettings {
     tonic: s.tonic,
     bpm: s.bpm,
     loop: looping(),
-    countIn: s.countIn || s.prog !== null,
+    countIn: s.countIn || s.prog !== null || s.solo,
   }
 }
 

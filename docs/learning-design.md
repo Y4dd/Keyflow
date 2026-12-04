@@ -45,6 +45,7 @@ Examples:
 - `prog:ii-V-I:Bb`: ii–V–I in B♭
 - `ear:degree:5`: hear scale degree 5 in a key
 - `ear:phrase:major`: play back a short phrase from the major scale, by ear (P4-T3; pools `home`, `major`, `blue`)
+- `solo:space`: a soloing exercise (P4-T2), one goal over 8 bars of any groove in any key
 - `lick:<lickId>:<key>`: an original lick in a key (Phase 6)
 
 Items unlock along a **curriculum graph** of prerequisites (Phase 2), in **stages** (P2-T40, P2-T41):
@@ -57,6 +58,8 @@ Items unlock along a **curriculum graph** of prerequisites (Phase 2), in **stage
 6. The triads' variations: diminished, sus2 and sus4, first and second inversions
 7. Soul voicings (P3-T3): guide tones of the 7ths, the 7ths in 2nd inversion (a root moving up a 4th, the commonest move in the progressions, lands smoothest there from root position and back), rootless 9ths after their guide tones, and 7sus4
 8. Progressions (`prog:`, P3-T4): six chord changes in all 12 keys, the grooves' keys first (D, E♭, D♭, F), then around the circle of fifths. They need the Roman-numeral 7ths. Comp's runs play them (P3-T11): a session skips them, and Comp's Chords picker marks the due ones.
+
+**Soloing exercises** (P4-T2) are in no stage or track: each `solo:` item is made by its first run in Jam and comes back spaced, marked due in Jam's Exercise picker, never in a session (they are opt-in). Met is Good, not yet Again, and their ratings don't pace the drills' new items.
 
 Beside the stages, the **ear track** (P4-T4): scale degrees by ear, home and the tonic triad (1, 5, 3) first, then 2, 4, 6, 7, then the soul and blues notes (♭3, ♭7, ♭5), then ♭2 and ♭6; and a phrase to play back from each of the first three units' notes (call and response, P4-T3): 1, 3 and 5 straight after those three open, the others once their unit is stable, 2 to 5 notes long, one length shared by the phrase items, growing after an Easy or three right in a row (an answer whose notes a hint showed doesn't count) and shrinking after an Again, which settles near 80% right when attempts come back to back (slower at FSRS's spacing). It waits only for the white keys, since every answer is played, and opens one item a session; ear items make up at most about a third of a session (the user, 2026-12-04).
 

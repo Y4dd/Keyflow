@@ -45,6 +45,7 @@ const SEGMENTS: Record<string, number> = {
   rn: 3,
   prog: 2,
   ear: 2,
+  solo: 1,
   lick: 2,
 }
 

@@ -17,11 +17,13 @@ import { pc } from '../music/harmony.ts'
 import { transpose } from '../grooves/groove.ts'
 import { GROOVES } from '../grooves/library.ts'
 import { keyName, noteNames } from '../music/spelling.ts'
-import type { StoredTake } from '../storage/db.ts'
+import { EXERCISE, EXERCISES, exerciseItem, type ExerciseId } from '../practice/exercises.ts'
+import { loadItems, type StoredTake } from '../storage/db.ts'
 import { useAudioStore } from '../state/audio.ts'
 import { groove, grooveOf } from '../state/groove.ts'
 import { canReplay, takes, useTakesStore } from '../state/takes.ts'
 import { drawRoll, noteLabel, type RollFocus } from './canvas/roll.ts'
+import { HelpTip } from './HelpTip.tsx'
 import { TrashIcon } from './icons.tsx'
 
 const clock = (ms: number) => {
@@ -254,11 +256,25 @@ function Stats({
   )
 }
 
-/** The one suggestion, and the line that takes its place while Landed on a tag is pointed at. */
+/**
+ * The one suggestion, and the line that takes its place while Landed on a tag is pointed at. On
+ * an exercise run's take, its verdict and tip are the one suggestion (P4-T2): never red.
+ */
 function Tip({ take, a, why }: { take: StoredTake; a: Analysis; why: string }) {
+  const result = useTakesStore((s) => (s.result?.take === take.id ? s.result : null))
+  const name = EXERCISES.find((e) => e.id === result?.exercise)?.name
   return (
     <>
-      <p className="take-tip">{suggestionText(a.suggestion, take, a.names)}</p>
+      {result ? (
+        <p className="take-tip" data-testid="exercise-result" data-met={result.met}>
+          <strong>
+            {name}: {result.met ? 'met' : 'not yet'}.
+          </strong>{' '}
+          {result.text}
+        </p>
+      ) : (
+        <p className="take-tip">{suggestionText(a.suggestion, take, a.names)}</p>
+      )}
       {/* Takes the tip's place while Landed on a tag is pointed at, so nothing moves. */}
       <p className="take-tip take-why" id={why}>
         Notes on beats 1 and 3 that were in the chord playing then. Landing there makes a solo
@@ -399,6 +415,61 @@ function TakeView({
   )
 }
 
+const ABOUT_EXERCISES = `An exercise is one goal over ${EXERCISE.bars} bars of the groove: pick one, press Record, and the take is checked against it. Each comes back when it’s due.`
+
+/**
+ * The soloing exercise Record runs (P4-T2), a due one marked; its "?" says what the chosen one
+ * asks, since an option can't carry a tip (as Comp's Rhythm).
+ */
+function ExerciseRow({ recording }: { recording: boolean }) {
+  const exercise = useTakesStore((s) => s.exercise)
+  const saved = useTakesStore((s) => s.saved)
+  const chosen = EXERCISES.find((e) => e.id === exercise)
+  const [due, setDue] = useState(new Set<string>())
+  useEffect(() => {
+    let live = true
+    const now = new Date()
+    loadItems()
+      .then((items) => {
+        const ids = items.filter((i) => i.id.startsWith('solo:') && i.card.dueAt <= now)
+        if (live) setDue(new Set(ids.map((i) => i.id)))
+      })
+      .catch(() => {}) // storage unavailable: nothing is marked due
+    return () => {
+      live = false
+    }
+  }, [saved])
+  return (
+    <div className="exercise-row">
+      <span className="tipped">
+        <label className="field">
+          Exercise
+          <select
+            value={exercise ?? ''}
+            disabled={recording}
+            onChange={(e) => {
+              takes.setExercise((e.target.value || null) as ExerciseId | null)
+              e.currentTarget.blur() // a focused menu takes the computer keys
+            }}
+          >
+            <option value="">Free play</option>
+            {EXERCISES.map((x) => (
+              <option key={x.id} value={x.id}>
+                {x.name}
+                {due.has(exerciseItem(x.id)) ? ' (due)' : ''}
+              </option>
+            ))}
+          </select>
+        </label>
+        <HelpTip
+          about="Exercise"
+          text={chosen ? `${chosen.name}: ${chosen.about}` : ABOUT_EXERCISES}
+        />
+      </span>
+    </div>
+  )
+}
+
 /** Saved takes: pick one to see its piano roll, replay it over its groove, or export it. No tab:
  *  Jam's Takes · Mix chips name the panel (P2-T25). */
 export function TakesPanel() {
@@ -408,6 +479,7 @@ export function TakesPanel() {
 
   return (
     <section className="card takes" aria-label="Takes" data-testid="takes">
+      <ExerciseRow recording={recording} />
       {error && <p className="hint">{error}</p>}
       {!take ? (
         <p className="blurb takes-empty">
