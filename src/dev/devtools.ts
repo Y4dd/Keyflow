@@ -21,6 +21,7 @@ import { ZONE_STRIP } from '../ui/canvas/keyboard.ts'
 import { idleFill, keyPoint, keyRects, tagY } from '../ui/canvas/keys.ts'
 import { useViewStore } from '../state/view.ts'
 import type { ExpressionTargets } from '../audio/expression.ts'
+import type { CueSound } from '../audio/tone/engine.ts'
 import type { LatencyReadout } from '../audio/latency.ts'
 import type { ZoneId } from '../audio/zones.ts'
 import type { Channel } from '../audio/mixer.ts'
@@ -64,8 +65,8 @@ export interface KeyflowDevApi {
     bendScale(): readonly number[] | null
     /** Each mixer channel's bus gain once its ramp is done (P1-T6); null before audio. */
     mixGains(): Record<Channel, number> | null
-    /** Notes an ear prompt holds now (P4-T4); 0 before audio. */
-    cueHeld(): number
+    /** Notes an ear prompt holds now (P4-T4), or one prompt sound's (P4-T10); 0 before audio. */
+    cueHeld(sound?: CueSound): number
   }
   /** Opens a drill for an item ID (P2-T3), timed from now. */
   drill(item: string, opts?: DrillOptions): void
@@ -161,7 +162,7 @@ export function installDevTools() {
       expression: () => audio.engine()?.expression() ?? null,
       bendScale: () => audio.engine()?.bendScale() ?? null,
       mixGains: () => audio.engine()?.mixGains() ?? null,
-      cueHeld: () => audio.engine()?.heldCount('cue') ?? 0,
+      cueHeld: (sound) => audio.engine()?.heldCount(sound ? `cue:${sound}` : 'cue') ?? 0,
     },
     drill: (item, opts) => drills.start(drillOf(item, opts)),
     items: {

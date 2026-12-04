@@ -41,6 +41,10 @@ export interface Instrument {
   /** Pitches currently held, for tests and dev tools. */
   heldCount(): number
   dispose(): void
+  /** Sampled only: true once its files are in, false if one failed (it then never sounds). */
+  loaded?: Promise<boolean>
+  /** Sampled only: whether `loaded` came true. Notes before then are dropped. */
+  ready?(): boolean
 }
 
 export function createInstrument(
@@ -59,6 +63,73 @@ export function createInstrument(
       return polyInstrument(preset, knobs, output)
     case 'tines':
       return tinesInstrument(preset, knobs, output)
+    case 'sampled':
+      return sampledInstrument(preset, output)
+  }
+}
+
+/**
+ * Grand Piano (P4-T10): a Tone.Sampler loading its files from the app's own folder as it's
+ * built, so on first use. It plays nothing until they're in; the engine plays EP Keys till then.
+ */
+function sampledInstrument(
+  preset: Extract<Preset, { kind: 'sampled' }>,
+  output: Tone.Gain,
+): Instrument {
+  let ready = false
+  let sampler!: Tone.Sampler
+  // Tone catches a failed file and calls onerror, so a 404 or no network rejects nothing.
+  // shortcut: a failed load holds for the visit (the engine keeps this instance), no retry;
+  // rebuild on a later pick if offline use shows it.
+  const loaded = new Promise<boolean>((resolve) => {
+    sampler = new Tone.Sampler({
+      urls: Object.fromEntries(preset.notes.map((n) => [n, `${n}.mp3`])),
+      baseUrl: import.meta.env.BASE_URL + preset.folder,
+      release: preset.release,
+      onload: () => resolve((ready = true)),
+      onerror: () => resolve(false),
+    }).connect(output)
+  })
+  const latch = createSustainLatch()
+  const held = new Set<number>()
+  // A number is a frequency to the Sampler, so notes go in as Hz.
+  const stop = (note: number, time: number) => {
+    if (held.delete(note)) sampler.triggerRelease(midiToHz(note), time)
+  }
+
+  return {
+    preset,
+    loaded,
+    ready: () => ready,
+    noteOn(note, velocity, time) {
+      if (!ready) return
+      latch.forget(note) // a re-press while the pedal holds it starts it afresh
+      held.add(note)
+      sampler.triggerAttack(midiToHz(note), time, velocityToGain(velocity, preset.velocityRangeDb))
+    },
+    noteOff(note, time) {
+      if (latch.noteOff(note)) stop(note, time)
+    },
+    releaseAll(time) {
+      latch.clear()
+      held.clear()
+      if (ready) sampler.releaseAll(time)
+    },
+    setSustain(down, time) {
+      for (const note of latch.hold(down)) stop(note, time)
+    },
+    setGlideHold() {},
+    // shortcut: no bend (a Sampler only detunes as a whole); ear prompts don't bend. Upgrade if
+    // the piano joins the sound picker (Phase 6).
+    bend() {},
+    setBendScale() {},
+    setKnob() {},
+    restartLfo() {},
+    heldCount: () => held.size,
+    dispose() {
+      sampler.dispose()
+      output.dispose()
+    },
   }
 }
 

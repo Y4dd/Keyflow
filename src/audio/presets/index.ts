@@ -5,7 +5,7 @@ import type {
   KnobValues,
   LeadPreset,
   Preset,
-  PresetId,
+  SampledPreset,
   TinesPreset,
   WobblePreset,
 } from './types.ts'
@@ -129,10 +129,36 @@ export const WARM_TINES: TinesPreset = {
   },
 }
 
-export const PRESETS: readonly Preset[] = [FUNK_LEAD, WOBBLE_BASS, EP_KEYS, ROUND_BASS, WARM_TINES]
+export const PRESETS: readonly Exclude<Preset, SampledPreset>[] = [
+  FUNK_LEAD,
+  WOBBLE_BASS,
+  EP_KEYS,
+  ROUND_BASS,
+  WARM_TINES,
+]
 
-export function getPreset(id: PresetId): Preset {
-  const preset = PRESETS.find((p) => p.id === id)
+/**
+ * Splendid Grand Piano's Mp layer (public domain, src/assets/LICENSES.md), re-encoded by
+ * scripts/encode-piano.sh: a note every 3 to 4 semitones over the keyboard's 36-96, so no note is
+ * repitched more than 2 semitones. Not in PRESETS: it plays the ear prompts (P4-T10).
+ */
+export const GRAND_PIANO: SampledPreset = {
+  id: 'grand-piano',
+  name: 'Grand Piano',
+  description: 'A recorded grand piano, for ear prompts.',
+  kind: 'sampled',
+  voice: 'poly',
+  // The samples peak near 0 dBFS; EP Keys peaks about -6 dB at full velocity.
+  levelDb: -8,
+  velocityRangeDb: 18,
+  folder: 'samples/piano/',
+  notes: [37, 40, 43, 47, 50, 53, 56, 59, 62, 65, 69, 72, 76, 79, 82, 85, 88, 91, 94],
+  release: 0.7, // the SFZ's own default
+  knobs: {},
+}
+
+export function getPreset(id: Preset['id']): Preset {
+  const preset = [...PRESETS, GRAND_PIANO].find((p) => p.id === id)
   if (!preset) throw new Error(`Unknown preset ${id}`)
   return preset
 }

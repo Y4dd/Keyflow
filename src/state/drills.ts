@@ -289,15 +289,16 @@ export const drills = {
 
 /**
  * Plays an ear drill's prompt. Keys before its question don't count, and none of the wait to it is
- * timed: on a start, how late it began (the engine loading, the context resuming); back from a
- * pause, all of it; on Hear it again, none (the learner's own choice). The first hint waits again.
+ * timed: on a start, how late it began (the engine, the context or the piano loading); back from a
+ * pause, all of it; on Hear it again, only the piano loading (the prompt itself is the learner's
+ * own choice). The first hint waits again.
  */
 function prompt(drill: Drill & { kind: 'ear' }, why: 'start' | 'resume' | 'replay') {
   const r = run
   void ear.play(drill.cue).then((late) => {
     if (r !== run || !attempt) return
     const ask = drill.askAt * 1000
-    const untimed = why === 'start' ? late : why === 'resume' ? late + ask : 0
+    const untimed = why === 'resume' ? late + ask : late
     if (untimed > 0) attempt.pauseFor(untimed)
     attempt.hush(performance.now() + ask)
     if (next === 0) schedule()

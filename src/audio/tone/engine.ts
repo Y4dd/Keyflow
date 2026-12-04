@@ -21,7 +21,7 @@ import {
 } from '../expression.ts'
 import { readClock, readLatency, type ClockPair, type LatencyReadout } from '../latency.ts'
 import { getPreset } from '../presets/index.ts'
-import type { KnobValues, PresetId } from '../presets/types.ts'
+import type { KnobValues, Preset, PresetId } from '../presets/types.ts'
 import { createZoneRouter, ZONE_IDS, type KeyboardLayout, type ZoneId } from '../zones.ts'
 import { createGroovePlayer, GROOVE_BASS, type GroovePlayer } from './groove.ts'
 import { createInstrument, type Instrument } from './instrument.ts'
@@ -30,6 +30,8 @@ import { createMixBuses, MIX_RAMP_S, setMixGains } from './mixer.ts'
 import { channelGains, CHANNELS, type Channel, type MixerSettings } from '../mixer.ts'
 
 export type ContextState = 'running' | 'suspended' | 'closed'
+/** What plays the ear prompts (P4-T10's audition). */
+export type CueSound = 'ep-keys' | 'grand-piano'
 
 export interface EngineOptions {
   layout: KeyboardLayout
@@ -67,15 +69,21 @@ export interface Engine {
    */
   playClicks(times: readonly number[], accentEvery: number): () => void
   /**
-   * Plays an ear prompt (P4-T4) on its own EP keys, into your synth's channel so no groove mix
-   * setting can mute it: notes at seconds from now. Returns a function that stops it.
+   * Plays an ear prompt (P4-T4) on its own instrument of `sound`, into your synth's channel so no
+   * groove mix setting can mute it: notes at seconds from now. A sound still loading (the Grand
+   * Piano, P4-T10) plays on EP Keys instead, for the whole prompt. Returns a function that stops it.
    */
-  playCue(notes: readonly { note: number; at: number; dur: number; velocity: number }[]): () => void
+  playCue(
+    notes: readonly { note: number; at: number; dur: number; velocity: number }[],
+    sound: CueSound,
+  ): () => void
+  /** Starts loading a prompt sound: true once it can play, false if it never will. */
+  loadCue(sound: CueSound): Promise<boolean>
   /**
    * Dev tools: pitches a zone's instruments hold (including presets switched away from), or the
-   * ear prompt's.
+   * ear prompt's (one sound's, given as `cue:<sound>`).
    */
-  heldCount(zone: ZoneId | 'cue'): number
+  heldCount(zone: ZoneId | 'cue' | `cue:${CueSound}`): number
   currentTime(): number
   /** The groove player (src/audio/tone/groove.ts), built with its instruments on first use. */
   groove(): GroovePlayer
@@ -90,7 +98,8 @@ function toState(s: string): ContextState {
 
 export function createEngine(options: EngineOptions): Engine {
   const context = Tone.getContext()
-  const knobs = { ...options.knobs } // knob values for instruments not built yet
+  // Knob values for instruments not built yet; the Grand Piano has none.
+  const knobs: Partial<Record<Preset['id'], KnobValues>> = { ...options.knobs }
   const master = createMaster()
   let layout = options.layout
   let mixer = options.mixer
@@ -100,11 +109,11 @@ export function createEngine(options: EngineOptions): Engine {
   // voices. Kept once built, so switching back doesn't rebuild. Built on layout changes, never
   // on a note.
   const instruments = new Map<string, Instrument>()
-  const instrumentFor = (zone: ZoneId | 'cue', id: PresetId) => {
+  const instrumentFor = (zone: ZoneId | 'cue', id: Preset['id']) => {
     const key = `${zone}:${id}`
     let instrument = instruments.get(key)
     if (!instrument) {
-      instrument = createInstrument(getPreset(id), knobs[id], buses.channels.you)
+      instrument = createInstrument(getPreset(id), knobs[id] ?? {}, buses.channels.you)
       instruments.set(key, instrument)
     }
     return instrument
@@ -158,7 +167,7 @@ export function createEngine(options: EngineOptions): Engine {
   function groove() {
     if (groovePlayer) return groovePlayer
     const build = (id: PresetId, channel: Channel) => {
-      const instrument = createInstrument(getPreset(id), knobs[id], buses.channels[channel])
+      const instrument = createInstrument(getPreset(id), knobs[id] ?? {}, buses.channels[channel])
       instruments.set(`groove:${id}`, instrument)
       return instrument
     }
@@ -285,11 +294,13 @@ export function createEngine(options: EngineOptions): Engine {
       times.forEach((t, i) => click.triggerAttackRelease(i % accentEvery ? 880 : 1760, 0.03, t))
       return () => click.dispose()
     },
-    playCue(notes) {
+    loadCue: (sound) => instrumentFor('cue', sound).loaded ?? Promise.resolve(true),
+    playCue(notes, sound) {
       // Stepped by timers, each note at Tone.immediate(), so stopping is clearing them and
       // releasing: notes scheduled ahead on the audio clock couldn't be taken back. Not the live
       // path, so a timer's few ms of lateness don't matter.
-      const cue = instrumentFor('cue', 'ep-keys')
+      const wanted = instrumentFor('cue', sound)
+      const cue = wanted.ready?.() === false ? instrumentFor('cue', 'ep-keys') : wanted
       const at = (s: number, fn: () => void) =>
         window.setTimeout(() => state === 'running' && fn(), s * 1000)
       const timers = notes.flatMap((n) => [
@@ -304,7 +315,7 @@ export function createEngine(options: EngineOptions): Engine {
     heldCount(zone) {
       let n = 0
       for (const [key, instrument] of instruments)
-        if (key.startsWith(`${zone}:`)) n += instrument.heldCount()
+        if (key === zone || key.startsWith(`${zone}:`)) n += instrument.heldCount()
       return n
     },
     currentTime: () => Tone.immediate(),

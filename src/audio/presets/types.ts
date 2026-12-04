@@ -89,6 +89,21 @@ export interface TinesPreset extends PresetBase<'brightness' | 'tremolo' | 'tone
   tremoloHz: number
 }
 
-export type Preset = LeadPreset | WobblePreset | FmPreset | TinesPreset
+/**
+ * Grand Piano (P4-T10): recorded samples on a Tone.Sampler, each note played from the nearest one
+ * repitched. Ear prompts only: not in PRESETS (the sound picker), so no knobs and no per-note bend.
+ */
+export interface SampledPreset extends Omit<PresetBase<never>, 'id'> {
+  id: 'grand-piano'
+  kind: 'sampled'
+  voice: 'poly'
+  /** Folder under the app's base URL holding one `<midi>.mp3` per note in `notes`. */
+  folder: string
+  notes: readonly number[]
+  /** Fade after a note-off, s. */
+  release: number
+}
+
+export type Preset = LeadPreset | WobblePreset | FmPreset | TinesPreset | SampledPreset
 export type PresetId = 'funk-lead' | 'wobble-bass' | 'ep-keys' | 'round-bass' | 'warm-tines'
 export type KnobValues = Record<string, number>

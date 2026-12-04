@@ -4,6 +4,8 @@ import { isTextEntry } from '../input/computer/keyboard.ts'
 import { pretty } from '../music/spelling.ts'
 import { useCalibrationStore } from '../state/calibration.ts'
 import { drills, useDrillStore } from '../state/drills.ts'
+import { CUE_SOUNDS, ear, useEarStore } from '../state/ear.ts'
+import type { CueSound } from '../audio/tone/engine.ts'
 import { useShellStore } from '../state/route.ts'
 import {
   session,
@@ -23,6 +25,43 @@ const check = (
 const close = () => {
   session.leave()
   drills.stop()
+}
+
+const PIANO_STATE = {
+  idle: '',
+  ready: '',
+  loading: 'Loading the piano…',
+  failed: 'The piano didn’t load, so EP keys plays.',
+}
+
+/** shortcut: P4-T10's audition of the prompt sound, removed with the sound not picked. */
+function CueSoundPick() {
+  const { sound, piano } = useEarStore()
+  return (
+    <>
+      <label className="field">
+        Prompt sound
+        <select
+          value={sound}
+          onChange={(e) => {
+            ear.setSound(e.target.value as CueSound)
+            e.currentTarget.blur() // the computer keys play notes, not the select
+          }}
+        >
+          {Object.entries(CUE_SOUNDS).map(([id, name]) => (
+            <option key={id} value={id}>
+              {name}
+            </option>
+          ))}
+        </select>
+      </label>
+      {sound === 'grand-piano' && PIANO_STATE[piano] && (
+        <span className="muted" data-testid="piano-state" aria-live="polite">
+          {PIANO_STATE[piano]}
+        </span>
+      )}
+    </>
+  )
 }
 
 /** The stage's one exit (D3): a drill from Learn goes back there; a session, or its end, ends. */
@@ -259,6 +298,7 @@ export function DrillPanel() {
               <button type="button" onClick={drills.replay}>
                 Hear it again
               </button>
+              <CueSoundPick />
             </div>
           )}
           {drill.kind === 'scale' && drill.bpm !== null && !calibrated && (
