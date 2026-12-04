@@ -10,6 +10,7 @@ Ideas and findings that aren't in a phase yet. A phase's design round puts all b
 - **A finished run as a stage** (P3-T10 audit, 2026-12-04). Like a session's end: the lane frozen and marked, the suggestion at prompt size, Play as Again. Consider after F1 lands.
 - **"Again in the next key" in Comp** (P3-T10 audit, 2026-12-04). A power user has to reselect key and progression to cycle keys.
 - **Practice's legend and the full heatmap** (P3-T10 audit, 2026-12-04). The legend leads with "Not open yet 317"; with every track open the grid is about 300 small marks. Show only the track today's session draws from at full size?
+- **Jargon on other screens, for the "?" tip** (P3-T13, 2026-12-04). `HelpTip` is reusable; candidates where a newcomer may stall: Groove options' Help on the keys levels (Spotlight, Tags), Count-in and Loop; the pedal drawer's Glide-hold, Bend amount, Bend key and Bend time; the sound drawer's knobs; Jam's take stats (Landed on a tag); Learn's inversions and "rootless" voicings; Practice's heatmap levels; Comp's lane marks and rhythm strip (see "Comp's lane has no key").
 - **Jam's empty Takes card** (P3-T10 audit, 2026-12-04). About 70% empty before the first take.
 - **DESIGN.md's front matter lacks the named type steps** (P3-T10 detector, 2026-12-04). 15, 22, 24, 32px and the prompt clamp are in the prose ramp only, so `impeccable detect` flags 16 false positives.
 - **One-word last lines on Setup's cards** (P3-T10 detector, 2026-12-04). `text-wrap: pretty` covers only `.blurb` and `.muted.small`; extend it to card body paragraphs.

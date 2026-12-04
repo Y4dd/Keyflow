@@ -2,9 +2,10 @@ import { useEffect, useRef, useState } from 'react'
 import { spansOf, type ChordSpan, type RhythmPattern } from '../analysis/comping.ts'
 import { harmonyAt, PPQ, STEPS_PER_BEAT, type Groove } from '../grooves/groove.ts'
 import { laneAt, laneBlocks, laneEnd, laneOnsets } from '../grooves/lane.ts'
-import { RHYTHMS } from '../grooves/rhythms.ts'
+import { RHYTHMS, rhythmOf } from '../grooves/rhythms.ts'
 import { PROGRESSIONS, progOf } from '../music/progressions.ts'
 import { chordSymbol, keyName, noteNames } from '../music/spelling.ts'
+import { RUN } from '../practice/comprun.ts'
 import { useAudioStore } from '../state/audio.ts'
 import { useCompRunStore } from '../state/comprun.ts'
 import { useViewStore } from '../state/view.ts'
@@ -17,6 +18,7 @@ import {
   useGrooveStore,
 } from '../state/groove.ts'
 import { loadItems } from '../storage/db.ts'
+import { HelpTip } from './HelpTip.tsx'
 
 /** The lane's reach: beats shown before the playhead and in all. */
 const BEHIND = 2
@@ -280,6 +282,25 @@ export function ChordAlong() {
 
 const RATING_WORDS = ['', 'Again', 'Hard', 'Good', 'Easy']
 
+const percent = (share: number) => `${Math.round(share * 100)}%`
+
+/** The "?" sentences (P3-T13), in the learner's words rather than the app's. */
+const ABOUT = {
+  comp: 'Comping is playing the chords behind a groove: pick a progression in Chords, press Play, and each chord gets a mark as you play it.',
+  chords:
+    'The groove’s own chords, to play along with freely, or a progression to play as a scored run in the key you picked.',
+  changes:
+    'When to strike each chord: once on its change, or pick a soul or funk pattern, drawn under the lane.',
+  twoHands:
+    'Your left hand plays each chord’s root on the change, below the split; your right hand plays the chord.',
+  ramp: `Starts a progression at ${percent(RUN.ramp.start)} of the groove’s tempo and goes ${percent(RUN.ramp.step)} faster after each run that passes.`,
+  locked: 'Stop the run to change this.',
+  noProg: 'Choose a progression in Chords to use this.',
+}
+
+/** A disabled control's reason first, then what it does. */
+const why = (reason: string | false, text: string) => (reason ? `${reason} ${text}` : text)
+
 /**
  * The run's row: which chords to comp (the groove's own, or a progression from the library as a
  * scored run in the transport's key, a due one marked and opened in its due key), then the last
@@ -297,6 +318,8 @@ function RunRow() {
   const result = useCompRunStore((s) => s.result)
   const saved = useCompRunStore((s) => s.saved)
   const running = useCompRunStore((s) => s.running)
+  const stop = locked && ABOUT.locked
+  const pattern = rhythmOf(rhythm)
   // the most overdue key of each progression with one due, as a tonic
   const [due, setDue] = useState(new Map<string, number>())
   useEffect(() => {
@@ -321,69 +344,88 @@ function RunRow() {
 
   return (
     <div className="along-run">
-      <label className="field">
-        Chords
-        <select
-          value={prog ?? ''}
-          disabled={locked}
-          onChange={(e) => {
-            const id = e.target.value || null
-            groove.setProg(id, id === null ? undefined : due.get(id))
-            e.currentTarget.blur() // a focused menu takes the computer keys
-          }}
-        >
-          <option value="">The groove’s own</option>
-          {PROGRESSIONS.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.title}
-              {due.has(p.id) ? ` (due in ${keyName({ tonic: due.get(p.id)!, mode: p.mode })})` : ''}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className="field">
-        Rhythm
-        <select
-          value={rhythm ?? ''}
-          disabled={locked}
-          onChange={(e) => {
-            groove.setRhythm(e.target.value || null)
-            e.currentTarget.blur()
-          }}
-        >
-          <option value="">On the changes</option>
-          {(['Soul', 'Funk'] as const).map((style) => (
-            <optgroup key={style} label={style}>
-              {RHYTHMS.filter((r) => r.style === style).map((r) => (
-                <option key={r.id} value={r.id}>
-                  {r.name}
-                </option>
-              ))}
-            </optgroup>
-          ))}
-        </select>
-      </label>
-      <label
-        className="check"
-        title="Left hand: the root on each change, under the split. Right hand: the voicing."
-      >
-        <input
-          type="checkbox"
-          checked={twoHand && split}
-          disabled={locked}
-          onChange={(e) => groove.setTwoHand(e.target.checked)}
+      <HelpTip about="Comp" text={ABOUT.comp} />
+      <span className="tipped">
+        <label className="field">
+          Chords
+          <select
+            value={prog ?? ''}
+            disabled={locked}
+            onChange={(e) => {
+              const id = e.target.value || null
+              groove.setProg(id, id === null ? undefined : due.get(id))
+              e.currentTarget.blur() // a focused menu takes the computer keys
+            }}
+          >
+            <option value="">The groove’s own</option>
+            {PROGRESSIONS.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.title}
+                {due.has(p.id)
+                  ? ` (due in ${keyName({ tonic: due.get(p.id)!, mode: p.mode })})`
+                  : ''}
+              </option>
+            ))}
+          </select>
+        </label>
+        <HelpTip about="Chords" text={why(stop, ABOUT.chords)} />
+      </span>
+      <span className="tipped">
+        <label className="field">
+          Rhythm
+          <select
+            value={rhythm ?? ''}
+            disabled={locked}
+            onChange={(e) => {
+              groove.setRhythm(e.target.value || null)
+              e.currentTarget.blur()
+            }}
+          >
+            <option value="">On the changes</option>
+            {(['Soul', 'Funk'] as const).map((style) => (
+              <optgroup key={style} label={style}>
+                {RHYTHMS.filter((r) => r.style === style).map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.name}
+                  </option>
+                ))}
+              </optgroup>
+            ))}
+          </select>
+        </label>
+        {/* a native option can't carry a tip, so this one says the rhythm chosen */}
+        <HelpTip
+          about="Rhythm"
+          text={why(stop, pattern ? `${pattern.name}: ${pattern.about}` : ABOUT.changes)}
         />
-        Two hands
-      </label>
-      <label className="check">
-        <input
-          type="checkbox"
-          checked={ramp}
-          disabled={prog === null || locked} // the ramp climbs a progression's runs
-          onChange={(e) => groove.setRamp(e.target.checked)}
+      </span>
+      <span className="tipped">
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={twoHand && split}
+            disabled={locked}
+            onChange={(e) => groove.setTwoHand(e.target.checked)}
+          />
+          Two hands
+        </label>
+        <HelpTip about="Two hands" text={why(stop, ABOUT.twoHands)} />
+      </span>
+      <span className="tipped">
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={ramp}
+            disabled={prog === null || locked} // the ramp climbs a progression's runs
+            onChange={(e) => groove.setRamp(e.target.checked)}
+          />
+          Ramp tempo
+        </label>
+        <HelpTip
+          about="Ramp tempo"
+          text={why(stop || (prog === null && ABOUT.noProg), ABOUT.ramp)}
         />
-        Ramp tempo
-      </label>
+      </span>
       <p className="along-result" data-testid="along-result" aria-live="polite">
         {result && !running && (
           <>

@@ -355,6 +355,70 @@ strong {
   font-weight: 650;
 }
 
+/* A control and its "?" (P3-T13): the tip 8px after the control, the row's own gap after it. */
+.tipped {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* The "?" tip (P3-T13): a 24px outlined disc (WCAG 2.5.8's target) in bone-muted, bone on hover
+   and focus; its one sentence on card-raised under it, shown by hover or keyboard focus only, so
+   the pointer can move onto it. No shadow, no yellow (the outline is focus's own). */
+.help-tip {
+  position: relative;
+  display: inline-flex;
+}
+
+.help-tip > button {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border-width: 1px;
+  color: var(--bone-muted);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.help-tip > button:hover,
+.help-tip > button:focus-visible {
+  border-color: var(--bone-muted);
+  color: var(--bone);
+}
+
+.help-tip > [role='tooltip'] {
+  position: absolute;
+  top: 100%;
+  left: -8px;
+  z-index: 5;
+  display: none;
+  width: max-content;
+  max-width: 34ch;
+  margin-top: 8px;
+  padding: 10px 14px;
+  border-radius: 4px;
+  background: var(--card-raised);
+  color: var(--bone);
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 1.4;
+}
+
+/* the hover bridge: the 8px gap above the tip still counts as the tip */
+.help-tip > [role='tooltip']::before {
+  content: '';
+  position: absolute;
+  inset: -8px 0 auto;
+  height: 8px;
+}
+
+/* Escape sets data-hidden until the "?" loses focus */
+.help-tip:not([data-hidden]):hover > [role='tooltip'],
+.help-tip:not([data-hidden]) > button:focus-visible + [role='tooltip'] {
+  display: block;
+}
+
 .along-head {
   display: flex;
   align-items: baseline;
@@ -1543,7 +1607,9 @@ kbd {
   background: var(--bone-muted);
 }
 
-.transport select:disabled {
+/* Any disabled select or check dims (the Shape Too Rule; P3-T13 for the checks). */
+select:disabled,
+.check:has(input:disabled) {
   opacity: 0.55;
   cursor: default;
 }

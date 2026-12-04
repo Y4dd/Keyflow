@@ -19,6 +19,8 @@ export interface Rhythm {
   id: string
   name: string
   style: 'Soul' | 'Funk'
+  /** Its "?" sentence (P3-T13): where it strikes, in `countName`'s words; a test holds them to the hits. */
+  about: string
   hits: RhythmHit[]
 }
 
@@ -28,29 +30,43 @@ const h = (step: number, length: number, accent = false): RhythmHit => ({ step, 
 
 /** Easiest first within each style. */
 export const RHYTHMS: Rhythm[] = [
-  // held from the one, a lighter restrike on the and of 3
-  { id: 'soul-hold', name: 'Soul hold', style: 'Soul', hits: [h(0, 10, true), h(10, 6)] },
-  // the and of 2, then the next chord pushed in on the and of 4 and held over the bar line
-  { id: 'soul-push', name: 'Soul pushes', style: 'Soul', hits: [h(6, 8), h(14, 8, true)] },
-  // short 16th stabs, accented on the beat
+  {
+    id: 'soul-hold',
+    name: 'Soul hold',
+    style: 'Soul',
+    about: 'Strike on 1 and hold, then again softer on the “and” of 3.',
+    hits: [h(0, 10, true), h(10, 6)],
+  },
+  {
+    id: 'soul-push',
+    name: 'Soul pushes',
+    style: 'Soul',
+    about:
+      'Strike on the “and” of 2, then push the next chord in early on the “and” of 4 and hold it over the bar line.',
+    hits: [h(6, 8), h(14, 8, true)],
+  },
   {
     id: 'funk-stabs',
     name: 'Funk stabs',
     style: 'Funk',
+    about:
+      'Five short stabs a bar: hard on 1, the “and” of 2 and beat 4, softer on the “a” of 1 and the “and” of 3.',
     hits: [h(0, 1, true), h(3, 1), h(6, 1, true), h(10, 1), h(12, 1, true)],
   },
-  // accents on 1, 2 and 4 with ghosts between
   {
     id: 'funk-ghosts',
     name: 'Funk ghosts',
     style: 'Funk',
+    about:
+      'Strong hits on 1, 2 and 4, with soft ghost stabs on the “and” of 1, the “a” of 2 and the “and” of 3.',
     hits: [h(0, 2, true), h(2, 1), h(4, 2, true), h(7, 1), h(10, 1), h(12, 2, true)],
   },
-  // the a of 1, the and of 2 and 3, and the next chord pushed in on the and of 4
   {
     id: 'funk-push',
     name: 'Funk pushes',
     style: 'Funk',
+    about:
+      'Stabs on the “a” of 1, the “and” of 2 and the “and” of 3, then the next chord pushed in early on the “and” of 4.',
     hits: [h(3, 1), h(6, 2, true), h(10, 1), h(14, 2, true)],
   },
 ]

@@ -19,6 +19,13 @@ describe('RHYTHMS', () => {
       expect(r.hits.some((h) => h.step === 0)).toBe(false)
   })
 
+  it.each(RHYTHMS)('$id says where it strikes: every off-beat hit by its count', (r) => {
+    for (const h of r.hits) {
+      const name = countName(stepTick(h.step, 0))
+      if (!name.startsWith('beat')) expect(r.about).toContain(name)
+    }
+  })
+
   it('swings a pattern like the groove: the off 16ths move, the 8ths stay', () => {
     const r = rhythmOf('funk-stabs')!
     expect(rhythmPattern(r, 0).onsets.map((o) => o.tick)).toEqual([0, 144, 288, 480, 576])

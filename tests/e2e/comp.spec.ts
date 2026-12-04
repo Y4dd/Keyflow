@@ -342,3 +342,44 @@ test('two hands mute the backing bass, show the root and score it', async ({ pag
   await expect(hands).not.toBeChecked()
   expect(await bassNotes()).toBeGreaterThan(0)
 })
+
+// P3-T13: a "?" beside Comp and each of the run row's options says what it is, on hover and on
+// keyboard focus, and a disabled option says why it's off.
+test('a "?" beside each run row option says what it is, and why one is off', async ({ page }) => {
+  await open(page)
+  const about = (name: string) => page.getByRole('button', { name: `About ${name}` })
+  const shown = page.getByRole('tooltip')
+
+  await about('Comp').hover()
+  await expect(shown).toHaveText(/^Comping is playing the chords behind a groove/)
+
+  // Ramp tempo is off without a progression: dimmed, and its "?" says why first.
+  const ramp = page.locator('.check', { has: page.getByRole('checkbox', { name: 'Ramp tempo' }) })
+  await expect(ramp).toHaveCSS('opacity', '0.55')
+  await expect(about('Ramp tempo')).toHaveAccessibleDescription(
+    /^Choose a progression in Chords to use this\. Starts a progression at 70% .* 5% faster/,
+  )
+
+  // The Rhythm "?" says the rhythm chosen, since a menu's options can't carry one.
+  await expect(about('Rhythm')).toHaveAccessibleDescription(/^When to strike each chord/)
+  await page.getByRole('combobox', { name: 'Rhythm' }).selectOption({ label: 'Soul hold' })
+  await expect(about('Rhythm')).toHaveAccessibleDescription(
+    'Soul hold: Strike on 1 and hold, then again softer on the “and” of 3.',
+  )
+  await page.getByRole('combobox', { name: 'Rhythm' }).selectOption({ label: 'On the changes' })
+
+  // Tab from Chords reaches its "?", which shows its sentence; Escape hides it.
+  await page.mouse.move(640, 700) // off the Comp tip
+  await page.getByRole('combobox', { name: 'Chords' }).focus()
+  await page.keyboard.press('Tab')
+  await expect(about('Chords')).toBeFocused()
+  await expect(shown).toHaveText(/^The groove’s own chords/)
+  await page.keyboard.press('Escape')
+  await expect(shown).toHaveCount(0)
+
+  // A pointer click lets go of focus (Space keeps bending, Enter playing); hover still shows it.
+  await about('Two hands').click()
+  await expect(about('Two hands')).not.toBeFocused()
+  await expect(shown).toHaveText(/^Your left hand plays each chord’s root/)
+  await expectViewFitsEverywhere(page, 'in Comp with a tip open')
+})
