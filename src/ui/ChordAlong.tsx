@@ -185,9 +185,10 @@ export function ChordAlong() {
             ctx.arc(cx, cy, 6, 0, 2 * Math.PI)
             ctx.fill()
           } else {
+            // wider than the dot, so its hollow reads from the stand (P3-T12: a 5px ring read as a dot)
             ctx.strokeStyle = done
             ctx.lineWidth = 2
-            ctx.arc(cx, cy, 5, 0, 2 * Math.PI)
+            ctx.arc(cx, cy, 9, 0, 2 * Math.PI)
             ctx.stroke()
           }
         }
