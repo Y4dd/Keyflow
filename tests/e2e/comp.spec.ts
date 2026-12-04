@@ -62,8 +62,13 @@ test('stopped, Comp shows the first chord, the next, and a voicing that fades wi
   const DEGREE: Record<number, string> = { 2: 'r', 5: '3', 9: '5', 0: '7' }
   await help(page, 'Tags') // the tags without names, so their middles show the colour
   for (const n of await notes()) {
-    const tag = await page.evaluate((x) => (window as DevWindow).__keyflow!.pianoKey(x)!.tag, n)
-    expect(tag, `note ${n}`).toEqual(await deg(DEGREE[n % 12]!))
+    const colour = await deg(DEGREE[n % 12]!)
+    // polled: the keys redraw in the frame after the help level changes
+    await expect
+      .poll(() => page.evaluate((x) => (window as DevWindow).__keyflow!.pianoKey(x)!.tag, n), {
+        message: `note ${n}`,
+      })
+      .toEqual(colour)
   }
   await help(page, 'Chord tones only')
   await expect(page.locator('#help-text')).toHaveText(
