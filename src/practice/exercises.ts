@@ -11,7 +11,7 @@
 import type { Grade } from 'ts-fsrs'
 import { blueNote } from '../analysis/stats.ts'
 import { SOLO, type SoloAnalysis, type SoloNote } from '../analysis/solo.ts'
-import { BEATS_PER_BAR, harmonyAt, type Groove } from '../grooves/groove.ts'
+import { BEATS_PER_BAR, harmonyAt, PPQ, type Groove } from '../grooves/groove.ts'
 import { BAR_TICKS } from '../grooves/schedule.ts'
 import { pc, type ScaleId } from '../music/harmony.ts'
 import { chordSymbol, noteNames } from '../music/spelling.ts'
@@ -91,9 +91,6 @@ export const EXERCISES: readonly Exercise[] = [
 
 export const exerciseItem = (id: ExerciseId) => `solo:${id}`
 
-export const exerciseOf = (item: string): Exercise | undefined =>
-  EXERCISES.find((e) => exerciseItem(e.id) === item)
-
 /** The groove an exercise plays: its own patterns, its chords repeated to EXERCISE.bars. */
 export function exerciseGroove(g: Groove): Groove {
   const beats = g.progression.reduce((sum, s) => sum + s.beats, 0)
@@ -149,9 +146,15 @@ export function checkExercise(
       const count = (p: number) => notes.filter((n) => pc(n.note.note) === p).length
       const keep = [...used].sort((x, y) => count(y) - count(x)).slice(0, 3)
       const misses = notes.filter((n) => !keep.includes(pc(n.note.note))).length
+      const named = (ps: number[]) => list(ps.map((p) => names[p]!))
+      if (used.length < 3)
+        return {
+          met: false,
+          misses: 3 - used.length,
+          text: `You used ${named(used)}: add ${used.length === 1 ? 'two more notes' : 'a third note'} and keep to the three.`,
+        }
       if (misses === 0)
         return { met: true, misses, text: `Three notes for ${bars} bars: the rhythm carried it.` }
-      const named = (ps: number[]) => list(ps.map((p) => names[p]!))
       return {
         met: false,
         misses,
@@ -189,27 +192,26 @@ export function checkExercise(
     }
 
     case 'motif': {
-      // shortcut: analyzeSolo's motif counts bars from the first to the take's end, so a pickup
-      // into the bar after the run can count; clamp motifOf to the run if that ever shows.
-      const { repeated } = a.motif
-      const sequences = new Set(
-        perBar.flatMap((count, b) =>
-          count >= SOLO.motifMinOnsets
-            ? [
-                notes
-                  .filter((n) => n.bar === b)
-                  .map((n) => n.note.note)
-                  .join(' '),
-              ]
-            : [],
-        ),
-      )
+      // the run's bars that play analyzeSolo's most repeated rhythm (16th slots, as motifOf
+      // compares them), so two rhythms twice each isn't one rhythm four times
+      const pattern = new Set(a.motif.pattern)
+      const motifBars = perBar.flatMap((_, b) => {
+        const inBar = notes.filter((n) => n.bar === b)
+        const slots = new Set(
+          inBar.map((n) => ((Math.round((n.tick - b * BAR_TICKS) / (PPQ / 4)) % 16) + 16) % 16),
+        )
+        const shared = [...slots].filter((s) => pattern.has(s)).length
+        const like = shared / (slots.size + pattern.size - shared) >= SOLO.motifSimilarity
+        return slots.size >= SOLO.motifMinOnsets && like ? [inBar] : []
+      })
+      const repeated = motifBars.length
+      const sequences = new Set(motifBars.map((ns) => ns.map((n) => n.note.note).join(' ')))
       const misses = Math.max(0, EXERCISE.motifBars - repeated)
       if (misses > 0)
         return {
           met: false,
           misses,
-          text: `${repeated === 0 ? 'No two bars shared a rhythm.' : `${repeated} bars shared a rhythm.`} Pick one rhythm of ${SOLO.motifMinOnsets} notes or more and play it in at least ${EXERCISE.motifBars} bars, changing the notes.`,
+          text: `${repeated < 2 ? 'No two bars shared a rhythm.' : `${repeated} bars shared a rhythm.`} Pick one rhythm of ${SOLO.motifMinOnsets} notes or more and play it in at least ${EXERCISE.motifBars} bars, changing the notes.`,
         }
       if (sequences.size < 2)
         return {

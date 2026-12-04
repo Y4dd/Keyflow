@@ -9,7 +9,6 @@ import {
   checkExercise,
   exerciseGroove,
   exerciseItem,
-  exerciseOf,
   exerciseResult,
   type ExerciseId,
 } from './exercises.ts'
@@ -59,11 +58,9 @@ describe('the exercises', () => {
   it('each has an item, a name and a sentence for its "?"', () => {
     for (const e of EXERCISES) {
       expect(isItemId(exerciseItem(e.id))).toBe(true)
-      expect(exerciseOf(exerciseItem(e.id))).toBe(e)
       expect(e.about).toMatch(/\.$/)
     }
     expect(new Set(EXERCISES.map((e) => e.name)).size).toBe(EXERCISES.length)
-    expect(exerciseOf('solo:nope')).toBeUndefined()
   })
 
   it('plays the groove once for EXERCISE.bars, its chords repeated', () => {
@@ -111,6 +108,15 @@ describe('three-note solo', () => {
       'You used 4 notes: D, F, A and C. Keep to D, F and A, and let the rhythm do the work.',
     )
   })
+
+  it('asks for three when fewer are used', () => {
+    const r = check(
+      'three',
+      bars(() => [D4, D4 + 12]),
+    )
+    expect(r).toMatchObject({ met: false, misses: 2 })
+    expect(r.text).toBe('You used D: add two more notes and keep to the three.')
+  })
 })
 
 describe('play two, rest two', () => {
@@ -147,6 +153,31 @@ describe('rhythm motif', () => {
       bars((b) => [D4 + (b % 3), F4, A4]),
     )
     expect(r.met).toBe(true)
+  })
+
+  /** Three notes on `slots` (16ths) of bar `b`. */
+  const rhythm = (b: number, slots: number[], first = D4) =>
+    slots.flatMap((slot, i) => press(first + i, b * BAR + slot * 125, 100))
+
+  it('needs one rhythm four times, not two rhythms twice each', () => {
+    const a = [0, 4, 8]
+    const b = [2, 6, 14]
+    const r = check('motif', [
+      ...rhythm(0, a),
+      ...rhythm(1, a, F4),
+      ...rhythm(2, b),
+      ...rhythm(3, b, F4),
+    ])
+    expect(r).toMatchObject({ met: false, misses: 2 })
+    expect(r.text).toMatch(/^2 bars shared a rhythm./)
+  })
+
+  it('reads the notes of the motif’s bars only', () => {
+    // the same riff four times, then one other bar with other notes
+    const riff = [0, 1, 2, 3].flatMap((b) => rhythm(b, [0, 4, 8]))
+    const r = check('motif', [...riff, ...rhythm(5, [1, 3, 15], A4)])
+    expect(r.met).toBe(false)
+    expect(r.text).toMatch(/change the notes/)
   })
 
   it('asks for new notes when the bars repeat exactly', () => {

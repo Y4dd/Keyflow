@@ -26,19 +26,21 @@ async function open(page: Page) {
 const logs = (page: Page, id: string) =>
   page.evaluate((id) => (window as DevWindow).__keyflow!.items.logs(id), id)
 
-/** Starts the run and plays `perBar` notes in each of its 8 bars, timed from its origin. */
-async function playRun(page: Page, perBar: number) {
+/**
+ * Starts the run and plays `perBar` notes in each of its 8 bars, timed from its origin; with
+ * `left`, as many again with the left hand, under the split (G3 by default).
+ */
+async function playRun(page: Page, perBar: number, left = false) {
   const origin = await page
     .waitForFunction(() => (window as DevWindow).__keyflow!.groove.runOrigin())
     .then((h) => h.jsonValue())
   const events = Array.from({ length: 8 }, (_, bar) =>
     Array.from({ length: perBar }, (_, i) => {
       const at = (bar + 1) * BAR + (i * BAR) / perBar + 20 // the count-in is the first bar
-      const note = [62, 65, 69, 72][i % 4]!
-      return [
+      return [[62, 65, 69, 72][i % 4]!, ...(left ? [43] : [])].flatMap((note) => [
         { kind: 'noteOn', note, velocity: 0.6, at },
         { kind: 'noteOff', note, at: at + 150 },
-      ]
+      ])
     }),
   ).flat(2)
   await page.evaluate(
@@ -82,7 +84,7 @@ test('an exercise run is checked at its end, shown and rated; one stopped early 
   await groove.getByRole('button', { name: 'Record', exact: true }).click()
   await expect(picker).toBeDisabled()
   await expect(page.getByTestId('jam-line')).toHaveText(/^Space: 8 bars after the count-in/)
-  await playRun(page, 3)
+  await playRun(page, 3, true) // the left hand's notes don't count
   // It stops by itself after its 8 bars, Loop on or not.
   await expect(groove.getByRole('button', { name: 'Record', exact: true })).toBeVisible({
     timeout: 30_000,
@@ -119,4 +121,11 @@ test('an exercise run is checked at its end, shown and rated; one stopped early 
   await expect(takes.getByRole('combobox', { name: 'Take' }).locator('option')).toHaveCount(3)
   await expect(result).toHaveCount(0)
   expect(await logs(page, 'solo:three')).toEqual([])
+
+  // Comp's Record is a free take, whatever exercise Jam has chosen.
+  await page.evaluate(() => (location.hash = '#/comp'))
+  await groove.getByRole('button', { name: 'Record', exact: true }).click()
+  await expect(page.getByTestId('jam-line')).toHaveText(/^Recording: play over the groove/)
+  expect(await page.evaluate(() => (window as DevWindow).__keyflow!.groove.runOrigin())).toBeNull()
+  await groove.getByRole('button', { name: 'Save take' }).click()
 })

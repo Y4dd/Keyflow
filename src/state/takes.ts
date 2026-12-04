@@ -194,12 +194,12 @@ export const takes = {
   },
 
   /**
-   * Plays the groove from the top and records until it stops; with an exercise chosen, its run.
-   * Needs sound running.
+   * Plays the groove from the top and records until it stops; from Jam (`jam`) with an exercise
+   * chosen, its run (Comp's Record is always a free take). Needs sound running.
    */
-  record() {
+  record(jam = false) {
     if (recording || get().replaying !== null) return
-    const exercise = get().exercise
+    const exercise = jam ? get().exercise : null
     if (exercise) useGrooveStore.setState({ solo: true })
     const started = playFromTop()
     if (!started) {

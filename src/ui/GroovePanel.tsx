@@ -220,7 +220,7 @@ export function GrooveNote() {
   const recording = useTakesStore((s) => s.recording)
   const replaying = useTakesStore((s) => s.replaying !== null)
   const route = useRoute()
-  // an exercise (P4-T2) is Jam's: Comp records no takes
+  // an exercise (P4-T2) is Jam's: Comp's Record is a free take
   const exercise = useTakesStore((s) =>
     route === 'jam' ? EXERCISES.find((e) => e.id === s.exercise) : undefined,
   )
@@ -390,7 +390,7 @@ export function Transport() {
         className="transport-record"
         data-on={recording}
         disabled={!running || replaying || prog !== null}
-        onClick={recording ? groove.stop : takes.record}
+        onClick={recording ? groove.stop : () => takes.record(route === 'jam')}
       >
         <RecordIcon />
         {recording ? 'Save take' : 'Record'}
