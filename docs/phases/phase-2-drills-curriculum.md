@@ -173,7 +173,7 @@ _Manual check results (2026-11-28, the user's laptop, Chrome and Firefox, YPT-38
 - **Built:** 2026-11-27. Practice has two states (see "Practice" and "Drills" in `DESIGN.md`). The start screen is the Drills card (Start today’s session, a line on what a session is, Practice by type), then Progress. Until a chord or scale cell is open, Progress replaces its legend and grid with one line; it waits for the first database read, so a returning learner never sees that line flash. A drill, or the session’s end, replaces the start screen with the drill stage, pushed to the bottom of the view right above the pinned keys. Its top row holds the session’s dots (or the type chips) with Skip and Close; the prompt, result and hint stack down to the keys. After the last drill, the Jam offer and Back to progress sit where the prompt was. `useDrillStage` is in `src/state/session.ts`. No taste round: the spec fixes the layout, and the one real choice (Skip and Close in the top row, so the tallest drill fits at 720 px high) is a fit, not a taste. e2e: `tests/e2e/practice.spec.ts` runs a session through the simulated source. At 1280×720 and 1536×730 (a stand-in for a 1080p laptop at 125%; the real screen is P2-T12’s manual check), it checks the prompt, the hint, the timing offer and the keyboard are in the viewport for the tallest stage, an uncalibrated timed scale at hint 3, and that the hint redraws the canvas. `progress.spec.ts` covers the empty state. There is no manual check.
 
 ### P2-T14: Visual refresh [moved later 2026-11-30]
-_Moved out of Phase 2 (2026-11-30, the user, P2-T35's D11): a polish pass after Phase 3, where comping adds screens it should cover. It takes its first step (the canvases read the theme's tokens), P2-T28's D11 (Takes · Mix as kraft tabs) and P2-T28's colour notes with it. The Main Agent moves it into a later phase file when Phase 2 closes._
+_Moved out of Phase 2 (2026-11-30, the user, P2-T35's D11): a polish pass after Phase 3, where comping adds screens it should cover. It takes its first step (the canvases read the theme's tokens), P2-T28's D11 (Takes · Mix as kraft tabs) and P2-T28's colour notes with it. Now [P3-T10](phase-3-comping.md)._
 
 **Depends on:** P2-T16 to P2-T21 (the audit's fixes; the theme round comes after them, as the audit recommends), P2-T28 (the fit and its polish settle before the theme), and P2-T29 to P2-T31 (its accepted decisions). It also decides polish D11: Takes · Mix as kraft tabs on Jam's card, as part of the directions. Its first step: the two canvases read the theme's tokens. **Model:** Opus.
 
@@ -486,9 +486,7 @@ Added 2026-12-03 from the user, after P2-T19's re-check: the drills jumped from 
 ---
 
 ## Open questions
-- Should scale drills require a set fingering? (MIDI can't see fingers, so the app can only suggest one.)
-- Order of keys for new items: circle of fifths, or the keys the grooves use first? (Recommended: groove keys first, for immediate payoff in jam mode.)
-- Should strict inversion mode be on by default once the root positions are stable?
+Moved to Phase 3's file when Phase 2 closed (2026-12-03).
 
 ## Done when
 The user does a daily 5-minute session that serves due chords and scales interleaved, grades speed and accuracy, fades hints over days, and shows visible progress. Asked "E minor?", they play it instantly.

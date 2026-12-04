@@ -59,9 +59,27 @@ Each progression in each key becomes a `prog:` item.
 
 ---
 
+### P3-T8: Hint step 2 as a half-step ruler (from Phase 2, review D7)
+**Depends on:** none. Run it early in the phase. **Model:** Opus.
+
+From [`docs/design/review-2026-11-29.md`](../design/review-2026-11-29.md) (D7, accepted 2026-11-30): hint step 2 shows a half-step ruler, small counts 1…n on the keys above the anchor, for notes, scales and chords, so step 2 helps without giving the answer away. Check it against `docs/learning-design.md` and update it.
+
+### P3-T9: Learn's "This groove" row (from Phase 2, review D8)
+**Depends on:** none. **Model:** Opus.
+
+From the review (D8, accepted 2026-11-30): a row in Learn with the current groove's own chords at their roots, without moving Learn's key; diatonic 7ths when a 7th is shown. It belongs with comping.
+
+### P3-T10: Visual refresh (moved from Phase 2's P2-T14)
+**Depends on:** every other Phase 3 task (it covers comping's screens too). **Model:** Opus.
+
+Moved here on 2026-12-03 (review D11). The theme round as P2-T14 specified it in [`phase-2-drills-curriculum.md`](phase-2-drills-curriculum.md): its first step is that the two canvases read the theme's tokens; it also decides P2-T28's D11 (Takes · Mix as kraft tabs) and takes P2-T28's colour notes ([`docs/design/polish-2026-11-29.md`](../design/polish-2026-11-29.md) section 5). The review's other later items (section 10) are candidates for it.
+
 ## Open questions
 - Rhythm-match tolerance: how strict for 16th-note funk? (Start at about ±40 ms after calibration, then tune.)
 - Show a suggested voicing by default, or only after a miss?
+- From Phase 2: should scale drills require a set fingering? (MIDI can't see fingers, so the app can only suggest one.)
+- From Phase 2: order of keys for new items: circle of fifths, or the keys the grooves use first? (Recommended: groove keys first.)
+- From Phase 2: should strict inversion mode be on by default once the root positions are stable?
 
 ## Done when
 The user can comp a ii–V–I and a Dorian funk vamp in several keys over a groove, using smooth 7th and 9th voicings and a funk rhythm. The app shows exactly what to tighten: the chord, the timing, the leaps or the rhythm.
