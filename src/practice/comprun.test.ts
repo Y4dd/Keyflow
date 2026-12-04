@@ -111,12 +111,14 @@ describe('runResult', () => {
     expect(r.rating).toBe(RATING.easy)
     expect(r.text).toBe('Clean run. Try it a few BPM faster.')
     expect(r.attempt).toEqual({ ms: 0, hintLevel: 0, wrongNotes: 0 })
+    expect(r.count).toBe('9 changes, all clean.')
+    expect(r.misses).toEqual([])
     const helped = resultOf(
       run(() => 0),
       2,
     )
     expect(helped.rating).toBe(RATING.hard)
-    expect(helped.text).toBe('Clean run: Help on the keys held it at Hard. Try it with less help.')
+    expect(helped.text).toBe('Clean run, with Help on the keys: try it with less help.')
     expect(helped.attempt.hintLevel).toBe(2)
   })
 
@@ -140,7 +142,7 @@ describe('runResult', () => {
     const r = resultOf(scores, 3)
     expect(r.rating).toBe(RATING.hard)
     expect(r.text).toBe(
-      'You came in late on 1 of 9 changes, about 40 ms: land each chord right on the change. Help on the keys held it at Hard.',
+      'You came in late in bar 5, about 40 ms: land each chord right on the change. Help on the keys was on, so it comes back sooner.',
     )
     // without help the same run is Good, and the line doesn't mention help
     expect(resultOf(scores).rating).toBe(RATING.good)
@@ -150,8 +152,23 @@ describe('runResult', () => {
   it('names the commoner side, by its own mean, when chords are both early and late', () => {
     const offsets = [-90, 90, -90, 0, 0, 0, -90, 90, 0]
     expect(resultOf(run((i) => offsets[i]!)).text).toBe(
-      'You came in early on 3 of 9 changes, about 90 ms: wait for the change.',
+      'You came in early in bars 1, 3 and 7, about 90 ms: wait for the change.',
     )
+  })
+
+  // P3-T16: the result leads with the lane's marks counted, and lists each miss for a screen reader
+  it('counts the marks, and lists each span not clean by its bar', () => {
+    const scores = run(
+      (i) => (i === 4 ? 80 : i === 6 ? null : 0),
+      (i) => (i === 1 ? [62, 65, 67, 69] : VOICINGS[i % 3]!),
+    )
+    const r = resultOf(scores)
+    expect(r.count).toBe('9 changes: 6 clean, 1 late, 2 wrong or missed.')
+    expect(r.misses).toEqual([
+      'Bar 2, G7: not the chord.',
+      'Bar 5, G7: late.',
+      'Bar 7, Dm7: not played.',
+    ])
   })
 
   it('keeps Good for a run with one chord a little late', () => {
@@ -165,7 +182,7 @@ describe('runResult', () => {
       (i) => (i % 3 === 1 ? [62, 65, 67, 69] : VOICINGS[i % 3]!),
     )
     const r = resultOf(scores)
-    expect(r.text).toBe('Check G7: it needs B.')
+    expect(r.text).toBe('Check G7 in bars 2, 5 and 8: it needs B.')
     expect(r.rating).toBe(RATING.hard)
     expect(r.attempt.wrongNotes).toBe(3)
     expect(markOf(scores[1]!)).toBe('wrong')
@@ -175,7 +192,7 @@ describe('runResult', () => {
   it('says to play every change when chords went by, and rates a mostly empty run Again', () => {
     const r = resultOf(run((i) => (i < 3 ? 0 : null)))
     expect(r.rating).toBe(RATING.again)
-    expect(r.text).toBe('Play Dm7 too: it went by with no chord.')
+    expect(r.text).toBe('Play Dm7 in bars 4 and 7 too: it went by with no chord.')
     const none = resultOf(run(() => null))
     expect(none.rating).toBe(RATING.again)
     expect(none.text).toBe('Play a chord on every change: the lane shows when the next one comes.')
@@ -190,7 +207,9 @@ describe('runResult', () => {
         (i) => (i % 3 === 2 ? VOICINGS[2]!.map((n) => n + 12) : VOICINGS[i % 3]!),
       ),
     )
-    expect(r.text).toBe('Move less from G7 to Cmaj7: keep the shared notes and step the rest.')
+    expect(r.text).toBe(
+      'Move less from G7 to Cmaj7 in bar 3: keep the shared notes and step the rest.',
+    )
     expect(r.rating).toBe(RATING.good)
   })
 
@@ -208,7 +227,9 @@ describe('runResult', () => {
         (i) => (i < 3 ? smooth[i]! : VOICINGS[i % 3]!),
       ),
     )
-    expect(r.text).toBe('Move less from Dm7 to G7: keep the shared notes and step the rest.')
+    expect(r.text).toBe(
+      'Move less from Dm7 to G7 in bar 2: keep the shared notes and step the rest.',
+    )
   })
 
   it('marks a right chord off the beat apart from a right one on it', () => {
@@ -254,7 +275,7 @@ describe('runResult', () => {
         2,
         true,
       ).text,
-    ).toBe('Clean run: Help on the keys held it at Hard. Try it with less help.')
+    ).toBe('Clean run, with Help on the keys: try it with less help.')
   })
 })
 
@@ -294,7 +315,7 @@ describe('runResult with two hands (P3-T7)', () => {
     const none = both(() => null).result
     expect(none.rating).toBe(RATING.again)
     expect(none.pass).toBe(false)
-    expect(none.text).toBe('Put D under Dm7 with your left hand, on the change.')
+    expect(none.text).toBe('Put D under Dm7 in bars 1, 4 and 7 with your left hand, on the change.')
     expect(none.attempt.wrongNotes).toBe(SPANS.length)
     // G7 over A: a third of the spans wrong
     const { result, scores, bass } = both(
@@ -302,7 +323,10 @@ describe('runResult with two hands (P3-T7)', () => {
       (i) => (i % 3 === 1 ? 45 : ROOTS[i % 3]!),
     )
     expect(result.rating).toBe(RATING.hard)
-    expect(result.text).toBe('Put G under G7 with your left hand, on the change.')
+    expect(result.text).toBe(
+      'Put G under G7 in bars 2, 5 and 8 with your left hand, on the change.',
+    )
+    expect(result.misses[0]).toBe('Bar 2, G7: no root under it.')
     expect(markOf(scores[1]!, bass[1])).toBe('wrong')
     expect(markOf(scores[1]!)).toBe('good')
   })
@@ -551,7 +575,7 @@ describe('runResult with a rhythm pattern', () => {
   it('says when Help on the keys held a clean run at Hard', () => {
     const { result } = comp(SOUL_GROOVE, 'prog:ii-V-I:C', 'soul-hold', { hint: 3 })
     expect(result.rating).toBe(RATING.hard)
-    expect(result.text).toBe('Clean run: Help on the keys held it at Hard. Try it with less help.')
+    expect(result.text).toBe('Clean run, with Help on the keys: try it with less help.')
   })
 
   it('can’t mark every block a dot and still name the timing, the rhythm or extra hits', () => {
@@ -570,6 +594,16 @@ describe('runResult with a rhythm pattern', () => {
       const skip = () => rand() < 0.02
       const also = rand() < 0.2 ? [Math.floor(rand() * 8 * BAR_TICKS)] : []
       const { result, scores } = comp(SOUL_GROOVE, 'prog:ii-V-I:C', r.id, { shift, skip, also })
+      // the count leads the result and agrees with the marks
+      const clean = scores.filter((s) => markOf(s) === 'good').length
+      expect(result.count, `${trial} ${r.id}`).toMatch(
+        clean === scores.length
+          ? /, all clean\.$/
+          : clean
+            ? new RegExp(`: ${clean} clean`)
+            : /^\d+ changes: (?!.*clean)/,
+      )
+      expect(result.misses).toHaveLength(scores.length - clean)
       if (scores.every((s) => markOf(s) === 'good')) {
         dots++
         expect(result.rating, `${trial} ${r.id}`).toBeGreaterThanOrEqual(RATING.good)

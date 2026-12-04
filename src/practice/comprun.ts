@@ -110,8 +110,12 @@ export interface RunResult {
   /** Good or better before help's cap: a pass, which moves a tempo ramp up. */
   pass: boolean
   /** The one suggestion: whichever of the chord, the bass, the rhythm, the timing or the leaps
-   *  is weakest. */
+   *  is weakest, naming its bars where it points at a few (P3-T16). */
   text: string
+  /** What leads the result (P3-T16), counted as the lane's marks: "9 changes: 7 clean, 2 late." */
+  count: string
+  /** Each span not marked clean, for a screen reader (the lane is a canvas): "Bar 5, G7: late." */
+  misses: string[]
   /** As logged: ms is the mean distance of each change's first hit from it; wrong notes are the
    *  spans without their chord (or, with two hands, their root). */
   attempt: AttemptResult
@@ -122,6 +126,24 @@ const BAR = BEATS_PER_BAR * PPQ
 /** "B", "B and F", "A, C and E". */
 const list = (xs: string[]) =>
   xs.length < 2 ? (xs[0] ?? '') : `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}`
+
+/** A run is a chord a bar (RUN.beatsPerChord is a bar), so span i is bar i + 1. */
+const bar = (i: number) => i + 1
+
+/** "in bar 5", "in bars 2 and 6": up to three, so the line points at the lane; more, ''. */
+const inBars = (xs: number[]) =>
+  xs.length === 0 || xs.length > 3
+    ? ''
+    : `in ${xs.length === 1 ? 'bar' : 'bars'} ${list(xs.map((i) => String(bar(i))))}`
+
+/** A mark in words, the count's and the miss list's, in the count's order. */
+const MARK_WORDS: Record<Mark, string> = {
+  good: 'clean',
+  early: 'early',
+  late: 'late',
+  rhythm: 'off the rhythm',
+  wrong: 'wrong or missed',
+}
 
 /**
  * Rates a finished run and picks its one suggestion. `symbols` name each span's chord and `names`
@@ -140,6 +162,12 @@ export function runResult(
   bass?: readonly (BassScore | null)[],
 ): RunResult {
   const n = scores.length
+  const marks = scores.map((s, i) => markOf(s, bass?.[i]))
+  /** The spans where `f` holds. */
+  const where = (f: (s: SpanScore, i: number) => boolean) =>
+    scores.flatMap((s, i) => (f(s, i) ? [i] : []))
+  /** " in bar 5" after a chord's name, or nothing. */
+  const at = (xs: number[]) => (inBars(xs) ? ` ${inBars(xs)}` : '')
   const right = scores.filter((s) => s.chord?.ok).length
   const roots = bass ? bass.filter((b) => b?.ok).length : n
   const bassOff = bass ? bass.filter((b) => b && b.timing.verdict !== 'onTime') : []
@@ -190,7 +218,7 @@ export function runResult(
   let text: string
   if (shares[weakest] === 1)
     text = hintLevel
-      ? 'Clean run: Help on the keys held it at Hard. Try it with less help.'
+      ? 'Clean run, with Help on the keys: try it with less help.'
       : ramping
         ? 'Clean run.'
         : 'Clean run. Try it a few BPM faster.'
@@ -208,9 +236,10 @@ export function runResult(
           scores.flatMap((s, i) => (symbols[i] === worst && s.chord ? s.chord.missing : [])),
         ),
       ]
+      const bars = at(where((s, i) => symbols[i] === worst && !s.chord?.ok))
       text = missing.length
-        ? `Check ${worst}: it needs ${list(missing.map((p) => names[p]!))}.`
-        : `Play ${worst} too: it went by with no chord.`
+        ? `Check ${worst}${bars}: it needs ${list(missing.map((p) => names[p]!))}.`
+        : `Play ${worst}${bars} too: it went by with no chord.`
     }
   } else if (weakest === 'bass' && n - roots >= bassOff.length) {
     // the chord most often without its root, the first to come on a tie; a symbol starts with
@@ -222,29 +251,31 @@ export function runResult(
     const root = names
       .filter((x) => worst.startsWith(x))
       .reduce((a, b) => (b.length > a.length ? b : a))
-    text = `Put ${root} under ${worst} with your left hand, on the change.`
+    const bars = at(where((_, i) => symbols[i] === worst && !bass![i]?.ok))
+    text = `Put ${root} under ${worst}${bars} with your left hand, on the change.`
   } else if (weakest === 'timing' || weakest === 'bass') {
     // the commoner side (late on a tie), and how far off it was on average, of the chords or
     // (with the roots all there) of the bass
     const bassy = weakest === 'bass'
-    const offsets = bassy ? bassOff.map((b) => b!.timing) : off.map((s) => s.timing!)
-    const late = offsets.filter((t) => t.verdict === 'late')
-    const early = offsets.filter((t) => t.verdict === 'early')
+    const timing = (i: number) => (bassy ? bass![i]?.timing : scores[i]!.timing)
+    const late = where((_, i) => timing(i)?.verdict === 'late')
+    const early = where((_, i) => timing(i)?.verdict === 'early')
     const side = late.length >= early.length ? late : early
-    const mean = side.reduce((a, t) => a + Math.abs(t.offsetMs), 0) / side.length
+    const mean = side.reduce((a, i) => a + Math.abs(timing(i)!.offsetMs), 0) / side.length
     const ms = Math.round(mean / 10) * 10
     const [who, what] = bassy ? ['Your bass', 'root'] : ['You', 'chord']
-    // how many, so one change off doesn't read as every change off
-    const where = side.length === n ? 'on every change' : `on ${side.length} of ${n} changes`
+    // which bars or how many, so one change off doesn't read as every change off
+    const when =
+      side.length === n ? 'on every change' : inBars(side) || `on ${side.length} of ${n} changes`
     text =
       side === late
-        ? `${who} came in late ${where}, about ${ms} ms: land each ${what} right on the change.`
-        : `${who} came in early ${where}, about ${ms} ms: wait for the change.`
+        ? `${who} came in late ${when}, about ${ms} ms: land each ${what} right on the change.`
+        : `${who} came in early ${when}, about ${ms} ms: wait for the change.`
   } else if (weakest === 'leaps') {
     // the big leap that moved the most (a smooth move can total more over four voices)
     const size = (s: SpanScore) => (s.leap?.big ? s.leap.semitones : -1)
     const i = scores.reduce((a, s, j) => (size(s) > size(scores[a]!) ? j : a), 0)
-    text = `Move less from ${symbols[i - 1]} to ${symbols[i]}: keep the shared notes and step the rest.`
+    text = `Move less from ${symbols[i - 1]} to ${symbols[i]}${at([i])}: keep the shared notes and step the rest.`
   } else if (strays > sum((r) => r.missed.length)) {
     text = `Leave the gaps: ${strays} ${strays === 1 ? 'hit' : 'hits'} came between the rhythm’s.`
   } else {
@@ -268,12 +299,39 @@ export function runResult(
           : `Catch the hit on ${countName(t)}: it went by ${k} ${k === 1 ? 'time' : 'times'}.`
   }
 
-  if (capped && shares[weakest] < 1) text += ' Help on the keys held it at Hard.'
+  // no rating word on the screen (P3-T16): what help's cap did is that the run comes back sooner
+  if (capped && shares[weakest] < 1) text += ' Help on the keys was on, so it comes back sooner.'
+
+  // the count, as the lane's marks: clean first, then each kind of miss
+  const tally = (Object.keys(MARK_WORDS) as Mark[]).flatMap((m) => {
+    const k = marks.filter((x) => x === m).length
+    return k ? [`${k} ${MARK_WORDS[m]}`] : []
+  })
+  const changes = `${n} ${n === 1 ? 'change' : 'changes'}`
+  const count = marks.every((m) => m === 'good')
+    ? `${changes}, all clean.`
+    : `${changes}: ${tally.join(', ')}.`
+  const misses = marks.flatMap((m, i) => {
+    if (m === 'good') return []
+    const chord = scores[i]!.chord
+    // a dash told apart: nothing played, the wrong chord, or (two hands) no root under it
+    const word =
+      m !== 'wrong'
+        ? MARK_WORDS[m]
+        : !chord
+          ? 'not played'
+          : !chord.ok
+            ? 'not the chord'
+            : 'no root under it'
+    return [`Bar ${bar(i)}, ${symbols[i]}: ${word}.`]
+  })
 
   return {
     rating,
     pass: unhelped >= RATING.good,
     text,
+    count,
+    misses,
     attempt: {
       ms: played.length
         ? Math.round(played.reduce((a, s) => a + Math.abs(s.timing!.offsetMs), 0) / played.length)

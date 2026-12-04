@@ -53,8 +53,9 @@ export interface CompRunState {
   running: boolean
   /** Each span of the run: its mark once final, else null. Empty with no run shown. */
   marks: (Mark | null)[]
-  /** The finished run's rating and one suggestion. */
-  result: { rating: Grade; text: string } | null
+  /** The finished run's rating, its count of the marks, one suggestion (the ramp's line after it)
+   *  and each miss in words (P3-T16). */
+  result: { rating: Grade; count: string; text: string; misses: string[] } | null
   /** Runs logged this visit: bumped once each attempt is saved, so a due list can re-read. */
   saved: number
 }
@@ -175,7 +176,12 @@ function end() {
   set({
     running: false,
     marks: scores.map((s, i) => markOf(s, bass?.[i])),
-    result: { rating: result.rating, text: [result.text, step?.text].filter(Boolean).join(' ') },
+    result: {
+      rating: result.rating,
+      count: result.count,
+      text: [result.text, step?.text].filter(Boolean).join(' '),
+      misses: result.misses,
+    },
   })
   // the player has already let go of the run's events, so the tempo can change now
   if (step) groove.setBpm(step.bpm)
