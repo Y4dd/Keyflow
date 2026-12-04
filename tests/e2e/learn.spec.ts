@@ -181,6 +181,53 @@ test('Learn fits the view with a triad and a 7th, its card named but untabbed', 
   await c.getByLabel('Chord or scale').selectOption({ label: 'Minor 7th' })
   await c.getByRole('radio', { name: '3rd' }).check()
   await expectViewFitsEverywhere(page, 'with a 7th')
+  // P4-T11's worst cases: a two-line title over the longest in-key explanation, and a scale
+  // whose seven tones wrap (a groove's 9th has its own fit test below)
+  await c.getByRole('radio', { name: 'iiø7' }).check()
+  await c.getByRole('radio', { name: '3rd' }).check()
+  await expect(page.getByTestId('learn-explain')).toContainText('the 7th, D, is lowest.')
+  await expectViewFitsEverywhere(page, 'with a half-diminished 7th in 3rd inversion')
+  // the longest title over it: E♯m7♭5 in F♯ major
+  await c.getByRole('radio', { name: 'F♯', exact: true }).check()
+  await c.getByRole('radio', { name: 'Major' }).check()
+  await c.getByRole('radio', { name: 'viiø7' }).check()
+  await c.getByRole('radio', { name: '3rd' }).check()
+  await expect(page.getByTestId('learn-title')).toHaveText(
+    'E♯m7♭5, 3rd inversion, the viiø7 chord in F♯ major',
+  )
+  await expectViewFitsEverywhere(page, 'with E♯m7♭5 in 3rd inversion')
+  await c.getByLabel('Chord or scale').selectOption({ label: 'Blues' })
+  await expectViewFitsEverywhere(page, 'with the blues scale')
+})
+
+// P4-T11: how the chord or scale is built, under its notes, with each degree in its tag's colour
+// and a scale's steps between its notes. The words themselves are unit-tested (library.test.ts).
+test('Learn explains how the chord or scale is built', async ({ page }) => {
+  const c = card(page)
+  await expect(page.getByTestId('learn-explain')).toHaveText(
+    'Minor: the 1st, 3rd and 5th of D major, every other note, with the 3rd a half-step down (F, not F♯). Root position: the root, D, is lowest.',
+  )
+  await expect(c.locator('.learn-tones [data-degree]')).toHaveText(['R', '♭3', '5'])
+  // the sticker is the tag's own colour token
+  const fill = await c
+    .locator('.learn-tones [data-degree="3"]')
+    .evaluate((el) => getComputedStyle(el).backgroundColor)
+  const token = await page.evaluate(() => {
+    const probe = document.createElement('i')
+    probe.style.color = 'var(--deg-3)'
+    document.body.append(probe)
+    const color = getComputedStyle(probe).color
+    probe.remove()
+    return color
+  })
+  expect(fill).toBe(token)
+  await c.getByRole('radio', { name: '1st' }).check()
+  await expect(page.getByTestId('learn-explain')).toContainText(
+    '1st inversion: the 3rd, F, is lowest.',
+  )
+  await c.getByLabel('Chord or scale').selectOption({ label: 'Minor' })
+  await expect(page.getByTestId('learn-explain')).toContainText('Steps up: W H W W H W W')
+  await expect(c.locator('.learn-step')).toHaveText(['W', 'H', 'W', 'W', 'H', 'W', 'W'])
 })
 
 // The readout spells by Learn's key while Learn shows (P2-T28): G♭ in E♭ minor, where the groove's

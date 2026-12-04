@@ -2334,10 +2334,17 @@ a:hover {
   text-wrap: balance;
 }
 
-.learn-formula {
-  margin-top: 4px;
-  font-size: 18px;
-  text-wrap: pretty;
+/* The Key chips and "Chord or scale" share a row (P4-T11). */
+.learn-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 24px;
+}
+
+/* A chord's inversion chips, under its name (P4-T11). */
+.learn-shown > .chips {
+  margin-top: 8px;
 }
 
 .learn-tones {
@@ -2354,6 +2361,25 @@ a:hover {
 .learn-tones strong {
   color: var(--bone);
   font-weight: 650;
+}
+
+.learn-tones li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* A scale's W, H or 1½ (P4-T11), leading the note it climbs to. */
+.learn-step {
+  margin-right: 8px;
+  color: var(--bone-muted);
+}
+
+/* How it's built (P4-T11): a few plain sentences under the notes, at reading size. */
+.learn-explain {
+  margin-top: 12px;
+  line-height: 1.35;
+  text-wrap: pretty;
 }
 
 /* A chip row's own name, inline before its chips so it adds no height (P2-T36). */
@@ -2389,11 +2415,6 @@ a:hover {
   margin-top: 16px;
 }
 
-/* The groove's own chords (P3-T9), under what's shown, where the card has room to spare. */
-.learn-groove {
-  margin-top: 24px;
-}
-
 /* the groove's chords always on their own line, under its picker (P3-T14) */
 .learn-groove > .chips {
   flex-basis: 100%;
@@ -2426,7 +2447,7 @@ a:hover {
   margin-right: 4px;
 }
 
-.degree-key [data-degree] {
+:is(.degree-key, .learn-tones) [data-degree] {
   min-width: 28px;
   padding: 1px 8px;
   border-radius: 999px;
@@ -2435,22 +2456,22 @@ a:hover {
   text-align: center;
 }
 
-.degree-key [data-degree='R'] {
+:is(.degree-key, .learn-tones) [data-degree='R'] {
   background: var(--deg-r);
 }
-.degree-key [data-degree='3'] {
+:is(.degree-key, .learn-tones) [data-degree='3'] {
   background: var(--deg-3);
 }
-.degree-key [data-degree='5'] {
+:is(.degree-key, .learn-tones) [data-degree='5'] {
   background: var(--deg-5);
 }
-.degree-key [data-degree='7'] {
+:is(.degree-key, .learn-tones) [data-degree='7'] {
   background: var(--deg-7);
 }
-.degree-key [data-degree='9'] {
+:is(.degree-key, .learn-tones) [data-degree='9'] {
   background: var(--deg-9);
 }
-.degree-key [data-degree='ext'] {
+:is(.degree-key, .learn-tones) [data-degree='ext'] {
   background: var(--deg-ext);
 }
 

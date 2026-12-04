@@ -34,7 +34,7 @@ const home = (k: LibraryKey): Pick => ({
 
 /**
  * The chord and scale library (P2-T10): pick a key and a chord or scale, see it on the pinned
- * keyboard (names over degrees) with each inversion, its formula and the key's chords, hear it,
+ * keyboard (names over degrees) with each inversion, how it's built and the key's chords, hear it,
  * and drill it. The key is Learn's own (P2-T20): choosing one of its chords changes only what's
  * shown. Renders on a pick, never per note.
  */
@@ -122,70 +122,55 @@ export function LearnPanel() {
               </label>
             ))}
           </div>
-          <div className="chips" role="radiogroup" aria-labelledby="learn-mode-label">
-            {/* labelled where it shows, so "Minor" reads as the key's, not the triad's */}
-            <span className="chips-label" id="learn-mode-label">
-              Key
-            </span>
-            {MODES.map((mode) => (
-              <label key={mode} className="chip">
-                <input
-                  type="radio"
-                  name="learn-mode"
-                  checked={key.mode === mode}
-                  onChange={() => rekey({ ...key, mode }, pick)}
-                />
-                {mode === 'major' ? 'Major' : 'Minor'}
-              </label>
-            ))}
+          {/* the key's mode beside what to show, a row less, so the explanation fits (P4-T11) */}
+          <div className="learn-row">
+            <div className="chips" role="radiogroup" aria-labelledby="learn-mode-label">
+              {/* labelled where it shows, so "Minor" reads as the key's, not the triad's */}
+              <span className="chips-label" id="learn-mode-label">
+                Key
+              </span>
+              {MODES.map((mode) => (
+                <label key={mode} className="chip">
+                  <input
+                    type="radio"
+                    name="learn-mode"
+                    checked={key.mode === mode}
+                    onChange={() => rekey({ ...key, mode }, pick)}
+                  />
+                  {mode === 'major' ? 'Major' : 'Minor'}
+                </label>
+              ))}
+            </div>
+            <label className="field">
+              Chord or scale
+              <select
+                value={`${pick.type}:${pick.quality}`}
+                onChange={(e) => {
+                  const [type, quality] = e.target.value.split(':') as [Pick['type'], string]
+                  // a scale is the key's own, so the key's chips always say where it sits
+                  set({ type, quality, inversion: 0, ...(type === 'scale' && { root: key.tonic }) })
+                }}
+              >
+                {LIBRARY.map((g) => (
+                  <optgroup key={g.group} label={g.group}>
+                    {g.qualities.map((q) => (
+                      <option key={q} value={`${g.type}:${q}`}>
+                        {word(g.type, q)}
+                        {g.group === 'Triads' && ' triad'}
+                      </option>
+                    ))}
+                    {/* a groove's 9th or a key's half-diminished 7th: listed while it's shown */}
+                    {g.type === pick.type && g.group !== 'Triads' && !listed && (
+                      <option value={`${pick.type}:${pick.quality}`}>
+                        {word(pick.type, pick.quality)}
+                      </option>
+                    )}
+                  </optgroup>
+                ))}
+              </select>
+            </label>
           </div>
         </div>
-        <label className="field">
-          Chord or scale
-          <select
-            value={`${pick.type}:${pick.quality}`}
-            onChange={(e) => {
-              const [type, quality] = e.target.value.split(':') as [Pick['type'], string]
-              // a scale is the key's own, so the key's chips always say where it sits
-              set({ type, quality, inversion: 0, ...(type === 'scale' && { root: key.tonic }) })
-            }}
-          >
-            {LIBRARY.map((g) => (
-              <optgroup key={g.group} label={g.group}>
-                {g.qualities.map((q) => (
-                  <option key={q} value={`${g.type}:${q}`}>
-                    {word(g.type, q)}
-                    {g.group === 'Triads' && ' triad'}
-                  </option>
-                ))}
-                {/* a groove's 9th or a key's half-diminished 7th: listed while it's shown */}
-                {g.type === pick.type && g.group !== 'Triads' && !listed && (
-                  <option value={`${pick.type}:${pick.quality}`}>
-                    {word(pick.type, pick.quality)}
-                  </option>
-                )}
-              </optgroup>
-            ))}
-          </select>
-        </label>
-        {entry.inversions > 0 && (
-          <div className="chips" role="radiogroup" aria-labelledby="learn-inversion-label">
-            <span className="chips-label" id="learn-inversion-label">
-              Inversion
-            </span>
-            {INVERSIONS.slice(0, entry.inversions).map((label, i) => (
-              <label key={label} className="chip">
-                <input
-                  type="radio"
-                  name="learn-inversion"
-                  checked={pick.inversion === i}
-                  onChange={() => set({ inversion: i })}
-                />
-                {label}
-              </label>
-            ))}
-          </div>
-        )}
         {pick.type === 'chord' && (
           <div className="learn-key">
             <div
@@ -221,37 +206,6 @@ export function LearnPanel() {
             </div>
           </div>
         )}
-      </div>
-      <div className="learn-shown">
-        <p className="learn-title" data-testid="learn-title">
-          {entry.title}
-        </p>
-        <p className="learn-formula">{entry.formula}</p>
-        <ul className="learn-tones" aria-label="Notes, low to high">
-          {entry.tones.map((t, i) => (
-            <li key={i} data-note={t.note}>
-              <strong>{t.name}</strong> {t.degree}
-            </li>
-          ))}
-        </ul>
-        <div className="actions">
-          <button
-            type="button"
-            onClick={() => (hearing ? library.stop() : library.hear(entry.hear))}
-          >
-            {hearing ? 'Stop' : 'Hear it'}
-          </button>
-          <button
-            type="button"
-            aria-label={`Drill this ${pick.type}`}
-            onClick={() => {
-              drills.start(drillOf(entry.item, { bpm: SCALE_BPM }))
-              location.hash = '#/practice'
-            }}
-          >
-            Drill this
-          </button>
-        </div>
         <div className="learn-key learn-groove">
           {/* the groove itself, here too (P3-T14): Jam's own, so both views show the same one */}
           <label className="field">
@@ -292,6 +246,61 @@ export function LearnPanel() {
               </label>
             ))}
           </div>
+        </div>
+      </div>
+      <div className="learn-shown">
+        <p className="learn-title" data-testid="learn-title">
+          {entry.title}
+        </p>
+        {entry.inversions > 0 && (
+          <div className="chips" role="radiogroup" aria-labelledby="learn-inversion-label">
+            <span className="chips-label" id="learn-inversion-label">
+              Inversion
+            </span>
+            {INVERSIONS.slice(0, entry.inversions).map((label, i) => (
+              <label key={label} className="chip">
+                <input
+                  type="radio"
+                  name="learn-inversion"
+                  checked={pick.inversion === i}
+                  onChange={() => set({ inversion: i })}
+                />
+                {label}
+              </label>
+            ))}
+          </div>
+        )}
+        <ul className="learn-tones" aria-label="Notes, low to high">
+          {entry.tones.map((t, i) => (
+            <li key={i} data-note={t.note}>
+              {/* a scale's step up to this note, between the notes it joins (P4-T11) */}
+              {t.step && <span className="learn-step">{t.step} </span>}
+              <strong>{t.name}</strong>{' '}
+              {/* in its tag's colour, so the list is the keys' colour key */}
+              <span data-degree={t.tag}>{t.degree}</span>
+            </li>
+          ))}
+        </ul>
+        <p className="learn-explain" data-testid="learn-explain">
+          {entry.explain}
+        </p>
+        <div className="actions">
+          <button
+            type="button"
+            onClick={() => (hearing ? library.stop() : library.hear(entry.hear))}
+          >
+            {hearing ? 'Stop' : 'Hear it'}
+          </button>
+          <button
+            type="button"
+            aria-label={`Drill this ${pick.type}`}
+            onClick={() => {
+              drills.start(drillOf(entry.item, { bpm: SCALE_BPM }))
+              location.hash = '#/practice'
+            }}
+          >
+            Drill this
+          </button>
         </div>
       </div>
     </section>

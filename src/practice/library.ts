@@ -57,6 +57,8 @@ export interface Tone {
   degree: string
   /** Its tag's colour (P4-T7). */
   tag: Degree
+  /** A scale's step up to it from the note before: "W", "H" or "1½" (P4-T11). */
+  step?: string
 }
 
 export interface Diatonic {
@@ -73,10 +75,10 @@ export interface Entry {
   item: string
   /** "E♭ minor, 1st inversion", "A minor pentatonic". */
   title: string
-  /** "Minor: root, +3 half-steps, +4 half-steps", the words Build it uses. */
-  formula: string
   /** The notes on the keys, low to high. */
   tones: Tone[]
+  /** How it's built, in a few plain sentences with its note names (P4-T11). */
+  explain: string
   /** How many inversions the chord has (its tone count); 0 for a scale. */
   inversions: number
   /** The key ("E♭ minor"), its diatonic triads by Roman numeral, and which one is shown (-1). */
@@ -112,7 +114,48 @@ function degreeOf(interval: string): string {
   return (alt < 0 ? '♭'.repeat(-alt) : '♯'.repeat(alt)) + num
 }
 
-const plain = (name: string) => name.replace('♭', 'b').replace('♯', '#')
+const plain = (name: string) => name.replaceAll('♭', 'b').replaceAll('♯', '#')
+const ordinal = (n: number) => `${n}${n === 1 ? 'st' : n === 2 ? 'nd' : n === 3 ? 'rd' : 'th'}`
+/** "a", "a and b", "a, b and c". */
+const and = (xs: string[]) =>
+  xs.length < 2 ? (xs[0] ?? '') : `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}`
+const STEPS: Record<number, string> = { 1: 'H', 2: 'W', 3: '1½' }
+
+/**
+ * How a chord or scale differs from its root's major scale (P4-T11), each a clause: "the 3rd
+ * and 7th a half-step down (A♭ and E♭, not A and E)", "the ♭5, G♭, added beside the 5th", and
+ * for a scale "no 2nd or 6th". `nameAt` spells a tone as the keys do.
+ */
+function againstMajor(
+  root: string,
+  intervals: readonly string[],
+  nameAt: (interval: string) => string,
+  scale: boolean,
+): string[] {
+  const all = intervals.map((i) => Interval.get(i))
+  const natural = (i: (typeof all)[number]) => all.some((j) => j.num === i.num && j.alt === 0)
+  // a G♯ root's major 3rd is B♯, its 7th F𝄪: double accidentals as their plain note, as the drills spell
+  const major = (num: number) => {
+    const n = Note.transpose(
+      plain(root),
+      `${num}${[1, 4, 5].includes(((num - 1) % 7) + 1) ? 'P' : 'M'}`,
+    )
+    return pretty(/bb|##/.test(n) ? Note.simplify(n) : n)
+  }
+  const out: string[] = []
+  for (const dir of [-1, 1]) {
+    const xs = all.filter((i) => Math.sign(i.alt!) === dir && !natural(i))
+    if (xs.length)
+      out.push(
+        `the ${and(xs.map((i) => ordinal(i.num!)))} a half-step ${dir < 0 ? 'down' : 'up'} (${and(xs.map((i) => nameAt(i.name!)))}, not ${and(xs.map((i) => major(i.num!)))})`,
+      )
+  }
+  for (const i of all.filter((i) => i.alt !== 0 && natural(i)))
+    out.push(`the ${degreeOf(i.name!)}, ${nameAt(i.name!)}, added beside the ${ordinal(i.num!)}`)
+  const left = [2, 3, 4, 5, 6, 7].filter((n) => !all.some((i) => i.num === n))
+  if (scale && left.length) out.push(`no ${left.map(ordinal).join(' or ')}`)
+  return out
+}
 /** The curriculum's spelling of a root's pitch class. */
 export const idRoot = (root: string) => ROOTS[Note.chroma(root)!]!
 
@@ -162,21 +205,35 @@ export function libraryEntry({ root, type, quality, inversion }: Pick, k: Librar
     if (d.kind !== 'scale') throw new Error('unreachable')
     const intervals = Scale.get(s.tonal).intervals
     const up = d.target.slice(0, intervals.length + 1)
+    const root0 = d.names[pc(up[0]!)]!
+    const steps = up.slice(1).map((n, i) => STEPS[n - up[i]!] ?? String(n - up[i]!))
+    const changes = againstMajor(
+      root0,
+      intervals,
+      (i) => d.names[pc(up[0]! + Interval.semitones(i)!)]!,
+      true,
+    )
     return {
       item: `scale:${idRoot(root)}:${quality}:asc1`,
       title: `${pretty(root)} ${s.word}`,
-      // the top root closes the octave, so the last step is the one back up to it; steps listed
-      // bare, as the scale hint says them, so a seven-note scale stays on one line (P2-T28)
-      formula: `${s.word[0]!.toUpperCase() + s.word.slice(1)}: root, ${up
-        .slice(1)
-        .map((n, i) => `+${n - up[i]!}`)
-        .join(', ')} half-steps`,
       tones: up.map((note, i) => ({
         note,
         name: d.names[pc(note)]!,
         degree: degreeOf(intervals[i] ?? '8P'),
         tag: d.degrees.get(pc(note))!,
+        ...(i > 0 && { step: steps[i - 1]! }),
       })),
+      explain: `Steps up: ${steps.join(' ')} (${[
+        ['W', 'W a whole step, two half-steps'],
+        ['H', 'H a half step'],
+        ['1½', '1½ three half-steps'],
+      ]
+        .flatMap(([k, words]) => (steps.includes(k!) ? [words] : []))
+        .join('; ')}). ${
+        changes.length
+          ? `Against ${root0} major: ${changes.join('; ')}.`
+          : 'The other scales and the chords here are measured against it.'
+      }`,
       inversions: 0,
       key,
       hear: sequence(d.target, { stepMs: STEP, gateMs: STEP * 0.9 }),
@@ -190,6 +247,18 @@ export function libraryEntry({ root, type, quality, inversion }: Pick, k: Librar
   const d = drillOf(`chord:${root}:${quality}:${variant}`)
   if (d.kind !== 'chord') throw new Error('unreachable')
   const inKey = chords[shown]
+  const nums = intervals.map((i) => Interval.get(i).num!)
+  const ords = and(nums.map(ordinal))
+  const rootName = d.names[d.tones[0]!]!
+  const changes = againstMajor(
+    rootName,
+    intervals,
+    (i) => d.names[pc(d.tones[0]! + Interval.semitones(i)!)]!,
+    false,
+  )
+  // the bass the keys show, so the words can't name another inversion
+  const bass = d.tones.indexOf(pc(d.answer[0]!))
+  const bassName = d.names[pc(d.answer[0]!)]!
   return {
     item,
     // "Fm, the iv chord in C minor": the key's own symbol, then the inversion the prompt names
@@ -198,13 +267,21 @@ export function libraryEntry({ root, type, quality, inversion }: Pick, k: Librar
       : inversion === 0
         ? d.chordName
         : d.prompt,
-    formula: `${q.word}: ${d.formula}`,
     tones: d.answer.map((note) => ({
       note,
       name: d.names[pc(note)]!,
       degree: degreeOf(intervals[d.tones.indexOf(pc(note))]!),
       tag: d.degrees.get(pc(note))!,
     })),
+    // the stack, what the quality changes in it, then the bass: kept to about three lines, since
+    // Learn's view can't scroll (P4-T11)
+    explain: `${q.word}: the ${ords} of ${rootName} major, ${
+      nums.includes(3)
+        ? `every other note${nums.includes(9) ? ' (the 9th: the 2nd an octave up)' : ''}`
+        : `the ${ordinal(nums[1]!)} in place of the 3rd`
+    }${changes.length ? `, with ${changes.join('; ')}` : ''}. ${
+      bass === 0 ? 'Root position' : `${ordinal(bass)} inversion`
+    }: the ${bass === 0 ? 'root' : ordinal(nums[bass]!)}, ${bassName}, is lowest.`,
     inversions: intervals.length,
     key,
     hear: [

@@ -5,6 +5,7 @@ import { CHORDS, drillOf, SCALES } from './drills.ts'
 import { ELECTRO_FUNK_VAMP, GROOVES, NEO_SOUL_DRIFT, SOUL_GROOVE } from '../grooves/library.ts'
 import {
   grooveChords,
+  keyOf,
   LIBRARY,
   libraryEntry,
   ROOTS,
@@ -56,7 +57,6 @@ describe('libraryEntry, chords', () => {
     const e = entry({ root: 'Eb', type: 'chord', quality: 'min', inversion: 1 })
     expect(e.title).toBe('E♭ minor, 1st inversion')
     expect(e.tones.map((t) => `${t.name} ${t.degree}`)).toEqual(['G♭ ♭3', 'B♭ 5', 'E♭ R'])
-    expect(e.formula).toBe('Minor: root, +3 half-steps, +4 half-steps')
     expect(e.item).toBe('chord:Eb:min:inv1')
     const d = entry({ root: 'G', type: 'chord', quality: '7', inversion: 0 })
     expect(d.title).toBe('G7')
@@ -104,11 +104,104 @@ describe('libraryEntry, scales', () => {
       'G ♭7',
       'A R',
     ])
-    expect(e.formula).toBe('Blues: root, +3, +2, +1, +1, +3, +2 half-steps')
     expect(e.tones.map((t) => t.tag)).toEqual(['R', '3', 'ext', '5', '5', '7', 'R'])
     const ons = e.hear.flatMap((x) => (x.kind === 'noteOn' ? [x.note] : []))
     const up = e.tones.map((t) => t.note)
     expect(ons).toEqual([...up, ...up.slice(0, -1).reverse()])
+  })
+})
+
+describe('the explanation (P4-T11)', () => {
+  const chords = Object.keys(CHORDS)
+  const chord = (root: string, quality: string, inversion = 0) =>
+    entry({ root, type: 'chord', quality, inversion }).explain
+  const scale = (quality: string) => entry({ root: 'C', type: 'scale', quality, inversion: 0 })
+
+  it('builds a chord from its root’s major scale, then names its bass', () => {
+    expect(chord('C', 'maj')).toBe(
+      'Major: the 1st, 3rd and 5th of C major, every other note. Root position: the root, C, is lowest.',
+    )
+    expect(chord('F', 'm7', 2)).toBe(
+      'Minor 7th: the 1st, 3rd, 5th and 7th of F major, every other note, with the 3rd and 7th a half-step down (A♭ and E♭, not A and E). 2nd inversion: the 5th, C, is lowest.',
+    )
+    expect(chord('D', 'sus4', 1)).toBe(
+      'Sus4: the 1st, 4th and 5th of D major, the 4th in place of the 3rd. 1st inversion: the 4th, G, is lowest.',
+    )
+    expect(chord('Bb', '9')).toMatch(
+      /^Dominant 9th: the 1st, 3rd, 5th, 7th and 9th of B♭ major, every other note \(the 9th: the 2nd an octave up\), with the 7th a half-step down \(A♭, not A\)\./,
+    )
+    expect(chord('C', 'aug')).toMatch(/with the 5th a half-step up \(G♯, not G\)\./)
+  })
+
+  it('names the bass the keys show and their own spellings, short enough to fit', () => {
+    for (const root of ROOTS)
+      for (const quality of chords) {
+        const n = entry({ root, type: 'chord', quality, inversion: 0 }).inversions
+        // LearnPanel shows four inversion chips at most, so a 9th's 4th isn't reachable
+        for (let inversion = 0; inversion < Math.min(n, 4); inversion++) {
+          const e = entry({ root, type: 'chord', quality, inversion })
+          const shown = new Set(e.tones.map((t) => t.name))
+          expect(e.explain, `${root}${quality}/${inversion}`).toContain(
+            `, ${e.tones[0]!.name}, is lowest.`,
+          )
+          // every changed note named is one the keys show
+          const changed = /\(([^()]+), not /.exec(e.explain)?.[1]?.split(/, | and /) ?? []
+          for (const name of changed) expect(shown.has(name), `${name} in ${e.explain}`).toBe(true)
+          // three lines of Learn's column at 1280×720 (measured); a longer one breaks the fit
+          expect(e.explain.length, e.explain).toBeLessThanOrEqual(225)
+        }
+      }
+  })
+
+  it('spells no double sharp or flat, for every chord a key’s chips show', () => {
+    for (const tonic of ROOTS)
+      for (const mode of ['major', 'minor'] as const)
+        for (const sevenths of [false, true])
+          for (const c of keyOf(tonic, mode, sevenths).chords)
+            for (let inversion = 0; inversion < (sevenths ? 4 : 3); inversion++) {
+              const e = entry({ ...c.pick, inversion }, { tonic, mode }).explain
+              expect(e, e).not.toMatch(/♯♯|♭♭/)
+              expect(e.length, e).toBeLessThanOrEqual(225)
+            }
+    // G♯'s major 7th is F𝄪, said as the key it is
+    expect(chord('G#', 'm7b5')).toContain('(B, D and F♯, not B♯, D♯ and G)')
+  })
+
+  it('gives a scale’s whole and half steps against the major scale', () => {
+    expect(scale('major').explain).toBe(
+      'Steps up: W W H W W W H (W a whole step, two half-steps; H a half step). The other scales and the chords here are measured against it.',
+    )
+    expect(scale('minor').explain).toBe(
+      'Steps up: W H W W H W W (W a whole step, two half-steps; H a half step). Against C major: the 3rd, 6th and 7th a half-step down (E♭, A♭ and B♭, not E, A and B).',
+    )
+    expect(scale('majPent').explain).toMatch(
+      /\(W a whole step, two half-steps; 1½ three half-steps\)\. Against C major: no 4th or 7th\.$/,
+    )
+    expect(scale('blues').explain).toBe(
+      'Steps up: 1½ W H H 1½ W (W a whole step, two half-steps; H a half step; 1½ three half-steps). Against C major: the 3rd and 7th a half-step down (E♭ and B♭, not E and B); the ♭5, G♭, added beside the 5th; no 2nd or 6th.',
+    )
+    expect(scale('blues').tones.map((t) => t.step ?? '')).toEqual([
+      '',
+      '1½',
+      'W',
+      'H',
+      'H',
+      '1½',
+      'W',
+    ])
+    // every scale's steps are its notes' gaps, climbing one octave
+    const half: Record<string, number> = { H: 1, W: 2, '1½': 3 }
+    for (const root of ROOTS)
+      for (const quality of LIBRARY[2]!.qualities) {
+        const e = entry({ root, type: 'scale', quality, inversion: 0 })
+        const steps = /^Steps up: (.+?) \(/.exec(e.explain)![1]!.split(' ')
+        expect(steps).toEqual(e.tones.slice(1).map((t) => t.step))
+        expect(steps.reduce((sum, s) => sum + half[s]!, 0)).toBe(12)
+        expect(e.explain.length, e.explain).toBeLessThanOrEqual(225)
+        expect(e.tones.slice(1).map((t) => half[t.step!])).toEqual(
+          e.tones.slice(1).map((t, i) => t.note - e.tones[i]!.note),
+        )
+      }
   })
 })
 
