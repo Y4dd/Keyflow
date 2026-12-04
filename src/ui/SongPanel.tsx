@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { SPEEDS, song, useSongStore } from '../state/song.ts'
 import { drawWaveform, timeAt } from './canvas/waveform.ts'
+import { SongKey } from './SongKey.tsx'
 
 // The Song view (P5-T1): a song the user owns, loaded from a file picker or dropped anywhere on the
 // view, its waveform with a playhead, Play, and a speed that keeps the pitch. One card and no tab,
-// like Learn: the top bar names it. Room is left under the waveform for P5-T3's key line, and the
+// like Learn: the top bar names it. P5-T3's key line (SongKey) sits under the waveform, and the
 // waveform canvas is where P5-T2's loop and P5-T4's grid draw.
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
@@ -160,6 +161,7 @@ export function SongPanel() {
       {status === 'ready' ? (
         <>
           <Waveform />
+          <SongKey />
           <div className="song-controls">
             <button ref={playRef} type="button" className="primary song-play" onClick={song.toggle}>
               {playing ? 'Pause' : 'Play'}

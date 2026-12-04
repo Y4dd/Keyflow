@@ -126,3 +126,64 @@ test('a dropped file loads, and a file that isn’t audio says so', async ({ pag
   await expect(page.getByTestId('song')).toContainText('dropped.ogg')
   expect(page.url()).toContain('#/song')
 })
+
+// The key finder (P5-T3): a synthetic Am–Dm–E–Am (two seconds a chord) goes through the real
+// worker and FFT; the user confirms a guess or picks another key. The maths is in key.test.ts.
+function chordsWav(chords: number[][], rate = 22050, seconds = 2): Buffer {
+  const n = chords.length * seconds * rate
+  const wav = Buffer.alloc(44 + n * 2)
+  wav.write('RIFF', 0)
+  wav.writeUInt32LE(36 + n * 2, 4)
+  wav.write('WAVEfmt ', 8)
+  wav.writeUInt32LE(16, 16)
+  wav.writeUInt16LE(1, 20) // PCM
+  wav.writeUInt16LE(1, 22) // mono
+  wav.writeUInt32LE(rate, 24)
+  wav.writeUInt32LE(rate * 2, 28)
+  wav.writeUInt16LE(2, 32)
+  wav.writeUInt16LE(16, 34)
+  wav.write('data', 36)
+  wav.writeUInt32LE(n * 2, 40)
+  for (let i = 0; i < n; i++) {
+    const notes = chords[Math.floor(i / (seconds * rate))]!
+    let v = 0
+    for (const m of notes) {
+      const hz = 440 * 2 ** ((m - 69) / 12)
+      for (let h = 1; h <= 3; h++) v += Math.sin((2 * Math.PI * hz * h * i) / rate) / h
+    }
+    wav.writeInt16LE(Math.round((v / notes.length / 2) * 32767), 44 + i * 2)
+  }
+  return wav
+}
+
+test('the key finder offers likely keys, and the user confirms one or picks another', async ({
+  page,
+}) => {
+  await open(page)
+  const am = [57, 60, 64]
+  await page.getByTestId('song-file').setInputFiles({
+    name: 'am.wav',
+    mimeType: 'audio/wav',
+    buffer: chordsWav([am, [62, 65, 69], [64, 68, 71], am]),
+  })
+  const key = page.getByTestId('song-key')
+  await expect(key).toHaveAttribute('data-status', 'done')
+  // the best fit first, nothing chosen until the user does
+  const chips = key.getByRole('radio')
+  await expect(chips).toHaveCount(3)
+  await expect(chips.first()).not.toBeChecked()
+  await expect(key.locator('.chip').first()).toHaveText('A minor')
+  await key.locator('.chip').first().click()
+  await expect(chips.first()).toBeChecked()
+  await expect(key).toContainText('Playing in A minor.')
+  // a key outside the guesses gets a chip of its own
+  await key.getByLabel('Another key').selectOption({ label: 'E♭ major' })
+  await expect(key.getByRole('radio', { name: 'E♭ major' })).toBeChecked()
+  await expect(chips).toHaveCount(4)
+  await expectViewFitsEverywhere(page, 'with a key found')
+  // a second song starts over: the first one's pick doesn't carry across
+  await page.getByTestId('song-file').setInputFiles(`${FIXTURES}/tone.wav`)
+  await expect(key).toHaveAttribute('data-status', 'done')
+  await expect(key.getByRole('radio', { name: 'E♭ major' })).toHaveCount(0)
+  await expect(key.locator('input:checked')).toHaveCount(0)
+})

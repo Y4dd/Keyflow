@@ -2594,3 +2594,15 @@ a:hover {
   --deg-9: #9d94d9;
   --deg-ext: #adaf83;
 }
+
+/* P5-T3's key line: the likeliest keys as chips, a menu for any other, and a line of words. */
+.song-key {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+.song-key > p {
+  margin: 0;
+}

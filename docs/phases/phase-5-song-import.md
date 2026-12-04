@@ -34,11 +34,13 @@ Automatic chord transcription and audio-to-MIDI. Possible future work, which wou
 **Depends on:** P5-T1. **Model:** Opus.
 - Drag a loop region on the waveform, snapping to the beat grid once one exists.
 
-### P5-T3: Key estimation
+### P5-T3: Key estimation [built 2026-12-04, manual check pending]
 **Depends on:** P5-T1 (its own panel plus one line in the Song view). **Model:** Sonnet.
 - Chromagram (FFT in a Web Worker) matched against major and minor key profiles. Written in-house: small, pure and testable.
 - Show the top 3 candidates. **The user always confirms or corrects.**
 - **Automated:** tests on synthetic audio (generated chords in known keys).
+
+**Built:** `src/analysis/key.ts` (pure): `sampleFrames` takes 120 evenly spread 16384-sample mono frames, `chromagram` Hann-windows and FFTs each (an in-house radix-2 `fft`), sums the 100 Hz to 2 kHz magnitudes per pitch class and scales each frame to total 1 so a loud passage does not outweigh a quiet one, and `rankKeys` correlates it with the Krumhansl–Kessler major and minor profiles (published listening ratings, 24 keys) and returns the best three. The FFT runs in a module Web Worker (`src/state/key.worker.ts`; the frames are copied out on the main thread, so only about 8 MB is sent and a whole-song mixdown is never made). `src/state/songKey.ts` holds `guesses` and the user's `confirmed` key (a `Key`, which P5-T5 reads); nothing is stored, and a new song starts over. **UI:** `SongKey` shows the three keys as chips (none pre-picked: the user always chooses) and an "Another key" menu for the other 21; a pick outside the three gets its own chip. It sits under the waveform, not under the head row as P5-T1 planned, so it is one line in `SongPanel` clear of T2's waveform edits. Skipped: a "play the tonic" button to check by ear, and weighting the profiles for funk and soul (step 3 of the manual check says whether it is needed). Automated: `key.test.ts` (FFT bin, frame sampling, chromagram on a note and on silence, six synthetic I–IV–V–I songs in major and minor keys all ranked first) and `song.spec.ts`, which runs a generated Am–Dm–E–Am WAV through the real worker in Chromium and Firefox. Manual: [`P5-T3.md`](../manual-tests/P5-T3.md), two must-pass and a taste step on how close it lands.
 
 ### P5-T4: Tempo and beat grid
 **Depends on:** P5-T2 (both draw on the waveform). **Model:** Opus.
