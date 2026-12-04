@@ -2295,6 +2295,11 @@ a:hover {
   margin-top: 24px;
 }
 
+/* the groove's chords always on their own line, under its picker (P3-T14) */
+.learn-groove > .chips {
+  flex-basis: 100%;
+}
+
 @media (max-width: 960px) {
   .learn {
     grid-template-columns: minmax(0, 1fr);

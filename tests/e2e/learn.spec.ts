@@ -233,15 +233,15 @@ test('This groove shows the groove’s chords and keeps Learn’s key', async ({
   await expect(title).toHaveText('Em7, the i7 chord in E minor')
 })
 
+// P3-T14: the row picks its own groove, which is Jam's groove too; with no key picked in Learn,
+// Learn's key follows the groove, as it does when the groove changes in Jam.
 test('a groove’s 9th shows in Learn, listed in the select, and Learn still fits', async ({
   page,
 }) => {
-  await page.goto('/#/jam')
-  await page.getByTestId('groove').getByRole('combobox', { name: 'Groove' }).selectOption({
-    label: 'Neo-soul drift',
-  })
-  await page.evaluate(() => (location.hash = '#/learn'))
   const c = card(page)
+  await c.getByRole('combobox', { name: 'This groove' }).selectOption({ label: 'Neo-soul drift' })
+  await expect(c.getByRole('combobox', { name: 'This groove' })).not.toBeFocused()
+  await expect(c.getByRole('radio', { name: 'F', exact: true })).toBeChecked()
   const groove = c.getByRole('radiogroup', { name: 'This groove, in F minor' })
   await expect(groove.locator('label')).toHaveText([
     'i9 Fm9',
@@ -254,4 +254,27 @@ test('a groove’s 9th shows in Learn, listed in the select, and Learn still fit
   await expect(c.getByLabel('Chord or scale').locator('option:checked')).toHaveText('Dominant 9th')
   expect((await marked(page)).length).toBe(5)
   await expectViewFitsEverywhere(page, 'with a groove’s 9th')
+  await page.evaluate(() => (location.hash = '#/jam'))
+  await expect(page.getByTestId('groove').getByRole('combobox', { name: 'Groove' })).toHaveValue(
+    'neo-soul-drift',
+  )
+})
+
+test('a picked key stays when the row changes the groove', async ({ page }) => {
+  const c = card(page)
+  await c.getByRole('radio', { name: 'C', exact: true }).check()
+  await c.getByRole('combobox', { name: 'This groove' }).selectOption({ label: 'Neo-soul drift' })
+  await expect(c.getByRole('radiogroup', { name: 'This groove, in F minor' })).toBeVisible()
+  await expect(c.getByRole('radio', { name: 'C', exact: true })).toBeChecked()
+})
+
+test('the row’s groove is locked while a take records', async ({ page }) => {
+  await page.goto('/#/jam')
+  await page.getByRole('button', { name: 'Start audio' }).click()
+  await expect(page.getByTestId('audio-status')).toHaveAttribute('data-status', 'running')
+  await page.getByTestId('groove').getByRole('button', { name: 'Record', exact: true }).click()
+  await page.evaluate(() => (location.hash = '#/learn'))
+  await expect(card(page).getByRole('combobox', { name: 'This groove' })).toBeDisabled()
+  await page.getByRole('button', { name: 'Stop groove' }).click()
+  await expect(card(page).getByRole('combobox', { name: 'This groove' })).toBeEnabled()
 })

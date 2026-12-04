@@ -1,4 +1,5 @@
 import { useEffect, useMemo } from 'react'
+import { GROOVES } from '../grooves/library.ts'
 import { pretty } from '../music/spelling.ts'
 import { drillOf, qualityWord, SCALE_BPM } from '../practice/drills.ts'
 import {
@@ -12,8 +13,10 @@ import {
 } from '../practice/library.ts'
 import { drills } from '../state/drills.ts'
 import { useAudioStore } from '../state/audio.ts'
-import { grooveOf, useGrooveStore } from '../state/groove.ts'
+import { useCompRunStore } from '../state/comprun.ts'
+import { groove, grooveOf, useGrooveStore } from '../state/groove.ts'
 import { library, useLibraryStore } from '../state/library.ts'
+import { useTakesStore } from '../state/takes.ts'
 
 // shortcut: a 9th shows four inversion chips, add a 4th label when 9th inversions are drilled
 const INVERSIONS = ['Root', '1st', '2nd', '3rd']
@@ -41,6 +44,9 @@ export function LearnPanel() {
   const grooveTonic = useGrooveStore((s) => s.tonic)
   const grooveId = useGrooveStore((s) => s.grooveId)
   const grooveMode = grooveOf(grooveId).key.mode
+  // as Jam's picker: a take, a replay or a run keeps its groove
+  const takeLock = useTakesStore((s) => s.recording || s.replaying !== null)
+  const grooveLocked = useCompRunStore((s) => s.running) || takeLock
   // the groove's own chords, in its key as transposed, beside Learn's key (P3-T9)
   const grooveRow = useMemo(
     () =>
@@ -245,11 +251,29 @@ export function LearnPanel() {
           </button>
         </div>
         <div className="learn-key learn-groove">
+          {/* the groove itself, here too (P3-T14): Jam's own, so both views show the same one */}
+          <label className="field">
+            This groove
+            <select
+              value={grooveId}
+              disabled={grooveLocked}
+              onChange={(e) => {
+                groove.setGroove(e.target.value)
+                e.currentTarget.blur() // as Jam's: a focused select would take the computer keys
+              }}
+            >
+              {GROOVES.map((x) => (
+                <option key={x.id} value={x.id}>
+                  {x.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          {/* the key beside the picker, so a groove's four chords fit one line under it; outside
+              the label, so the select's name stays "This groove" */}
+          <span className="chips-label">in {grooveRow.name}</span>
           {/* shows its chord without moving Learn's key, so G7 over D minor can be seen */}
-          <div className="chips" role="radiogroup" aria-labelledby="learn-groove-name">
-            <span className="chips-label" id="learn-groove-name">
-              This groove, in {grooveRow.name}
-            </span>
+          <div className="chips" role="radiogroup" aria-label={`This groove, in ${grooveRow.name}`}>
             {grooveRow.chords.map((c) => (
               <label key={c.numeral} className="chip">
                 <input

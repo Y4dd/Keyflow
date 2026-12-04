@@ -127,10 +127,12 @@ From the user's checks on the real keyboard, calibrated, on 2026-12-04: P3-T11 s
 
 From P3-T5's check: someone new to the app wouldn't know what Comp, Soul hold or Ramp tempo mean. A small "?" beside the Comp tab's run row options (Chords, Rhythm, Ramp tempo, Two hands) and Comp itself shows one plain sentence on hover and on keyboard focus; each rhythm says what it is (Soul hold: "Strike on 1, again softer on the and of 3"). Build it as one reusable piece, so later screens can use it; other screens' jargon goes to `docs/backlog.md`. It also takes P3-T10's F1 item "a disabled option says why it's off" (the same "?" can say it).
 
-### P3-T14: Learn's "This groove" row picks its groove (the user, 2026-12-04)
+### P3-T14: Learn's "This groove" row picks its groove (the user, 2026-12-04) [done 2026-12-04]
 **Depends on:** P3-T10 (it restyles Learn). **Model:** Opus.
 
 From P3-T9's check: going back to Jam to change the groove before its chords show in Learn is unintuitive. The row gets its own groove picker in Learn; whether it changes Jam's groove too is the builder's call, recorded in `Built:`.
+
+**Built:** The row opens with a **This groove** select (the app's `.field` select, as Jam's, so no Impeccable pass) followed by "in D minor", and the chips run on the line under it. It sets Jam's groove (`groove.setGroove`), not a Learn-only one, so "This groove" always means the groove that plays, in Jam, Comp and the top bar's Stop groove; like Jam's picker it takes the groove's own key and scale, restarts a playing groove, blurs after a change (the computer keys stay the keyboard's) and is locked while a take records or replays or a run plays. Learn's key follows the groove only while none is picked in Learn, as when the groove changes in Jam; a picked key stays. The key name moved from the chips' inline label to the picker's line: with it inline, Neo-soul drift's four chords wrapped to a second line and Learn overflowed by 37px at 1280×720 with a 9th shown; now it fits in all four looks. The radiogroup keeps its name ("This groove, in D minor"). Automated in `learn.spec.ts` (the 9th test picks the groove in Learn and checks Jam follows, a picked key stays, the picker locked while recording). No manual check: everything here is visible to Playwright. No schema change.
 
 ### P3-T15: The picked look becomes the theme (from P3-T10)
 **Depends on:** the user's answer to P3-T10's step 1. **Model:** Opus.
