@@ -57,7 +57,7 @@ Each phase file stands alone: goal, scope, tasks with IDs and acceptance criteri
 |---|---|---|---|
 | 0 | Foundation: hardware check, MIDI, synth, split, pedal, latency | Done (2026-11-25) | [phase-0-foundation.md](docs/phases/phase-0-foundation.md) |
 | 1 | Jam mode: grooves, highlighting, record and replay | Done (2026-11-27) | [phase-1-jam-mode.md](docs/phases/phase-1-jam-mode.md) |
-| 2 | Drills and curriculum: spaced review, soloing scales, chords | Done (2026-12-03) | [phase-2-drills-curriculum.md](docs/phases/phase-2-drills-curriculum.md) |
+| 2 | Drills and curriculum: spaced review, soloing scales, chords | In progress (reopened for P2-T41, the curriculum's two gaps; then Phase 3) | [phase-2-drills-curriculum.md](docs/phases/phase-2-drills-curriculum.md) |
 | 3 | Comping mode | Not started | [phase-3-comping.md](docs/phases/phase-3-comping.md) |
 | 4 | Solo coaching and ear training | Not started | [phase-4-solo-coaching-ear-training.md](docs/phases/phase-4-solo-coaching-ear-training.md) |
 | 5 | Song import | Not started | [phase-5-song-import.md](docs/phases/phase-5-song-import.md) |
@@ -80,7 +80,9 @@ Checks only the user can do (hands, ears, the real YPT-380). Work carries on pas
 
 Newest last. Format: `YYYY-MM-DD: decision. Reason.` This log holds the current phase and anything newer. When a phase is done, the Main Agent moves its entries to `docs/decisions/phase-N.md`, where they stay in force: grep there for the area a task touches. Archived so far: [Phase 0 and the workflow before it](docs/decisions/phase-0.md), [Phase 1](docs/decisions/phase-1.md).
 
-_Empty: Phase 2's entries moved to [`docs/decisions/phase-2.md`](docs/decisions/phase-2.md) on 2026-12-03. Phase 3's start here._
+Phase 2's entries up to its close are in [`docs/decisions/phase-2.md`](docs/decisions/phase-2.md).
+
+- 2026-12-03: **Phase 2 reopens for P2-T41 (the user).** P2-T40's two gaps are fixed before Phase 3: the scales stage gains major and natural minor scales, first; the triads stage keeps only major and minor root-position triads, and inversions, sus and the other variations move to a stage after the 7th chords (basic chords, then functions, then advanced variations).
 
 ---
 
