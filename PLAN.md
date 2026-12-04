@@ -59,7 +59,7 @@ Each phase file stands alone: goal, scope, tasks with IDs and acceptance criteri
 | 1 | Jam mode: grooves, highlighting, record and replay | Done (2026-11-27) | [phase-1-jam-mode.md](docs/phases/phase-1-jam-mode.md) |
 | 2 | Drills and curriculum: spaced review, soloing scales, chords | Done (2026-12-04) | [phase-2-drills-curriculum.md](docs/phases/phase-2-drills-curriculum.md) |
 | 3 | Comping mode | Done (2026-12-04); P3-T16, T17 taste checks deferred | [phase-3-comping.md](docs/phases/phase-3-comping.md) |
-| 4 | Solo coaching and ear training | Not started | [phase-4-solo-coaching-ear-training.md](docs/phases/phase-4-solo-coaching-ear-training.md) |
+| 4 | Solo coaching and ear training | In progress (P4-T7, T1, T4) | [phase-4-solo-coaching-ear-training.md](docs/phases/phase-4-solo-coaching-ear-training.md) |
 | 5 | Song import | Not started | [phase-5-song-import.md](docs/phases/phase-5-song-import.md) |
 | 6 | Sound lab and leads library | Not started | [phase-6-sound-lab-leads.md](docs/phases/phase-6-sound-lab-leads.md) |
 
@@ -78,6 +78,8 @@ Checks only the user can do (hands, ears, the real YPT-380). Work carries on pas
 Newest last. Format: `YYYY-MM-DD: decision. Reason.` This log holds only decisions that reach beyond one task: rules, the workflow, anything a later phase must know. A task's own decisions go in its phase-file section (`Built:` line). At each phase end, or sooner if this file nears its 12 KB cap (`check:rules` fails past it), the Main Agent moves the entries to `docs/decisions/phase-N.md`, where they stay in force: grep there for the area a task touches. Archived so far: [Phase 0 and the workflow before it](docs/decisions/phase-0.md), [Phase 1](docs/decisions/phase-1.md).
 
 Phase 2's entries up to its close are in [`docs/decisions/phase-2.md`](docs/decisions/phase-2.md), and Phase 3's in [`docs/decisions/phase-3.md`](docs/decisions/phase-3.md).
+
+- 2026-12-04: **Phase 4 planned (the user).** Chord tones coloured by degree come early (P4-T7), wherever a tag shows, the label text kept so colour is a second cue, no degree red. Ear items mix into the daily Practice session, capped at about a third of it. Ear prompts use the EP keys; a grand piano and a sound overhaul wait (backlog) unless research finds the piano easy. Added P4-T8 (inversion hints from the bass, from the backlog) and P4-T9 (the design round). Reason: the user's answers at planning.
 
 
 
