@@ -9,7 +9,7 @@ import { voiceLead } from '../music/voicing.ts'
 import { ELECTRO_FUNK_VAMP, GROOVES, SOUL_GROOVE } from '../grooves/library.ts'
 import { PROGRESSIONS, progItem, progItemsOf } from '../music/progressions.ts'
 import { chordSymbol, noteNames } from '../music/spelling.ts'
-import { markOf, RUN, runGroove, runResult, runSpans } from './comprun.ts'
+import { markOf, rampStart, rampStep, RUN, runGroove, runResult, runSpans } from './comprun.ts'
 import { RATING } from './grading.ts'
 
 describe('runGroove', () => {
@@ -203,6 +203,72 @@ describe('runResult', () => {
   it('reads the spans spansOf gives for the run', () => {
     const length = GROOVE.progression.reduce((sum, s) => sum + s.beats, 0) * PPQ
     expect(SPANS).toEqual(spansOf(GROOVE.progression, GROOVE.key.tonic, length))
+  })
+
+  it('passes Good or better before help’s cap, for the tempo ramp', () => {
+    expect(resultOf(run(() => 0)).pass).toBe(true)
+    expect(resultOf(run((i) => (i === 4 ? 80 : 0))).pass).toBe(true) // Good
+    expect(resultOf(run(() => 120)).pass).toBe(false) // Hard
+    expect(resultOf(run((i) => (i < 3 ? 0 : null))).pass).toBe(false) // Again
+    // help caps the rating at Hard, but the run was clean: the ramp still moves on
+    const helped = resultOf(
+      run(() => 0),
+      3,
+    )
+    expect(helped.rating).toBe(RATING.hard)
+    expect(helped.pass).toBe(true)
+  })
+
+  it('leaves "a few BPM faster" to the ramp when one is on', () => {
+    expect(
+      runResult(
+        run(() => 0),
+        SYMBOLS,
+        NAMES,
+        0,
+        true,
+      ).text,
+    ).toBe('Clean run.')
+    expect(
+      runResult(
+        run(() => 0),
+        SYMBOLS,
+        NAMES,
+        2,
+        true,
+      ).text,
+    ).toBe('Clean run. Try it with less help on the keys.')
+  })
+})
+
+describe('rampStep', () => {
+  it('starts at 70% and climbs 5% of the groove’s tempo a pass, landing on it', () => {
+    expect(rampStart(108)).toBe(76)
+    const climb = [rampStart(108)]
+    while (climb.at(-1)! < 108) climb.push(rampStep(108, climb.at(-1)!, true).bpm)
+    expect(climb).toEqual([76, 81, 86, 92, 97, 103, 108])
+    expect(rampStep(108, 103, true).text).toBe('Full tempo next: 108 BPM.')
+    expect(rampStep(108, 76, true).text).toBe('Next run 81 BPM.')
+    for (const tempo of [70, 80, 84, 108]) {
+      let bpm = rampStart(tempo)
+      for (let i = 0; i < 6; i++) bpm = rampStep(tempo, bpm, true).bpm
+      expect(bpm).toBe(tempo) // seven runs from the start to the groove's tempo
+    }
+  })
+
+  it('holds without a pass, and never lowers a tempo at or past the groove’s', () => {
+    expect(rampStep(108, 86, false)).toEqual({
+      bpm: 86,
+      text: 'Stays at 86 BPM until a cleaner run.',
+    })
+    expect(rampStep(108, 108, true)).toEqual({ bpm: 108, text: '' })
+    expect(rampStep(108, 130, true)).toEqual({ bpm: 130, text: '' })
+  })
+
+  it('rejoins its grid from a tempo moved by hand', () => {
+    expect(rampStep(108, 78, true).bpm).toBe(81)
+    expect(rampStep(108, 80, true).bpm).toBe(86)
+    expect(rampStep(108, 107, true).bpm).toBe(108)
   })
 })
 

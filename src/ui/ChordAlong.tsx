@@ -268,11 +268,13 @@ const RATING_WORDS = ['', 'Again', 'Hard', 'Good', 'Easy']
 /**
  * The run's row: which chords to comp (the groove's own, or a progression from the library as a
  * scored run in the transport's key, a due one marked and opened in its due key), then the last
- * run's rating and its one suggestion. The Rhythm picker (P3-T5) sets the pattern to comp to.
+ * run's rating and its one suggestion. The Rhythm picker (P3-T5) sets the pattern to comp to;
+ * Ramp tempo (P3-T6) starts a progression's runs slow and speeds up each passing one.
  */
 function RunRow() {
   const prog = useGrooveStore((s) => s.prog)
   const rhythm = useGrooveStore((s) => s.rhythm)
+  const ramp = useGrooveStore((s) => s.ramp)
   const locked = useGrooveStore((s) => s.playing && s.prog !== null)
   const result = useCompRunStore((s) => s.result)
   const saved = useCompRunStore((s) => s.saved)
@@ -342,6 +344,15 @@ function RunRow() {
             </optgroup>
           ))}
         </select>
+      </label>
+      <label className="check">
+        <input
+          type="checkbox"
+          checked={ramp}
+          disabled={prog === null || locked} // the ramp climbs a progression's runs
+          onChange={(e) => groove.setRamp(e.target.checked)}
+        />
+        Ramp tempo
       </label>
       <p className="along-result" data-testid="along-result" aria-live="polite">
         {result && !running && (

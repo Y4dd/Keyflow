@@ -245,3 +245,48 @@ test('a run to a rhythm pattern shows its hits on the lane and scores them', asy
   await expect(page.getByRole('combobox', { name: 'Rhythm' })).toHaveValue('')
   expect(await stabs()).toBeGreaterThan(0)
 })
+
+// P3-T6: the tempo ramp starts the vamp (108 BPM) at 70%, and a passing run moves it up 5% of it.
+test('the tempo ramp starts a progression slow and speeds up after a clean run', async ({
+  page,
+}) => {
+  test.setTimeout(90_000)
+  await open(page)
+  await page.keyboard.press('Enter') // starts sound
+  await expect(page.getByTestId('audio-status')).toHaveAttribute('data-status', 'running')
+  await help(page, 'Off')
+  const ramp = page.getByRole('checkbox', { name: 'Ramp tempo' })
+  const tempo = card(page).locator('.tempo output')
+  await expect(ramp).toBeDisabled() // only a progression's runs ramp
+  await page.getByRole('combobox', { name: 'Chords' }).selectOption({ label: 'Dorian funk vamp' })
+  await ramp.check()
+  await expect(tempo).toHaveText('76 BPM')
+
+  // about 28 s at 76 BPM, count-in included
+  await playRun(page, 76, 0)
+  await expect(page.getByTestId('along-result')).toHaveText('Easy. Clean run. Next run 81 BPM.', {
+    timeout: 40_000,
+  })
+  await expect(tempo).toHaveText('81 BPM')
+  await expect
+    .poll(() => page.evaluate(() => (window as DevWindow).__keyflow!.groove.heldCount()))
+    .toBe(0)
+
+  // Another progression starts the ramp again; another groove starts at its own 70% (84 → 59).
+  await page.getByRole('combobox', { name: 'Chords' }).selectOption({ label: 'ii–V–I' })
+  await expect(tempo).toHaveText('76 BPM')
+  await card(page).getByRole('combobox', { name: 'Groove' }).selectOption({ label: 'Soul groove' })
+  await expect(tempo).toHaveText('59 BPM')
+  await card(page)
+    .getByRole('combobox', { name: 'Groove' })
+    .selectOption({ label: 'Electro-funk vamp' })
+
+  // Off, the groove's own tempo; leaving Comp with it on does the same.
+  await ramp.uncheck()
+  await expect(tempo).toHaveText('108 BPM')
+  await ramp.check()
+  await page.evaluate(() => (location.hash = '#/jam'))
+  await page.evaluate(() => (location.hash = '#/comp'))
+  await expect(tempo).toHaveText('108 BPM')
+  await expect(ramp).not.toBeChecked()
+})

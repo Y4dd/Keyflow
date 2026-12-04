@@ -5,6 +5,9 @@
 // picks one suggestion, and rates and logs the attempt on the `prog:` item. The store changes
 // when a span's mark or the result does, never per note: the bus subscriber only appends.
 //
+// With the tempo ramp on (P3-T6), a run that passes (src/practice/comprun.ts) sets the next
+// run's tempo a step closer to the groove's own, and the result line says so.
+//
 // A run stopped before its end (Stop, Enter, leaving Comp, sound stopping) is not rated or
 // logged: stopping is how you start again.
 // shortcut: a run isn't kept as a take; save it to the takes table if replaying runs is wanted.
@@ -18,11 +21,11 @@ import { harmonyAt, PPQ } from '../grooves/groove.ts'
 import { BAR_TICKS } from '../grooves/schedule.ts'
 import { inputBus } from '../input/bus.ts'
 import { chordSymbol, noteNames } from '../music/spelling.ts'
-import { markOf, runResult, runSpans, type Mark } from '../practice/comprun.ts'
+import { markOf, rampStep, runResult, runSpans, type Mark } from '../practice/comprun.ts'
 import { create } from 'zustand'
 import { audio } from './audio.ts'
 import { useCalibrationStore } from './calibration.ts'
-import { groove, runItem, shownGroove, shownRhythm, useGrooveStore } from './groove.ts'
+import { groove, grooveOf, runItem, shownGroove, shownRhythm, useGrooveStore } from './groove.ts'
 
 /** How often the take so far is scored while a run plays, ms. */
 const SCORE_EVERY_MS = 100
@@ -55,6 +58,7 @@ let run: {
   pattern: RhythmPattern | null
   recorder: ReturnType<typeof createTakeRecorder>
   hint: number
+  ramp: boolean
   timer: number
   unsubscribe: () => void
 } | null = null
@@ -91,6 +95,7 @@ function begin() {
     pattern: shownRhythm(),
     recorder,
     hint: g.wheels,
+    ramp: g.ramp,
     timer: window.setInterval(score, SCORE_EVERY_MS),
     unsubscribe: inputBus.subscribe(recorder.add),
   }
@@ -132,12 +137,16 @@ function end() {
   const g = shownGroove()
   const names = noteNames(g.key, r.header.scale)
   const symbols = r.spans.map((s) => chordSymbol(harmonyAt(g, s.start, r.header.scale), names))
-  const result = runResult(scores, symbols, names, r.hint)
+  const { tempo } = grooveOf(r.header.grooveId)
+  const result = runResult(scores, symbols, names, r.hint, r.ramp && r.header.bpm < tempo)
+  const step = r.ramp ? rampStep(tempo, r.header.bpm, result.pass) : null
   set({
     running: false,
     marks: scores.map(markOf),
-    result: { rating: result.rating, text: result.text },
+    result: { rating: result.rating, text: [result.text, step?.text].filter(Boolean).join(' ') },
   })
+  // the player has already let go of the run's events, so the tempo can change now
+  if (step) groove.setBpm(step.bpm)
   // on demand: state/items.ts loads the FSRS scheduler, which the app doesn't need at start
   import('./items.ts')
     .then((m) => m.recordAttempt(r.item, result.rating, result.attempt))

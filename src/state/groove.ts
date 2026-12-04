@@ -14,7 +14,7 @@ import { GROOVES } from '../grooves/library.ts'
 import { rhythmOf, rhythmPattern } from '../grooves/rhythms.ts'
 import type { RhythmPattern } from '../analysis/comping.ts'
 import { progItem } from '../music/progressions.ts'
-import { runGroove } from '../practice/comprun.ts'
+import { rampStart, runGroove } from '../practice/comprun.ts'
 import type { GrooveSettings } from '../audio/tone/groove.ts'
 import { audio, useAudioStore } from './audio.ts'
 
@@ -43,6 +43,12 @@ export interface GrooveState {
    * shows it, a run scores it, and the backing's own chord stabs drop out: you are the chord part.
    */
   rhythm: string | null
+  /**
+   * Comp's tempo ramp (P3-T6): only with a progression chosen. The tempo starts low and each
+   * passing run moves it up (src/state/comprun.ts), to the groove's own tempo.
+   * shortcut: the ramp's place isn't saved; save it per item once coming back to one matters.
+   */
+  ramp: boolean
 }
 
 const first = GROOVES[0]!
@@ -60,6 +66,7 @@ export const useGrooveStore = create<GrooveState>(() => ({
   wheels: 3,
   prog: null,
   rhythm: null,
+  ramp: false,
 }))
 
 const set = useGrooveStore.setState
@@ -182,10 +189,11 @@ export const groove = {
    */
   setGroove(id: string) {
     const g = grooveOf(id)
+    const bpm = get().ramp ? rampStart(g.tempo) : g.tempo
     // Its own scale too: another groove's alternative may clash with its chords (P1-T3).
-    set({ grooveId: g.id, tonic: g.key.tonic, bpm: g.tempo, scale: g.soloScale })
+    set({ grooveId: g.id, tonic: g.key.tonic, bpm, scale: g.soloScale })
     if (get().playing) groove.play()
-    else audio.engine()?.setTempo(g.tempo)
+    else audio.engine()?.setTempo(bpm)
   },
   setTonic: (tonic: number) => change({ tonic: ((tonic % 12) + 12) % 12 }),
   setBpm(bpm: number) {
@@ -204,6 +212,14 @@ export const groove = {
   setProg(prog: string | null, tonic?: number) {
     if (get().playing) groove.stop()
     set({ prog, ...(tonic === undefined ? {} : { tonic }) })
+    // a ramp climbs one progression: another starts it again, none ends it
+    if (get().ramp) groove.setRamp(prog !== null)
+  },
+  /** Comp's tempo ramp: on, the tempo starts low; off, it's the groove's own again. */
+  setRamp(ramp: boolean) {
+    const { tempo } = grooveOf(get().grooveId)
+    set({ ramp })
+    groove.setBpm(ramp ? rampStart(tempo) : tempo)
   },
   /** Comp's rhythm pattern (null: on the changes). A playing groove stops, as for setProg. */
   setRhythm(rhythm: string | null) {

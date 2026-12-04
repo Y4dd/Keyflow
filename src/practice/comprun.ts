@@ -29,6 +29,31 @@ export const RUN = {
   goodOnTime: 0.75,
   /** Easy needs every chord right, this share on time, and no big leap. */
   easyOnTime: 0.9,
+  /**
+   * The tempo ramp (P3-T6): a run starts at `start` of the groove's tempo and, after each pass
+   * (Good or better before help's cap), goes up by `step` of it until the groove's own tempo.
+   * `start` is the tempo slider's low end (TEMPO_RANGE): a lower one would be clamped there.
+   */
+  ramp: { start: 0.7, step: 0.05 },
+}
+
+/** Where a ramp starts for a groove at `tempo` BPM. */
+export const rampStart = (tempo: number): number => Math.round(tempo * RUN.ramp.start)
+
+/**
+ * The next run's tempo on a ramp, and a line saying so: after a pass, the next step of the
+ * groove's `tempo` on the ramp's grid, else the same. A tempo at or past the groove's stays.
+ */
+export function rampStep(tempo: number, bpm: number, pass: boolean): { bpm: number; text: string } {
+  if (bpm >= tempo) return { bpm, text: '' }
+  if (!pass) return { bpm, text: `Stays at ${bpm} BPM until a cleaner run.` }
+  // the grid point past this one, so a tempo moved off the grid by hand rejoins it
+  const k = Math.round((bpm / tempo - RUN.ramp.start) / RUN.ramp.step) + 1
+  const next = Math.min(tempo, Math.round(tempo * (RUN.ramp.start + k * RUN.ramp.step)))
+  return {
+    bpm: next,
+    text: next === tempo ? `Full tempo next: ${next} BPM.` : `Next run ${next} BPM.`,
+  }
 }
 
 /**
@@ -65,6 +90,8 @@ export const markOf = (s: SpanScore): Mark =>
 
 export interface RunResult {
   rating: Grade
+  /** Good or better before help's cap: a pass, which moves a tempo ramp up. */
+  pass: boolean
   /** The one suggestion: whichever of the chord, the timing, the leaps or the rhythm is weakest. */
   text: string
   /** As logged: ms is the mean distance of each change's first hit from it; wrong notes are the
@@ -81,12 +108,14 @@ const list = (xs: string[]) =>
 /**
  * Rates a finished run and picks its one suggestion. `symbols` name each span's chord and `names`
  * the 12 pitch classes (both spelled by the key); `hintLevel` is Help on the keys during the run.
+ * `ramping`: a tempo ramp speeds the next run up, so a clean run doesn't ask for that.
  */
 export function runResult(
   scores: readonly SpanScore[],
   symbols: readonly string[],
   names: readonly string[],
   hintLevel: number,
+  ramping = false,
 ): RunResult {
   const n = scores.length
   const right = scores.filter((s) => s.chord?.ok).length
@@ -109,16 +138,15 @@ export function runResult(
     leaps: leaps.length ? 1 - big / leaps.length : 1,
   }
   const onTime = Math.min(shares.timing, shares.rhythm)
-  const rating =
+  const unhelped =
     shares.chord < RUN.againBelow
       ? RATING.again
-      : hintLevel > 0
-        ? RATING.hard
-        : shares.chord === 1 && onTime >= RUN.easyOnTime && big === 0
-          ? RATING.easy
-          : shares.chord >= RUN.goodChords && onTime >= RUN.goodOnTime
-            ? RATING.good
-            : RATING.hard
+      : shares.chord === 1 && onTime >= RUN.easyOnTime && big === 0
+        ? RATING.easy
+        : shares.chord >= RUN.goodChords && onTime >= RUN.goodOnTime
+          ? RATING.good
+          : RATING.hard
+  const rating = hintLevel > 0 && unhelped !== RATING.again ? RATING.hard : unhelped
 
   // The weakest, the earlier on a tie: chord, rhythm, timing, leaps.
   const weakest = (Object.keys(shares) as (keyof typeof shares)[]).reduce((a, b) =>
@@ -128,7 +156,9 @@ export function runResult(
   if (shares[weakest] === 1)
     text = hintLevel
       ? 'Clean run. Try it with less help on the keys.'
-      : 'Clean run. Try it a few BPM faster.'
+      : ramping
+        ? 'Clean run.'
+        : 'Clean run. Try it a few BPM faster.'
   else if (weakest === 'chord') {
     if (!played.length)
       text = 'Play a chord on every change: the lane shows when the next one comes.'
@@ -190,6 +220,7 @@ export function runResult(
 
   return {
     rating,
+    pass: unhelped >= RATING.good,
     text,
     attempt: {
       ms: played.length
