@@ -20,10 +20,22 @@ colors:
   tines: "#3fcfc0"
   now: "#ffd25a"
   done: "#7fd49b"
+  deg-r: "#fba952"
+  deg-3: "#fd95dc"
+  deg-5: "#73edfa"
+  deg-7: "#d2f66b"
+  deg-9: "#688fe8"
+  deg-ext: "#ccb1a0"
 typography:
   display:
     fontFamily: "Big Shoulders Display, Arial Narrow, sans-serif"
     fontSize: "44px"
+    fontWeight: 800
+    lineHeight: 1
+    letterSpacing: "0.02em"
+  display-bar:
+    fontFamily: "Big Shoulders Display, Arial Narrow, sans-serif"
+    fontSize: "24px"
     fontWeight: 800
     lineHeight: 1
     letterSpacing: "0.02em"
@@ -39,6 +51,26 @@ typography:
     fontWeight: 800
     lineHeight: 1.15
     letterSpacing: "0.02em"
+  prompt:
+    fontFamily: "Source Sans 3, Segoe UI Variable Text, Segoe UI, system-ui, -apple-system, sans-serif"
+    fontSize: "clamp(36px, 7vh, 60px)"
+    fontWeight: 650
+    lineHeight: 1.1
+  title-name:
+    fontFamily: "Source Sans 3, Segoe UI Variable Text, Segoe UI, system-ui, -apple-system, sans-serif"
+    fontSize: "32px"
+    fontWeight: 650
+    lineHeight: 1.15
+  result:
+    fontFamily: "Source Sans 3, Segoe UI Variable Text, Segoe UI, system-ui, -apple-system, sans-serif"
+    fontSize: "clamp(22px, 3.2vh, 28px)"
+    fontWeight: 400
+    lineHeight: 1.25
+  title-readout:
+    fontFamily: "Source Sans 3, Segoe UI Variable Text, Segoe UI, system-ui, -apple-system, sans-serif"
+    fontSize: "22px"
+    fontWeight: 700
+    lineHeight: 1.2
   title:
     fontFamily: "Source Sans 3, Segoe UI Variable Text, Segoe UI, system-ui, -apple-system, sans-serif"
     fontSize: "20px"
@@ -47,6 +79,11 @@ typography:
   body:
     fontFamily: "Source Sans 3, Segoe UI Variable Text, Segoe UI, system-ui, -apple-system, sans-serif"
     fontSize: "16px"
+    fontWeight: 400
+    lineHeight: 1.5
+  label-step:
+    fontFamily: "Source Sans 3, Segoe UI Variable Text, Segoe UI, system-ui, -apple-system, sans-serif"
+    fontSize: "15px"
     fontWeight: 400
     lineHeight: 1.5
   label:

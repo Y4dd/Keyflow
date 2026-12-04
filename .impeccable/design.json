@@ -1,82 +1,82 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-11-30T03:03:37.015Z",
+  "generatedAt": "2026-12-04T23:55:18.329Z",
   "title": "Design System: Keyflow",
   "extensions": {
     "colorMeta": {
       "bin": {
         "role": "neutral",
         "displayName": "Crate Wood",
-        "canonical": "oklch(20.3% 0.013 44)",
+        "canonical": "oklch(17.0% 0.012 48)",
         "tonalRamp": [
-          "#0c0b0a",
-          "#262524",
-          "#454140",
-          "#65605d",
-          "#88807d",
-          "#aca39f",
-          "#cec7c5",
-          "#f1edec"
+          "#0d0a09",
+          "#282320",
+          "#453e3b",
+          "#645c58",
+          "#867e7a",
+          "#a7a09c",
+          "#cbc6c3",
+          "#f0eeed"
         ]
       },
       "well": {
         "role": "neutral",
         "displayName": "Keyboard Well",
-        "canonical": "oklch(16.5% 0.010 42)",
+        "canonical": "oklch(13.8% 0.008 60)",
         "tonalRamp": [
-          "#0c0b0b",
-          "#262524",
-          "#444140",
-          "#64605e",
-          "#87817f",
-          "#aaa3a1",
-          "#cdc8c6",
-          "#f1eeec"
+          "#0c0b09",
+          "#262321",
+          "#433f3c",
+          "#615d59",
+          "#847f7c",
+          "#a5a19e",
+          "#c9c7c4",
+          "#efeeed"
         ]
       },
       "card": {
         "role": "neutral",
         "displayName": "Divider Card",
-        "canonical": "oklch(25.3% 0.019 52)",
+        "canonical": "oklch(22.6% 0.016 54)",
         "tonalRamp": [
-          "#0c0b0a",
-          "#272523",
-          "#46413e",
-          "#675f5b",
-          "#8a807a",
-          "#afa29b",
-          "#d0c7c2",
-          "#f3edea"
+          "#0e0a08",
+          "#29231f",
+          "#463e39",
+          "#655b55",
+          "#887e78",
+          "#a89f9a",
+          "#ccc6c2",
+          "#f0eeec"
         ]
       },
       "card-raised": {
         "role": "neutral",
         "displayName": "Raised Card",
-        "canonical": "oklch(29.2% 0.024 58)",
+        "canonical": "oklch(26.2% 0.019 53)",
         "tonalRamp": [
-          "#0c0b0a",
-          "#272423",
-          "#46413d",
-          "#685f59",
-          "#8c8077",
-          "#b0a297",
-          "#d1c7bf",
-          "#f3ede9"
+          "#0f0a08",
+          "#2a221e",
+          "#483d37",
+          "#675b54",
+          "#897d76",
+          "#aa9f99",
+          "#cdc6c1",
+          "#f0eeec"
         ]
       },
       "rule": {
         "role": "neutral",
         "displayName": "Hairline",
-        "canonical": "oklch(31.8% 0.026 54)",
+        "canonical": "oklch(30.4% 0.023 55)",
         "tonalRamp": [
-          "#0c0b0a",
-          "#272423",
-          "#47413d",
-          "#695f59",
-          "#8d7f77",
-          "#b2a197",
-          "#d2c6bf",
-          "#f4ede8"
+          "#0f0a07",
+          "#2b221c",
+          "#493d35",
+          "#685b52",
+          "#8b7d74",
+          "#ab9f97",
+          "#cec5c0",
+          "#f1eeec"
         ]
       },
       "line": {
@@ -84,14 +84,14 @@
         "displayName": "Control Line",
         "canonical": "oklch(57.5% 0.038 61)",
         "tonalRamp": [
-          "#0d0b09",
-          "#282421",
-          "#48403a",
-          "#6c5e54",
-          "#917e6f",
-          "#b6a08e",
-          "#d6c6b9",
-          "#f6ede5"
+          "#110904",
+          "#2f2115",
+          "#4e3c2c",
+          "#6e5948",
+          "#917c6a",
+          "#b19d8e",
+          "#d2c4b9",
+          "#f2edea"
         ]
       },
       "kraft": {
@@ -99,14 +99,14 @@
         "displayName": "Kraft",
         "canonical": "oklch(73.5% 0.079 73)",
         "tonalRamp": [
-          "#0e0a06",
-          "#2a241c",
-          "#4d3f2f",
-          "#735d42",
-          "#9b7c56",
-          "#c29e70",
-          "#dec5a4",
-          "#fbecd9"
+          "#150800",
+          "#351e00",
+          "#573908",
+          "#785626",
+          "#9c794b",
+          "#bb9c74",
+          "#d9c3a8",
+          "#f5ede4"
         ]
       },
       "bone": {
@@ -114,14 +114,14 @@
         "displayName": "Bone",
         "canonical": "oklch(93.4% 0.021 79)",
         "tonalRamp": [
-          "#0c0b0a",
-          "#262523",
-          "#44423d",
-          "#656059",
-          "#888177",
-          "#aca497",
-          "#cec8bf",
-          "#f1eee9"
+          "#0e0b06",
+          "#28231b",
+          "#453f34",
+          "#645c51",
+          "#877f73",
+          "#a7a096",
+          "#cbc7bf",
+          "#f0eeeb"
         ]
       },
       "bone-muted": {
@@ -129,29 +129,29 @@
         "displayName": "Faded Bone",
         "canonical": "oklch(76.4% 0.033 75)",
         "tonalRamp": [
-          "#0c0b09",
-          "#272521",
-          "#46413a",
-          "#686055",
-          "#8c8071",
-          "#b1a390",
-          "#d2c7ba",
-          "#f3ede6"
+          "#0f0a04",
+          "#2b2216",
+          "#493e2e",
+          "#695b49",
+          "#8b7e6c",
+          "#aca08f",
+          "#cfc6ba",
+          "#f1eeea"
         ]
       },
       "key-white": {
         "role": "neutral",
         "displayName": "Ivory Key",
-        "canonical": "oklch(92.8% 0.023 82)",
+        "canonical": "oklch(89.2% 0.023 78)",
         "tonalRamp": [
-          "#0c0b09",
-          "#262522",
-          "#45423c",
-          "#656158",
-          "#888175",
-          "#aca496",
-          "#cec8be",
-          "#f1eee8"
+          "#0e0b06",
+          "#29231a",
+          "#463f33",
+          "#655c4f",
+          "#887f72",
+          "#a8a095",
+          "#ccc6be",
+          "#f0eeeb"
         ]
       },
       "key-letter": {
@@ -159,89 +159,59 @@
         "displayName": "Key Letter",
         "canonical": "oklch(48.0% 0.031 61)",
         "tonalRamp": [
-          "#0d0b09",
-          "#272422",
-          "#47413b",
-          "#6a5f56",
-          "#8e7f73",
-          "#b3a193",
-          "#d3c6bc",
-          "#f5ede7"
+          "#100a05",
+          "#2d2118",
+          "#4b3c30",
+          "#6b5a4c",
+          "#8e7d6e",
+          "#ae9e92",
+          "#d0c5bc",
+          "#f1eeea"
         ]
       },
       "funk": {
         "role": "tertiary",
         "displayName": "Funk Orange",
-        "canonical": "oklch(72.6% 0.182 46)",
+        "canonical": "oklch(72.6% 0.182 47)",
         "tonalRamp": [
-          "#140703",
-          "#341f15",
-          "#62341c",
-          "#944921",
-          "#c96023",
-          "#f97d37",
-          "#ffb085",
-          "#ffe1c8"
+          "#260000",
+          "#530000",
+          "#7f0000",
+          "#a92900",
+          "#d05500",
+          "#ec8048",
+          "#ffb38e",
+          "#ffe8db"
         ]
       },
       "wobble": {
         "role": "tertiary",
         "displayName": "Wobble Pink",
-        "canonical": "oklch(75.5% 0.162 358)",
+        "canonical": "oklch(75.5% 0.162 359)",
         "tonalRamp": [
-          "#13070b",
-          "#331e25",
-          "#5e3241",
-          "#8e4660",
-          "#c15c81",
-          "#f078a4",
-          "#ffacc8",
-          "#ffdeee"
+          "#22000b",
+          "#4d0023",
+          "#77003f",
+          "#a0275c",
+          "#c6517f",
+          "#e37ca0",
+          "#f9afc6",
+          "#ffe6ee"
         ]
       },
       "keys": {
         "role": "tertiary",
         "displayName": "EP Blue",
-        "canonical": "oklch(79.0% 0.098 237)",
+        "canonical": "oklch(79.0% 0.098 238)",
         "tonalRamp": [
-          "#060c11",
-          "#1c272e",
-          "#2d4555",
-          "#3f6680",
-          "#5189ad",
-          "#6baed8",
-          "#a2d0ef",
-          "#d9f3ff"
-        ]
-      },
-      "now": {
-        "role": "primary",
-        "displayName": "Price-Sticker Yellow",
-        "canonical": "oklch(88.1% 0.145 88)",
-        "tonalRamp": [
-          "#0f0b03",
-          "#2b2414",
-          "#4f4018",
-          "#765e18",
-          "#a07d10",
-          "#c89f26",
-          "#e3c67f",
-          "#fdedc6"
-        ]
-      },
-      "done": {
-        "role": "secondary",
-        "displayName": "Connected Green",
-        "canonical": "oklch(80.1% 0.116 153)",
-        "tonalRamp": [
-          "#060d08",
-          "#1c2920",
-          "#2d4a36",
-          "#3e6d4e",
-          "#509367",
-          "#6ab985",
-          "#a3d8b2",
-          "#d9f8e1"
+          "#000d1d",
+          "#002843",
+          "#00456a",
+          "#16648e",
+          "#4488b2",
+          "#70a9ce",
+          "#a7cde7",
+          "#e4f1fa"
         ]
       },
       "round": {
@@ -249,14 +219,14 @@
         "displayName": "Round Violet",
         "canonical": "oklch(70.7% 0.166 291)",
         "tonalRamp": [
-          "#0e002a",
-          "#26164f",
-          "#413177",
-          "#5f4da1",
-          "#826dd2",
-          "#a68fff",
-          "#cbb9ff",
-          "#eedfff"
+          "#0e002b",
+          "#280c5b",
+          "#442689",
+          "#6145b2",
+          "#826bd7",
+          "#a291f0",
+          "#c7bdff",
+          "#eeebff"
         ]
       },
       "tines": {
@@ -264,14 +234,140 @@
         "displayName": "Tine Teal",
         "canonical": "oklch(77.6% 0.121 185)",
         "tonalRamp": [
-          "#00110e",
-          "#002d28",
-          "#004c45",
-          "#006d64",
-          "#149488",
-          "#32bcae",
-          "#64e3d4",
-          "#9afff7"
+          "#00120f",
+          "#00312a",
+          "#005147",
+          "#007266",
+          "#009689",
+          "#4ab6a9",
+          "#94d6cd",
+          "#def4f0"
+        ]
+      },
+      "now": {
+        "role": "primary",
+        "displayName": "Price-Sticker Yellow",
+        "canonical": "oklch(88.1% 0.145 88)",
+        "tonalRamp": [
+          "#170700",
+          "#3a1d00",
+          "#5c3700",
+          "#7f5500",
+          "#a27a00",
+          "#c09d3e",
+          "#ddc58a",
+          "#f6eeda"
+        ]
+      },
+      "done": {
+        "role": "secondary",
+        "displayName": "Connected Green",
+        "canonical": "oklch(80.1% 0.116 154)",
+        "tonalRamp": [
+          "#001201",
+          "#002f0d",
+          "#004f22",
+          "#0f703d",
+          "#429360",
+          "#70b386",
+          "#a7d4b4",
+          "#e4f3e8"
+        ]
+      },
+      "deg-r": {
+        "role": "tertiary",
+        "displayName": "Root Tag",
+        "purpose": "A chord tone’s tag on the keys when it is the root.",
+        "canonical": "oklch(79.9% 0.140 65)",
+        "tonalRamp": [
+          "#1e0200",
+          "#451100",
+          "#6c2a00",
+          "#914700",
+          "#b66c01",
+          "#d3914e",
+          "#ecbd91",
+          "#fcebdc"
+        ]
+      },
+      "deg-3": {
+        "role": "tertiary",
+        "displayName": "Third Tag",
+        "purpose": "The 3rd’s tag (major or minor).",
+        "canonical": "oklch(80.0% 0.151 340)",
+        "tonalRamp": [
+          "#1d0015",
+          "#440035",
+          "#6c1456",
+          "#913378",
+          "#b7599b",
+          "#d581ba",
+          "#eeb2d9",
+          "#fde7f5"
+        ]
+      },
+      "deg-5": {
+        "role": "tertiary",
+        "displayName": "Fifth Tag",
+        "purpose": "The 5th’s tag.",
+        "canonical": "oklch(88.1% 0.110 205)",
+        "tonalRamp": [
+          "#001116",
+          "#002e37",
+          "#004e59",
+          "#006e7b",
+          "#00929e",
+          "#52b2bc",
+          "#97d4da",
+          "#dff3f5"
+        ]
+      },
+      "deg-7": {
+        "role": "tertiary",
+        "displayName": "Seventh Tag",
+        "purpose": "The 7th’s tag.",
+        "canonical": "oklch(92.0% 0.170 122)",
+        "tonalRamp": [
+          "#070f00",
+          "#1b2b00",
+          "#334900",
+          "#4f6a00",
+          "#718e00",
+          "#93af41",
+          "#bdd28b",
+          "#ebf2db"
+        ]
+      },
+      "deg-9": {
+        "role": "tertiary",
+        "displayName": "Ninth Tag",
+        "purpose": "The 9th’s tag (a scale’s 2nd).",
+        "canonical": "oklch(66.1% 0.140 265)",
+        "tonalRamp": [
+          "#010628",
+          "#091d57",
+          "#1c3983",
+          "#3658ab",
+          "#587cd0",
+          "#7ea0ea",
+          "#aec7fc",
+          "#e6efff"
+        ]
+      },
+      "deg-ext": {
+        "role": "tertiary",
+        "displayName": "Extension Tag",
+        "purpose": "The 11th and 13th (a scale’s 4th and 6th).",
+        "canonical": "oklch(77.9% 0.039 54)",
+        "tonalRamp": [
+          "#120904",
+          "#302016",
+          "#4f3b2d",
+          "#705849",
+          "#937b6b",
+          "#b29d8f",
+          "#d3c4ba",
+          "#f3edea"
         ]
       }
     },
@@ -282,7 +378,7 @@
       },
       "headline": {
         "displayName": "View Tab",
-        "purpose": "The view tabs in the top bar (Jam, Practice, Learn)."
+        "purpose": "The view tabs in the top bar (Jam, Comp, Practice, Learn, Song)."
       },
       "headline-tab": {
         "displayName": "Divider Tab",
@@ -299,18 +395,57 @@
       "label": {
         "displayName": "Label",
         "purpose": "Secondary notes, units, kbd keys; the DOM text floor (14px)."
+      },
+      "title-readout": {
+        "displayName": "Readout Chord",
+        "purpose": "What is played, and the groove’s chord, read from the stand."
+      },
+      "title-name": {
+        "displayName": "Name",
+        "purpose": "Learn’s chord or scale name."
+      },
+      "label-step": {
+        "displayName": "Step",
+        "purpose": "Step pills and sleeve names, between label and body."
+      },
+      "display-bar": {
+        "displayName": "Top-bar Wordmark",
+        "purpose": "The wordmark in the top bar."
+      },
+      "prompt": {
+        "displayName": "Prompt",
+        "purpose": "The drill prompt and the session’s end, read from the stand."
+      },
+      "result": {
+        "displayName": "Result",
+        "purpose": "Comp’s finished run and an exercise’s verdict, read from the stand."
       }
     },
     "shadows": [
       {
         "name": "sleeve-floor",
         "value": "0 12px 16px -8px rgb(0 0 0 / 0.7)",
-        "purpose": "Under the chosen sleeve only; the one shadow in the system."
+        "purpose": "Under the chosen sleeve only; the one shadow."
+      },
+      {
+        "name": "next-step-glow",
+        "value": "0 0 22px color-mix(in srgb, var(--now) 40%, transparent)",
+        "purpose": "The yellow button while enabled; the now card’s ring glows at 30%."
       },
       {
         "name": "now-ring",
-        "value": "inset 0 0 0 2px #ffd25a",
+        "value": "inset 0 0 0 2px var(--now)",
         "purpose": "State ring on the now card and the now step; an outline, not elevation."
+      },
+      {
+        "name": "current-view-glow",
+        "value": "text-shadow: 0 0 14px color-mix(in srgb, var(--kraft) 60%, transparent)",
+        "purpose": "The current view’s name in the top bar."
+      },
+      {
+        "name": "stage-glow",
+        "value": "0 -1px 24px color-mix(in srgb, var(--sound) 22%, transparent)",
+        "purpose": "Around the keyboard’s well in the main sound’s colour."
       }
     ],
     "motion": [
@@ -355,7 +490,7 @@
       "refersTo": "button",
       "description": "Every action: a native button as an outlined pill; a key that also presses it shows as a kbd inside.",
       "html": "<button class=\"ds-btn\">Close drills<kbd>Esc</kbd></button> <button class=\"ds-btn\" disabled>Record</button>",
-      "css": ".ds-btn{font:600 16px/1.5 'Segoe UI Variable Text','Segoe UI',system-ui,sans-serif;padding:8px 20px;border:2px solid var(--line,#8a7462);border-radius:999px;background:transparent;color:var(--bone,#f1e8da);cursor:pointer;transition:background-color 160ms var(--ease,ease-out),border-color 160ms var(--ease,ease-out)}.ds-btn:focus-visible{outline:2px solid var(--now,#ffd25a);outline-offset:2px}.ds-btn:disabled{opacity:.55;cursor:default}.ds-btn:hover:not(:disabled){border-color:var(--bone-muted,#bfb09c);background:var(--card-raised,#352920)}.ds-btn kbd{margin-left:8px;font-size:14px;padding:0 6px;border:1px solid currentColor;border-radius:4px}"
+      "css": ".ds-btn{font:600 16px/1.5 'Source Sans 3','Segoe UI Variable Text','Segoe UI',system-ui,sans-serif;padding:8px 20px;border:2px solid var(--line,#8a7462);border-radius:999px;background:transparent;color:var(--bone,#f1e8da);cursor:pointer;transition:background-color 160ms var(--ease,ease-out),border-color 160ms var(--ease,ease-out)}.ds-btn:focus-visible{outline:2px solid var(--now,#ffd25a);outline-offset:2px}.ds-btn:disabled{opacity:.55;cursor:default}.ds-btn:hover:not(:disabled){border-color:var(--bone-muted,#bfb09c);background:var(--card-raised,#2c221c)}.ds-btn kbd{margin-left:8px;font-size:14px;padding:0 6px;border:1px solid currentColor;border-radius:4px}"
     },
     {
       "name": "Primary Button",
@@ -363,15 +498,15 @@
       "refersTo": "button-primary",
       "description": "The view's one next step (Jam's Play, Practice's Start, the setup card that is now); one per view.",
       "html": "<button class=\"ds-btn ds-btn-primary\">Play<kbd>Enter</kbd></button>",
-      "css": ".ds-btn{font:600 16px/1.5 'Segoe UI Variable Text','Segoe UI',system-ui,sans-serif;padding:8px 20px;border:2px solid var(--line,#8a7462);border-radius:999px;background:transparent;color:var(--bone,#f1e8da);cursor:pointer;transition:background-color 160ms var(--ease,ease-out),border-color 160ms var(--ease,ease-out)}.ds-btn:focus-visible{outline:2px solid var(--now,#ffd25a);outline-offset:2px}.ds-btn:disabled{opacity:.55;cursor:default}.ds-btn:hover:not(:disabled){border-color:var(--bone-muted,#bfb09c);background:var(--card-raised,#352920)}.ds-btn kbd{margin-left:8px;font-size:14px;padding:0 6px;border:1px solid currentColor;border-radius:4px}.ds-btn-primary{border-color:var(--now,#ffd25a);background:var(--now,#ffd25a);color:var(--bin,#1c1512);font-weight:700}.ds-btn-primary:hover:not(:disabled){border-color:color-mix(in srgb,var(--now,#ffd25a),var(--bone,#f1e8da) 35%);background:color-mix(in srgb,var(--now,#ffd25a),var(--bone,#f1e8da) 35%)}"
+      "css": ".ds-btn{font:600 16px/1.5 'Source Sans 3','Segoe UI Variable Text','Segoe UI',system-ui,sans-serif;padding:8px 20px;border:2px solid var(--line,#8a7462);border-radius:999px;background:transparent;color:var(--bone,#f1e8da);cursor:pointer;transition:background-color 160ms var(--ease,ease-out),border-color 160ms var(--ease,ease-out)}.ds-btn:focus-visible{outline:2px solid var(--now,#ffd25a);outline-offset:2px}.ds-btn:disabled{opacity:.55;cursor:default}.ds-btn:hover:not(:disabled){border-color:var(--bone-muted,#bfb09c);background:var(--card-raised,#2c221c)}.ds-btn kbd{margin-left:8px;font-size:14px;padding:0 6px;border:1px solid currentColor;border-radius:4px}.ds-btn-primary{border-color:var(--now,#ffd25a);background:var(--now,#ffd25a);color:var(--bin,#140e0b);font-weight:700}.ds-btn-primary:hover:not(:disabled){border-color:color-mix(in srgb,var(--now,#ffd25a),var(--bone,#f1e8da) 35%);background:color-mix(in srgb,var(--now,#ffd25a),var(--bone,#f1e8da) 35%)}.ds-btn-primary:not(:disabled){box-shadow:0 0 22px color-mix(in srgb,var(--now,#ffd25a) 40%,transparent)}"
     },
     {
       "name": "Divider Card",
       "kind": "card",
       "refersTo": "card",
-      "description": "Every panel: a flat card with an 18px kraft tab on its top edge; ringed in yellow when its setup step is now. A one-card view drops the tab.",
+      "description": "Every panel: a flat card named by 18px kraft lettering over its top edge, no fill; ringed and glowing in yellow when its setup step is now. A one-card view drops the name.",
       "html": "<section class=\"ds-card ds-card-now\"><span class=\"ds-tab\">Keyboard</span><p class=\"ds-title\">Connect your keyboard</p><p class=\"ds-muted\">Plug it in by USB, then connect.</p></section>",
-      "css": ".ds-card{position:relative;margin-top:20px;padding:26px 20px 18px;border-radius:4px;background:var(--card,#2a201a);color:var(--bone,#f1e8da);font:400 16px/1.5 'Segoe UI Variable Text','Segoe UI',system-ui,sans-serif}.ds-card-now{box-shadow:inset 0 0 0 2px var(--now,#ffd25a)}.ds-tab{position:absolute;top:-14px;left:12px;padding:3px 12px 0;border-radius:6px 6px 0 0;background:var(--kraft,#c8a271);color:var(--bin,#1c1512);font:800 18px/1.15 'Big Shoulders Display','Arial Narrow',sans-serif;text-transform:uppercase;letter-spacing:.02em}.ds-title{margin:0 0 8px;font-size:20px;font-weight:650;line-height:1.3}.ds-muted{margin:0;color:var(--bone-muted,#bfb09c)}"
+      "css": ".ds-card{position:relative;margin-top:28px;padding:26px 20px 18px;border-radius:4px;background:var(--card,#221a15);color:var(--bone,#f1e8da);font:400 16px/1.5 'Source Sans 3','Segoe UI Variable Text','Segoe UI',system-ui,sans-serif}.ds-card-now{box-shadow:inset 0 0 0 2px var(--now,#ffd25a),0 0 22px color-mix(in srgb,var(--now,#ffd25a) 30%,transparent)}.ds-tab{position:absolute;top:-24px;left:12px;margin:0;padding:0;color:var(--kraft,#c8a271);font:800 18px/1.15 'Big Shoulders Display','Arial Narrow',sans-serif;text-transform:uppercase;letter-spacing:.02em;white-space:nowrap}.ds-title{margin:0 0 8px;font-size:20px;font-weight:650;line-height:1.3}.ds-muted{margin:0;color:var(--bone-muted,#bfb09c)}"
     },
     {
       "name": "Chips",
@@ -379,7 +514,7 @@
       "refersTo": "chip",
       "description": "Native radios hidden under pill labels (pedal mode, Takes · Mix, Learn's key); the chosen one fills with bone.",
       "html": "<div class=\"ds-chips\" role=\"radiogroup\"><label class=\"ds-chip\"><input type=\"radio\" name=\"ds-pedal\" checked>Sustain</label><label class=\"ds-chip\"><input type=\"radio\" name=\"ds-pedal\">Bend</label><label class=\"ds-chip\"><input type=\"radio\" name=\"ds-pedal\">Glide-hold</label></div>",
-      "css": ".ds-chips{display:flex;flex-wrap:wrap;gap:8px;font:400 16px/1.5 'Segoe UI Variable Text','Segoe UI',system-ui,sans-serif;color:var(--bone,#f1e8da)}.ds-chip{position:relative;padding:6px 16px;border:2px solid var(--line,#8a7462);border-radius:999px;cursor:pointer}.ds-chip input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}.ds-chip:has(input:checked){border-color:var(--bone,#f1e8da);background:var(--bone,#f1e8da);color:var(--bin,#1c1512);font-weight:650}.ds-chip:has(input:focus-visible){outline:2px solid var(--now,#ffd25a);outline-offset:2px}"
+      "css": ".ds-chips{display:flex;flex-wrap:wrap;gap:8px;font:400 16px/1.5 'Source Sans 3','Segoe UI Variable Text','Segoe UI',system-ui,sans-serif;color:var(--bone,#f1e8da)}.ds-chip{position:relative;padding:6px 16px;border:2px solid var(--line,#8a7462);border-radius:999px;cursor:pointer}.ds-chip input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}.ds-chip:has(input:checked){border-color:var(--bone,#f1e8da);background:var(--bone,#f1e8da);color:var(--bin,#140e0b);font-weight:650}.ds-chip:has(input:focus-visible){outline:2px solid var(--now,#ffd25a);outline-offset:2px}"
     },
     {
       "name": "Select",
@@ -387,7 +522,7 @@
       "refersTo": "select",
       "description": "Native select in the palette.",
       "html": "<select class=\"ds-select\"><option>Digital Keyboard-1</option></select>",
-      "css": ".ds-select{font:400 16px/1.5 'Segoe UI Variable Text','Segoe UI',system-ui,sans-serif;padding:6px 10px;border:1px solid var(--line,#8a7462);border-radius:6px;background:var(--card-raised,#352920);color:var(--bone,#f1e8da);color-scheme:dark;cursor:pointer}.ds-select:focus-visible{outline:2px solid var(--now,#ffd25a);outline-offset:2px}"
+      "css": ".ds-select{font:400 16px/1.5 'Source Sans 3','Segoe UI Variable Text','Segoe UI',system-ui,sans-serif;padding:6px 10px;border:1px solid var(--line,#8a7462);border-radius:6px;background:var(--card-raised,#2c221c);color:var(--bone,#f1e8da);color-scheme:dark;cursor:pointer}.ds-select:focus-visible{outline:2px solid var(--now,#ffd25a);outline-offset:2px}"
     },
     {
       "name": "Zone Pill",
@@ -395,7 +530,7 @@
       "refersTo": "button",
       "description": "The readout's pill per zone, naming its sound with a dot in the sound's colour; opens that zone's sound drawer.",
       "html": "<button class=\"ds-zone\" aria-expanded=\"false\"><span class=\"ds-dot\" style=\"background:#ff7b2e\"></span>Main: Funk Lead</button>",
-      "css": ".ds-zone{display:inline-flex;align-items:center;gap:8px;padding:4px 14px;font:600 15px/1.5 'Segoe UI Variable Text','Segoe UI',system-ui,sans-serif;border:2px solid var(--line,#8a7462);border-radius:999px;background:transparent;color:var(--bone,#f1e8da);cursor:pointer}.ds-zone:hover{border-color:var(--bone-muted,#bfb09c);background:var(--card-raised,#352920)}.ds-zone[aria-expanded=true]{border-color:var(--bone,#f1e8da)}.ds-zone:focus-visible{outline:2px solid var(--now,#ffd25a);outline-offset:2px}.ds-dot{width:12px;height:12px;border-radius:50%}"
+      "css": ".ds-zone{display:inline-flex;align-items:center;gap:8px;padding:4px 14px;font:600 15px/1.5 'Source Sans 3','Segoe UI Variable Text','Segoe UI',system-ui,sans-serif;border:2px solid var(--line,#8a7462);border-radius:999px;background:transparent;color:var(--bone,#f1e8da);cursor:pointer}.ds-zone:hover{border-color:var(--bone-muted,#bfb09c);background:var(--card-raised,#2c221c)}.ds-zone[aria-expanded=true]{border-color:var(--bone,#f1e8da)}.ds-zone:focus-visible{outline:2px solid var(--now,#ffd25a);outline-offset:2px}.ds-dot{width:12px;height:12px;border-radius:50%}"
     },
     {
       "name": "Setup Sticker",
@@ -403,7 +538,7 @@
       "refersTo": "step",
       "description": "A step pill: done, now or to do, by shape as well as colour (Keyboard and Sound; the top bar shows the next one).",
       "html": "<ol class=\"ds-steps\"><li><a class=\"ds-step\" data-state=\"done\" href=\"#\"><span class=\"ds-sticker\"><svg viewBox=\"0 0 16 16\" width=\"16\" height=\"16\"><path d=\"M3 8.5l3.2 3L13 4.5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.4\"/></svg></span>Keyboard connected</a></li><li><a class=\"ds-step\" data-state=\"now\" href=\"#\"><span class=\"ds-sticker\">2</span>Start audio</a></li></ol>",
-      "css": ".ds-steps{display:flex;flex-wrap:wrap;gap:10px;margin:0;padding:0;list-style:none;font:400 15px/1.5 'Segoe UI Variable Text','Segoe UI',system-ui,sans-serif}.ds-step{display:flex;align-items:center;gap:10px;padding:5px 16px 5px 5px;border-radius:999px;background:var(--card-raised,#352920);color:var(--bone,#f1e8da);text-decoration:none}.ds-step:hover{background:color-mix(in srgb,var(--card-raised,#352920),var(--bone,#f1e8da) 8%)}.ds-step:focus-visible{outline:2px solid var(--now,#ffd25a);outline-offset:2px}.ds-step[data-state=now]{box-shadow:inset 0 0 0 2px var(--now,#ffd25a)}.ds-sticker{box-sizing:border-box;display:grid;place-items:center;width:30px;height:30px;border-radius:50%;font-weight:800;font-size:14px;color:var(--bin,#1c1512)}[data-state=done]>.ds-sticker{background:var(--done,#7fd49b)}[data-state=now]>.ds-sticker{background:var(--now,#ffd25a)}[data-state=todo]>.ds-sticker{border:2px dashed var(--line,#8a7462);color:var(--bone-muted,#bfb09c)}"
+      "css": ".ds-steps{display:flex;flex-wrap:wrap;gap:10px;margin:0;padding:0;list-style:none;font:400 15px/1.5 'Source Sans 3','Segoe UI Variable Text','Segoe UI',system-ui,sans-serif}.ds-step{display:flex;align-items:center;gap:10px;padding:5px 16px 5px 5px;border-radius:999px;background:var(--card-raised,#2c221c);color:var(--bone,#f1e8da);text-decoration:none}.ds-step:hover{background:color-mix(in srgb,var(--card-raised,#2c221c),var(--bone,#f1e8da) 8%)}.ds-step:focus-visible{outline:2px solid var(--now,#ffd25a);outline-offset:2px}.ds-step[data-state=now]{box-shadow:inset 0 0 0 2px var(--now,#ffd25a)}.ds-sticker{box-sizing:border-box;display:grid;place-items:center;width:30px;height:30px;border-radius:50%;font-weight:800;font-size:14px;color:var(--bin,#140e0b)}[data-state=done]>.ds-sticker{background:var(--done,#7fd49b)}[data-state=now]>.ds-sticker{background:var(--now,#ffd25a)}[data-state=todo]>.ds-sticker{border:2px dashed var(--line,#8a7462);color:var(--bone-muted,#bfb09c)}"
     },
     {
       "name": "Sound Sleeve",
@@ -411,7 +546,7 @@
       "refersTo": "",
       "description": "The signature preset picker: sleeves over hidden radios; the chosen one lifts with an ON sticker.",
       "html": "<div class=\"ds-sleeves\" role=\"radiogroup\"><label class=\"ds-sleeve\"><input type=\"radio\" name=\"ds-preset\" checked><svg class=\"ds-art\" viewBox=\"0 0 140 140\" aria-hidden=\"true\"><rect width=\"140\" height=\"140\" fill=\"#ff7b2e\"/><path d=\"M0 140 L140 30 L140 140 Z\" fill=\"#d95f17\"/><path d=\"M0 112 L140 2\" stroke=\"#f1e8da\" stroke-width=\"6\"/></svg><span class=\"ds-on\" aria-hidden=\"true\">ON</span><span class=\"ds-name\">Funk Lead</span></label><label class=\"ds-sleeve\"><input type=\"radio\" name=\"ds-preset\"><svg class=\"ds-art\" viewBox=\"0 0 140 140\" aria-hidden=\"true\"><rect width=\"140\" height=\"140\" fill=\"#7cc4f2\"/><circle cx=\"92\" cy=\"52\" r=\"44\" fill=\"#4f9fd4\"/><circle cx=\"92\" cy=\"52\" r=\"26\" fill=\"none\" stroke=\"#f1e8da\" stroke-width=\"5\"/><circle cx=\"92\" cy=\"52\" r=\"7\" fill=\"#1c1512\"/></svg><span class=\"ds-on\" aria-hidden=\"true\">ON</span><span class=\"ds-name\">EP Keys</span></label></div>",
-      "css": ".ds-sleeves{display:grid;grid-template-columns:repeat(2,120px);gap:14px;padding-top:26px;font:600 15px/1.3 'Segoe UI Variable Text','Segoe UI',system-ui,sans-serif;color:var(--bone,#f1e8da)}.ds-sleeve{position:relative;display:grid;gap:8px;cursor:pointer}.ds-sleeve input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}.ds-art,.ds-on{pointer-events:none}.ds-art{display:block;width:100%;aspect-ratio:1;border-radius:3px;opacity:.5;transition:transform 160ms var(--ease,ease-out),opacity 160ms var(--ease,ease-out),box-shadow 160ms var(--ease,ease-out)}.ds-sleeve:hover .ds-art{opacity:.8}.ds-sleeve input:checked~.ds-art{opacity:1;transform:translateY(-12px);box-shadow:0 12px 16px -8px rgb(0 0 0/.7)}.ds-sleeve input:focus-visible~.ds-art{outline:2px solid var(--now,#ffd25a);outline-offset:3px}.ds-on{position:absolute;top:-24px;right:-8px;display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--now,#ffd25a);color:var(--bin,#1c1512);font-size:12px;font-weight:800;opacity:0;transform:scale(.6);transition:opacity 160ms var(--ease,ease-out),transform 160ms var(--ease,ease-out)}.ds-sleeve input:checked~.ds-on{opacity:1;transform:none}.ds-sleeve input:not(:checked)~.ds-name{color:var(--bone-muted,#bfb09c)}@media (prefers-reduced-motion:reduce){.ds-art,.ds-on{transition:none}}"
+      "css": ".ds-sleeves{display:grid;grid-template-columns:repeat(2,120px);gap:14px;padding-top:26px;font:600 15px/1.3 'Source Sans 3','Segoe UI Variable Text','Segoe UI',system-ui,sans-serif;color:var(--bone,#f1e8da)}.ds-sleeve{position:relative;display:grid;gap:8px;cursor:pointer}.ds-sleeve input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}.ds-art,.ds-on{pointer-events:none}.ds-art{display:block;width:100%;aspect-ratio:1;border-radius:3px;opacity:.5;transition:transform 160ms var(--ease,ease-out),opacity 160ms var(--ease,ease-out),box-shadow 160ms var(--ease,ease-out)}.ds-sleeve:hover .ds-art{opacity:.8}.ds-sleeve input:checked~.ds-art{opacity:1;transform:translateY(-12px);box-shadow:0 12px 16px -8px rgb(0 0 0/.7)}.ds-sleeve input:focus-visible~.ds-art{outline:2px solid var(--now,#ffd25a);outline-offset:3px}.ds-on{position:absolute;top:-24px;right:-8px;display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--now,#ffd25a);color:var(--bin,#140e0b);font-size:12px;font-weight:800;opacity:0;transform:scale(.6);transition:opacity 160ms var(--ease,ease-out),transform 160ms var(--ease,ease-out)}.ds-sleeve input:checked~.ds-on{opacity:1;transform:none}.ds-sleeve input:not(:checked)~.ds-name{color:var(--bone-muted,#bfb09c)}@media (prefers-reduced-motion:reduce){.ds-art,.ds-on{transition:none}}"
     },
     {
       "name": "Hint",
@@ -419,14 +554,22 @@
       "refersTo": "hint",
       "description": "One next step, for guidance and for problems alike; never red.",
       "html": "<p class=\"ds-hint\" role=\"status\">Sound did not start. Click Turn sound on again.</p>",
-      "css": ".ds-hint{margin:0;padding:10px 14px;border:1px solid color-mix(in srgb,var(--now,#ffd25a) 55%,transparent);border-radius:6px;background:color-mix(in srgb,var(--now,#ffd25a) 10%,var(--card,#2a201a));color:var(--bone,#f1e8da);font:400 16px/1.5 'Segoe UI Variable Text','Segoe UI',system-ui,sans-serif}"
+      "css": ".ds-hint{margin:0;padding:10px 14px;border:1px solid color-mix(in srgb,var(--now,#ffd25a) 55%,transparent);border-radius:6px;background:color-mix(in srgb,var(--now,#ffd25a) 10%,var(--card,#221a15));color:var(--bone,#f1e8da);font:400 16px/1.5 'Source Sans 3','Segoe UI Variable Text','Segoe UI',system-ui,sans-serif}"
+    },
+    {
+      "name": "Degree Sticker",
+      "kind": "custom",
+      "refersTo": "",
+      "description": "A chord or scale tone’s degree in its tag’s colour (P4-T7): Learn’s note row and Groove options’ key, matching the canvas keyboard’s tags. Always labelled, never red.",
+      "html": "<ul class=\"ds-tones\"><li><strong>D</strong> <span class=\"ds-deg\" style=\"background:var(--deg-r,#fba952)\">R</span></li><li><strong>F</strong> <span class=\"ds-deg\" style=\"background:var(--deg-3,#fd95dc)\">♭3</span></li><li><strong>A</strong> <span class=\"ds-deg\" style=\"background:var(--deg-5,#73edfa)\">5</span></li><li><strong>C</strong> <span class=\"ds-deg\" style=\"background:var(--deg-7,#d2f66b)\">♭7</span></li><li><strong>E</strong> <span class=\"ds-deg\" style=\"background:var(--deg-9,#688fe8)\">9</span></li><li><strong>G</strong> <span class=\"ds-deg\" style=\"background:var(--deg-ext,#ccb1a0)\">11</span></li></ul>",
+      "css": ".ds-tones{display:flex;flex-wrap:wrap;gap:8px 16px;margin:0;padding:0;list-style:none;color:var(--bone,#f1e8da);font:400 16px/1.5 'Source Sans 3','Segoe UI Variable Text','Segoe UI',system-ui,sans-serif}.ds-deg{display:inline-block;min-width:28px;padding:1px 8px;border-radius:999px;color:var(--bin,#140e0b);font-weight:650;text-align:center}"
     }
   ],
   "narrative": {
-    "northStar": "Crate Dig",
-    "overview": "A neighbourhood record shop after closing: warm dark wood bins, kraft divider cards lettered in condensed capitals, a few bright price stickers, and the record you are about to play pulled up out of the crate. The app is played in a dim room from a stand's distance, so it is dark only, roomy, and set in text large enough to read from there.\n\nThe world lends colour, type, density and one signature move (the lifted sleeve), and nothing else. Controls stay ordinary native web controls styled in the palette; the page stays a plain single column. There are no crate graphics, wood grain or paper textures, no gradients outside sleeve art, and no shadow except the lifted sleeve's floor. Nothing moves while you play except the canvas keyboard, and in Jam the groove's chord in the readout, once per chord (P2-T29).\n\nIt must never read as childish or gamified (badges, mascots, confetti, scores), as intimidating pro gear (DAW, rack, bezel, VU meters), or as generic SaaS (floating cards, gradients, a blue button).",
+    "northStar": "Crate Dig, after hours",
+    "overview": "A neighbourhood record shop after closing, the lights down: warm dark bins, the kraft dividers' condensed capitals standing out as lettering, a few bright price stickers, and the record you are about to play pulled up out of the crate. Colour shows as light, and only a few things glow: the next step, the view you are in, and the keyboard's stage in its sound's colour. The app is played in a dim room from a stand's distance, so it is dark only, roomy, and set in text large enough to read from there.\n\nThe world lends colour, type, density and one signature move (the lifted sleeve), and nothing else. Controls stay ordinary native web controls styled in the palette; the page stays a plain single column. There are no crate graphics, wood grain or paper textures, no gradients outside sleeve art, and no shadow except the lifted sleeve's floor and the three glows (Elevation). Nothing moves while you play except the canvas keyboard, and in Jam the groove's chord in the readout, once per chord (P2-T29).\n\nIt must never read as childish or gamified (badges, mascots, confetti, scores), as intimidating pro gear (DAW, rack, bezel, VU meters), or as generic SaaS (floating cards, gradients, a blue button).",
     "keyCharacteristics": [
-      "Flat walnut-black ground with flat brown cards, each topped by a kraft tab.",
+      "A flat espresso-dark ground with flat brown cards a step above it, each named by kraft lettering over its edge.",
       "Each sound owns one colour everywhere: sleeve, zone strip, lit keys, its sliders.",
       "Yellow marks the next thing to do (plus the ON sticker and focus); green marks done.",
       "Round stickers carry state, and state always shows in shape as well as colour.",
@@ -470,8 +613,8 @@
         "section": "typography"
       },
       {
-        "name": "The One Shadow Rule",
-        "body": "The lifted sleeve's floor shadow is the only shadow in the system.",
+        "name": "The Few Glows Rule",
+        "body": "Three things glow, and only they: the next step, the current view and the keyboard's stage. The lifted sleeve's floor is the one shadow. Nothing else gets a glow or shadow (not the wordmark, tabs, zone dots or chips), and a glow never animates.",
         "section": "elevation"
       },
       {
@@ -491,27 +634,27 @@
       }
     ],
     "dos": [
-      "Do give every new sound its own colour and use it on its sleeve, zone strip, lit keys and sliders.",
-      "Do keep exactly one yellow action on screen: the view's one next step.",
-      "Do show state in shape as well as colour (check mark, solid ring, dashed outline, raised sleeve, dimming).",
-      "Do use native controls (button, select, checkbox, radio, range) restyled with the tokens.",
-      "Do redraw the canvas keyboard only in an animation frame after a change.",
-      "Do dim out-of-scale notes toward `well` in jam mode.",
-      "Do put text on stickers, tabs and the primary button in `bin`, never white.",
-      "Do self-host every font and list it in `src/assets/LICENSES.md`.",
-      "Do give height back: a change that adds to a view says where its height comes from, against the budget in Layout."
+      "**Do** give every new sound its own colour and use it on its sleeve, zone strip, lit keys and sliders.",
+      "**Do** keep exactly one yellow action on screen: the view's one next step.",
+      "**Do** show state in shape as well as colour (check mark, solid ring, dashed outline, raised sleeve, dimming).",
+      "**Do** use native controls (button, select, checkbox, radio, range) restyled with the tokens.",
+      "**Do** redraw the canvas keyboard only in an animation frame after a change.",
+      "**Do** dim out-of-scale notes toward `well` in jam mode.",
+      "**Do** put text on stickers and the primary button in `bin`, never white.",
+      "**Do** self-host every font and list it in `src/assets/LICENSES.md`.",
+      "**Do** give height back: a change that adds to a view says where its height comes from, against the budget in Layout."
     ],
     "donts": [
-      "Don't use red anywhere, for errors, wrong notes or anything else.",
-      "Don't show sheet music or notation; use note names, chord symbols and Roman numerals.",
-      "Don't replace native controls with custom widgets, knobs or faders.",
-      "Don't use yellow for decoration, emphasis or a second action; its jobs are the next step, the ON sticker, hints and focus.",
-      "Don't add a light theme.",
-      "Don't add shadows, gradients, borders on cards, wood grain or paper textures. The dock's and the sound drawer's top edge is the one structural border.",
-      "Don't animate anything during play except the canvas keyboard (and Jam's groove chord, which changes once per chord).",
-      "Don't use Big Shoulders outside the wordmark and tabs, or set new DOM text below 14px.",
-      "Don't add badges, mascots, confetti or scores, or a DAW, rack or VU-meter look.",
-      "Don't let a view, a card or a canvas scroll at 1280×720 or larger; fold it, fit it, or open it over the dock. Setup alone may, while a card is opened to change it or before it is settled (P2-T27); in Jam, Practice and Learn an overflow is a test failure (`tests/e2e/fit.ts`), and the view keeps its scroll only as a net, so a missed one never clips a control out of reach."
+      "**Don't** use red anywhere, for errors, wrong notes or anything else.",
+      "**Don't** show sheet music or notation; use note names, chord symbols and Roman numerals.",
+      "**Don't** replace native controls with custom widgets, knobs or faders.",
+      "**Don't** use yellow for decoration, emphasis or a second action; its jobs are the next step, the ON sticker, hints and focus.",
+      "**Don't** add a light theme.",
+      "**Don't** add shadows, glows, gradients, borders on cards, wood grain or paper textures. The sleeve's floor and the Few Glows Rule's three are the only ones; the dock's and the sound drawer's top edge is the one structural border.",
+      "**Don't** animate anything during play except the canvas keyboard (and Jam's groove chord, which changes once per chord, and Comp's chord lane, which scrolls with the beat).",
+      "**Don't** use Big Shoulders outside the wordmark and tabs, or set new DOM text below 14px.",
+      "**Don't** add badges, mascots, confetti or scores, or a DAW, rack or VU-meter look.",
+      "**Don't** let a view, a card or a canvas scroll at 1280×720 or larger; fit it, or open it over the dock. Setup alone may, before it is settled (P2-T38); in Jam, Practice and Learn an overflow is a test failure (`tests/e2e/fit.ts`), and the view keeps its scroll only as a net, so a missed one never clips a control out of reach."
     ]
   }
 }
