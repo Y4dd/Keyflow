@@ -57,7 +57,7 @@ Each phase file stands alone: goal, scope, tasks with IDs and acceptance criteri
 |---|---|---|---|
 | 0 | Foundation: hardware check, MIDI, synth, split, pedal, latency | Done (2026-11-25) | [phase-0-foundation.md](docs/phases/phase-0-foundation.md) |
 | 1 | Jam mode: grooves, highlighting, record and replay | Done (2026-11-27) | [phase-1-jam-mode.md](docs/phases/phase-1-jam-mode.md) |
-| 2 | Drills and curriculum: spaced review, soloing scales, chords | In progress (P2-T1 to P2-T13, P2-T15 to P2-T31 and P2-T33 to P2-T38 done; P2-T32 dropped; P2-T14 moved after Phase 3; P2-T39 and P2-T40 building, then Phase 2 closes) | [phase-2-drills-curriculum.md](docs/phases/phase-2-drills-curriculum.md) |
+| 2 | Drills and curriculum: spaced review, soloing scales, chords | In progress (P2-T1 to P2-T13, P2-T15 to P2-T31 and P2-T33 to P2-T39 done; P2-T32 dropped; P2-T14 moved after Phase 3; P2-T40 building, then Phase 2 closes) | [phase-2-drills-curriculum.md](docs/phases/phase-2-drills-curriculum.md) |
 | 3 | Comping mode | Not started | [phase-3-comping.md](docs/phases/phase-3-comping.md) |
 | 4 | Solo coaching and ear training | Not started | [phase-4-solo-coaching-ear-training.md](docs/phases/phase-4-solo-coaching-ear-training.md) |
 | 5 | Song import | Not started | [phase-5-song-import.md](docs/phases/phase-5-song-import.md) |
@@ -149,6 +149,7 @@ Newest last. Format: `YYYY-MM-DD: decision. Reason.` This log holds the current 
 - 2026-12-03 (P2-T38, D2/D5): The drawer over the keys holds a zone's sounds or the pedal, one at a time; the split sits in a zone drawer's top row and any close stops setting it by a key; the Pedal pill's dot is written per frame as the dock's `data-pedal`. Setup is Keyboard (two checkboxes, reworded to one line each), Sound, Timing and Your data in one row from 1208px, with no folds (`Fold` and `useSettled` deleted). A drawer pill clicked with the mouse lets go of focus, and focus goes back to it only after a keyboard open, so Enter keeps Play and Next. The keyboard is fixed at 220px and `fit.ts` checks both sizes only.
 - 2026-12-03: **Checks: P2-T38 and P2-T19 pass.** P2-T38, "great iteration", passes every step; one bug, the Pedal pill shifts left once audio starts, goes to P2-T39 with an automated repro. P2-T19's re-check (with P2-T33's tap) passes; no beat was picked, so it stays 1 s and P2-T39 removes the chips.
 - 2026-12-03: **A staged curriculum (the user).** The drills were too varied (a scale, then a maj7, then "iv of F"). Practice opens new items stage by stage: note names, then the scales of each key, then triads, then chords in a key (functions), then 7th chords. A stage opens only once the one before is stable; reviews from every opened stage keep mixing in. Items already opened stay opened. This replaces P2-T5's "tracks open at once, balanced". P2-T40 builds it.
+- 2026-12-03 (P2-T39): The Pedal pill sits right before the zone pills by CSS `order`, so Start audio going moves nothing. The auto-advance beat is fixed at 1 s (`BEAT_MS`) and the taste chips are removed.
 
 ---
 
