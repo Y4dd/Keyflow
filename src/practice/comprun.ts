@@ -136,14 +136,8 @@ const inBars = (xs: number[]) =>
     ? ''
     : `in ${xs.length === 1 ? 'bar' : 'bars'} ${list(xs.map((i) => String(bar(i))))}`
 
-/** A mark in words, for the miss list. */
-const MARK_WORDS: Record<Mark, string> = {
-  good: 'clean',
-  early: 'early',
-  late: 'late',
-  rhythm: 'off the rhythm',
-  wrong: 'wrong or missed',
-}
+/** An early, late or off-the-rhythm mark in words, for the miss list. */
+const OFF_WORDS = { early: 'early', late: 'late', rhythm: 'off the rhythm' }
 
 /**
  * Rates a finished run and picks its one suggestion. `symbols` name each span's chord and `names`
@@ -311,7 +305,7 @@ export function runResult(
     // a dash told apart: nothing played, the wrong chord, or (two hands) no root under it
     const word =
       m !== 'wrong'
-        ? MARK_WORDS[m]
+        ? OFF_WORDS[m]
         : !chord
           ? 'not played'
           : !chord.ok

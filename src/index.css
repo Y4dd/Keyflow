@@ -337,8 +337,7 @@ strong {
   gap: 12px;
 }
 
-/* The run row (P3-T11): the Chords picker, then the last run's rating and its one suggestion
-   as a plain 16px `bone` sentence (not a yellow hint: it isn't a setup step), like a take's. */
+/* The run row (P3-T11): the Chords picker and the run's options, on one line (P3-T16). */
 .along-run {
   display: flex;
   align-items: center;
@@ -423,7 +422,7 @@ strong {
   min-height: calc(2 * 1.25 * var(--along-result));
 }
 
-/* the flex rules below would show a hidden now, next or result */
+/* the flex rules below would show a hidden now or next */
 .along-head [hidden] {
   display: none;
 }

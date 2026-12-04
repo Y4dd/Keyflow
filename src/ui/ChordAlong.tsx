@@ -300,7 +300,9 @@ export function ChordAlong() {
  */
 function RunResult({ result }: { result: CompRunState['result'] }) {
   return (
-    <div className="along-result" hidden={!result}>
+    // never hidden: a live region shown in the same update as its text may go unannounced; empty,
+    // it takes no room
+    <div className="along-result">
       <p aria-live="polite" data-testid="along-result" data-rating={result?.rating}>
         {result && (
           <>
