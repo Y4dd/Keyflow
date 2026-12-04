@@ -55,11 +55,11 @@ Restrained ground, committed sticker colours. Every colour has a job.
 | Role | Face | Size / weight | Use |
 |---|---|---|---|
 | Display | **Big Shoulders Display** ExtraBold, uppercase, +0.02em | 40 px wordmark, 22 px tabs | The wordmark and the divider tabs only |
-| Lead | System UI | 20 px / 600 | A card's state line ("Connect your keyboard", "Sound is on") |
-| Body | System UI | 16 px / 400, line height 1.5 | Everything else |
-| Small | System UI | 14 px | Secondary notes, units |
+| Lead | Source Sans 3 | 20 px / 600 | A card's state line ("Connect your keyboard", "Sound is on") |
+| Body | Source Sans 3 | 16 px / 400, line height 1.5 | Everything else |
+| Small | Source Sans 3 | 14 px | Secondary notes, units |
 
-- System UI is `"Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif`.
+- Source Sans 3 (SIL OFL 1.1, variable weight, Latin subset) is self-hosted from `src/assets/fonts/` since P2-T42, chosen by the user, so every system lays text out the same. Its fallbacks are `"Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif`.
 - Big Shoulders Display (SIL OFL 1.1) is self-hosted from `src/assets/fonts/`; its license is in [`src/assets/LICENSES.md`](../../src/assets/LICENSES.md).
 - Numbers that change (knob values, latency, held notes) use tabular figures.
 - Nothing under 14 px except the canvas labels: 11 px zone-strip names and 12 px key letters.

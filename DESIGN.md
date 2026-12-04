@@ -40,17 +40,17 @@ typography:
     lineHeight: 1.15
     letterSpacing: "0.02em"
   title:
-    fontFamily: "Segoe UI Variable Text, Segoe UI, system-ui, -apple-system, sans-serif"
+    fontFamily: "Source Sans 3, Segoe UI Variable Text, Segoe UI, system-ui, -apple-system, sans-serif"
     fontSize: "20px"
     fontWeight: 650
     lineHeight: 1.3
   body:
-    fontFamily: "Segoe UI Variable Text, Segoe UI, system-ui, -apple-system, sans-serif"
+    fontFamily: "Source Sans 3, Segoe UI Variable Text, Segoe UI, system-ui, -apple-system, sans-serif"
     fontSize: "16px"
     fontWeight: 400
     lineHeight: 1.5
   label:
-    fontFamily: "Segoe UI Variable Text, Segoe UI, system-ui, -apple-system, sans-serif"
+    fontFamily: "Source Sans 3, Segoe UI Variable Text, Segoe UI, system-ui, -apple-system, sans-serif"
     fontSize: "14px"
     fontWeight: 400
     lineHeight: 1.5
@@ -191,9 +191,9 @@ Each fills its sleeve art, its zone strip over the keyboard, the keys it lights,
 ## Typography
 
 **Display Font:** Big Shoulders Display ExtraBold (with Arial Narrow, sans-serif), self-hosted.
-**Body Font:** Segoe UI Variable Text (with Segoe UI, system-ui, -apple-system, sans-serif).
+**Body Font:** Source Sans 3, self-hosted (Latin, variable weight 200–900; SIL OFL 1.1, P2-T42), so every system lays text out the same. Segoe UI Variable Text, Segoe UI, system-ui, -apple-system and sans-serif follow as fallbacks.
 
-**Character:** Condensed hand-lettered capitals on the kraft tabs against a plain, legible system face for everything you actually read.
+**Character:** Condensed hand-lettered capitals on the kraft tabs against a plain, legible humanist face for everything you actually read.
 
 ### Hierarchy
 - **Display** (800, 1, uppercase, +0.02em): the KEYFLOW wordmark only, 44px on the first visit and 24px in the top bar.
@@ -234,7 +234,7 @@ Views:
 - **Jam (P2-T17, P2-T25):** 12px above and below, and no row above the panel. Its one line is the top bar's middle: what's playing ("Electro-funk vamp in D minor: solo in D minor pentatonic.") or the one next step ("Press Play, then solo in D minor pentatonic."; "Start audio, then…" while sound is off), ellipsised so Play and Stop never move anything. One panel, Takes or Mix, fills the view as a card without a tab; the Takes · Mix switcher (native radios as chips) stands over its top right corner, level with the Takes head row, in the same place for both panels so the two never swap places. Takes shows first and again when a recording ends. The transport in the dock is one row from 1280px wide: Play (with its `Enter` key; the yellow step while the groove is stopped and sound is on, P2-T29), Record, Groove, Key, Tempo with its value beside the slider (which takes what the row leaves), and a Groove options pill at the right end holding the set-once Scale, Help on the keys (its description beside it), Loop and Count-in.
 - **Practice (P2-T13):** two states. The start screen is one card without a tab (P2-T26; the top bar's view tab names it), 12px below the top bar: the Drills row (the one yellow Start today's session), then Progress. It never scrolls: the card shrinks with the view, and only the heatmap gives way, by fitting its cells. An open drill, or the session's end, replaces it with the drill stage, its top row pinned to the view's top (polish D3) and the drill centred in the room between that row and the keys (P2-T33), so the prompt, the hint and the marked keys are on screen together (checked at 1280×720 and 1536×730). The view's padding drops to 16px above and below while the stage shows.
 - **Learn (P2-T24):** the library card, without a tab (its name stays for screen readers), 12px below the top bar, level with Jam's panel and Practice's start card (P2-T28).
-- **Setup (P2-T21, P2-T27, P2-T38):** setup only, four cards with each action inline and no folds: Keyboard (twice as wide, with its two settings: "Computer-key letters without a keyboard" and "Name the chord or interval you play", and the computer-key help while no keyboard is connected), Sound, Timing ("Calibrated, +40 ms" and Calibrate again once calibrated; the whole card while a run or its fresh result shows, or before the first) and Your data (Export backup and Import backup). From 1208px they share one row; under it they wrap at 380px. The split, the sounds and the pedal are where their effect is, in the drawers over the keys. A settled Setup (a keyboard connected, sound on, calibrated) doesn't scroll at 1280×720, even in a wide fallback font with the Keyboard card's "nothing arrived yet" hint; one not yet settled may, since its open steps are the walk-through's job. The card whose step is "now" carries the yellow ring and button.
+- **Setup (P2-T21, P2-T27, P2-T38):** setup only, four cards with each action inline and no folds: Keyboard (twice as wide, with its two settings: "Computer-key letters without a keyboard" and "Name the chord or interval you play", and the computer-key help while no keyboard is connected), Sound, Timing ("Calibrated, +40 ms" and Calibrate again once calibrated; the whole card while a run or its fresh result shows, or before the first) and Your data (Export backup and Import backup). From 1208px they share one row; under it they wrap at 380px. The split, the sounds and the pedal are where their effect is, in the drawers over the keys. A settled Setup (a keyboard connected, sound on, calibrated) doesn't scroll at 1280×720 with the Keyboard card's "nothing arrived yet" hint; one not yet settled may, since its open steps are the walk-through's job. The card whose step is "now" carries the yellow ring and button.
 - **First visit:** a full-screen walk-through on `bin`, 640px wide: wordmark, a tagline across the card's width naming the job ("Solo and comp over funk and soul grooves, with your MIDI keyboard."), the Keyboard and Sound step pills (no ring: the screen's card carries it), the Keyboard card, then the Sound card, each with Next (Start playing on the last) first, then a Leave button pushed right: × Skip setup (← Back on the last; P2-T36). Next is yellow only when the card shows no yellow button of its own, so each screen has one.
 
 Grids use 28px row and 16px column gaps; the extra row gap leaves room for each card's tab.
@@ -349,7 +349,7 @@ The preset picker. Each preset is a square sleeve of original art over a hidden 
 - **On the keys:** the shown notes marked like a drill hint, the note name in the tag and its degree (R, ♭3, 5…) above it, lifted by octaves above the split so the main sound plays them.
 
 ### Progress (P2-T7, P2-T26)
-- **Progress:** in Practice's start card, 16px under the Drills row; hidden while a drill has the stage. One row holds the days and the legend, kept to one line at 1280px even in a wide fallback font: 14 dots, 6px apart, for the last 14 days, oldest first (a practised day is a solid `bone` 14px dot, any other a dashed `line` ring), one 16px `bone-muted` line ("Practised on 5 of the last 14 days, 3 in a row."; before any practice, where the days will show), and the legend at the right. There is no streak to lose: a missed day is an empty ring, "days in a row" shows only from two, and a day not yet played doesn't end it.
+- **Progress:** in Practice's start card, 16px under the Drills row; hidden while a drill has the stage. One row holds the days and the legend, kept to one line at 1280px: 14 dots, 6px apart, for the last 14 days, oldest first (a practised day is a solid `bone` 14px dot, any other a dashed `line` ring), one 16px `bone-muted` line ("Practised on 5 of the last 14 days, 3 in a row."; before any practice, where the days will show), and the legend at the right. There is no streak to lose: a missed day is an empty ring, "days in a row" shows only from two, and a day not yet played doesn't end it.
 - **Empty state (P2-T13):** until a chord or scale is open, the legend and grid give way to one 14px `bone-muted` line saying they fill in from today's session, instead of 204 dashed squares. It shows only once the database has answered, so a returning learner never sees it flash.
 - **Legend:** the four marks (18px here) with their names and counts (14px `bone-muted` names, 650 `bone` tabular counts), wrapping. "Not open yet" still counts every cell, drawn or not.
 - **Heatmap:** native tables, one per track (Scales, Triads, 7th chords), side by side in one row, each with 12 key columns (650 `bone-muted` 14px names, flats and sharps as ♭ and ♯) and one row per chord or scale type **with something open** (15px `bone` names in a 160px column, whose head names the track in 650 `bone-muted` capitals). A track with nothing open has no table. Under them, one 14px `bone-muted` line counts the types still to open ("14 more types open as you go."). Cells are 30px with 22px marks while they fit; when the room runs short (three tracks across 1280px, or every type open over 240px keys), the cells shrink to fit the height and width left, never under 16px, so nothing scrolls. Below the size the fit is promised for (under 720px tall, or 1208px wide, where three tracks can't hold 16px cells) they stay 30px, the tracks wrap and the card stays whole, and the view scrolls, as it may there. Bone ramp only (no red, yellow, green or sound colour), and every level is a shape too: not open yet = dashed `line` outline at full strength (3.6:1; P2-T36, audit A3); new = solid `line` outline; shaky = a `bone-muted` outline partly filled by stability; known cold = solid `bone` with a drawn `bin` check. Each cell also carries its level as hidden text. Nothing animates.

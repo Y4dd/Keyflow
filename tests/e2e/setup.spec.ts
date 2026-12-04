@@ -89,14 +89,12 @@ const yellow = (page: Page) =>
 
 // Setup keeps only setup (P2-T38, review D2): four cards with their actions inline and no folds,
 // in one row that fits the view. The split and the pedal moved to drawers over the keys.
-test('a settled Setup has no folds and fits the view, even in a wide font', async ({ page }) => {
+test('a settled Setup has no folds and fits the view', async ({ page }) => {
   await fakeMidi(page, 'keyboard')
   await page.setViewportSize({ width: 1280, height: 720 })
   await page.goto('/#/setup')
   await ready(page)
   await saveCalibration(page)
-  // A wide text font, as Linux CI's fallback is (it has no Segoe UI), so a Windows run catches it.
-  await page.evaluate(() => document.documentElement.style.setProperty('--text', 'Verdana'))
   await startAudio(page)
   const keyboard = page.getByRole('region', { name: 'Keyboard' })
   await expect(keyboard.getByRole('heading')).toHaveText('Keyboard connected')

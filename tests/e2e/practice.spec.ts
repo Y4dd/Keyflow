@@ -304,9 +304,6 @@ test('the whole Practice start fits: 16 items, every triad and scale, every type
   page,
 }) => {
   await open(page)
-  // A wide text font, as Linux CI's fallback is (it has no Segoe UI), so a Windows run catches a
-  // days-and-legend row that wraps there.
-  await page.evaluate(() => document.documentElement.style.setProperty('--text', 'Verdana'))
   const record = (id: string, daysAgo = 0) =>
     page.evaluate(
       ([id, now]) =>

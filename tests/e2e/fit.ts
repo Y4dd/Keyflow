@@ -9,8 +9,18 @@ export const FIT_SIZES = [
   { width: 1536, height: 730 },
 ] as const
 
+/** Waits for the bundled text face (P2-T42), failing if it never loads, so a fit is measured in
+ *  the font every system shows, not in a fallback. */
+export async function expectTextFont(page: Page) {
+  const faces = await page.evaluate(() =>
+    document.fonts.load('16px "Source Sans 3"').then((loaded) => loaded.length),
+  )
+  expect(faces, 'the bundled text font loads').toBeGreaterThan(0)
+}
+
 /** Fails, naming the overflow, if the view scrolls. */
 export async function expectViewFits(page: Page, what = '') {
+  await expectTextFont(page)
   const over = await page.locator('main.view').evaluate((v) => v.scrollHeight - v.clientHeight)
   expect(over, `the view overflows by ${over}px ${what}`).toBeLessThanOrEqual(0)
 }

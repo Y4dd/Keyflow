@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { FIT_SIZES } from './fit.ts'
+import { expectTextFont, FIT_SIZES } from './fit.ts'
 
 // Views and navigation (P2-T12): one keyboard in the shell across Jam, Practice, Learn and Setup,
 // a groove that keeps playing across them, the first-visit walk-through, a one-off drill that
@@ -179,6 +179,7 @@ for (const [width, height] of [
         await expect(knob.locator('input').first()).toBeInViewport({ ratio: 1 })
       }
       // Nothing hides below the drawer's own fold.
+      await expectTextFont(page)
       expect(await drawer(page).evaluate((d) => d.scrollHeight <= d.clientHeight), sound).toBe(true)
     }
   })
@@ -267,6 +268,7 @@ test('zoomed to 200% (640×360) the page scrolls so the keyboard can be reached'
   await canvas(page).scrollIntoViewIfNeeded()
   await expect(canvas(page)).toBeInViewport()
   // The view isn't squeezed into a sliver above the dock: it takes its own height.
+  await expectTextFont(page)
   expect(await page.locator('main.view').evaluate((v) => v.scrollHeight <= v.clientHeight)).toBe(
     true,
   )
@@ -463,6 +465,7 @@ for (const size of FIT_SIZES) {
       .getByRole('radiogroup', { name: 'Bend amount' })
       .getByLabel('Next scale tone')
       .check()
+    await expectTextFont(page)
     expect(await pedalDrawer.evaluate((d) => d.scrollHeight <= d.clientHeight)).toBe(true)
     await page.keyboard.press('Escape')
     await expect(page.locator('.pedal-button')).toContainText('Pedal: Glide-hold')

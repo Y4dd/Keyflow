@@ -8,6 +8,15 @@
   font-display: swap;
 }
 
+/* The text face, bundled so every system lays out the same (P2-T42). shortcut: Latin only, so
+   ♭ ♯ → ≥ fall to each system's own font; add the symbols subset if their width ever matters. */
+@font-face {
+  font-family: 'Source Sans 3';
+  src: url('./assets/fonts/source-sans-3-latin-wght.woff2') format('woff2');
+  font-weight: 200 900;
+  font-display: swap;
+}
+
 :root {
   --bin: #1c1512;
   --well: #120d0b;
@@ -27,7 +36,8 @@
   --done: #7fd49b;
 
   --display: 'Big Shoulders Display', 'Arial Narrow', sans-serif;
-  --text: 'Segoe UI Variable Text', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --text:
+    'Source Sans 3', 'Segoe UI Variable Text', 'Segoe UI', system-ui, -apple-system, sans-serif;
   --ease: cubic-bezier(0.16, 1, 0.3, 1);
   /* shortcut: 220px until the taste round's pick (P2-T24's chips set it); then a fixed value */
   --keys-height: 220px;
@@ -800,7 +810,7 @@ strong {
 
 /* Setup keeps only setup (P2-T38): Keyboard, Sound, Timing and Your data, each with its action
    inline. From 1208px they share one row, the Keyboard card twice as wide for its settings, so a
-   settled Setup fits the view at 1280×720 even in a wide fallback font. */
+   settled Setup fits the view at 1280×720. */
 .setup {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr));
 }
@@ -1379,7 +1389,7 @@ kbd {
 
 /* The value sits beside its slider, in a fixed width so the row never shifts as it changes. The
    slider takes what the row leaves, so the transport stays one row from 1280px wide, even in a
-   wide fallback font (Linux CI has no Segoe UI). */
+   wider fallback font. */
 .tempo {
   flex: 1 1 0; /* wraps only at its least, not at a preferred width */
   max-width: 380px;
