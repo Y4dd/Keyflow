@@ -59,8 +59,8 @@ Each phase file stands alone: goal, scope, tasks with IDs and acceptance criteri
 | 1 | Jam mode: grooves, highlighting, record and replay | Done (2026-11-27) | [phase-1-jam-mode.md](docs/phases/phase-1-jam-mode.md) |
 | 2 | Drills and curriculum: spaced review, soloing scales, chords | Done (2026-12-04) | [phase-2-drills-curriculum.md](docs/phases/phase-2-drills-curriculum.md) |
 | 3 | Comping mode | Done (2026-12-04); P3-T16, T17 taste checks deferred | [phase-3-comping.md](docs/phases/phase-3-comping.md) |
-| 4 | Solo coaching and ear training | In progress (T1, T8 done; T2, T3, T4, T7, T10, T11 built, checks pending; T5, T6, T9 building) | [phase-4-solo-coaching-ear-training.md](docs/phases/phase-4-solo-coaching-ear-training.md) |
-| 5 | Song import | In progress (P5-T1 building) | [phase-5-song-import.md](docs/phases/phase-5-song-import.md) |
+| 4 | Solo coaching and ear training | In progress (all built but P4-T9's fixes T12–T14, which are building; checks pending) | [phase-4-solo-coaching-ear-training.md](docs/phases/phase-4-solo-coaching-ear-training.md) |
+| 5 | Song import | In progress (T1, T3 built; T2 in CI; T4, T5 waiting in their sessions) | [phase-5-song-import.md](docs/phases/phase-5-song-import.md) |
 | 6 | Sound lab and leads library | Not started | [phase-6-sound-lab-leads.md](docs/phases/phase-6-sound-lab-leads.md) |
 
 Status values: `Not started`, `In progress (task X)`, `Done`, `Revised (see log)`.
@@ -85,6 +85,9 @@ Phase 2's entries up to its close are in [`docs/decisions/phase-2.md`](docs/deci
 - 2026-12-04: **Ear phrases (P4-T3).** They play in a random major key set by a cadence, not the groove's key (Practice plays no groove), and are scored on pitch only. Phrase length is one level shared by all `ear:phrase:` items, rebuilt from their review logs (no schema change). Its taste check has a single value to judge (pace or range), an exception to "taste in one round". Reason: FSRS spaces one item's reviews too far apart for its own staircase to move.
 - 2026-12-04: **Soloing exercises are opt-in `solo:` items (P4-T2).** They sit in no curriculum unit or stage: a run in Jam creates the item, Jam's Exercise picker marks it due, and sessions never play it. Met is Good, not yet is Again, and `loadRecentRatings` leaves `solo:` out, as it does `ear:`. Reason: a curriculum unit would take a new-item slot that a session then drops, as happens with `prog:` items.
 - 2026-12-04: **A day of building without the user (the user).** Manual checks queue without stopping work: the three-must-pass and phase-end stops are waived for the day. Phase 4 finishes (P4-T5, T6, then P4-T9, which builds its own up to three fix tasks in its session, as nobody can start sessions today) and Phase 5 starts at once. No session can be started over Remote Control, so each task goes by message to an idle Phase 4 session, which rebases and takes it as a new task. Phase 4's real-use read waits for an export. Reason: the user can't test today and asked to finish Phase 4 and move into Phase 5.
+- 2026-12-04: **Find the key (P4-T5).** It loops a library groove of the item's mode (`ear:key:minor|major`) in a random key, straight on the engine's groove player (Jam and Comp untouched); a note played twice in a row is the answer, single notes are the hunt. Every ear game's right answer shows its tries. Reason: a first-touch answer would be found without listening.
+- 2026-12-04: **Chord quality (P4-T6).** Any root, voicing or inversion of the quality is right; a wrong try counts only once a whole chord's worth of notes is down. Both chord units wait only for the white keys.
+- 2026-12-04: **Song key (P5-T3).** An in-house chromagram against Krumhansl–Kessler profiles, the FFT in a module Web Worker; the panel sits under the waveform, and the confirmed key is `useSongKeyStore.confirmed`, which P5-T5 reads. Its check blocks nothing (the Main Agent): P5-T5 reads only the key the user confirms, never the estimate.
 
 
 
