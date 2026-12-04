@@ -8,6 +8,7 @@ import {
   rightHand,
   scoreBass,
   scoreComping,
+  settleMs,
   spansOf,
   type RhythmPattern,
 } from './comping.ts'
@@ -301,7 +302,7 @@ describe('scoreComping', () => {
     const whole = scoreComping(full, SPANS)[0]
     expect(whole!.hits).toHaveLength(1)
     expect(at(BAR)).not.toEqual(whole)
-    expect(at(BAR + COMPING.chordWindowMs + COMPING.legatoMs)).toEqual(whole)
+    expect(at(BAR + settleMs(full.bpm))).toEqual(whole)
   })
 
   describe('with a rhythm pattern', () => {

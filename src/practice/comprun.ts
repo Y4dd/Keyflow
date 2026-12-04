@@ -93,13 +93,16 @@ export const runSpans = (g: Groove): ChordSpan[] =>
  * A span as the lane marks it: the chord right on the change, right but early or late, or not.
  * With two hands (P3-T7, `bass` given) the root is part of the chord: either hand wrong or
  * missing is wrong, either off the change is early or late (the voicing's side first).
+ * With a rhythm pattern (P3-T12), a hit of it missed or one between its hits is off the rhythm,
+ * drawn as a ring too: a dot means nothing in the span costs the run its rating.
  */
-export type Mark = 'good' | 'early' | 'late' | 'wrong'
+export type Mark = 'good' | 'early' | 'late' | 'rhythm' | 'wrong'
 
 export function markOf(s: SpanScore, bass?: BassScore | null): Mark {
   if (!s.chord?.ok || bass === null || (bass && !bass.ok)) return 'wrong'
   const off = (v: Verdict | undefined) => (v === 'onTime' ? undefined : v)
-  return off(s.timing!.verdict) ?? off(bass?.timing.verdict) ?? 'good'
+  const offRhythm = s.rhythm && (s.rhythm.extra > 0 || s.rhythm.missed.length > 0)
+  return off(s.timing!.verdict) ?? off(bass?.timing.verdict) ?? (offRhythm ? 'rhythm' : 'good')
 }
 
 export interface RunResult {
@@ -175,6 +178,10 @@ export function runResult(
           ? RATING.good
           : RATING.hard
   const rating = hintLevel > 0 && unhelped !== RATING.again ? RATING.hard : unhelped
+  // the line says so when help, not the playing, is what held the run at Hard
+  const capped = hintLevel > 0 && unhelped > RATING.hard
+  // hits between the rhythm's: one just outside the tolerance is a missed hit, not one of these
+  const strays = sum((r) => r.extra - r.missed.filter((m) => m.offsetMs !== null).length)
 
   // The weakest, the earlier on a tie: chord, bass, rhythm, timing, leaps.
   const weakest = (Object.keys(shares) as (keyof typeof shares)[]).reduce((a, b) =>
@@ -183,7 +190,7 @@ export function runResult(
   let text: string
   if (shares[weakest] === 1)
     text = hintLevel
-      ? 'Clean run. Try it with less help on the keys.'
+      ? 'Clean run: Help on the keys held it at Hard. Try it with less help.'
       : ramping
         ? 'Clean run.'
         : 'Clean run. Try it a few BPM faster.'
@@ -227,19 +234,19 @@ export function runResult(
     const mean = side.reduce((a, t) => a + Math.abs(t.offsetMs), 0) / side.length
     const ms = Math.round(mean / 10) * 10
     const [who, what] = bassy ? ['Your bass', 'root'] : ['You', 'chord']
+    // how many, so one change off doesn't read as every change off
+    const where = side.length === n ? 'on every change' : `on ${side.length} of ${n} changes`
     text =
       side === late
-        ? `${who} came in late, about ${ms} ms: land each ${what} right on the change.`
-        : `${who} came in early, about ${ms} ms: wait for the change.`
+        ? `${who} came in late ${where}, about ${ms} ms: land each ${what} right on the change.`
+        : `${who} came in early ${where}, about ${ms} ms: wait for the change.`
   } else if (weakest === 'leaps') {
     // the big leap that moved the most (a smooth move can total more over four voices)
     const size = (s: SpanScore) => (s.leap?.big ? s.leap.semitones : -1)
     const i = scores.reduce((a, s, j) => (size(s) > size(scores[a]!) ? j : a), 0)
     text = `Move less from ${symbols[i - 1]} to ${symbols[i]}: keep the shared notes and step the rest.`
-  } else if (sum((r) => r.extra) > sum((r) => r.missed.length)) {
-    // a hit just outside the tolerance is both missed and extra: it isn't between the hits
-    const near = sum((r) => r.missed.filter((m) => m.offsetMs !== null).length)
-    text = `Leave the gaps: ${sum((r) => r.extra) - near} hits came between the rhythm’s.`
+  } else if (strays > sum((r) => r.missed.length)) {
+    text = `Leave the gaps: ${strays} ${strays === 1 ? 'hit' : 'hits'} came between the rhythm’s.`
   } else {
     // the place in the bar missed most, the earliest in the bar on a tie
     const at = (t: number) => ((t % BAR) + BAR) % BAR
@@ -260,6 +267,8 @@ export function runResult(
           ? `Catch the push on ${countName(t)}: play the next chord there, ahead of the change.`
           : `Catch the hit on ${countName(t)}: it went by ${k} ${k === 1 ? 'time' : 'times'}.`
   }
+
+  if (capped && shares[weakest] < 1) text += ' Help on the keys held it at Hard.'
 
   return {
     rating,

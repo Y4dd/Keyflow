@@ -116,24 +116,41 @@ describe('runResult', () => {
       2,
     )
     expect(helped.rating).toBe(RATING.hard)
-    expect(helped.text).toBe('Clean run. Try it with less help on the keys.')
+    expect(helped.text).toBe('Clean run: Help on the keys held it at Hard. Try it with less help.')
     expect(helped.attempt.hintLevel).toBe(2)
   })
 
   it('suggests landing on the change when every chord is late, and rates it Hard', () => {
     const r = resultOf(run(() => 120))
     expect(r.rating).toBe(RATING.hard)
-    expect(r.text).toBe('You came in late, about 120 ms: land each chord right on the change.')
+    expect(r.text).toBe(
+      'You came in late on every change, about 120 ms: land each chord right on the change.',
+    )
     expect(r.attempt.ms).toBe(120)
     expect(resultOf(run(() => -90)).text).toBe(
-      'You came in early, about 90 ms: wait for the change.',
+      'You came in early on every change, about 90 ms: wait for the change.',
     )
+  })
+
+  // P3-T12, from the user's P3-T11 check: "Hard. You came in late, about 40 ms" read as every
+  // chord late, when one was just past the tolerance and help held the run at Hard.
+  it('says how many changes were off, and that help held the run at Hard', () => {
+    const scores = run((i) => (i === 4 ? 42 : 0))
+    expect(scores.map((s) => markOf(s))[4]).toBe('late')
+    const r = resultOf(scores, 3)
+    expect(r.rating).toBe(RATING.hard)
+    expect(r.text).toBe(
+      'You came in late on 1 of 9 changes, about 40 ms: land each chord right on the change. Help on the keys held it at Hard.',
+    )
+    // without help the same run is Good, and the line doesn't mention help
+    expect(resultOf(scores).rating).toBe(RATING.good)
+    expect(resultOf(scores).text).not.toMatch(/Help/)
   })
 
   it('names the commoner side, by its own mean, when chords are both early and late', () => {
     const offsets = [-90, 90, -90, 0, 0, 0, -90, 90, 0]
     expect(resultOf(run((i) => offsets[i]!)).text).toBe(
-      'You came in early, about 90 ms: wait for the change.',
+      'You came in early on 3 of 9 changes, about 90 ms: wait for the change.',
     )
   })
 
@@ -237,7 +254,7 @@ describe('runResult', () => {
         2,
         true,
       ).text,
-    ).toBe('Clean run. Try it with less help on the keys.')
+    ).toBe('Clean run: Help on the keys held it at Hard. Try it with less help.')
   })
 })
 
@@ -321,11 +338,11 @@ describe('runResult with two hands (P3-T7)', () => {
     const { result, scores, bass } = both(() => 120)
     expect(result.rating).toBe(RATING.hard)
     expect(result.text).toBe(
-      'Your bass came in late, about 120 ms: land each root right on the change.',
+      'Your bass came in late on every change, about 120 ms: land each root right on the change.',
     )
     expect(markOf(scores[0]!, bass[0])).toBe('late')
     expect(both(() => -90).result.text).toBe(
-      'Your bass came in early, about 90 ms: wait for the change.',
+      'Your bass came in early on every change, about 90 ms: wait for the change.',
     )
   })
 })
@@ -375,7 +392,15 @@ describe('runResult with a rhythm pattern', () => {
       skip = (_tick: number) => false,
       also = [] as number[],
       shift = (_tick: number) => 0,
-    }: { skip?: (tick: number) => boolean; also?: number[]; shift?: (tick: number) => number } = {},
+      add = [] as TakeEvent[],
+      hint = 0,
+    }: {
+      skip?: (tick: number) => boolean
+      also?: number[]
+      shift?: (tick: number) => number
+      add?: TakeEvent[]
+      hint?: number
+    } = {},
   ) {
     const g = runGroove(base, item)
     const spans = runSpans(g)
@@ -395,6 +420,7 @@ describe('runResult with a rhythm pattern', () => {
     for (const o of laneOnsets(pattern, -Infinity, Infinity, end, true))
       if (!skip(o.tick)) strike(o.tick, o.accent ? 0.9 : 0.5)
     for (const tick of also) strike(tick, 0.5)
+    events.push(...add)
     const t: Take = {
       format: TAKE_FORMAT,
       createdAt: 1,
@@ -412,7 +438,7 @@ describe('runResult with a rhythm pattern', () => {
     const scores = scoreComping(t, spans, pattern)
     const names = noteNames(g.key, 'major')
     const symbols = spans.map((s) => chordSymbol(harmonyAt(g, s.start), names))
-    return { scores, result: runResult(scores, symbols, names, 0), g, end }
+    return { scores, result: runResult(scores, symbols, names, hint), g, end, spans, voiced }
   }
 
   it('rates every pattern played as drawn Easy, over every groove and progression', () => {
@@ -486,5 +512,69 @@ describe('runResult with a rhythm pattern', () => {
     expect(scores.every((s) => s.rhythm!.missed.length === 0)).toBe(true)
     expect(result.text).toMatch(/^Leave the gaps: \d+ hits came between the rhythm’s\.$/)
     expect(result.rating).toBe(RATING.hard)
+  })
+
+  // P3-T12, from the user's P3-T5 check: every block a dot, yet "Hard. Leave the gaps: 1 hits…".
+  it('marks a hit struck just outside the tolerance, and names it rather than the gaps', () => {
+    const late = (t: number) => (countName(t) === 'the “and” of 3' && t < 4 * BAR_TICKS ? 50 : 0)
+    const { result, scores } = comp(SOUL_GROOVE, 'prog:ii-V-I:C', 'soul-hold', {
+      shift: late,
+      also: [PPQ], // and one stray hit, on beat 2 of the first bar
+    })
+    expect(scores.map((s) => markOf(s)).slice(0, 5)).toEqual([
+      'rhythm',
+      'rhythm',
+      'rhythm',
+      'rhythm',
+      'good',
+    ])
+    expect(result.text).toBe('Catch the hit on the “and” of 3: you were about 50 ms late.')
+    // one hit that is only between the rhythm's: singular
+    const stray = comp(SOUL_GROOVE, 'prog:ii-V-I:C', 'soul-hold', { also: [PPQ] }).result
+    expect(stray.text).toBe('Leave the gaps: 1 hit came between the rhythm’s.')
+  })
+
+  it('reads a note added to a chord still held as part of its hit, not an extra one', () => {
+    // 80 ms after the first hit, past COMPING.chordWindowMs, while its keys are still down
+    const add: TakeEvent[] = [
+      { kind: 'noteOn', note: 86, velocity: 0.5, at: msOf(0) + 80 },
+      { kind: 'noteOff', note: 86, at: msOf(0) + 100 },
+    ]
+    const { result, scores } = comp(SOUL_GROOVE, 'prog:ii-V-I:C', 'soul-hold', { add })
+    expect(scores[0]!.rhythm!.extra).toBe(0)
+    expect(scores[0]!.hits[0]!.voicing).toContain(86)
+    expect(result.text).toBe('Clean run. Try it a few BPM faster.')
+  })
+
+  it('says when Help on the keys held a clean run at Hard', () => {
+    const { result } = comp(SOUL_GROOVE, 'prog:ii-V-I:C', 'soul-hold', { hint: 3 })
+    expect(result.rating).toBe(RATING.hard)
+    expect(result.text).toBe('Clean run: Help on the keys held it at Hard. Try it with less help.')
+  })
+
+  it('can’t mark every block a dot and still name the timing, the rhythm or extra hits', () => {
+    let seed = 7
+    const rand = () => (seed = (seed * 1103515245 + 12345) % 2 ** 31) / 2 ** 31
+    let dots = 0
+    let notDots = 0
+    for (let trial = 0; trial < 200; trial++) {
+      const r = RHYTHMS[trial % RHYTHMS.length]!
+      const jitter = rand() * 70
+      const offsets = new Map<number, number>()
+      const shift = (t: number) => {
+        if (!offsets.has(t)) offsets.set(t, (rand() * 2 - 1) * jitter)
+        return offsets.get(t)!
+      }
+      const skip = () => rand() < 0.02
+      const also = rand() < 0.2 ? [Math.floor(rand() * 8 * BAR_TICKS)] : []
+      const { result, scores } = comp(SOUL_GROOVE, 'prog:ii-V-I:C', r.id, { shift, skip, also })
+      if (scores.every((s) => markOf(s) === 'good')) {
+        dots++
+        expect(result.rating, `${trial} ${r.id}`).toBeGreaterThanOrEqual(RATING.good)
+        expect(result.text, `${trial} ${r.id}`).not.toMatch(/came in|Leave the gaps|Catch/)
+      } else notDots++
+    }
+    expect(dots).toBeGreaterThan(10)
+    expect(notDots).toBeGreaterThan(10)
   })
 })

@@ -203,7 +203,7 @@ test('a scored run marks each chord as it goes, then rates it and gives one sugg
   // A late run: every chord 120 ms after its change.
   await playRun(page, 140, 120)
   await expect(page.getByTestId('along-result')).toHaveText(
-    'Hard. You came in late, about 120 ms: land each chord right on the change.',
+    'Hard. You came in late on every change, about 120 ms: land each chord right on the change.',
     { timeout: 25_000 },
   )
   await expect(lane).toHaveAttribute('data-marks', Array(8).fill('late').join(' '))

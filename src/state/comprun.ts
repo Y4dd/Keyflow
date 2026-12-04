@@ -17,10 +17,10 @@
 
 import type { Grade } from 'ts-fsrs'
 import {
-  COMPING,
   rightHand,
   scoreBass,
   scoreComping,
+  settleMs,
   type ChordSpan,
   type RhythmPattern,
 } from '../analysis/comping.ts'
@@ -139,9 +139,7 @@ function score() {
   r.hint = Math.max(r.hint, useGrooveStore.getState().wheels)
   const take = takeOf(r, r.recorder.snapshot(performance.now()))
   const msPerTick = 60_000 / (take.bpm * PPQ)
-  const final =
-    tickAt(take, heard(take, take.lengthMs)) -
-    (COMPING.chordWindowMs + COMPING.legatoMs) / msPerTick
+  const final = tickAt(take, heard(take, take.lengthMs)) - settleMs(take.bpm) / msPerTick
   const { marks } = useCompRunStore.getState()
   const next = r.spans.findIndex((s, i) => marks[i] === null && s.end <= final)
   if (next === -1) return

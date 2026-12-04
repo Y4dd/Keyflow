@@ -2,8 +2,8 @@
 // leading, the rhythm (when a pattern is set) and the dynamics. Pure: no DOM, no Tone, no React.
 // The run is a Take (take.ts), so its calibration offset applies as the Takes card's does
 // (`heard`). Scored mid-way (P3-T11, live), a span's score is final once the take (as heard)
-// reaches its end plus COMPING.chordWindowMs + COMPING.legatoMs: until then a hit near the change
-// may still group, hold or move on.
+// reaches its end plus `settleMs`: until then a hit near the change may still group, hold or
+// move on.
 //
 // Times: spans and pattern onsets are straight groove ticks (PPQ per beat, 0 = the first beat
 // after any count-in, as tickAt gives them); offsets are reported in ms at the take's tempo.
@@ -162,13 +162,31 @@ export function patternOnsets(pattern: RhythmPattern, from: number, to: number):
   return out
 }
 
-/** The take's hits, in time order. */
+const sixteenthMs = (bpm: number) => 15_000 / bpm
+
+/**
+ * How long after a hit's first press a press can still join it, plus the legato window: a live
+ * score is final this long (as heard) past a span's end.
+ */
+export const settleMs = (bpm: number) =>
+  Math.max(COMPING.chordWindowMs, sixteenthMs(bpm)) + COMPING.legatoMs
+
+/**
+ * The take's hits, in time order. A press joins the hit before it within COMPING.chordWindowMs
+ * of its first press (a rolled chord), or within a 16th while every key of that hit is still
+ * down (a note added to a held chord strikes nothing again, so it isn't a hit of its own).
+ */
 export function compHits(take: Take): CompHit[] {
   const notes = takeNotes(take)
   const groups: (typeof notes)[] = []
   for (const n of notes) {
     const g = groups.at(-1)
-    if (g && n.start - g[0]!.start <= COMPING.chordWindowMs) g.push(n)
+    const since = g ? n.start - g[0]!.start : Infinity
+    if (
+      since <= COMPING.chordWindowMs ||
+      (since < sixteenthMs(take.bpm) && g!.every((m) => m.end > n.start))
+    )
+      g!.push(n)
     else groups.push([n])
   }
   return groups.map((g) => {
