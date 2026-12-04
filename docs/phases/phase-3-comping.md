@@ -16,7 +16,7 @@ Solo coaching (Phase 4) and songs (Phase 5).
 
 ## Tasks
 
-**Order** (planned 2026-12-04): wave 1 is P3-T8, P3-T2 and P3-T4, which share no file. Then P3-T1 (after T8: both draw on `src/ui/canvas/keyboard.ts`), P3-T9 and P3-T3 (after T4: both add items in `src/practice/items.ts` and `curriculum.ts`), then P3-T11, which ties the view, the scoring and the `prog:` items into a run; P3-T5, T6 and T7 build on it. P3-T10 is last and is the phase's design round. No task expects a Dexie schema change; one that needs it owns its migration.
+**Order** (planned 2026-12-04): wave 1 is P3-T8, P3-T2 and P3-T4, which share no file. Then P3-T1 (after T8: both draw on `src/ui/canvas/keyboard.ts`), P3-T9 and P3-T3 (after T4: both add items in `src/practice/items.ts` and `curriculum.ts`), then P3-T11, which ties the view, the scoring and the `prog:` items into a run; P3-T5, T6 and T7 build on it, one at a time, since all three edit the run's files. P3-T10 is last and is the phase's design round. No task expects a Dexie schema change; one that needs it owns its migration.
 
 ### P3-T8: Hint step 2 as a half-step ruler (from Phase 2, review D7) [done 2026-12-03]
 **Depends on:** none. **Model:** Opus.
@@ -91,11 +91,11 @@ Play a `prog:` item over a groove in the chord-along view: P3-T2 scores each spa
 - Each pattern is data in P3-T2's onset shape. Show it as a simple rhythm lane, not notation.
 
 ### P3-T6: Tempo ramp
-**Depends on:** P3-T11. **Model:** Opus.
+**Depends on:** P3-T5 (both edit the run in `src/practice/comprun.ts` and `src/state/comprun.ts`). **Model:** Opus.
 - Start at 60–70% of the groove tempo. After a clean pass (thresholds in config), speed up by 5% until reaching full tempo.
 
 ### P3-T7: Two-hand mode
-**Depends on:** P3-T11. **Model:** Opus.
+**Depends on:** P3-T6 (same files). **Model:** Opus.
 - Left zone plays the bass root (or a bassline pattern), right zone plays the voicings. Both are scored.
 
 ### P3-T10: Visual refresh and design round (moved from Phase 2's P2-T14)
