@@ -14,3 +14,4 @@ Ideas and findings that aren't in a phase yet. A phase's design round puts all b
 - **One-word last lines on Setup's cards** (P3-T10 detector, 2026-12-04). `text-wrap: pretty` covers only `.blurb` and `.muted.small`; extend it to card body paragraphs.
 - **Practice's "About five minutes…" line is about 96 characters** (P3-T10 detector, 2026-12-04). `p.drills-what` caps at 80ch, but `ch` is the digit's width; 66ch holds about 80 letters.
 - **Sound overhaul and a grand piano** (the user, 2026-12-04, Phase 4 planning). The sounds lack musical coherence as a set and need an overhaul; a grand piano is wanted, for ear prompts first. The piano is P4-T10 (research found a public-domain set, about 1.3 MB); the overhaul waits for Phase 6, the sound lab.
+- **A D♭-rooted minor scale names B♭♭ as A** (P4-T11 review, 2026-12-04). Learn reads "the 6th a half-step down (A, not B♭)": the drills' older spelling turns B♭♭ into A. The pitches are right; only the name is off.
