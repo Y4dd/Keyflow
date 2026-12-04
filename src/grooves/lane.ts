@@ -6,7 +6,7 @@ import type { ChordSpan } from '../analysis/comping.ts'
 import { PPQ } from './groove.ts'
 
 export interface LaneAt {
-  /** The span sounding (an index into the loop); null in the count-in or after the last loop. */
+  /** The span sounding (an index into the loop); null in the count-in. */
   now: number | null
   /** The span that comes next; null when none will. */
   next: number | null
@@ -14,23 +14,30 @@ export interface LaneAt {
   beats: number
 }
 
-/** The lane at groove ticks `tick` (negative in the count-in) over one loop of spans. */
+/**
+ * The lane at groove ticks `tick` (negative in the count-in) over one loop of spans. The ticks
+ * run on through every pass; with `loop` off the pass playing is the last (the player ends it
+ * there, even when Loop goes off mid-run), so its last chord has no next.
+ */
 export function laneAt(spans: readonly ChordSpan[], tick: number, loop: boolean): LaneAt {
   if (tick < 0) return { now: null, next: 0, beats: Math.ceil(-tick / PPQ) }
-  const length = spans.at(-1)!.end
-  const t = loop ? tick % length : tick
+  const t = tick % spans.at(-1)!.end
   const now = spans.findIndex((s) => t < s.end)
-  if (now < 0) return { now: null, next: null, beats: 0 }
   const next = now + 1 < spans.length ? now + 1 : loop ? 0 : null
   return { now, next, beats: Math.ceil((spans[now]!.end - t) / PPQ) }
 }
 
+/** The tick the run ends at: the end of the pass `tick` is in with `loop` off, else never. */
+export const laneEnd = (spans: readonly ChordSpan[], tick: number, loop: boolean): number => {
+  const length = spans.at(-1)!.end
+  return loop ? Infinity : (Math.floor(Math.max(0, tick) / length) + 1) * length
+}
+
 /** The spans overlapping groove ticks [from, to), at their place in the run, from tick 0. */
-export function laneBlocks(spans: readonly ChordSpan[], from: number, to: number, loop: boolean) {
+export function laneBlocks(spans: readonly ChordSpan[], from: number, to: number) {
   const length = spans.at(-1)!.end
   const blocks: { index: number; start: number; end: number }[] = []
-  const last = loop ? Math.floor(to / length) : 0
-  for (let k = Math.max(0, Math.floor(from / length)); k <= last; k++)
+  for (let k = Math.max(0, Math.floor(from / length)); k * length < to; k++)
     for (const [index, s] of spans.entries()) {
       const start = s.start + k * length
       const end = s.end + k * length

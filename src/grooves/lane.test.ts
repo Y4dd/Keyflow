@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { spansOf } from '../analysis/comping.ts'
 import { PPQ } from './groove.ts'
-import { laneAt, laneBlocks } from './lane.ts'
+import { laneAt, laneBlocks, laneEnd } from './lane.ts'
 
 // One loop of the vamp (i7 for 8 beats, IV7 for 8) and of a four-chord soul loop, in C.
 const vamp = spansOf(
@@ -27,11 +27,13 @@ describe('laneAt', () => {
     expect(laneAt(vamp, PPQ, true)).toEqual({ now: 0, next: 1, beats: 7 })
   })
 
-  it('wraps to the first chord when it loops, and has no next on the last loop', () => {
+  it('wraps to the first chord when it loops, and has no next on the last pass', () => {
     expect(laneAt(soul, 13 * PPQ, true)).toEqual({ now: 3, next: 0, beats: 3 })
     expect(laneAt(soul, 13 * PPQ, false)).toEqual({ now: 3, next: null, beats: 3 })
     expect(laneAt(soul, 17 * PPQ, true)).toEqual({ now: 0, next: 1, beats: 3 })
-    expect(laneAt(soul, 17 * PPQ, false)).toEqual({ now: null, next: null, beats: 0 })
+    // Loop turned off in a later pass: that pass plays to its end
+    expect(laneAt(soul, 17 * PPQ, false)).toEqual({ now: 0, next: 1, beats: 3 })
+    expect(laneAt(soul, 29 * PPQ, false)).toEqual({ now: 3, next: null, beats: 3 })
   })
 
   it('counts the count-in down to the first chord', () => {
@@ -42,12 +44,18 @@ describe('laneAt', () => {
 
 describe('laneBlocks', () => {
   it('lists the chords in a window, looping, none before tick 0', () => {
-    expect(laneBlocks(vamp, -2 * PPQ, 20 * PPQ, true)).toEqual([
+    expect(laneBlocks(vamp, -2 * PPQ, 20 * PPQ)).toEqual([
       { index: 0, start: 0, end: 8 * PPQ },
       { index: 1, start: 8 * PPQ, end: 16 * PPQ },
       { index: 0, start: 16 * PPQ, end: 24 * PPQ },
     ])
-    expect(laneBlocks(soul, 15 * PPQ, 17 * PPQ, false)).toEqual([
+  })
+
+  it('ends with the pass playing when Loop is off', () => {
+    expect(laneEnd(soul, 17 * PPQ, true)).toBe(Infinity)
+    expect(laneEnd(soul, 17 * PPQ, false)).toBe(32 * PPQ)
+    expect(laneEnd(soul, -PPQ, false)).toBe(16 * PPQ)
+    expect(laneBlocks(soul, 15 * PPQ, Math.min(31 * PPQ, laneEnd(soul, 15 * PPQ, false)))).toEqual([
       { index: 3, start: 12 * PPQ, end: 16 * PPQ },
     ])
   })

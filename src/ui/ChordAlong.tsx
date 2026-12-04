@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { spansOf, type ChordSpan } from '../analysis/comping.ts'
 import { harmonyAt, PPQ, type Groove } from '../grooves/groove.ts'
-import { laneAt, laneBlocks } from '../grooves/lane.ts'
+import { laneAt, laneBlocks, laneEnd } from '../grooves/lane.ts'
 import { chordSymbol, noteNames } from '../music/spelling.ts'
 import { playTick, shownGroove, useGrooveStore } from '../state/groove.ts'
 
@@ -80,7 +80,7 @@ export function ChordAlong() {
       const changed = `${now} ${next} ${lane.beats}`
       if (changed !== text) {
         text = changed
-        write(nowRef.current, lane.now === null ? (tick < 0 ? 'Count-in' : 'End') : now)
+        write(nowRef.current, lane.now === null ? 'Count-in' : now)
         nowRef.current!.toggleAttribute('data-quiet', lane.now === null)
         write(rnRef.current, lane.now === null ? '' : numeral(run.groove.progression[lane.now]!.rn))
         write(nextRef.current, next)
@@ -105,7 +105,7 @@ export function ChordAlong() {
         ctx.fillStyle = muted
         ctx.fillText('Count-in', Math.max(x(from), 0) + 12, height / 2)
       }
-      for (const b of laneBlocks(run.spans, from, to, s.loop)) {
+      for (const b of laneBlocks(run.spans, from, Math.min(to, laneEnd(run.spans, tick, s.loop)))) {
         const current = lane.now === b.index && b.start <= tick && tick < b.end
         const [left, right] = [x(b.start), x(b.end)]
         ctx.fillStyle = current ? raised : card
@@ -152,6 +152,7 @@ export function ChordAlong() {
     observer.observe(canvas)
     resize()
     const unsubscribe = useGrooveStore.subscribe(redraw)
+    void document.fonts.ready.then(redraw) // the symbols in the bundled face, not a fallback
     return () => {
       unsubscribe()
       observer.disconnect()

@@ -355,7 +355,7 @@ strong {
   line-height: 1.1;
 }
 
-/* The count-in and the run's end are a state, not a chord. */
+/* The count-in is a state, not a chord. */
 .along-chord[data-quiet] {
   color: var(--bone-muted);
 }

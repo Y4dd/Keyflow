@@ -17,7 +17,7 @@ import { laptopBend, pointerPiano } from '../state/input.ts'
 import { toggleDrawer } from '../state/route.ts'
 import { useViewStore } from '../state/view.ts'
 import { drawKeyboard, ZONE_STRIP } from './canvas/keyboard.ts'
-import { keyRects, noteAt, type KeyRect } from './canvas/keys.ts'
+import { HIGH_NOTE, keyRects, noteAt, type KeyRect } from './canvas/keys.ts'
 
 const KEY_LABELS: [code: string, label: string][] = Object.keys(KEY_OFFSETS).map((code) => [
   code,
@@ -70,7 +70,11 @@ export function OnscreenPiano({
       tones: number[],
       wheels: Wheels,
     ): Map<number, string> => {
-      const low = Math.max(VOICING.low, layout.split ? layout.splitNote : 0)
+      // In the main zone, but never past the top key (a split above F♯5 leaves under 2 octaves)
+      const low = Math.min(
+        Math.max(VOICING.low, layout.split ? layout.splitNote : 0),
+        HIGH_NOTE - VOICING.span,
+      )
       if (voicedFor !== `${g.id} ${g.key.tonic} ${low}`) {
         voicings = voiceLead(
           g.progression.map((s) => chordOf(s.rn, g.key.tonic).tones),
