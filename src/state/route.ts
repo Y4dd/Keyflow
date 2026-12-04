@@ -9,8 +9,9 @@ import { calibration } from './calibration.ts'
 import { compRun } from './comprun.ts'
 import { drills } from './drills.ts'
 import { session, useSessionStore } from './session.ts'
+import { song } from './song.ts'
 
-export const ROUTES = ['jam', 'comp', 'practice', 'learn', 'setup', 'welcome'] as const
+export const ROUTES = ['jam', 'comp', 'practice', 'learn', 'song', 'setup', 'welcome'] as const
 export type Route = (typeof ROUTES)[number]
 
 const parse = (hash: string): Route | null => {
@@ -38,6 +39,7 @@ function leave(from: Route | null, to: Route | null) {
     session.leave()
   if (from === 'setup') calibration.cancel()
   if (from === 'comp') compRun.leave()
+  if (from === 'song') song.pause()
 }
 
 window.addEventListener('hashchange', () => {

@@ -37,11 +37,20 @@ const LearnPanel = lazy<ComponentType>(() =>
   ),
 )
 
+// On demand too: only the Song view (P5-T1) needs it.
+const SongPanel = lazy<ComponentType>(() =>
+  import('./ui/SongPanel.tsx').then(
+    (m) => ({ default: m.SongPanel }),
+    () => ({ default: () => null }),
+  ),
+)
+
 const VIEWS: { route: Route; label: string }[] = [
   { route: 'jam', label: 'Jam' },
   { route: 'comp', label: 'Comp' },
   { route: 'practice', label: 'Practice' },
   { route: 'learn', label: 'Learn' },
+  { route: 'song', label: 'Song' },
 ]
 
 const gear = (
@@ -182,6 +191,11 @@ export function App() {
         {route === 'comp' && <ChordAlong />}
         {route === 'practice' && <PracticeView />}
         {route === 'learn' && <LearnView />}
+        {route === 'song' && (
+          <Suspense fallback={null}>
+            <SongPanel />
+          </Suspense>
+        )}
         {route === 'setup' && <SetupView />}
       </main>
       <Dock inert={route === 'welcome'} />

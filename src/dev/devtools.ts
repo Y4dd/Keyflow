@@ -23,6 +23,7 @@ import { idleFill, keyPoint, keyRects, tagY } from '../ui/canvas/keys.ts'
 import { useViewStore } from '../state/view.ts'
 import type { ExpressionTargets } from '../audio/expression.ts'
 import type { CueSound } from '../audio/tone/engine.ts'
+import { song, useSongStore } from '../state/song.ts'
 import type { LatencyReadout } from '../audio/latency.ts'
 import type { ZoneId } from '../audio/zones.ts'
 import type { Channel } from '../audio/mixer.ts'
@@ -69,6 +70,15 @@ export interface KeyflowDevApi {
     /** Notes an ear prompt holds now (P4-T4), or one prompt sound's (P4-T10); 0 before audio. */
     cueHeld(sound?: CueSound): number
   }
+  /** The Song view's media element (P5-T1), or null before a song loads. */
+  song(): {
+    time: number
+    rate: number
+    preservesPitch: boolean
+    paused: boolean
+    duration: number
+    sampleRate: number | null
+  } | null
   /** Opens a drill for an item ID (P2-T3), timed from now; returns it (an ear phrase's cue, P4-T3). */
   drill(item: string, opts?: DrillOptions): Drill
   /** Stored items (P2-T1): rate an attempt (schedules and saves it), read an item and its log. */
@@ -167,6 +177,20 @@ export function installDevTools() {
       bendScale: () => audio.engine()?.bendScale() ?? null,
       mixGains: () => audio.engine()?.mixGains() ?? null,
       cueHeld: (sound) => audio.engine()?.heldCount(sound ? `cue:${sound}` : 'cue') ?? 0,
+    },
+    song: () => {
+      const el = song.media()
+      const { duration, buffer } = useSongStore.getState()
+      return el
+        ? {
+            time: el.currentTime,
+            rate: el.playbackRate,
+            preservesPitch: el.preservesPitch,
+            paused: el.paused,
+            duration,
+            sampleRate: buffer?.sampleRate ?? null,
+          }
+        : null
     },
     drill: (item, opts) => {
       const d = drillOf(item, opts)
