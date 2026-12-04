@@ -113,6 +113,14 @@ export async function loadReviewLogs(item: string): Promise<ReviewLog[]> {
 }
 
 /**
+ * The logged attempts at every item whose ID starts with `prefix`, oldest first (P4-T3's phrase
+ * lengths). shortcut: all of them, one a day for years is still small; cap it if it ever isn't.
+ */
+export async function loadReviewLogsFrom(prefix: string): Promise<ReviewLog[]> {
+  return db.reviewLogs.where('item').startsWith(prefix).sortBy('at')
+}
+
+/**
  * Calls `onChange` with every item and the time of each attempt since `since`, now and after
  * any write to either table (Dexie's liveQuery), until the returned function is called.
  */

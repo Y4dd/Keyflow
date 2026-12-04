@@ -9,7 +9,7 @@ import { audio } from '../state/audio.ts'
 import { calibration } from '../state/calibration.ts'
 import { compRun } from '../state/comprun.ts'
 import { drills } from '../state/drills.ts'
-import { drillOf, type DrillOptions } from '../practice/drills.ts'
+import { drillOf, type Drill, type DrillOptions } from '../practice/drills.ts'
 import type { AttemptResult, Item, ReviewLog } from '../practice/items.ts'
 import { dumpAll, loadItem, loadReviewLogs } from '../storage/db.ts'
 import type { Dump } from '../storage/backup.ts'
@@ -68,8 +68,8 @@ export interface KeyflowDevApi {
     /** Notes an ear prompt holds now (P4-T4), or one prompt sound's (P4-T10); 0 before audio. */
     cueHeld(sound?: CueSound): number
   }
-  /** Opens a drill for an item ID (P2-T3), timed from now. */
-  drill(item: string, opts?: DrillOptions): void
+  /** Opens a drill for an item ID (P2-T3), timed from now; returns it (an ear phrase's cue, P4-T3). */
+  drill(item: string, opts?: DrillOptions): Drill
   /** Stored items (P2-T1): rate an attempt (schedules and saves it), read an item and its log. */
   items: {
     record(id: string, rating: Grade, attempt: AttemptResult, now?: number): Promise<Item>
@@ -164,7 +164,11 @@ export function installDevTools() {
       mixGains: () => audio.engine()?.mixGains() ?? null,
       cueHeld: (sound) => audio.engine()?.heldCount(sound ? `cue:${sound}` : 'cue') ?? 0,
     },
-    drill: (item, opts) => drills.start(drillOf(item, opts)),
+    drill: (item, opts) => {
+      const d = drillOf(item, opts)
+      drills.start(d)
+      return d
+    },
     items: {
       // on demand, like render: the scheduler loads its model when the module is first imported
       record: (id, rating, attempt, now) =>

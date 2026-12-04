@@ -225,10 +225,15 @@ export const CURRICULUM: readonly Unit[] = [
 
   // P4-T4: scale degrees by ear, beside the stages. Like every track, it waits for the white keys
   // (an answer is played); home and the tonic triad first, then the rest of the major scale, then
-  // the soul and blues notes, then the last two.
+  // the soul and blues notes, then the last two. P4-T3: a phrase played back from each of the
+  // first three units' notes (call and response): 1 3 5 straight after those three open (its
+  // length adapts, so it needn't wait for them), the others once their unit is stable.
   u('ear-home', 'ear', 'Hear 1, 5 and 3', degrees(['1', '5', '3']), 'geo-white'),
+  u('phrase-home', 'ear', 'Play back 1, 3 and 5', ['ear:phrase:home'], 'geo-white'),
   u('ear-major', 'ear', 'Hear 2, 4, 6 and 7', degrees(['2', '4', '6', '7']), 'ear-home'),
+  u('phrase-major', 'ear', 'Play back major phrases', ['ear:phrase:major'], 'ear-major'),
   u('ear-blue', 'ear', 'Hear ♭3, ♭7 and ♭5', degrees(['b3', 'b7', 'b5']), 'ear-major'),
+  u('phrase-blue', 'ear', 'Play back soul phrases', ['ear:phrase:blue'], 'ear-blue'),
   u('ear-chromatic', 'ear', 'Hear ♭2 and ♭6', degrees(['b2', 'b6']), 'ear-blue'),
 ]
 

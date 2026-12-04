@@ -7,7 +7,8 @@ import { create } from 'zustand'
 import { GROOVES } from '../grooves/library.ts'
 import type { Drill } from '../practice/drills.ts'
 import type { Jam, Plan } from '../practice/session.ts'
-import { loadItems, loadRecentRatings } from '../storage/db.ts'
+import { PHRASE } from '../practice/ear/phrase.ts'
+import { loadItems, loadRecentRatings, loadReviewLogsFrom } from '../storage/db.ts'
 import { drills, useDrillStore } from './drills.ts'
 import { groove } from './groove.ts'
 
@@ -66,12 +67,13 @@ export type StartPlan = Plan & {
 /** What Start would play now (the start row reads it), with the builder loaded on demand. */
 async function plan(previous: string | null): Promise<StartPlan> {
   const { planSession, jamOf, dueWhen, SESSION } = await import('../practice/session.ts')
-  const [items, ratings] = await Promise.all([
+  const [items, ratings, phrases] = await Promise.all([
     loadItems().catch(() => []), // database unavailable: a new learner's session
     loadRecentRatings(SESSION.window).catch(() => []),
+    loadReviewLogsFrom(PHRASE).catch(() => []), // a phrase then starts at its shortest
   ])
   const now = new Date()
-  const p = planSession(items, ratings, now, previous)
+  const p = planSession(items, ratings, now, previous, phrases)
   return { ...p, jam: jamOf(p.drills, GROOVES), when: p.nextDue && dueWhen(p.nextDue, now) }
 }
 

@@ -17,6 +17,7 @@ import type { InputEvent } from '../input/types.ts'
 import { degreesOf, type Degree } from '../music/degrees.ts'
 import { chordOf, pc } from '../music/harmony.ts'
 import { degreeDrill } from './ear/degree.ts'
+import { phraseDrill } from './ear/phrase.ts'
 import type { CueNote } from './ear/shell.ts'
 import type { Hint } from './grading.ts'
 
@@ -138,11 +139,17 @@ export interface DrillOptions {
   bpm?: number
   /** An ear item's key, as its tonic's pitch class; a random key when left out. */
   tonic?: number
+  /** An ear phrase's notes (P4-T3), from its attempts (phraseLength); 2 when left out. */
+  length?: number
 }
 
 /** The ear games by the item's second segment (`ear:degree:5`): one line per game. */
-const EAR_GAMES: Record<string, (item: string, arg: string, tonic: number) => Drill> = {
+const EAR_GAMES: Record<
+  string,
+  (item: string, arg: string, tonic: number, opts: DrillOptions) => Drill
+> = {
   degree: degreeDrill,
+  phrase: phraseDrill,
 }
 
 const pretty = (n: string) => n[0] + n.slice(1).replaceAll('b', '♭').replaceAll('#', '♯')
@@ -330,7 +337,7 @@ export function drillOf(item: string, opts: DrillOptions = {}): Drill {
 
   if (type === 'ear' && seg.length === 2 && Object.hasOwn(EAR_GAMES, seg[0]!)) {
     // a new key each time (variable practice)
-    return EAR_GAMES[seg[0]!]!(item, seg[1]!, opts.tonic ?? Math.floor(Math.random() * 12))
+    return EAR_GAMES[seg[0]!]!(item, seg[1]!, opts.tonic ?? Math.floor(Math.random() * 12), opts)
   }
 
   throw bad()

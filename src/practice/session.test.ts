@@ -267,6 +267,21 @@ describe('ear items (P4-T4)', () => {
     expect(ids).toHaveLength(SESSION.newItems.high + SESSION.earNew) // all Good: 4 new
   })
 
+  it('size every phrase by the phrase items’ attempts (P4-T3)', () => {
+    const good = { rating: 3 as Grade, hintLevel: 0 }
+    // 2 → 4 notes, then an Again: 3
+    const logs = [...Array(6).fill(good), { rating: 1 as Grade, hintLevel: 0 }]
+    const notes = (d: { kind: string; cue?: unknown[] }) => (d.cue?.length ?? 0) - 16 // the cadence's 16
+    const items = [due('ear:phrase:home'), due('ear:phrase:major'), due('geo:C'), due('geo:D')]
+    const core = planSession(items, ratings(10, 0), NOW, null, logs)
+    const byItem = new Map(core.drills.map((d) => [d.item, notes(d)]))
+    expect(byItem.get('ear:phrase:home')).toBe(3)
+    expect(byItem.get('ear:phrase:major')).toBe(3)
+    // with no logs (the database unreadable) a phrase starts at its shortest
+    const plain = planSession(items, ratings(10, 0), NOW)
+    expect(plain.drills.filter((d) => d.item.startsWith('ear:phrase:')).map(notes)).toEqual([2, 2])
+  })
+
   it('keep to the cap in Practice more', () => {
     const items = [
       ...WHITE.map((n) => fresh(`geo:${n}`)),

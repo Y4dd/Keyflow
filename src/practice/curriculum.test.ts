@@ -317,7 +317,8 @@ describe('the ear track (P4-T4)', () => {
 
   it('opens beside the stages once the white keys are stable, in unit order', () => {
     expect(ear([])).toEqual([])
-    expect(ear(white)).toEqual(['ear:degree:1', 'ear:degree:5', 'ear:degree:3'])
+    // with 1 5 3, a phrase of those notes (P4-T3), after them
+    expect(ear(white)).toEqual(['ear:degree:1', 'ear:degree:5', 'ear:degree:3', 'ear:phrase:home'])
     let items = white
     const opened: string[] = []
     for (let round = 0; round < 50; round++) {

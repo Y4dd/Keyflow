@@ -7,7 +7,10 @@ import { expect, test, type Page } from '@playwright/test'
 type SimEvent = Record<string, unknown> & { kind: string; at?: number }
 interface DevApi {
   inject(events: SimEvent[]): Promise<void>
-  drill(item: string, opts?: { tonic?: number }): void
+  drill(
+    item: string,
+    opts?: { tonic?: number; length?: number },
+  ): { cue: { note: number }[]; askAt: number; solution: string }
   audio: { heldCount(): number; cueHeld(): number }
   groove: { ticks(): number | null }
   items: {
@@ -124,4 +127,57 @@ test('ear ratings don’t pace the drills’ new items', async ({ page }) => {
     'geo:D#',
     'geo:Eb',
   ])
+})
+
+test('a phrase plays on its own keys, then takes it back an octave down (P4-T3)', async ({
+  page,
+}) => {
+  await page.goto('/#/jam')
+  await page.waitForFunction(() => (window as DevWindow).__keyflow !== undefined)
+  await page.keyboard.press('Enter') // starts sound
+  await expect(page.getByTestId('audio-status')).toHaveAttribute('data-status', 'running')
+  await page.goto('/#/practice')
+  const d = await page.evaluate(() =>
+    (window as DevWindow).__keyflow!.drill('ear:phrase:major', { tonic: 2, length: 3 }),
+  )
+  const notes = d.cue.slice(-3).map((n) => n.note - 12)
+  await expect(page.getByTestId('drill-prompt')).toHaveText('Play back the phrase you hear')
+  await expect(page.locator('.drill-detail')).toContainText('In D major')
+  await expect.poll(() => cueHeld(page)).toBeGreaterThan(0)
+  expect(await page.evaluate(() => (window as DevWindow).__keyflow!.audio.heldCount())).toBe(0)
+  // the phrase back, after its last note
+  await page.evaluate(
+    ([notes, at]) =>
+      (window as DevWindow).__keyflow!.inject(
+        notes.flatMap((note, i) => [
+          { kind: 'noteOn', note, velocity: 0.8, at: at + i * 300 },
+          { kind: 'noteOff', note, at: at + i * 300 + 150 },
+        ]),
+      ),
+    [notes, d.askAt * 1000 + 500] as const,
+  )
+  await expect(page.getByTestId('drill-result')).toContainText('Right')
+  await expect(page.getByTestId('drill-result')).toContainText(d.solution)
+  await expect.poll(() => cueHeld(page), { timeout: 5000 }).toBe(0)
+})
+
+test('a session sizes a phrase by its attempts (P4-T3)', async ({ page }) => {
+  await page.goto('/#/practice')
+  await page.waitForFunction(() => (window as DevWindow).__keyflow !== undefined)
+  await page.evaluate(
+    async (at) => {
+      const api = (window as DevWindow).__keyflow!.items
+      const good = { ms: 3000, hintLevel: 0, wrongNotes: 0 }
+      // eight right (2 → 4 notes), then an Again (3), which also makes it due
+      for (let i = 0; i < 8; i++) await api.record('ear:phrase:home', 3, good, at + i)
+      await api.record('ear:phrase:home', 1, { ms: null, hintLevel: 0, wrongNotes: 0 }, at + 9)
+      for (const n of ['C', 'D', 'E', 'F', 'G', 'A', 'B'])
+        await api.record(`geo:${n}`, 3, { ms: 800, hintLevel: 0, wrongNotes: 0 }) // open, not due
+    },
+    Date.now() - 2 * 86_400_000,
+  )
+  await page.reload()
+  await page.getByRole('button', { name: 'Start today’s session' }).click()
+  await expect(page.getByTestId('session-count')).toHaveText('Session: 1 of 1')
+  await expect(page.locator('.drill-detail')).toContainText('then 3 notes play')
 })

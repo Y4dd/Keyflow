@@ -8,6 +8,7 @@ import type { Groove } from '../grooves/groove.ts'
 import type { ScaleId } from '../music/harmony.ts'
 import { CURRICULUM, UNLOCK, unlockNext } from './curriculum.ts'
 import { drillOf, SCALE_BPM, type Drill } from './drills.ts'
+import { phraseLength, type Tried } from './ear/phrase.ts'
 import type { Item } from './items.ts'
 
 /**
@@ -92,13 +93,17 @@ export function interleave(ids: readonly string[], previous: string | null = nul
   return out
 }
 
-/** The drill for a session item: scales in time, and a chord item new to the learner built. */
-function drillFor(id: string, isNew: boolean): Drill | null {
+/**
+ * The drill for a session item: scales in time, a chord item new to the learner built, and an ear
+ * phrase as long as the phrase items' attempts in `phrases` (oldest first) have earned (P4-T3).
+ */
+function drillFor(id: string, isNew: boolean, phrases: readonly Tried[] = []): Drill | null {
   try {
     const variant = id.split(':')[3]
     return drillOf(id, {
       bpm: SCALE_BPM,
       build: isNew && typeOf(id) === 'chord' && (variant === 'root' || variant === 'any'),
+      length: phraseLength(phrases),
     })
   } catch {
     return null // a row drills can't play (a lick item, a bad import): skipped
@@ -115,6 +120,7 @@ export function buildSession(
   ratings: readonly Grade[],
   now: Date,
   previous: string | null = null,
+  phrases: readonly Tried[] = [],
 ): Drill[] {
   const open = items
     .filter((i) => i.unlocked && i.card.dueAt <= now && drillFor(i.id, false))
@@ -129,8 +135,8 @@ export function buildSession(
   fresh.push(...earNew.filter((id) => drillFor(id, true)))
   const first = interleave(due, previous)
   return [
-    ...first.map((id) => drillFor(id, false)!),
-    ...interleave(fresh, first.at(-1) ?? previous).map((id) => drillFor(id, true)!),
+    ...first.map((id) => drillFor(id, false, phrases)!),
+    ...interleave(fresh, first.at(-1) ?? previous).map((id) => drillFor(id, true, phrases)!),
   ]
 }
 
@@ -153,19 +159,22 @@ export function planSession(
   ratings: readonly Grade[],
   now: Date,
   previous: string | null = null,
+  phrases: readonly Tried[] = [],
 ): Plan {
   const open = items.filter((i) => i.unlocked && drillFor(i.id, false))
   const later = open.filter((i) => i.card.dueAt > now).map((i) => i.card.dueAt.getTime())
   const due = open.length - later.length
   const nextDue = later.length ? new Date(Math.min(...later)) : null
-  const core = buildSession(items, ratings, now, previous)
+  const core = buildSession(items, ratings, now, previous, phrases)
   if (core.length) return { kind: 'core', drills: core, due, nextDue }
   const least = open.sort((a, b) => a.card.stability - b.card.stability).map((i) => i.id)
   // shortcut: with ear items open this runs up to half again as long (8 drills plus 4 ear items);
   // take the ear items out of the 8 if it feels long.
   const others = least.filter((id) => !isEar(id)).slice(0, SESSION.extra)
   const ear = least.filter(isEar).slice(0, earCap(others.length))
-  const drills = interleave([...others, ...ear], previous).map((id) => drillFor(id, false)!)
+  const drills = interleave([...others, ...ear], previous).map((id) =>
+    drillFor(id, false, phrases)!,
+  )
   return { kind: 'more', drills, due, nextDue }
 }
 
