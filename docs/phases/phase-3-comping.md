@@ -16,26 +16,27 @@ Solo coaching (Phase 4) and songs (Phase 5).
 
 ## Tasks
 
-### P3-T1: Chord-along view
-- A chord lane scrolls in time with the groove: the current chord, the next one, and beats to go before the change.
-- Optional ghost "suggested voicing" shown on the canvas keyboard, which fades with training-wheel level.
+**Order** (planned 2026-12-04): wave 1 is P3-T8, P3-T2 and P3-T4, which share no file. Then P3-T1 (after T8: both draw on `src/ui/canvas/keyboard.ts`), P3-T9 and P3-T3 (after T4: both add items in `src/practice/items.ts` and `curriculum.ts`), then P3-T11, which ties the view, the scoring and the `prog:` items into a run; P3-T5, T6 and T7 build on it. P3-T10 is last and is the phase's design round. No task expects a Dexie schema change; one that needs it owns its migration.
+
+### P3-T8: Hint step 2 as a half-step ruler (from Phase 2, review D7)
+**Depends on:** none. **Model:** Opus.
+
+From [`docs/design/review-2026-11-29.md`](../design/review-2026-11-29.md) (D7, accepted 2026-11-30): hint step 2 shows a half-step ruler, small counts 1…n on the keys above the anchor, for notes, scales and chords, so step 2 helps without giving the answer away. Check it against `docs/learning-design.md` and update it.
 
 ### P3-T2: Comping scoring
+**Depends on:** none (pure, in `src/analysis/`). **Model:** Opus.
+
 For each chord span, score:
 - **Chord correctness:** the required tones are present. For 7th chords the **3rd and 7th are required** and the root is optional, because soul voicings are often rootless.
 - **Timing:** the onset relative to the expected hit, after the calibration offset. Show "early" or "late", not just a number.
 - **Voice leading:** total semitone movement between consecutive voicings. Lower is smoother; highlight big leaps.
-- **Rhythm match** (when a rhythm pattern is set): the hits match the pattern's onsets within a tolerance.
+- **Rhythm match** (when a rhythm pattern is set): the hits match the pattern's onsets within a tolerance. This task defines the input as expected onsets in ticks with an accent flag; P3-T5 supplies the patterns. Default tolerance ±40 ms after calibration, in config.
 - **Dynamics:** accents and ghost notes by velocity.
 - **Automated:** scoring unit tests with fixture takes (good, late, wrong chord, rootless voicing, big leaps).
 
-### P3-T3: Voicing items
-Add to the Phase 2 curriculum:
-- guide tones (3rd plus 7th) for m7, dom7 and maj7
-- 9th voicings: m9, maj9, dom9; sus voicings
-- inversions chosen for smooth voice leading through progressions
-
 ### P3-T4: Progression library
+**Depends on:** none. **Model:** Sonnet.
+
 Stored as Roman numerals and transposable. Starting set:
 - i7 – IV7 (Dorian funk vamp)
 - ii7 – V7 – Imaj7
@@ -44,41 +45,55 @@ Stored as Roman numerals and transposable. Starting set:
 - i7 – iv7
 - Imaj7 – IVmaj7
 
-Each progression in each key becomes a `prog:` item.
+Each progression in each key becomes a `prog:` item. New keys open in the grooves' keys first, then around the circle of fifths.
 
-### P3-T5: Rhythm patterns
-- Funk: 16th-note stabs, anticipations (pushes ahead of the beat), and ghost-note patterns.
-- Soul: sustained chords with pushes.
-- Each pattern is data. Show it as a simple rhythm lane, not notation.
-
-### P3-T6: Tempo ramp
-- Start at 60–70% of the groove tempo. After a clean pass (thresholds in config), speed up by 5% until reaching full tempo.
-
-### P3-T7: Two-hand mode
-- Left zone plays the bass root (or a bassline pattern), right zone plays the voicings. Both are scored.
-
----
-
-### P3-T8: Hint step 2 as a half-step ruler (from Phase 2, review D7)
-**Depends on:** none. Run it early in the phase. **Model:** Opus.
-
-From [`docs/design/review-2026-11-29.md`](../design/review-2026-11-29.md) (D7, accepted 2026-11-30): hint step 2 shows a half-step ruler, small counts 1…n on the keys above the anchor, for notes, scales and chords, so step 2 helps without giving the answer away. Check it against `docs/learning-design.md` and update it.
+### P3-T1: Chord-along view
+**Depends on:** P3-T8 (shares the canvas keyboard). **Model:** Opus.
+- A chord lane scrolls in time with the groove: the current chord, the next one, and beats to go before the change.
+- Optional ghost "suggested voicing" shown on the canvas keyboard, which fades with training-wheel level. Default: shown while the hint level is high, fading like the drills' hints.
+- New screen: the manual check has a taste step from the stand.
 
 ### P3-T9: Learn's "This groove" row (from Phase 2, review D8)
 **Depends on:** none. **Model:** Opus.
 
 From the review (D8, accepted 2026-11-30): a row in Learn with the current groove's own chords at their roots, without moving Learn's key; diatonic 7ths when a 7th is shown. It belongs with comping.
 
-### P3-T10: Visual refresh (moved from Phase 2's P2-T14)
+### P3-T3: Voicing items
+**Depends on:** P3-T4 (both add items to `items.ts` and `curriculum.ts`). **Model:** Opus.
+
+Add to the Phase 2 curriculum:
+- guide tones (3rd plus 7th) for m7, dom7 and maj7
+- 9th voicings: m9, maj9, dom9; sus voicings
+- inversions chosen for smooth voice leading through progressions
+
+### P3-T11: Comping run (added 2026-12-04)
+**Depends on:** P3-T1, P3-T2, P3-T4. **Model:** Opus.
+
+Play a `prog:` item over a groove in the chord-along view: P3-T2 scores each span live, the run ends with one suggestion (the chord, the timing, the leaps or the rhythm, whichever is weakest), and the attempt is logged and rated on its `prog:` item like a drill. **Automated:** a whole run through the simulated source, good and late.
+
+### P3-T5: Rhythm patterns
+**Depends on:** P3-T11. **Model:** Opus.
+- Funk: 16th-note stabs, anticipations (pushes ahead of the beat), and ghost-note patterns.
+- Soul: sustained chords with pushes.
+- Each pattern is data in P3-T2's onset shape. Show it as a simple rhythm lane, not notation.
+
+### P3-T6: Tempo ramp
+**Depends on:** P3-T11. **Model:** Opus.
+- Start at 60–70% of the groove tempo. After a clean pass (thresholds in config), speed up by 5% until reaching full tempo.
+
+### P3-T7: Two-hand mode
+**Depends on:** P3-T11. **Model:** Opus.
+- Left zone plays the bass root (or a bassline pattern), right zone plays the voicings. Both are scored.
+
+### P3-T10: Visual refresh and design round (moved from Phase 2's P2-T14)
 **Depends on:** every other Phase 3 task (it covers comping's screens too). **Model:** Opus.
 
-Moved here on 2026-12-03 (review D11). The theme round as P2-T14 specified it in [`phase-2-drills-curriculum.md`](phase-2-drills-curriculum.md): its first step is that the two canvases read the theme's tokens; it also decides P2-T28's D11 (Takes · Mix as kraft tabs) and takes P2-T28's colour notes ([`docs/design/polish-2026-11-29.md`](../design/polish-2026-11-29.md) section 5). The review's other later items (section 10) are candidates for it.
+Moved here on 2026-12-03 (review D11). The theme round as P2-T14 specified it in [`phase-2-drills-curriculum.md`](phase-2-drills-curriculum.md): its first step is that the two canvases read the theme's tokens; it also decides P2-T28's D11 (Takes · Mix as kraft tabs) and takes P2-T28's colour notes ([`docs/design/polish-2026-11-29.md`](../design/polish-2026-11-29.md) section 5). The review's other later items (section 10) are candidates for it. It is also the phase's one Impeccable audit: at most three fix tasks, the rest to `docs/backlog.md`. Theme changes go to the user as one taste round.
 
 ## Open questions
-- Rhythm-match tolerance: how strict for 16th-note funk? (Start at about ±40 ms after calibration, then tune.)
-- Show a suggested voicing by default, or only after a miss?
+- Rhythm-match tolerance: how strict for 16th-note funk? (Default ±40 ms after calibration, in P3-T2; tune from real use.)
+- Show a suggested voicing by default, or only after a miss? (Default in P3-T1: shown while the hint level is high.)
 - From Phase 2: should scale drills require a set fingering? (MIDI can't see fingers, so the app can only suggest one.)
-- From Phase 2: order of keys for new items: circle of fifths, or the keys the grooves use first? (Recommended: groove keys first.)
 - From Phase 2: should strict inversion mode be on by default once the root positions are stable?
 
 ## Done when
