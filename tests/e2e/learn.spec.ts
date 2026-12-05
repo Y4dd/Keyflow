@@ -205,7 +205,7 @@ test('Learn fits the view with a triad and a 7th, its card named but untabbed', 
 test('Learn explains how the chord or scale is built', async ({ page }) => {
   const c = card(page)
   await expect(page.getByTestId('learn-explain')).toHaveText(
-    'Minor: the 1st, 3rd and 5th of D major, every other note, with the 3rd a half-step down (F, not F♯). Root position: the root, D, is lowest.',
+    'Minor: the 1st, 3rd and 5th of D major, every other note, with the 3rd a half-step down (F, not F♯). Root position: the root, D, is lowest. On the white keys alone, D, E and A are minor.',
   )
   await expect(c.locator('.learn-tones [data-degree]')).toHaveText(['R', '♭3', '5'])
   // the sticker is the tag's own colour token

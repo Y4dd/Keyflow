@@ -11,6 +11,7 @@ interface DevApi {
   inject(events: SimEvent[]): Promise<void>
   drill(item: string, opts?: { build?: boolean; bpm?: number }): void
   items: { logs(id: string): Promise<{ rating: number; hintLevel: number; ms: number | null }[]> }
+  audio: { cueHeld(): number }
 }
 type DevWindow = Window & { __keyflow?: DevApi }
 
@@ -38,6 +39,7 @@ const play = (page: Page, notes: number[], gap = 0) =>
 test.beforeEach(async ({ page }) => open(page))
 
 const prompt = (page: Page) => page.getByTestId('drill-prompt')
+const act = (page: Page) => page.locator('.drill-act')
 const result = (page: Page) => page.getByTestId('drill-result')
 
 test('find the note', async ({ page }) => {
@@ -53,7 +55,8 @@ test('play the chord, in the asked inversion', async ({ page }) => {
   await drill(page, 'chord:F:m7:inv1')
   await expect(prompt(page)).toHaveText('Fm7, 1st inversion')
   await play(page, [53, 56, 60, 63])
-  await expect(result(page)).toHaveText('Right notes. Put A♭ at the bottom.')
+  await expect(act(page)).toHaveText('Put A♭ at the bottom.')
+  await expect(page.getByTestId('drill-played')).toHaveText('You played the right notes.')
   await play(page, [56, 60, 63, 65])
   await expect(result(page)).toContainText('Right,')
 })
@@ -72,9 +75,9 @@ test('chord in key', async ({ page }) => {
   await drill(page, 'rn:G:major:vi')
   await expect(prompt(page)).toHaveText('The vi chord in G')
   await play(page, [55, 59, 62])
-  await expect(result(page)).toHaveText(
-    'You played G B D: 4 then 3, G major (white keys alone: C, F and G are major).',
-  )
+  // no action, which would answer the riddle: what was played is the line
+  await expect(act(page)).toHaveText('You played G major.')
+  await expect(result(page)).not.toHaveAttribute('data-fix')
   await play(page, [52, 55, 59])
   await expect(result(page)).toContainText(': E minor')
 })
@@ -84,12 +87,13 @@ test('build it, from the formula', async ({ page }) => {
   await expect(prompt(page)).toHaveText('Build D minor from its formula')
   await expect(page.getByText('Minor: root, +3 half-steps, +4 half-steps')).toBeVisible()
   await play(page, [62, 66, 69])
-  await expect(result(page)).toHaveText(
-    'You played D F♯ A: 4 then 3, D major. For D minor, lower F♯ to F.',
-  )
+  await expect(act(page)).toHaveText('Middle note one key down: F♯ → F.')
   await play(page, [62, 65, 69])
   await expect(result(page)).toContainText('Right,')
 })
+
+const cueHeld = (page: Page) =>
+  page.evaluate(() => (window as DevWindow).__keyflow!.audio.cueHeld())
 
 const logs = (page: Page, item: string) =>
   page.evaluate((item) => (window as DevWindow).__keyflow!.items.logs(item), item)
@@ -110,11 +114,15 @@ test('a stalled answer climbs the hint ladder, then is asked again unaided', asy
   const hint = page.getByTestId('drill-hint')
   await drill(page, 'chord:D:min:root')
   await expect(hint).toHaveText('')
+  // a miss marks its key (P4-T18)…
+  await tap(page, [62, 66, 69])
+  await expect(result(page)).toHaveAttribute('data-fix', '65')
   // the first hint waits for the item's card to load, so step the clock until it shows
   await expect(async () => {
     await page.clock.runFor(1000)
     await expect(hint).toContainText('Start from D.', { timeout: 100 })
   }).toPass()
+  await expect(result(page)).not.toHaveAttribute('data-fix') // …until a hint step takes its place
   await page.clock.runFor(6000)
   await expect(hint).toContainText('From D: root, +3 half-steps, +4 half-steps.')
   await page.clock.runFor(6000)
@@ -125,6 +133,8 @@ test('a stalled answer climbs the hint ladder, then is asked again unaided', asy
   await expect(hint).toHaveText('')
   await tap(page, [50, 53, 57])
   await expect(result(page)).toContainText('Right,')
+  // the miss's why still comes after the unaided answer
+  await expect(page.getByTestId('drill-why')).toContainText('D major… D minor.')
   await expect
     .poll(() => logs(page, 'chord:D:min:root'))
     .toMatchObject([{ rating: 1, hintLevel: 3 }])
@@ -148,23 +158,60 @@ test('a quick answer is graded and saved; a skip after trying counts as Again', 
 })
 
 // P4-T16: a miss says why in one line, with one fix
-test('a miss says why: the half-steps, the white keys and one fix', async ({ page }) => {
+// P4-T18: one action first, its key marked, what was played under it; the why after the answer,
+// while the two chords sound in turn
+test('a miss leads with one action on the keys; the why comes after the answer', async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 1280, height: 720 })
+  await page.keyboard.press('Enter') // sound on, for the two chords after
+  await expect(page.getByTestId('audio-status')).toHaveAttribute('data-status', 'running')
   await drill(page, 'chord:D:maj:root')
+  // the line under the action follows each try, even when the action stays the same
+  await play(page, [60, 64, 67])
+  await expect(act(page)).toHaveText('Start from D.')
+  await expect(page.getByTestId('drill-played')).toHaveText('You played C major.')
+  await play(page, [60, 63, 67])
+  await expect(page.getByTestId('drill-played')).toHaveText('You played C minor.')
   await play(page, [62, 65, 69])
-  const line = result(page)
-  await expect(line).toHaveText(
-    'You played D F A: 3 then 4, D minor (white keys alone: D, E and A are minor). For D major, raise F to F♯.',
-  )
-  // the longest line still sits in the drill's column, over the keys, at most two lines high
-  const box = (await line.boundingBox())!
+  await expect(act(page)).toHaveText('Middle note one key up: F → F♯.')
+  await expect(page.getByTestId('drill-played')).toHaveText('You played D minor.')
+  await expect(result(page)).toHaveAttribute('data-fix', '66')
+  // the action is the drill's biggest line under the prompt, and the two lines sit over the keys
+  const size = (sel: string) =>
+    page.locator(sel).evaluate((el) => parseFloat(getComputedStyle(el).fontSize))
+  expect(await size('.drill-act')).toBeGreaterThan(await size('.drill-played'))
+  expect(await size('.drill-act')).toBeGreaterThan(await size('.drill-hint'))
+  const box = (await result(page).boundingBox())!
   const keys = (await page.locator('canvas').first().boundingBox())!
   expect(box.x + box.width).toBeLessThanOrEqual(1280)
   expect(box.y + box.height).toBeLessThanOrEqual(keys.y)
-  expect(box.height).toBeLessThanOrEqual(2 * 18 * 1.6)
-  await play(page, [62, 66, 69])
-  await expect(line).toContainText('Right,')
-  await expect.poll(() => logs(page, 'chord:D:maj:root')).toMatchObject([{ hintLevel: 0 }])
+  expect(box.height).toBeLessThanOrEqual(80)
+  // right, still held: the two chords wait for the keys to come up, so they don't clash with them
+  const press = (kind: string, notes: number[]) =>
+    page.evaluate(
+      (events) => (window as DevWindow).__keyflow!.inject(events),
+      notes.map((note) => ({ kind, note, velocity: 0.8 })),
+    )
+  await press('noteOn', [62, 66, 69])
+  await expect(result(page)).toContainText('Right,')
+  await page.waitForTimeout(500)
+  expect(await cueHeld(page)).toBe(0)
+  await press('noteOff', [62, 66, 69])
+  await expect(page.getByTestId('piano-credit')).toBeVisible() // the piano plays: its credit shows
+  await expect(page.getByTestId('drill-why')).toHaveText(
+    'D minor… D major. Major and minor share the root and top note. Only the middle note (the 3rd) moves: 4 keys up from the root for major, 3 for minor.',
+  )
+  await expect(result(page)).not.toHaveAttribute('data-fix')
+  await expect(result(page)).toBeVisible()
+  // the chords sound on the prompt piano, and moving on stops them at once
+  await expect.poll(() => cueHeld(page), { timeout: 5000 }).toBeGreaterThan(0)
+  await page.keyboard.press('Enter')
+  await expect.poll(() => cueHeld(page), { timeout: 500 }).toBe(0)
+  // the marked key is help like a hint's: Hard at best, though no hint step was shown
+  await expect
+    .poll(() => logs(page, 'chord:D:maj:root'))
+    .toMatchObject([{ hintLevel: 0, rating: 2 }])
 })
 
 // P4-T17: the contrast drill, major then minor on the same root, one key moved

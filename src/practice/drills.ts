@@ -16,7 +16,7 @@ import { phraseDrill } from './ear/phrase.ts'
 import { keyDrill } from './ear/key.ts'
 import type { CueNote } from './ear/shell.ts'
 import type { Hint } from './grading.ts'
-import { chordLabel, introLine, missLine } from './why.ts'
+import { chordLabel, introLine, missOf, WHITE_KEYS, type Mark } from './why.ts'
 
 // ---- Vocabulary (learning-design.md ids → tonal) ----
 
@@ -104,8 +104,15 @@ export type Drill =
       answer: number[]
       /** "root, +3 half-steps, +4 half-steps": the steps between the tones, root first. */
       formula: string
+      /** The chord's type as tonal names it ("M", "m7"), for the rule after a miss (P4-T18). */
+      quality: string
       /** A contrast drill's first chord (P4-T17), played before this one: the same root's major. */
-      from?: { tones: number[]; chordName: string }
+      from?: {
+        tones: number[]
+        chordName: string
+        quality: string
+        degrees: ReadonlyMap<number, Degree>
+      }
     })
   | (Base & {
       kind: 'scale'
@@ -261,6 +268,7 @@ export function drillOf(item: string, opts: DrillOptions = {}): Drill {
         chordName: name,
         answer: stack(tones.slice(1), 0),
         formula: formulaOf(tones),
+        quality: q.tonal,
       }
     }
     const inversion = contrast ? null : INVERSIONS[seg[2]!]!
@@ -278,7 +286,14 @@ export function drillOf(item: string, opts: DrillOptions = {}): Drill {
           : inversion === null
             ? name
             : `${name}, ${INVERSION_WORDS[inversion]}`,
-      detail: opts.intro ? introLine(q.word, q.tonal) : opts.build ? `${q.word}: ${formula}` : null,
+      // P4-T18: the white-key map sits with the contrast drill, beside the one key between them
+      detail: contrast
+        ? `On the white keys alone, ${WHITE_KEYS.M}; ${WHITE_KEYS.m}.`
+        : opts.intro
+          ? introLine(q.word, q.tonal)
+          : opts.build
+            ? `${q.word}: ${formula}`
+            : null,
       hintStart: opts.build ? 2 : 1,
       names,
       tones,
@@ -287,10 +302,13 @@ export function drillOf(item: string, opts: DrillOptions = {}): Drill {
       chordName: name,
       answer: stack(tones, inversion ?? 0),
       formula,
+      quality: q.tonal,
       ...(contrast && {
         from: {
           tones: [0, 4, 7].map((x) => pc(r.pc + x)),
           chordName: chordLabel(pretty(r.name), 'M'),
+          quality: 'M',
+          degrees: degreesOf(r.pc, ChordType.get('M').intervals),
         },
       }),
     }
@@ -341,6 +359,7 @@ export function drillOf(item: string, opts: DrillOptions = {}): Drill {
       chordName: chordLabel(names[chord.root]!, chord.quality),
       answer: stack(chord.tones, 0),
       formula: formulaOf(chord.tones),
+      quality: chord.quality,
     }
   }
 
@@ -361,8 +380,17 @@ export interface AttemptState {
   ms: number | null
   /** Notes that weren't part of the answer (a scale's slips count one each). */
   wrongNotes: number
-  /** One line about the last try ("You played E major."), or null. */
+  /** One line about the last try: a chord drill's one action ("Start from D."), or null. */
   say: string | null
+  /** Under it, what a chord drill's last try played ("You played D minor."), or null (P4-T18). */
+  played: string | null
+  /** The keys the action plays, to mark on the keyboard. */
+  keys: Mark[]
+  /**
+   * The last miss whose chord had a name, for after the answer: the chords in turn and the rule,
+   * the notes held then, and the right answer's notes once done.
+   */
+  why: { line: string; heard: number[]; right: number[] } | null
   /** A key went down that the attempt took (an ear drill ignores keys played with its prompt). */
   tried: boolean
 }
@@ -392,6 +420,9 @@ export function createAttempt(drill: Drill, shownAt: number): Attempt {
     ms: null,
     wrongNotes: 0,
     say: null,
+    played: null,
+    keys: [],
+    why: null,
     tried: false,
   }
   const name = (note: number) => drill.names[pc(note)]!
@@ -402,10 +433,13 @@ export function createAttempt(drill: Drill, shownAt: number): Attempt {
   // a contrast drill's major, until it's played (P4-T17)
   const from = drill.kind === 'chord' ? drill.from : undefined
   let first = from
-  const finish = (time: number) => {
+  const finish = (time: number, held: readonly number[] = []) => {
     s.done = true
     s.ms = time - shownAt
     s.say = null
+    s.played = null
+    s.keys = []
+    if (s.why) s.why = { ...s.why, right: [...held] }
   }
 
   return {
@@ -426,9 +460,12 @@ export function createAttempt(drill: Drill, shownAt: number): Attempt {
       const live =
         drill.kind === 'note' || drill.kind === 'scale' || !first ? drill : { ...drill, ...first }
       const right = (time: number) => {
-        if (!first) return finish(time)
+        if (!first) return finish(time, held)
         first = undefined
         s.say = 'Now make it minor: move one key.'
+        s.played = null
+        s.keys = []
+        s.why = null // a miss on the major's way; the minor's own may come
       }
       if (e.kind !== 'noteOn') {
         // only a chord can become right without a key going down
@@ -464,18 +501,19 @@ export function createAttempt(drill: Drill, shownAt: number): Attempt {
         if (c.ok) return right(e.time)
         if (first && drill.kind === 'chord' && checkChord(held, drill.tones, drill.mode).ok) {
           s.say = `First ${first.chordName}, then make it minor.`
+          s.played = null
+          s.keys = []
           return
         }
         // a voicing played without its root needs one tone fewer before it's judged
         const rootHeld = held.some((n) => pc(n) === live.tones[0])
         const needed = live.tones.length - (live.mode.kind === 'rootless' && !rootHeld ? 1 : 0)
         if (new Set(held.map(pc)).size < needed) return
-        const bass = live.mode.kind === 'inversion' ? live.tones[live.mode.inversion]! : 0
-        if (!c.missing.length && !c.extra.length) {
-          s.say = `Right notes. Put ${name(bass)} at the bottom.`
-          return
-        }
-        s.say = missLine(live, held)
+        const miss = missOf(live, held)
+        s.say = miss.act ?? miss.played
+        s.played = miss.act ? miss.played : null
+        s.keys = miss.keys
+        if (miss.why) s.why = { line: miss.why, heard: [...held], right: [] }
       }
     },
     state: () => ({ ...s }),

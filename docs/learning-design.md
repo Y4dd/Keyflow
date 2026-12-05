@@ -78,7 +78,7 @@ Each attempt produces a rating:
 | Rating | Condition (starting thresholds, tunable) |
 |---|---|
 | Again | Wrong after the full hint ladder, gave up, **or needed hint level 3 (the answer was shown)**, even if it was then played correctly |
-| Hard | Correct but slower than the **target time**, or needed hint level 1–2 |
+| Hard | Correct but slower than the **target time**, or needed hint level 1–2, **or a miss marked the key to play** (P4-T18: the held notes and the mark are the answer) |
 | Good | Correct with no hints, within the target time |
 | Easy | Correct with no hints, under half the target time, no wrong notes |
 
@@ -108,3 +108,5 @@ Using a hint caps the rating (see the table). The goal is that the learner can *
 - In jam mode, out-of-scale notes are **dimmed, never red**. In improvising there are no wrong notes, only choices.
 - Post-take feedback gives **one** concrete suggestion, not a report card.
 - Drills can be strict. Jamming is never graded unless the user opts into a solo-coaching exercise (Phase 4).
+- **A miss leads with one action on the keys** (P4-T18): "Middle note one key up: F → F♯.", "Start from D.", "Play G, not A.", the drill's most prominent line, with the key to play marked on the keyboard and what was played under it in a few words ("You played D minor."). No half-step counts and no white-key map at the miss: the hint ladder's ruler keeps the counts, and the map sits in Learn and the contrast drill. Chords in a key get no action, which would answer the riddle.
+- **The why comes after the answer**: the chord played, then the one asked ("D minor… D major."), heard in turn on the prompt piano, then one fixed sentence for the pair, worded the same every time ("Major and minor share the root and top note. Only the middle note (the 3rd) moves: 4 keys up from the root for major, 3 for minor."). Only for two qualities on the same root one key apart; any other miss has none.

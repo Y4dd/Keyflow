@@ -269,71 +269,51 @@ describe('attempts', () => {
     expect(play(a, [on(60), on(64), on(67), on(71)])).toMatchObject({
       done: false,
       wrongNotes: 1,
-      say: 'You played C E G B: 4, 3 and 4, Cmaj7. For E minor, leave out C.',
+      say: 'Leave out C.',
+      played: 'You played Cmaj7.',
     })
     const b = createAttempt(drillOf('chord:E:min:root'), 0)
     expect(play(b, [on(55), on(59), on(64)])).toMatchObject({
       done: false,
-      say: 'Right notes. Put E at the bottom.',
+      say: 'Put E at the bottom.',
+      played: 'You played the right notes.',
     })
   })
 
   // polish D9: a triad's quality in full, as prompts spell it, so E major never reads as "E"
   it.each([
-    // P4-T16: the notes, their half-steps, what they make, then one fix spelled from the asked note
-    [
-      'chord:E:min:any',
-      [64, 68, 71],
-      'You played E G♯ B: 4 then 3, E major. For E minor, lower G♯ to G.',
-    ],
-    [
-      'chord:C:maj:any',
-      [60, 63, 67],
-      'You played C E♭ G: 3 then 4, C minor. For C major, raise E♭ to E.',
-    ],
-    [
-      'chord:Bb:min:any',
-      [58, 62, 65],
-      'You played B♭ D F: 4 then 3, B♭ major. For B♭ minor, lower D to D♭.',
-    ],
-    [
-      'chord:C:min:any',
-      [60, 63, 66],
-      'You played C E♭ G♭: 3 then 3, C diminished. For C minor, raise G♭ to G.',
-    ],
-    [
-      'chord:C:maj:any',
-      [60, 64, 68],
-      'You played C E G♯: 4 then 4, C augmented. For C major, lower G♯ to G.',
-    ],
-    [
-      'chord:E:min:any',
-      [52, 55, 60],
-      'You played E G C: C major over E. For E minor, lower C to B.',
-    ],
-    [
-      'chord:D:maj:root',
-      [62, 65, 69],
-      'You played D F A: 3 then 4, D minor (white keys alone: D, E and A are minor). For D major, raise F to F♯.',
-    ],
-    [
-      'chord:D:maj:any',
-      [64, 68, 71],
-      'You played E G♯ B: 4 then 3, E major. For D major, start from D.',
-    ],
-    ['chord:F:m7:any', [53, 56, 60], null], // three of four tones: not judged yet
-    [
-      'rn:G:major:vi',
-      [55, 59, 62],
-      'You played G B D: 4 then 3, G major (white keys alone: C, F and G are major).',
-    ],
-  ])('%s, holding %j: %s', (item, notes, say) => {
+    // P4-T18: one action first, then what was played in a few words
+    ['chord:E:min:any', [64, 68, 71], 'Middle note one key down: G♯ → G.', 'You played E major.'],
+    ['chord:C:maj:any', [60, 63, 67], 'Middle note one key up: E♭ → E.', 'You played C minor.'],
+    ['chord:Bb:min:any', [58, 62, 65], 'Middle note one key down: D → D♭.', 'You played B♭ major.'],
+    ['chord:C:min:any', [60, 63, 66], 'Play G, not G♭.', 'You played C diminished.'],
+    ['chord:C:maj:any', [60, 64, 68], 'Play G, not G♯.', 'You played C augmented.'],
+    ['chord:E:min:any', [52, 55, 60], 'Play B, not C.', 'You played C major over E.'],
+    ['chord:D:maj:root', [62, 65, 69], 'Middle note one key up: F → F♯.', 'You played D minor.'],
+    ['chord:D:maj:any', [64, 68, 71], 'Start from D.', 'You played E major.'],
+    ['chord:F:m7:any', [53, 56, 60], null, null], // three of four tones: not judged yet
+    // a chord in a key: what was played, and no action, which would answer the riddle
+    ['rn:G:major:vi', [55, 59, 62], 'You played G major.', null],
+  ])('%s, holding %j: %s', (item, notes, say, played) => {
     expect(
       play(
         createAttempt(drillOf(item), 0),
         notes.map((n) => on(n)),
-      ).say,
-    ).toBe(say)
+      ),
+    ).toMatchObject({ say, played })
+  })
+
+  it('keeps the why of the last named miss for after the answer, with both chords’ notes', () => {
+    const a = createAttempt(drillOf('chord:D:maj:root'), 0)
+    play(a, [on(62), on(65), on(69), off(65, 10), on(66, 20)])
+    expect(a.state()).toMatchObject({
+      done: true,
+      say: null,
+      played: null,
+      keys: [],
+      why: { heard: [62, 65, 69], right: [62, 66, 69] },
+    })
+    expect(a.state().why!.line).toMatch(/^D minor… D major\. Major and minor share/)
   })
 
   it('lifting the wrong note answers, once a key went down for this drill', () => {
@@ -369,7 +349,8 @@ describe('attempts', () => {
     expect(play(guide(), [on(57), on(60)])).toMatchObject({ done: false, wrongNotes: 1 })
     expect(play(guide(), [on(53), on(57), on(60)])).toMatchObject({
       done: false,
-      say: 'You played F A C: 4 then 3, F major. For Dm7 guide tones, leave out A.',
+      say: 'Leave out A.',
+      played: 'You played F major.',
     })
 
     const m9 = () => createAttempt(drillOf('chord:D:m9:rootless'), 0)
@@ -392,7 +373,8 @@ describe('attempts', () => {
       ),
     ).toMatchObject({
       done: false,
-      say: 'You played F A C E♭: 4, 3 and 3, F7. For Dm9, rootless, raise E♭ to E.',
+      say: 'Play E, not E♭.',
+      played: 'You played F7.',
     })
   })
 
@@ -454,6 +436,8 @@ describe('the contrast drill', () => {
     expect(d).toMatchObject({
       kind: 'chord',
       prompt: 'D major, then make it minor',
+      // P4-T18: the white-key map sits with the contrast, every time
+      detail: 'On the white keys alone, C, F and G are major; D, E and A are minor.',
       chordName: 'D minor',
       tones: [2, 5, 9],
       from: { tones: [2, 6, 9], chordName: 'D major' },
@@ -475,6 +459,13 @@ describe('the contrast drill', () => {
     expect(a.state()).toMatchObject({ done: true, ms: 600, wrongNotes: 0 })
   })
 
+  it('a miss on the way to the major leaves no why once the minor is right', () => {
+    const a = createAttempt(drillOf('chord:D:min:contrast'), 0)
+    // D augmented, then D major, then the minor (one play: it tracks the keys held)
+    play(a, [on(62), on(66), on(70), off(70, 10), on(69, 20), off(66, 30), on(65, 40)])
+    expect(a.state()).toMatchObject({ done: true, why: null })
+  })
+
   it('the minor alone is not enough: the major comes first', () => {
     const a = createAttempt(drillOf('chord:D:min:contrast'), 0)
     const s = play(a, [on(62, 100), on(65, 110), on(69, 120)])
@@ -487,7 +478,7 @@ describe('the contrast drill', () => {
     a.apply(off(69, 300), [62, 66])
     a.apply(on(68, 400), [62, 66, 68])
     expect(a.state()).toMatchObject({ done: false, wrongNotes: 1 })
-    expect(a.state().say).toContain('For D minor')
+    expect(a.state().say).toBe('Middle note one key down: F♯ → F.')
     a.pauseFor(1000)
     a.apply(off(68, 2900), [62, 66])
     a.apply(off(66, 2950), [62])

@@ -119,8 +119,12 @@ describe('the explanation (P4-T11)', () => {
 
   it('builds a chord from its root’s major scale, then names its bass', () => {
     expect(chord('C', 'maj')).toBe(
-      'Major: the 1st, 3rd and 5th of C major, every other note. Root position: the root, C, is lowest.',
+      'Major: the 1st, 3rd and 5th of C major, every other note. Root position: the root, C, is lowest. On the white keys alone, C, F and G are major.',
     )
+    // P4-T18: the white-key map, for the triads the white keys make
+    expect(chord('E', 'min')).toContain('On the white keys alone, D, E and A are minor.')
+    expect(chord('B', 'dim')).toContain('On the white keys alone, only B is diminished.')
+    expect(chord('C', 'aug')).not.toContain('white keys')
     expect(chord('F', 'm7', 2)).toBe(
       'Minor 7th: the 1st, 3rd, 5th and 7th of F major, every other note, with the 3rd and 7th a half-step down (A♭ and E♭, not A and E). 2nd inversion: the 5th, C, is lowest.',
     )

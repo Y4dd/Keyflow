@@ -122,6 +122,55 @@ test('the tallest stage keeps the prompt, the hint and the marked keys on screen
   await expectViewFitsEverywhere(page, 'on the tallest stage')
 })
 
+// P4-T18: the tallest chord stage, a contrast drill's prompt and white-key detail with a miss's
+// action, what was played and a hint, fits; then the why after the answer does too
+test('a miss’s action, the played line and a hint fit, and so does the why after', async ({
+  page,
+}) => {
+  await page.clock.install()
+  await open(page)
+  await page.evaluate(() => (window as DevWindow).__keyflow!.drill('chord:Db:min:contrast'))
+  const keys = (notes: number[]) =>
+    page.evaluate(
+      (events) => (window as DevWindow).__keyflow!.inject(events),
+      notes.map((note) => ({ kind: 'noteOn', note, velocity: 0.8 })),
+    )
+  const lift = (notes: number[]) =>
+    page.evaluate(
+      (events) => (window as DevWindow).__keyflow!.inject(events),
+      notes.map((note) => ({ kind: 'noteOff', note })),
+    )
+  await keys([61, 65, 69]) // D♭ augmented for D♭ major
+  await expect(page.getByTestId('drill-played')).toHaveText('You played D♭ augmented.')
+  await lift([61, 65, 69])
+  const hint = page.getByTestId('drill-hint')
+  await expect(async () => {
+    await page.clock.runFor(1000)
+    await expect(hint).toHaveAttribute('data-level', '2', { timeout: 100 })
+  }).toPass()
+  await keys([61, 65, 69]) // the miss again, under the hint
+  await expect(page.getByTestId('drill-played')).toBeVisible()
+  for (const size of SIZES) {
+    await page.setViewportSize(size)
+    for (const id of ['drill-prompt', 'drill-result', 'drill-hint'])
+      await expect(page.getByTestId(id)).toBeInViewport({ ratio: 1 })
+    await expect(canvas(page)).toBeInViewport({ ratio: 1 })
+  }
+  await expectViewFitsEverywhere(page, 'with a miss and a hint')
+  await lift([69])
+  await keys([68]) // D♭ major
+  await lift([65, 68])
+  await keys([64, 67]) // D♭ diminished for D♭ minor: a why for after
+  await lift([67])
+  await keys([68]) // D♭ minor
+  await expect(page.getByTestId('drill-why')).toBeVisible()
+  for (const size of SIZES) {
+    await page.setViewportSize(size)
+    await expect(page.getByTestId('drill-why')).toBeInViewport({ ratio: 1 })
+  }
+  await expectViewFitsEverywhere(page, 'with the why after the answer')
+})
+
 // Polish D3: the stage's top row is pinned to the view's top, so its exit never moves between a
 // one-line drill and the tallest one. A drill from Learn has one exit (P2-T36, D3).
 test('the stage’s top row holds still across drills of different heights', async ({ page }) => {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { CHORDS, drillOf, type Drill } from './drills.ts'
 import { keyOf, libraryEntry, ROOTS } from './library.ts'
-import { introLine, missLine, WHITE_KEYS } from './why.ts'
+import { introLine, missOf, ruleOf, WHITE_KEYS } from './why.ts'
 
 type ChordDrill = Drill & { kind: 'chord' | 'build' | 'chordInKey' }
 const chord = (item: string) => drillOf(item) as ChordDrill
@@ -41,11 +41,41 @@ describe('introLine', () => {
   })
 })
 
-describe('missLine', () => {
-  it('the user’s confusion: D minor for D major', () => {
-    expect(missLine(chord('chord:D:maj:root'), [62, 65, 69])).toBe(
-      'You played D F A: 3 then 4, D minor (white keys alone: D, E and A are minor). For D major, raise F to F♯.',
+const MAJOR_MINOR =
+  'Major and minor share the root and top note. Only the middle note (the 3rd) moves: 4 keys up from the root for major, 3 for minor.'
+
+describe('ruleOf', () => {
+  it('major and minor: the sentence worded the same every time', () => {
+    expect(ruleOf('M', 'm')).toBe(MAJOR_MINOR)
+    expect(ruleOf('m', 'M')).toBe(MAJOR_MINOR)
+    expect(ruleOf('M', '7')).toBeNull() // no rule for two not one key apart
+  })
+
+  it.each(Object.entries(CHORDS))('%s has a sentence, in the same form', (_, q) => {
+    const other = Object.values(CHORDS).find((o) => ruleOf(q.tonal, o.tonal))!
+    expect(ruleOf(q.tonal, other.tonal)).toMatch(
+      /^[A-Z0-9][^.]+ and [^.]+ share the root[^.]*\. Only [^:]+ moves: \d+ keys up from the root for [^,]+, \d+ for [^.]+\.$/,
     )
+  })
+
+  it('counts the keys from tonal’s intervals', () => {
+    expect(ruleOf('dim', 'm')).toBe(
+      'Minor and diminished share the root and middle note. Only the top note (the 5th) moves: 7 keys up from the root for minor, 6 for diminished.',
+    )
+    expect(ruleOf('maj7', '7')).toContain(
+      '11 keys up from the root for major 7th, 10 for dominant 7th.',
+    )
+  })
+})
+
+describe('missOf', () => {
+  it('the user’s confusion: D minor for D major, one action on the keys', () => {
+    expect(missOf(chord('chord:D:maj:root'), [62, 65, 69])).toEqual({
+      act: 'Middle note one key up: F → F♯.',
+      played: 'You played D minor.',
+      keys: [{ note: 66, label: 'F♯', degree: '3' }],
+      why: `D minor… D major. ${MAJOR_MINOR}`,
+    })
   })
 
   // every root, every triad asked against every triad played on the same root
@@ -55,30 +85,42 @@ describe('missLine', () => {
     ),
   )
   it.each(cases)(
-    '$root $asked, playing $played: one fix in the keys’ spelling',
+    '$root $asked, playing $played: one action in the keys’ spelling, its key marked',
     ({ root, i, asked, played, steps }) => {
       const d = chord(`chord:${root}:${asked}:root`)
       const notes = steps.map((s) => 60 + i + s)
-      const right = notes.every((n) => d.tones.includes(n % 12))
-      if (right) return // the asked chord itself
-      const say = missLine(d, notes)
-      // one suggestion, never a report card
-      expect(say.match(/For /g)).toHaveLength(1)
-      expect(say).toMatch(/\. For .+, (raise|lower) \S+ to \S+\.$/)
-      // the note it moves to is spelled as Learn's keys spell the asked chord
+      if (notes.every((n) => d.tones.includes(n % 12))) return // the asked chord itself
+      const miss = missOf(d, notes)
+      const act = miss.act!
+      const m = /^Middle note one key (up|down): (\S+) → (\S+)\.$|^Play (\S+), not (\S+)\.$/.exec(
+        act,
+      )
+      expect(m).not.toBeNull()
+      const [from, to] = m![2] ? [m![2], m![3]!] : [m![5]!, m![4]!]
+      // the note it moves to is spelled as Learn's keys spell the asked chord, and marked
       const learn = libraryEntry(
         { root, type: 'chord', quality: asked, inversion: 0 },
         { tonic: root, mode: 'major' },
       ).tones.map((t) => t.name)
-      const to = /to (\S+)\.$/.exec(say)![1]!
       expect(learn).toContain(to)
+      expect(miss.keys).toHaveLength(1)
+      expect(miss.keys[0]!.label).toBe(to)
+      // the moved note is the one held a key away: the middle one gets the middle-note words
+      const moved = notes.find((n) => Math.abs(n - miss.keys[0]!.note) === 1)!
+      expect(moved).toBeDefined()
+      expect(m![1] !== undefined).toBe(moved === notes[1])
       // a move by a half-step keeps the letter (E♭ to E, never D♯ to E), unless that letter
-      // would need C♭, F♭, E♯ or B♯: then the white key's own name (raise E to F)
-      const from = /(?:raise|lower) (\S+) to/.exec(say)![1]!
+      // would need C♭, F♭, E♯ or B♯: then the white key's own name (E to F)
       expect(from[0] === to[0] || from.length === 1).toBe(true)
-      expect(say).not.toMatch(/♯♯|♭♭|𝄪|𝄫/)
-      expect(say).toContain(played)
-      expect(say.length).toBeLessThanOrEqual(120)
+      expect(act).not.toMatch(/♯♯|♭♭|𝄪|𝄫/)
+      expect(miss.played).toContain(played)
+      expect(act.length).toBeLessThanOrEqual(40)
+      // the rule of the two, worded as always, when they are one key apart (not major and
+      // diminished, or minor and augmented)
+      const tonal = { major: 'M', minor: 'm', diminished: 'dim', augmented: 'aug' }[played]!
+      const rule = ruleOf(d.quality, tonal)
+      const heard = miss.played.slice('You played '.length, -1)
+      expect(miss.why).toBe(rule && `${heard}… ${d.chordName}. ${rule}`)
     },
   )
 
@@ -88,39 +130,93 @@ describe('missLine', () => {
     )
   })
 
-  it('a wrong root: start there, one step only', () => {
-    expect(missLine(chord('chord:D:maj:root'), [64, 68, 71])).toBe(
-      'You played E G♯ B: 4 then 3, E major. For D major, start from D.',
+  it('a wrong root: start there, marked below the notes held', () => {
+    expect(missOf(chord('chord:D:maj:root'), [64, 68, 71])).toMatchObject({
+      act: 'Start from D.',
+      played: 'You played E major.',
+      keys: [{ note: 62, label: 'D' }],
+    })
+  })
+
+  it('an extra note: leave it out, nothing to mark', () => {
+    expect(missOf(chord('chord:C:maj:root'), [60, 64, 67, 70])).toMatchObject({
+      act: 'Leave out B♭.',
+      played: 'You played C7.',
+      keys: [],
+      why: null, // C7 and C major aren't one key apart: no rule
+    })
+  })
+
+  it('a missing note: add it above the root held', () => {
+    expect(missOf(chord('chord:C:m7:any'), [48, 51, 55])).toMatchObject({
+      act: 'Add B♭.',
+      keys: [{ note: 58, label: 'B♭' }],
+    })
+  })
+
+  it('a top note a key off: play the right one, not the middle-note words', () => {
+    expect(missOf(chord('chord:E:min:any'), [52, 55, 60])).toMatchObject({
+      act: 'Play B, not C.',
+      played: 'You played C major over E.',
+      keys: [{ note: 59, label: 'B' }],
+      why: null, // another root: no rule
+    })
+  })
+
+  it('the rule of the pair played and asked, when there is one', () => {
+    expect(missOf(chord('chord:D:maj:root'), [62, 66, 70])).toMatchObject({
+      act: 'Play A, not A♯.',
+      played: 'You played D augmented.',
+      why: 'D augmented… D major. Major and augmented share the root and middle note. Only the top note (the 5th) moves: 7 keys up from the root for major, 8 for augmented.',
+    })
+  })
+
+  it('nothing it can name: the notes, and no why after', () => {
+    expect(missOf(chord('chord:D:maj:root'), [62, 63, 69])).toMatchObject({
+      act: 'Play F♯, not D♯.',
+      played: 'You played D D♯ A.',
+      why: null,
+    })
+  })
+
+  it('the right notes in another order: the bass to put at the bottom', () => {
+    expect(missOf(chord('chord:F:m7:inv1'), [53, 56, 60, 63])).toEqual({
+      act: 'Put A♭ at the bottom.',
+      played: 'You played the right notes.',
+      keys: [{ note: 44, label: 'A♭', degree: '3' }],
+      why: null,
+    })
+  })
+
+  it('a chord in a key gets no action, which would answer the riddle', () => {
+    expect(missOf(chord('rn:G:major:vi'), [55, 59, 62])).toMatchObject({
+      act: null,
+      played: 'You played G major.',
+      keys: [],
+    })
+  })
+
+  it('a 7th for a 7th one key away: their rule', () => {
+    expect(missOf(chord('chord:C:7:any'), [48, 52, 55, 59]).why).toBe(
+      'Cmaj7… C7. Major 7th and dominant 7th share the root, 3rd and 5th. Only the 7th moves: 11 keys up from the root for major 7th, 10 for dominant 7th.',
     )
   })
 
-  it('an extra note: leave it out', () => {
-    expect(missLine(chord('chord:C:maj:root'), [60, 64, 67, 70])).toBe(
-      'You played C E G B♭: 4, 3 and 3, C7. For C major, leave out B♭.',
-    )
+  it('names a wrong note as the chord heard spells it, so the two lines agree', () => {
+    expect(missOf(chord('chord:D:sus4:root'), [62, 66, 69])).toMatchObject({
+      act: 'Middle note one key up: F♯ → G.',
+      played: 'You played D major.',
+    })
   })
 
-  it('an inversion names what was played, without the half-steps', () => {
-    expect(missLine(chord('chord:E:min:any'), [52, 55, 60])).toBe(
-      'You played E G C: C major over E. For E minor, lower C to B.',
-    )
+  it('no rule on an inversion drill, whose middle and top notes are others', () => {
+    expect(missOf(chord('chord:D:maj:inv1'), [62, 65, 69]).why).toBeNull()
   })
 
-  it('nothing it can name: the notes and one fix', () => {
-    expect(missLine(chord('chord:D:maj:root'), [62, 66, 70])).toMatch(
-      /^You played D F♯ A♯: .*For D major, lower A♯ to A\.$/,
-    )
-  })
-
-  it('a chord in a key gets no fix, which would answer the riddle', () => {
-    expect(missLine(chord('rn:G:major:vi'), [55, 59, 62])).toBe(
-      'You played G B D: 4 then 3, G major (white keys alone: C, F and G are major).',
-    )
-  })
-
-  it('two guide tones: no half-steps from a power chord', () => {
-    expect(missLine(chord('chord:C:maj7:guide'), [63, 70])).toBe(
-      'You played E♭ B♭: E♭5. For Cmaj7 guide tones, raise E♭ to E.',
-    )
+  it('two guide tones: one key', () => {
+    expect(missOf(chord('chord:C:maj7:guide'), [63, 70])).toMatchObject({
+      act: 'Play E, not E♭.',
+      keys: [{ note: 64, label: 'E' }],
+    })
   })
 })

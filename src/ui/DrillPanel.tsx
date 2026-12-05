@@ -131,7 +131,7 @@ function usePlan(showing: boolean) {
  * never per note.
  */
 export function DrillPanel() {
-  const { drill, done, ms, say, hint } = useDrillStore()
+  const { drill, done, ms, say, played, fix, why, hint } = useDrillStore()
   const calibrated = useCalibrationStore((s) => s.offsetMs != null)
   const { status, at, total, extra, jam, tally } = useSessionStore()
   const stage = useDrillStage()
@@ -295,7 +295,12 @@ export function DrillPanel() {
               first; it takes one short tap test{inSession && ', and this drill waits'}.
             </p>
           )}
-          <div className="drill-result" aria-live="polite" data-testid="drill-result">
+          <div
+            className="drill-result"
+            aria-live="polite"
+            data-testid="drill-result"
+            data-fix={fix?.map((k) => k.note).join(' ')}
+          >
             {done ? (
               <>
                 <span className="sticker drill-check">{check}</span>
@@ -305,9 +310,26 @@ export function DrillPanel() {
                   {drill.kind === 'ear' && `: ${drill.solution}`}
                 </span>
                 {say && <span className="muted">{say}</span>}
+                {why && (
+                  <>
+                    <span className="drill-break" />
+                    <span className="drill-why" data-testid="drill-why">
+                      {why}
+                    </span>
+                    <PianoNote />
+                  </>
+                )}
               </>
             ) : (
-              <span className="muted">{say ?? ' '}</span>
+              // P4-T18: one action first, the drill's most prominent line; what was played under it
+              <>
+                <span className="drill-act">{say ?? ' '}</span>
+                {played && (
+                  <span className="drill-played muted" data-testid="drill-played">
+                    {played}
+                  </span>
+                )}
+              </>
             )}
           </div>
           <p

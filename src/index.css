@@ -1945,14 +1945,43 @@ a:hover {
   font-size: 18px;
 }
 
-/* One line high whether empty, feedback or done, so nothing shifts while you play. */
+/*
+ * Two lines high whether empty, a miss or done, so nothing shifts while you play: a miss's one
+ * action (P4-T18) at the result size, what was played under it; once right, the why under that.
+ */
 .drill-result {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
-  min-height: 40px;
+  gap: 4px 12px;
+  min-height: calc(1.25 * var(--result-size) + 4px + 1.5 * 18px);
   margin-top: 16px;
   font-size: 18px;
+}
+
+.drill-act {
+  font-size: var(--result-size);
+  font-weight: 650;
+  line-height: 1.25;
+}
+
+.drill-played,
+.drill-break {
+  flex-basis: 100%;
+}
+
+.drill-played,
+.drill-why {
+  line-height: 1.5;
+}
+
+/* its own line under Right, at a reading measure */
+.drill-break {
+  height: 0;
+}
+
+.drill-why {
+  max-width: 84ch; /* two lines of a pair's rule, so the stage fits at 1280×720 */
 }
 
 .drill-check {

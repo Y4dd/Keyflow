@@ -26,6 +26,8 @@ import {
   targetOf,
   type Hint,
 } from '../practice/grading.ts'
+import type { CueNote } from '../practice/ear/shell.ts'
+import type { Mark } from '../practice/why.ts'
 import { loadItem } from '../storage/db.ts'
 import { useAudioStore } from './audio.ts'
 import { ear } from './ear.ts'
@@ -36,8 +38,14 @@ export interface DrillState {
   done: boolean
   /** Milliseconds to the right answer, once done. */
   ms: number | null
-  /** One line about the last try (once done, a tip), or null. */
+  /** One line about the last try, a chord drill's one action (once done, a tip), or null. */
   say: string | null
+  /** Under it, what a chord drill's last try played ("You played D minor."), or null (P4-T18). */
+  played: string | null
+  /** The keys the action plays, marked on the keyboard until a hint step or the answer. */
+  fix: Mark[] | null
+  /** Once right after a named miss: the two chords and the rule, while they sound in turn. */
+  why: string | null
   /** The hint step showing, or null. */
   hint: Hint | null
   /** A hint was shown for this drill (stays true after the hint clears on the answer). */
@@ -50,6 +58,12 @@ export interface DrillState {
 
 /** The beat between a right answer and a session's next drill, in ms (the user's pick, P2-T39). */
 const BEAT_MS = 1000
+/**
+ * The beat after a right answer that shows the why (P4-T18): the two chords sound (about 2.5 s)
+ * and the rule is read from the stand. Enter or a pedal tap still moves on at once.
+ * shortcut: 8 s is a guess at reading 30 words from the stand; tune it from the user's check.
+ */
+const WHY_MS = 8000
 
 /**
  * A pedal pressed after the answer and lifted within this long, with every key up by the lift,
@@ -63,6 +77,9 @@ const CLOSED = {
   done: false,
   ms: null,
   say: null,
+  played: null,
+  fix: null,
+  why: null,
   hint: null,
   helped: false,
   rating: null,
@@ -82,8 +99,15 @@ let timer = 0
 let tried = false // a key went down since the prompt
 let graded = false
 let wrong = 0
-// the attempt's last line: the store's can be a retry's own, which stays until the attempt speaks
+// the attempt's last line and marks: the store's can be a retry's own, which stays until the
+// attempt speaks
 let said: string | null = null
+// the why of an attempt answered with the answer shown, for its unaided retry (step 3)
+let carried: AttemptState['why'] = null
+// a miss marked the key to play (P4-T18): help like a hint's, so the rating is at most Hard
+let marked = false
+// the why's two chords, waiting for every key to come up so they don't sound over the answer
+let cue: CueNote[] | null = null
 // after a right answer: the session's next drill; null for a one-off from Learn
 let onNext: (() => void) | null = null
 let advance = 0 // the beat's timer
@@ -104,7 +128,9 @@ function schedule() {
   const loop = drill?.kind === 'ear' && drill.loop ? Math.max(0, drill.targetMs - delays[0]!) : 0
   const cue = next === 0 ? ask + loop : 0
   timer = window.setTimeout(() => {
-    useDrillStore.setState({ hint: ladder[next++]!, helped: true })
+    // the newest help shows: a hint step takes the place of a miss's marked keys
+    useDrillStore.setState({ hint: ladder[next++]!, helped: true, fix: null })
+    said = null // the same miss again brings its marks back
     schedule()
   }, delays[next]! + cue)
 }
@@ -114,7 +140,7 @@ function arm() {
   clearTimeout(advance)
   const s = useDrillStore.getState()
   if (!onNext || !s.done || paused || held.notes().length) return
-  advance = window.setTimeout(drills.next, BEAT_MS)
+  advance = window.setTimeout(drills.next, s.why ? WHY_MS : BEAT_MS)
 }
 
 /** Rates the attempt and records it (FSRS card and log) in the background. */
@@ -126,7 +152,11 @@ function grade(drill: Drill, a: AttemptState): Grade {
     hintLevel: (paused ?? useDrillStore.getState()).hint?.level ?? 0, // paused: the store is closed
     wrongNotes: a.wrongNotes,
   }
-  const rating = rate({ done: a.done, ...result }, targetOf(drill))
+  // the held notes and one marked key are the answer: no better than a hint (the P4-T18 review)
+  const rating = Math.min(
+    rate({ done: a.done, ...result }, targetOf(drill)),
+    marked ? RATING.hard : RATING.easy,
+  ) as Grade
   // on demand: state/items.ts loads the FSRS scheduler, which the app doesn't need at start
   import('./items.ts')
     .then((m) => m.recordAttempt(drill.item, rating, result))
@@ -168,6 +198,7 @@ export const drills = {
         else if (tapAt !== null && e.time - tapAt <= TAP_MS && !held.notes().length)
           return drills.next()
       }
+      sound()
       return arm() // a key down holds the beat; all up starts it again
     }
     attempt.apply(e, held.notes())
@@ -180,12 +211,14 @@ export const drills = {
     wrong = a.wrongNotes
     if (a.done) {
       if (s.retry) {
-        useDrillStore.setState({ done: true, ms: a.ms, say: 'It comes back soon.' })
+        const why = a.why ?? carried
+        useDrillStore.setState({ done: true, ms: a.ms, say: 'It comes back soon.', ...after(why) })
         return arm()
       }
       const rating = grade(drill, a)
       if (s.hint?.level === 3) {
         // the answer was shown: ask for it once more, unaided (learning-design.md, step 3)
+        carried = a.why
         attempt = createAttempt(drill, performance.now())
         wrong = 0
         said = null
@@ -194,6 +227,8 @@ export const drills = {
           rating,
           retry: true,
           say: 'Right. Now once more, on your own.',
+          played: null,
+          fix: null,
         })
       }
       const target = targetOf(drill)
@@ -203,6 +238,7 @@ export const drills = {
         ms: a.ms,
         hint: null,
         rating,
+        ...after(a.why),
         // an ear drill shows its tries too: P4-T5's hunt is scored on them
         say:
           [
@@ -214,9 +250,13 @@ export const drills = {
       })
       return arm()
     }
-    if (a.say === said) return
-    said = a.say
-    useDrillStore.setState({ say: said })
+    // the same line with its keys an octave away is new too
+    const line =
+      a.say === null ? null : `${a.say} ${a.played} ${a.keys.map((k) => k.note).join(' ')}`
+    if (line === said) return
+    said = line
+    if (a.keys.length) marked = true
+    useDrillStore.setState({ say: a.say, played: a.played, fix: a.keys.length ? a.keys : null })
   },
   /**
    * Shows a drill and starts timing it now; the one before, if left unanswered, is recorded.
@@ -315,8 +355,37 @@ function prompt(drill: Drill & { kind: 'ear' }, why: 'start' | 'resume' | 'repla
   })
 }
 
+/**
+ * The store once right (P4-T18): the action's marks and line go, and after a named miss the why
+ * shows while its two chords sound in turn on the prompt piano, the one played then the one asked,
+ * each as held.
+ */
+function after(why: AttemptState['why']): Partial<DrillState> {
+  if (why) {
+    const chord = (notes: number[], at: number) =>
+      notes.map((note) => ({ note, at, dur: 1, velocity: 0.7 }))
+    cue = [...chord(why.heard, 0), ...chord(why.right, 1.25)]
+    sound()
+  }
+  return { played: null, fix: null, why: why?.line ?? null }
+}
+
+/**
+ * The why's chords, once every key (and the pedal's notes) are up, so they sound on their own.
+ * shortcut: ear.play stops a groove left playing from Jam, as an ear prompt does; let chord drills'
+ * cue play over it if anyone drills with a groove running.
+ */
+function sound() {
+  if (!cue || paused || held.notes().length) return
+  void ear.play({ cue })
+  cue = null
+}
+
 /** A new attempt's counters. */
 function restart() {
+  carried = null
+  marked = false
+  cue = null
   next = 0
   stability = null
   tried = false

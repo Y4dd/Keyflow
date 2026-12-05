@@ -9,6 +9,7 @@ import { chordOf, pc, type Key, type KeyMode } from '../music/harmony.ts'
 import { keyName, pretty } from '../music/spelling.ts'
 import { CURRICULUM } from './curriculum.ts'
 import { CHORDS, drillOf, SCALES } from './drills.ts'
+import { WHITE_KEYS } from './why.ts'
 
 /** The curriculum's root spellings, so a library item is the curriculum's own item ID. */
 export const ROOTS = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B']
@@ -282,7 +283,10 @@ export function libraryEntry({ root, type, quality, inversion }: Pick, k: Librar
         : `the ${ordinal(nums[1]!)} in place of the 3rd`
     }${changes.length ? `, with ${changes.join('; ')}` : ''}. ${
       bass === 0 ? 'Root position' : `${ordinal(bass)} inversion`
-    }: the ${bass === 0 ? 'root' : ordinal(nums[bass]!)}, ${bassName}, is lowest.`,
+    }: the ${bass === 0 ? 'root' : ordinal(nums[bass]!)}, ${bassName}, is lowest.${
+      // P4-T18: the white-key map lives here and with the contrast drill, not in a miss
+      WHITE_KEYS[q.tonal] ? ` On the white keys alone, ${WHITE_KEYS[q.tonal]}.` : ''
+    }`,
     inversions: intervals.length,
     key,
     hear: [

@@ -137,7 +137,7 @@ export function OnscreenPiano({
       }
       // The groove's highlighting shows only in Jam (P2-T16): elsewhere it would advertise the
       // groove's key; and it would give drill answers away, so it is off while a drill is open.
-      const { drill, hint } = useDrillStore.getState()
+      const { drill, hint, fix } = useDrillStore.getState()
       const shown = (mode === 'jam' || over) && !drill ? wheels : 0
       const harmony = harmonyAt(g, tick, scale)
       const { chordRoot, chordQuality } = harmony
@@ -146,12 +146,15 @@ export function OnscreenPiano({
         degreesFor = `${chordRoot} ${chordQuality}`
       }
       const jam = { harmony, wheels: shown, names, degrees, look }
-      const marks = hint
-        ? new Map(hint.keys.map((k) => [k.note, k]))
-        : mode === 'comp'
-          ? ghost(own, layout, shownStep, harmony.chordTones, wheels)
-          : useLibraryStore.getState().marks
-      const ruler = hint?.ruler ?? null
+      // a miss's action marks its keys (P4-T18) until a hint step or the answer replaces them
+      const marks = fix
+        ? new Map(fix.map((k) => [k.note, k]))
+        : hint
+          ? new Map(hint.keys.map((k) => [k.note, k]))
+          : mode === 'comp'
+            ? ghost(own, layout, shownStep, harmony.chordTones, wheels)
+            : useLibraryStore.getState().marks
+      const ruler = hint?.ruler ?? null // the hint's words count on it, marks or not
       // The ghost's notes, for e2e (the canvas is aria-hidden): written only when they change.
       const ghosted = mode === 'comp' && !hint && marks ? [...marks.keys()].join(' ') : ''
       if (canvas.dataset.ghost !== ghosted) canvas.dataset.ghost = ghosted
@@ -222,7 +225,7 @@ export function OnscreenPiano({
       if (keyboardConnected(s) !== keyboardConnected(prev)) redraw()
     })
     const unsubscribeDrill = useDrillStore.subscribe((s, prev) => {
-      if (!s.drill !== !prev.drill || s.hint !== prev.hint) redraw()
+      if (!s.drill !== !prev.drill || s.hint !== prev.hint || s.fix !== prev.fix) redraw()
     })
     const unsubscribeLibrary = useLibraryStore.subscribe((s, prev) => {
       if (s.marks !== prev.marks) redraw()
