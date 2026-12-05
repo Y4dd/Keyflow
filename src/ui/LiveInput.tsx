@@ -54,6 +54,7 @@ export function LiveInput() {
         namesFor = `${key.tonic} ${key.mode} ${keyScale}`
       }
       const drill = useDrillStore.getState().drill
+      // shortcut: a D♭ minor scale drill's B♭♭ reaches tonal as is, so three held notes there read "B♭♭M/D♭"; spell chords apart from scales if a drill adds more double flats
       const spelled = drill ? drill.names : names
       if (chordRef.current) {
         // an open drill has its own key, so no numeral in another key

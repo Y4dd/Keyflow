@@ -163,13 +163,18 @@ const semis = (intervals: string[]) => intervals.map((i) => Interval.semitones(i
 export const formulaOf = (tones: number[]) =>
   ['root', ...tones.slice(1).map((t, i) => `+${pc(t - tones[i]!)} half-steps`)].join(', ')
 
-/** Pitch-class names: these spelled notes first, then flats if any is flat, else sharps. */
-function namesFrom(spelled: string[]): string[] {
+/**
+ * Pitch-class names: these spelled notes first, then flats if any is flat, else sharps. Double
+ * accidentals become their plain note, unless `byDegree` and every note has its own letter: a
+ * scale then keeps each degree's name (D♭ minor's 6th is B♭♭, not A), as Learn says it.
+ */
+function namesFrom(spelled: string[], byDegree = false): string[] {
   const flat = spelled.some((n) => n.slice(1).includes('b'))
   const names = Array.from({ length: 12 }, (_, p) =>
     Note.pitchClass(flat ? Note.fromMidi(p) : Note.fromMidiSharps(p)),
   )
-  for (const n of spelled) names[Note.chroma(n)!] = /bb|##/.test(n) ? Note.simplify(n) : n
+  const keep = byDegree && new Set(spelled.map((n) => n[0])).size === spelled.length
+  for (const n of spelled) names[Note.chroma(n)!] = !keep && /bb|##/.test(n) ? Note.simplify(n) : n
   return names.map(pretty)
 }
 
@@ -313,7 +318,7 @@ export function drillOf(item: string, opts: DrillOptions = {}): Drill {
       prompt: `${pretty(r.name)} ${s.word}, ${run}${opts.bpm ? `, at ${opts.bpm} BPM` : ''}`,
       detail: null,
       hintStart: 1,
-      names: namesFrom(Scale.get(`${r.name} ${s.tonal}`).notes),
+      names: namesFrom(Scale.get(`${r.name} ${s.tonal}`).notes, true),
       target,
       degrees: degreesOf(r.pc, Scale.get(s.tonal).intervals),
       bpm: opts.bpm ?? null,

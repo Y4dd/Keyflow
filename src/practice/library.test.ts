@@ -167,6 +167,40 @@ describe('the explanation (P4-T11)', () => {
     expect(chord('G#', 'm7b5')).toContain('(B, D and F♯, not B♯, D♯ and G)')
   })
 
+  // every root and scale: pitches are right, a 7-note scale is spelled by degree (each letter once,
+  // D♭ minor's 6th is B♭♭), and Learn's names are the drills' names
+  const pretty = (n: string) => n[0] + n.slice(1).replaceAll('b', '♭').replaceAll('#', '♯')
+  const heptatonic = ['major', 'minor', 'dorian', 'mixolydian']
+  const scales = ROOTS.flatMap((root) =>
+    Object.keys(SCALES).map((quality) => [root, quality] as const),
+  )
+  it.each(scales)('spells %s %s by degree, pitches unchanged, Learn agreeing', (root, quality) => {
+    const s = SCALES[quality as keyof typeof SCALES]
+    const d = drillOf(`scale:${root}:${quality}:updown1`)
+    if (d.kind !== 'scale') throw new Error('unreachable')
+    const notes = Scale.get(`${root} ${s.tonal}`).notes
+    // a name is always its own pitch class
+    d.names.forEach((n, p) =>
+      expect(chroma(n.replaceAll('♭', 'b').replaceAll('♯', '#')), n).toBe(p),
+    )
+    const e = entry({ root, type: 'scale', quality, inversion: 0 }, { tonic: root, mode: 'major' })
+    if (heptatonic.includes(quality)) {
+      expect(notes.map((n) => d.names[chroma(n)]!)).toEqual(notes.map(pretty))
+      expect(new Set(notes.map((n) => d.names[chroma(n)]![0])).size).toBe(7)
+      expect(e.tones.slice(0, 7).map((t) => t.name)).toEqual(notes.map(pretty))
+      // the "(X, not Y)" clause says the scale's own names
+      for (const [, said] of e.explain.matchAll(/\(([^()]*), not [^()]*\)/g)) {
+        for (const name of said!.split(/, | and /)) expect(notes.map(pretty), name).toContain(name)
+      }
+    }
+  })
+
+  it('says a D♭ minor scale’s 6th is B♭♭, not A', () => {
+    const e = entry({ root: 'Db', type: 'scale', quality: 'minor', inversion: 0 }).explain
+    expect(e).toContain('(F♭, B♭♭ and C♭, not F, B♭ and C)')
+    expect(drillOf('scale:Db:minor:updown1').names[9]).toBe('B♭♭')
+  })
+
   it('gives a scale’s whole and half steps against the major scale', () => {
     expect(scale('major').explain).toBe(
       'Steps up: W W H W W W H (W a whole step, two half-steps; H a half step). The other scales and the chords here are measured against it.',

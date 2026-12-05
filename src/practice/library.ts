@@ -134,13 +134,14 @@ function againstMajor(
 ): string[] {
   const all = intervals.map((i) => Interval.get(i))
   const natural = (i: (typeof all)[number]) => all.some((j) => j.num === i.num && j.alt === 0)
-  // a G♯ root's major 3rd is B♯, its 7th F𝄪: double accidentals as their plain note, as the drills spell
+  // a G♯ root's major 3rd is B♯, its 7th F𝄪: a chord's names turn double accidentals into the plain
+  // note, as the drills spell; a scale's keep the degree's name (drills.ts), so the two lists agree
   const major = (num: number) => {
     const n = Note.transpose(
       plain(root),
       `${num}${[1, 4, 5].includes(((num - 1) % 7) + 1) ? 'P' : 'M'}`,
     )
-    return pretty(/bb|##/.test(n) ? Note.simplify(n) : n)
+    return pretty(!scale && /bb|##/.test(n) ? Note.simplify(n) : n)
   }
   const out: string[] = []
   for (const dir of [-1, 1]) {
