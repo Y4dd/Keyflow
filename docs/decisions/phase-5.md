@@ -1,0 +1,13 @@
+# Decisions in Phase 5
+
+Moved from the decisions log in [`PLAN.md`](../../PLAN.md) on 2026-12-04, when Phase 5 was built. Every entry is still in force unless a later entry (here or in `PLAN.md`) changes it. Don't read this file end to end: grep it for the task ID, file or topic your change touches.
+
+Newest last. Format: `YYYY-MM-DD: decision. Reason.`
+
+- 2026-12-04: **Song formats (P5-T1).** WAV, MP3, M4A (AAC) and Ogg Vorbis decode in Chromium, Firefox and Chrome on Windows and in CI's Linux Chromium and Firefox; songs play through a media element with `preservesPitch`, outside the app's mixer, and nothing about a song is stored yet. Reason: the phase's open question, answered by `song.spec.ts`.
+- 2026-12-04: **Song key (P5-T3).** An in-house chromagram against Krumhansl–Kessler profiles, the FFT in a module Web Worker; the panel sits under the waveform, and the confirmed key is `useSongKeyStore.confirmed`, which P5-T5 reads. Its check blocks nothing (the Main Agent): P5-T5 reads only the key the user confirms, never the estimate.
+- 2026-12-04: **Song tempo (P5-T4).** The estimate can land an octave off: one drum pattern fits two tempos an octave apart, and no threshold handles both, so Half and Double buttons fix it in one press. Its check blocks nothing (the Main Agent): P5-T5's bars follow the grid as the user nudges it, so a grid that needs nudging doesn't change P5-T5's code.
+- 2026-12-04: **Song charts reuse the grooves' timeline (P5-T5).** A chart is a key and a progression of numerals, so `harmonyAt` reads a song as it reads a groove. Nothing about a song is stored yet (key, grid, loop, chart). Reason: P5-T6 reuses Jam's highlighting unchanged.
+- 2026-12-04: **Song takes (P5-T6).** A song take is a normal take on the song's own clock with an optional `song` field (file name and length, start time and speed, start tick, chart text, key mode), so no Dexie or `TAKE_FORMAT` change. Song takes keep the file's name and chart text in IndexedDB and backups, never the audio. Reason: the phase's privacy rule stores metadata only.
+- 2026-12-04: **The top-bar line fits by test (P5-T9).** Jam's and Comp's line is built by a pure `jamLine` (`src/ui/jamLine.ts`), and `tests/e2e/topbar-line.spec.ts` measures every wording against the room at 1280; a new or longer line must pass it. CI's Linux Chromium renders text at least 1% wider than Windows, so leave real headroom rather than fitting to the pixel.
+- 2026-12-04: **Phase 5's design round (P5-T7).** No theme change, so no taste round; its fixes P5-T8 to P5-T10 were built in the audit's own session, as no new sessions could start that day.
