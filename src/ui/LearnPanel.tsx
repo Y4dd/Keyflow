@@ -273,8 +273,6 @@ export function LearnPanel() {
         <ul className="learn-tones" aria-label="Notes, low to high">
           {entry.tones.map((t, i) => (
             <li key={i} data-note={t.note}>
-              {/* a scale's step up to this note, between the notes it joins (P4-T11) */}
-              {t.step && <span className="learn-step">{t.step} </span>}
               <strong>{t.name}</strong>{' '}
               {/* in its tag's colour, so the list is the keys' colour key */}
               <span data-degree={t.tag}>{t.degree}</span>

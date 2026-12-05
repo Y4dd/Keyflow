@@ -16,7 +16,7 @@ import { phraseDrill } from './ear/phrase.ts'
 import { keyDrill } from './ear/key.ts'
 import type { CueNote } from './ear/shell.ts'
 import type { Hint } from './grading.ts'
-import { chordLabel, introLine, missOf, WHITE_KEYS, type Mark } from './why.ts'
+import { chordLabel, introLine, keyCounts, keysUp, missOf, WHITE_KEYS, type Mark } from './why.ts'
 
 // ---- Vocabulary (learning-design.md ids → tonal) ----
 
@@ -102,8 +102,6 @@ export type Drill =
       chordName: string
       /** One right answer as MIDI notes, bass first (for showing the shape, P2-T4). */
       answer: number[]
-      /** "root, +3 half-steps, +4 half-steps": the steps between the tones, root first. */
-      formula: string
       /** The chord's type as tonal names it ("M", "m7"), for the rule after a miss (P4-T18). */
       quality: string
       /** A contrast drill's first chord (P4-T17), played before this one: the same root's major. */
@@ -166,8 +164,7 @@ const EAR_GAMES: Record<
 
 const pretty = (n: string) => n[0] + n.slice(1).replaceAll('b', '♭').replaceAll('#', '♯')
 const semis = (intervals: string[]) => intervals.map((i) => Interval.semitones(i)!)
-export const formulaOf = (tones: number[]) =>
-  ['root', ...tones.slice(1).map((t, i) => `+${pc(t - tones[i]!)} half-steps`)].join(', ')
+export const formulaOf = (tones: number[]) => `${keysUp(keyCounts(tones))} from the root`
 
 /**
  * Pitch-class names: these spelled notes first, then flats if any is flat, else sharps. Double
@@ -267,7 +264,6 @@ export function drillOf(item: string, opts: DrillOptions = {}): Drill {
         mode: { kind: 'rootless' },
         chordName: name,
         answer: stack(tones.slice(1), 0),
-        formula: formulaOf(tones),
         quality: q.tonal,
       }
     }
@@ -301,7 +297,6 @@ export function drillOf(item: string, opts: DrillOptions = {}): Drill {
       mode: inversion === null ? { kind: 'pcs' } : { kind: 'inversion', inversion },
       chordName: name,
       answer: stack(tones, inversion ?? 0),
-      formula,
       quality: q.tonal,
       ...(contrast && {
         from: {
@@ -358,7 +353,6 @@ export function drillOf(item: string, opts: DrillOptions = {}): Drill {
       mode: { kind: 'pcs' },
       chordName: chordLabel(names[chord.root]!, chord.quality),
       answer: stack(chord.tones, 0),
-      formula: formulaOf(chord.tones),
       quality: chord.quality,
     }
   }

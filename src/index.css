@@ -2436,12 +2436,6 @@ a:hover {
   gap: 6px;
 }
 
-/* A scale's W, H or 1½ (P4-T11), leading the note it climbs to. */
-.learn-step {
-  margin-right: 8px;
-  color: var(--bone-muted);
-}
-
 /* How it's built (P4-T11): a few plain sentences under the notes, at reading size. */
 .learn-explain {
   margin-top: 12px;

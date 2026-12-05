@@ -36,13 +36,20 @@ export function heardLabel(symbol: string): string {
   return chordLabel(pretty(root!), type!) + (bass ? ` over ${pretty(bass)}` : '')
 }
 
-/** "4 then 3", "4, 3 and 3": the half-steps between tones stacked up from the first. */
-export function stepWords(pcs: readonly number[]): string {
-  const gaps = pcs.slice(1).map((p, i) => pc(p - pcs[i]!))
-  return gaps.length === 2
-    ? `${gaps[0]} then ${gaps[1]}`
-    : `${gaps.slice(0, -1).join(', ')} and ${gaps.at(-1)}`
+/**
+ * The keys up from the first tone to each other one, as hint 2's ruler counts them (P4-T20):
+ * stacked upward, so a 9th is 14, not 2.
+ */
+export function keyCounts(pcs: readonly number[]): number[] {
+  let at = 0
+  return pcs.slice(1).map((p, i) => (at += pc(p - pcs[i]!)))
 }
+
+/** "1 key up", "3 and 7 keys up", "4, 7 and 11 keys up": every shape's count, worded once. */
+export const keysUp = (counts: readonly number[]) =>
+  counts.length < 2
+    ? `${counts[0]} key${counts[0] === 1 ? '' : 's'} up`
+    : `${counts.slice(0, -1).join(', ')} and ${counts.at(-1)} keys up`
 
 /** On the white keys alone, which roots make each triad (C major's own chords). */
 export const WHITE_KEYS: Record<string, string> = {
@@ -70,14 +77,16 @@ const SOUNDS: Record<string, string> = {
 }
 
 /**
- * The line before a quality's first drill: what to look for (its half-steps up from the root,
+ * The line before a quality's first drill: what to look for (its keys up from the root,
  * and for a triad which white-key roots make it) and what to listen for. `word` is the
  * quality's name ("Minor"), `tonal` its chord type id.
  */
 export function introLine(word: string, tonal: string): string {
-  const steps = stepWords(ChordType.get(tonal).intervals.map((i) => Interval.semitones(i)!))
+  const counts = ChordType.get(tonal)
+    .intervals.slice(1)
+    .map((i) => Interval.semitones(i)!)
   const white = WHITE_KEYS[tonal]
-  return `${word}: ${steps} half-steps up from the root. It sounds ${SOUNDS[tonal]}.${
+  return `${word}: ${keysUp(counts)} from the root, counting black keys. It sounds ${SOUNDS[tonal]}.${
     white
       ? ` On the white keys alone, ${white}.`
       : tonal === 'aug'

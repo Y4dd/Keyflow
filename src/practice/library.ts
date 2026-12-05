@@ -8,8 +8,8 @@ import type { Degree } from '../music/degrees.ts'
 import { chordOf, pc, type Key, type KeyMode } from '../music/harmony.ts'
 import { keyName, pretty } from '../music/spelling.ts'
 import { CURRICULUM } from './curriculum.ts'
-import { CHORDS, drillOf, SCALES } from './drills.ts'
-import { WHITE_KEYS } from './why.ts'
+import { CHORDS, drillOf, formulaOf, SCALES } from './drills.ts'
+import { keysUp, WHITE_KEYS } from './why.ts'
 
 /** The curriculum's root spellings, so a library item is the curriculum's own item ID. */
 export const ROOTS = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B']
@@ -58,8 +58,6 @@ export interface Tone {
   degree: string
   /** Its tag's colour (P4-T7). */
   tag: Degree
-  /** A scale's step up to it from the note before: "W", "H" or "1½" (P4-T11). */
-  step?: string
 }
 
 export interface Diatonic {
@@ -120,11 +118,10 @@ const ordinal = (n: number) => `${n}${n === 1 ? 'st' : n === 2 ? 'nd' : n === 3 
 /** "a", "a and b", "a, b and c". */
 const and = (xs: string[]) =>
   xs.length < 2 ? (xs[0] ?? '') : `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}`
-const STEPS: Record<number, string> = { 1: 'H', 2: 'W', 3: '1½' }
 
 /**
  * How a chord or scale differs from its root's major scale (P4-T11), each a clause: "the 3rd
- * and 7th a half-step down (A♭ and E♭, not A and E)", "the ♭5, G♭, added beside the 5th", and
+ * and 7th one key down (A♭ and E♭, not A and E)", "the ♭5, G♭, added beside the 5th", and
  * for a scale "no 2nd or 6th". `nameAt` spells a tone as the keys do.
  */
 function againstMajor(
@@ -149,7 +146,7 @@ function againstMajor(
     const xs = all.filter((i) => Math.sign(i.alt!) === dir && !natural(i))
     if (xs.length)
       out.push(
-        `the ${and(xs.map((i) => ordinal(i.num!)))} a half-step ${dir < 0 ? 'down' : 'up'} (${and(xs.map((i) => nameAt(i.name!)))}, not ${and(xs.map((i) => major(i.num!)))})`,
+        `the ${and(xs.map((i) => ordinal(i.num!)))} one key ${dir < 0 ? 'down' : 'up'} (${and(xs.map((i) => nameAt(i.name!)))}, not ${and(xs.map((i) => major(i.num!)))})`,
       )
   }
   for (const i of all.filter((i) => i.alt !== 0 && natural(i)))
@@ -208,7 +205,6 @@ export function libraryEntry({ root, type, quality, inversion }: Pick, k: Librar
     const intervals = Scale.get(s.tonal).intervals
     const up = d.target.slice(0, intervals.length + 1)
     const root0 = d.names[pc(up[0]!)]!
-    const steps = up.slice(1).map((n, i) => STEPS[n - up[i]!] ?? String(n - up[i]!))
     const changes = againstMajor(
       root0,
       intervals,
@@ -223,15 +219,9 @@ export function libraryEntry({ root, type, quality, inversion }: Pick, k: Librar
         name: d.names[pc(note)]!,
         degree: degreeOf(intervals[i] ?? '8P'),
         tag: d.degrees.get(pc(note))!,
-        ...(i > 0 && { step: steps[i - 1]! }),
       })),
-      explain: `Steps up: ${steps.join(' ')} (${[
-        ['W', 'W a whole step, two half-steps'],
-        ['H', 'H a half step'],
-        ['1½', '1½ three half-steps'],
-      ]
-        .flatMap(([k, words]) => (steps.includes(k!) ? [words] : []))
-        .join('; ')}). ${
+      // P4-T20: counted from the root as the hint's ruler counts, not step by step (W, H)
+      explain: `${keysUp(up.slice(1).map((n) => n - up[0]!))} from the root. ${
         changes.length
           ? `Against ${root0} major: ${changes.join('; ')}.`
           : 'The other scales and the chords here are measured against it.'
@@ -277,10 +267,10 @@ export function libraryEntry({ root, type, quality, inversion }: Pick, k: Librar
     })),
     // the stack, what the quality changes in it, then the bass: kept to about three lines, since
     // Learn's view can't scroll (P4-T11)
-    explain: `${q.word}: the ${ords} of ${rootName} major, ${
-      nums.includes(3)
-        ? `every other note${nums.includes(9) ? ' (the 9th: the 2nd an octave up)' : ''}`
-        : `the ${ordinal(nums[1]!)} in place of the 3rd`
+    // P4-T20: the keys counted from the root first, as the hint's ruler counts them (a 9th's 14
+    // says it's past the octave, and the counts say every other note, so neither needs words)
+    explain: `${q.word}: ${formulaOf(d.tones)}, the ${ords} of ${rootName} major${
+      nums.includes(3) ? '' : `, the ${ordinal(nums[1]!)} in place of the 3rd`
     }${changes.length ? `, with ${changes.join('; ')}` : ''}. ${
       bass === 0 ? 'Root position' : `${ordinal(bass)} inversion`
     }: the ${bass === 0 ? 'root' : ordinal(nums[bass]!)}, ${bassName}, is lowest.${

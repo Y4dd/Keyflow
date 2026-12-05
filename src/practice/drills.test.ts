@@ -76,10 +76,10 @@ describe('drillOf', () => {
       prompt: 'Build D minor from its formula',
       hintStart: 2,
     })
-    expect(d.detail).toBe('Minor: root, +3 half-steps, +4 half-steps')
+    expect(d.detail).toBe('Minor: 3 and 7 keys up from the root')
     expect(drillOf('chord:D:min:any').hintStart).toBe(1)
     expect(drillOf('chord:C:m7:any', { build: true }).detail).toBe(
-      'Minor 7th: root, +3 half-steps, +4 half-steps, +3 half-steps',
+      'Minor 7th: 3, 7 and 10 keys up from the root',
     )
   })
 

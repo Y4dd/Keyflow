@@ -87,8 +87,8 @@ export function chordDrill(item: string, arg: string, tonic: number): Drill {
         level: 2,
         // the method, not this chord's answer (learning-design.md's ladder): only the root lit
         say:
-          'Listen for the 3rd above the root: 4 half-steps sounds major, 3 sounds minor.' +
-          (steps.length === 4 ? ' Then the 7th: 11 half-steps is a major 7th, 10 a flat one.' : ''),
+          'Listen for the 3rd: 4 keys up from the root sounds major, 3 sounds minor.' +
+          (steps.length === 4 ? ' Then the 7th: 11 keys up is a major 7th, 10 a flat one.' : ''),
         keys: [tag(0)],
       },
       {

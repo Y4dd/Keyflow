@@ -201,11 +201,11 @@ test('Learn fits the view with a triad and a 7th, its card named but untabbed', 
 })
 
 // P4-T11: how the chord or scale is built, under its notes, with each degree in its tag's colour
-// and a scale's steps between its notes. The words themselves are unit-tested (library.test.ts).
+// and the keys counted up from the root (P4-T20). The words themselves are unit-tested (library.test.ts).
 test('Learn explains how the chord or scale is built', async ({ page }) => {
   const c = card(page)
   await expect(page.getByTestId('learn-explain')).toHaveText(
-    'Minor: the 1st, 3rd and 5th of D major, every other note, with the 3rd a half-step down (F, not F♯). Root position: the root, D, is lowest. On the white keys alone, D, E and A are minor.',
+    'Minor: 3 and 7 keys up from the root, the 1st, 3rd and 5th of D major, with the 3rd one key down (F, not F♯). Root position: the root, D, is lowest. On the white keys alone, D, E and A are minor.',
   )
   await expect(c.locator('.learn-tones [data-degree]')).toHaveText(['R', '♭3', '5'])
   // the sticker is the tag's own colour token
@@ -226,8 +226,9 @@ test('Learn explains how the chord or scale is built', async ({ page }) => {
     '1st inversion: the 3rd, F, is lowest.',
   )
   await c.getByLabel('Chord or scale').selectOption({ label: 'Minor' })
-  await expect(page.getByTestId('learn-explain')).toContainText('Steps up: W H W W H W W')
-  await expect(c.locator('.learn-step')).toHaveText(['W', 'H', 'W', 'W', 'H', 'W', 'W'])
+  await expect(page.getByTestId('learn-explain')).toContainText(
+    '2, 3, 5, 7, 8, 10 and 12 keys up from the root.',
+  )
 })
 
 // The readout spells by Learn's key while Learn shows (P2-T28): G♭ in E♭ minor, where the groove's

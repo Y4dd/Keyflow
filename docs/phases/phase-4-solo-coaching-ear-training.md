@@ -253,10 +253,18 @@ Manual: none (the fix tasks bring their own).
 - **The worst finding:** major and minor are counted four ways, in "half-steps" and "keys". This is the learner's own confusion.
 - **A wrong line:** "Aim for under 3.0 s." shows after a fast answer once a miss has marked a key, because P4-T18's cap makes it Hard without a hint.
 
-### P4-T20: One way to count keys (from the P4-T19 audit)
+### P4-T20: One way to count keys (from the P4-T19 audit) [built 2026-12-05, manual check pending]
 **Depends on:** P4-T18. **Model:** Opus.
 
 Major and minor are counted five ways in two units ("half-steps" and "keys"), the very confusion the user reported. Say every chord and scale shape one way: keys counted up from the root, as the ruler marks them. Lines to change: the build-it formula, every hint 2 (chord, scale, note, inversion, chord-quality ear game; the ruler's numbers only), Learn's explanation, the first-drill intro and the why. "Half-step" is replaced by "key", or defined once in Learn. Automated: a unit test holds every line's numbers to the ruler's. Manual: one taste step from the stand. Audit: [`audit-2026-12-05-instructional.md`](../design/audit-2026-12-05-instructional.md).
+
+**Built:**
+- **One phrase, one unit.** Every shape is counted as keys up from the root, as hint 2's ruler numbers them: "3 and 7 keys up" (`keysUp`, `keyCounts` in `src/practice/why.ts`, stacked so a 9th is 14). "Half-step" is gone from every learner line rather than defined once: "key" is the unit the ruler, the miss and the why already used.
+- **Lines changed:** the build formula ("Minor: 3 and 7 keys up from the root"); the intro ("Minor: 3 and 7 keys up from the root, counting black keys. It sounds …", the one place that says black keys count, since it shows no ruler); every hint 2 gives the ruler's counts only ("From D: 3 and 7 keys up.", "From A: 2, 3, 5, 7, 8, 10 and 12 keys up.", "F♯ is 6 keys up from C.", "D♭ is 1 key up from C."), with the old step-by-step "+3, +4" and the "On the ruler:" tail removed; the contrast hint counts the major ("From D: 4 and 7 keys up is D major. Then the middle note (the 3rd) one key down."); the ear chord game ("4 keys up from the root sounds major, 3 sounds minor").
+- **Learn:** a chord leads with its counts ("Minor: 3 and 7 keys up from the root, the 1st, 3rd and 5th of D major, with the 3rd one key down (F, not F♯). …"). "Every other note" and the 9th's "(the 2nd an octave up)" were cut, since the counts say both, to keep the 225-character fit. A scale is its counts ("2, 3, 5, 7, 8, 10 and 12 keys up from the root. Against C major: …"), and the W, H and 1½ labels between its notes (P4-T11) are removed as a second model.
+- **Inversions keep the bass anchor** (P3-T8/P4-T12): Learn counts an inversion from the root and hint 2 from the bass, each labelled ("From the bass, C: 3, 5 and 8 keys up."). The taste step can judge it.
+- `Drill.formula` is gone; Learn calls `formulaOf`. The ear chord hint draws no ruler (it is about listening).
+- **Automated:** `src/practice/counts.test.ts` holds every chord item (every root, quality and variant: root, inversions, guide, rootless, contrast), chord in a key, every scale and Find the note to the ruler's counts, worked out from the answer's keys, and the formula, intro and Learn to the hint's, with no "half-step" in any of them.
 
 ### P4-T21: A speed line only when it was slow (from the P4-T19 audit) [done 2026-12-05]
 **Depends on:** P4-T18. **Model:** Sonnet.

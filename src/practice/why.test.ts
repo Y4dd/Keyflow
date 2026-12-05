@@ -14,17 +14,12 @@ const TRIADS: Record<string, number[]> = {
 }
 
 describe('introLine', () => {
-  it.each(Object.entries(CHORDS))('%s: the half-steps Learn’s keys show', (id, q) => {
+  // its numbers are held to the ruler's and Learn's in counts.test.ts (P4-T20)
+  it.each(Object.entries(CHORDS))('%s: the keys up from the root, then the sound', (_, q) => {
     const line = introLine(q.word, q.tonal)
-    // Learn's tones for C, root position (or any): their gaps are the line's steps
-    const tones = libraryEntry(
-      { root: 'C', type: 'chord', quality: id, inversion: 0 },
-      { tonic: 'C', mode: 'major' },
-    ).tones.map((t) => t.note)
-    const gaps = tones.slice(1).map((n, i) => n - tones[i]!)
-    const said = gaps.length === 2 ? `${gaps[0]} then ${gaps[1]}` : gaps.join(', ')
-    expect(line.replace(/ and (\d+) half/, ', $1 half')).toContain(`${said} half-steps`)
-    expect(line).toMatch(/It sounds [^.]+\./)
+    expect(line).toMatch(
+      /^[^:]+: [\d, and]+ keys up from the root, counting black keys\. It sounds [^.]+\./,
+    )
     expect(line.length).toBeLessThanOrEqual(150)
   })
 
@@ -36,7 +31,7 @@ describe('introLine', () => {
     expect(WHITE_KEYS.m).toBe(`${list(roots(/^[A-G]m$/))} are minor`)
     expect(WHITE_KEYS.dim).toBe(`only ${roots(/°$/)[0]} is diminished`)
     expect(introLine('Minor', 'm')).toBe(
-      'Minor: 3 then 4 half-steps up from the root. It sounds darker and softer than major. On the white keys alone, D, E and A are minor.',
+      'Minor: 3 and 7 keys up from the root, counting black keys. It sounds darker and softer than major. On the white keys alone, D, E and A are minor.',
     )
   })
 })
@@ -126,7 +121,7 @@ describe('missOf', () => {
 
   it('the 9ths, drilled only rootless, still get their first line', () => {
     expect(drillOf('chord:D:m9:rootless', { intro: true }).detail).toMatch(
-      /^Minor 9th: 3, 4, 3 and 4 half-steps up from the root. It sounds smooth and lush. The 3rd, 5th, 7th and 9th. The root is optional.$/,
+      /^Minor 9th: 3, 7, 10 and 14 keys up from the root, counting black keys. It sounds smooth and lush. The 3rd, 5th, 7th and 9th. The root is optional.$/,
     )
   })
 

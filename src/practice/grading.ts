@@ -7,6 +7,7 @@ import type { Grade } from 'ts-fsrs'
 import type { Degree } from '../music/degrees.ts'
 import { pc } from '../music/harmony.ts'
 import { SCALE_BPM, type Drill } from './drills.ts'
+import { keyCounts, keysUp } from './why.ts'
 
 /** ts-fsrs's Rating values, without loading ts-fsrs at app start. */
 export const RATING = { again: 1, hard: 2, good: 3, easy: 4 } as const satisfies Record<
@@ -90,7 +91,7 @@ export interface Hint {
    * scale for the tag's colour (P4-T7); none on an anchor that isn't the root.
    */
   keys: { note: number; label: string; degree?: Degree }[]
-  /** Step 2's half-step ruler: counts 1…n on the keys above `from` (review D7). */
+  /** Step 2's ruler: counts 1…n on the keys above `from` (review D7). */
   ruler?: { from: number; n: number }
 }
 
@@ -100,9 +101,8 @@ export interface Hint {
  */
 const rulerOf = (from: number, top: number) => ({ from, n: top - from > 12 ? top - from + 1 : 12 })
 
-/** The ruler's counts for the notes above the anchor, for the hint line. */
-const counts = (from: number, notes: number[]) =>
-  ` On the ruler: ${notes.map((n) => n - from).join(', ')}.`
+/** The ruler's counts for the notes above the anchor, in the hint line's words (P4-T20). */
+const onRuler = (from: number, notes: number[]) => keysUp(notes.map((n) => n - from))
 
 const AGAIN = 'then once more on your own.'
 
@@ -134,7 +134,7 @@ export function hintsFor(drill: Drill): Hint[] {
       },
       {
         level: 2,
-        say: `${name(drill.pc)} is ${pc(drill.pc - anchor)} half-steps above ${name(anchor)}.`,
+        say: `${name(drill.pc)} is ${keysUp([pc(drill.pc - anchor)])} from ${name(anchor)}.`,
         keys: [mark(anchor)],
         ruler: rulerOf(anchor, anchor + 11),
       },
@@ -147,13 +147,12 @@ export function hintsFor(drill: Drill): Hint[] {
   } else if (drill.kind === 'scale') {
     const first = drill.target[0]!
     const up = [...new Set(drill.target)].sort((a, b) => a - b)
-    // step 2 names the steps and lights only the root: lighting every key would be step 3
-    const steps = up.slice(1).map((n, i) => `+${n - up[i]!}`)
+    // step 2 gives the ruler's counts and lights only the root: lighting every key is step 3
     ladder = [
       { level: 1, say: `Start on ${name(first)}.`, keys: [mark(first)] },
       {
         level: 2,
-        say: `Up from ${name(up[0]!)}: ${steps.join(', ')} half-steps.${counts(up[0]!, up.slice(1))}`,
+        say: `From ${name(up[0]!)}: ${onRuler(up[0]!, up.slice(1))}.`,
         keys: [mark(up[0]!)],
         ruler: rulerOf(up[0]!, up.at(-1)!),
       },
@@ -161,7 +160,7 @@ export function hintsFor(drill: Drill): Hint[] {
     ]
   } else {
     // the root in the answer's octave (below it for a voicing without one), then the tones
-    // stacked up from it with their steps
+    // stacked up from it
     const low = drill.answer[0]!
     const rootNote =
       drill.answer.find((n) => pc(n) === drill.tones[0]) ?? low - pc(low - drill.tones[0]!)
@@ -177,8 +176,7 @@ export function hintsFor(drill: Drill): Hint[] {
       keys: [mark(anchor)],
       ruler: rulerOf(anchor, stacked.at(-1)!),
     }
-    const onRuler = counts(anchor, stacked.slice(1))
-    const steps = stacked.slice(1).map((n, i) => `+${n - stacked[i]!}`)
+    const counted = onRuler(anchor, stacked.slice(1))
     const from = drill.kind === 'chord' ? drill.from : undefined
     const answer = {
       level: 3,
@@ -199,7 +197,7 @@ export function hintsFor(drill: Drill): Hint[] {
         },
         {
           level: 2,
-          say: `It’s built on ${name(rootNote)}: ${drill.formula}.${onRuler}`,
+          say: `It’s built on ${name(rootNote)}: ${counted}.`,
           ...method,
         },
         answer,
@@ -210,10 +208,10 @@ export function hintsFor(drill: Drill): Hint[] {
         {
           level: 2,
           say: inverted
-            ? `From the bass, ${name(anchor)}: ${steps.join(', ')} half-steps.${onRuler}`
+            ? `From the bass, ${name(anchor)}: ${counted}.`
             : from // P4-T17: the major's shape first, then the move
-              ? `From ${name(rootNote)}: +4, +3 half-steps is ${from.chordName}. Then the middle note (the 3rd) one key down.`
-              : `From ${name(rootNote)}: ${drill.formula}.${onRuler}`,
+              ? `From ${name(rootNote)}: ${keysUp(keyCounts(from.tones))} is ${from.chordName}. Then the middle note (the 3rd) one key down.`
+              : `From ${name(rootNote)}: ${counted}.`,
           ...method,
         },
         answer,

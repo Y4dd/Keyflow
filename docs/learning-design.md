@@ -91,7 +91,7 @@ A comping run (P3-T11) is rated by its spans instead (`RUN`, `src/practice/compr
 When an attempt stalls, hints appear in steps. **The delay before the first hint grows with the item's FSRS stability**, so well-known items get time to be recalled unaided.
 
 1. **Anchor:** highlight the root key.
-2. **Method:** show the formula ("minor = root, +3 half-steps, +4 half-steps") with a half-step ruler on the keys: the anchor lit and counts 1…n on the keys above it, to the octave (past it for 9ths), with the tones' places on it in the hint line ("On the ruler: 3, 7."). Nothing above the anchor is lit, so step 2 helps without giving the answer away.
+2. **Method:** a ruler on the keys, the anchor lit and counts 1…n on the keys above it, to the octave (past it for 9ths), and the hint line gives the tones' places on it and nothing else ("From D: 3 and 7 keys up.", P4-T20). Nothing above the anchor is lit, so step 2 helps without giving the answer away.
 3. **Answer:** show the full shape on the keys, then ask for it again unaided.
 
 Using a hint caps the rating (see the table). The goal is that the learner can **work it out alone** (step 2), then eventually **just know it**.
@@ -108,7 +108,7 @@ Using a hint caps the rating (see the table). The goal is that the learner can *
 - In jam mode, out-of-scale notes are **dimmed, never red**. In improvising there are no wrong notes, only choices.
 - Post-take feedback gives **one** concrete suggestion, not a report card.
 - Drills can be strict. Jamming is never graded unless the user opts into a solo-coaching exercise (Phase 4).
-- **A miss leads with one action on the keys** (P4-T18): "Middle note one key up: F → F♯.", "Start from D.", "Play G, not A.", the drill's most prominent line, with the key to play marked on the keyboard and what was played under it in a few words ("You played D minor."). No half-step counts and no white-key map at the miss: the hint ladder's ruler keeps the counts, and the map sits in Learn and the contrast drill. Chords in a key get no action, which would answer the riddle.
+- **A miss leads with one action on the keys** (P4-T18): "Middle note one key up: F → F♯.", "Start from D.", "Play G, not A.", the drill's most prominent line, with the key to play marked on the keyboard and what was played under it in a few words ("You played D minor."). No key counts and no white-key map at the miss: the hint ladder's ruler keeps the counts, and the map sits in Learn and the contrast drill. Chords in a key get no action, which would answer the riddle.
 - **The why comes after the answer**: the chord played, then the one asked ("D minor… D major."), heard in turn on the prompt piano, then one fixed sentence for the pair, worded the same every time ("Major and minor share the root and top note. Only the middle note (the 3rd) moves: 4 keys up from the root for major, 3 for minor."). Only for two qualities on the same root one key apart; any other miss has none.
 
 ## Instructional-design checklist
@@ -124,6 +124,6 @@ Every task that adds or changes a learner-facing line, hint or screen applies th
 7. **Every line on a drill stage is about the item asked.** Setup nudges, credits and general facts are small and to the side; a fact about other chords or keys doesn't share the stage with a drill. [coherence]
 8. **Don't say twice what the keys already show.** A hint points at the ruler's marks or lists numbers, not both in full. [redundancy]
 9. **Help fades: anchor, method, answer, then an unaided retry.** The first hint waits longer as the item settles, and the answer step is always followed by one try on your own. [worked examples and fading]
-10. **A term is named before it's used.** Root position, the 3rd, half-step, guide tones and rootless appear in a prompt only once Learn or an intro line has said what they are. [pre-training]
+10. **A term is named before it's used.** Root position, the 3rd, guide tones and rootless appear in a prompt only once Learn or an intro line has said what they are. [pre-training]
 11. **After a run or a take, one suggestion.** Numbers that measure it stay smaller and to the side and never add a second suggestion. [this doc's feedback tone; formative feedback: manageable]
 12. **New material ends in use.** A session or drill that adds something offers one musical place to use it (Jam with the scale, Comp with the chord). [Merrill: application; Gagné: transfer]

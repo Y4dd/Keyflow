@@ -86,7 +86,7 @@ test('chord in key', async ({ page }) => {
 test('build it, from the formula', async ({ page }) => {
   await drill(page, 'chord:D:min:any', { build: true })
   await expect(prompt(page)).toHaveText('Build D minor from its formula')
-  await expect(page.getByText('Minor: root, +3 half-steps, +4 half-steps')).toBeVisible()
+  await expect(page.getByText('Minor: 3 and 7 keys up from the root')).toBeVisible()
   await play(page, [62, 66, 69])
   await expect(act(page)).toHaveText('Middle note one key down: F♯ → F.')
   await play(page, [62, 65, 69])
@@ -125,7 +125,7 @@ test('a stalled answer climbs the hint ladder, then is asked again unaided', asy
   }).toPass()
   await expect(result(page)).not.toHaveAttribute('data-fix') // …until a hint step takes its place
   await page.clock.runFor(6000)
-  await expect(hint).toContainText('From D: root, +3 half-steps, +4 half-steps.')
+  await expect(hint).toContainText('From D: 3 and 7 keys up.')
   await page.clock.runFor(6000)
   await expect(hint).toHaveAttribute('data-level', '3')
   await expect(hint).toContainText('This is D minor.')

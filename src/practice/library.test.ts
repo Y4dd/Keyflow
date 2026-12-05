@@ -119,22 +119,22 @@ describe('the explanation (P4-T11)', () => {
 
   it('builds a chord from its root’s major scale, then names its bass', () => {
     expect(chord('C', 'maj')).toBe(
-      'Major: the 1st, 3rd and 5th of C major, every other note. Root position: the root, C, is lowest. On the white keys alone, C, F and G are major.',
+      'Major: 4 and 7 keys up from the root, the 1st, 3rd and 5th of C major. Root position: the root, C, is lowest. On the white keys alone, C, F and G are major.',
     )
     // P4-T18: the white-key map, for the triads the white keys make
     expect(chord('E', 'min')).toContain('On the white keys alone, D, E and A are minor.')
     expect(chord('B', 'dim')).toContain('On the white keys alone, only B is diminished.')
     expect(chord('C', 'aug')).not.toContain('white keys')
     expect(chord('F', 'm7', 2)).toBe(
-      'Minor 7th: the 1st, 3rd, 5th and 7th of F major, every other note, with the 3rd and 7th a half-step down (A♭ and E♭, not A and E). 2nd inversion: the 5th, C, is lowest.',
+      'Minor 7th: 3, 7 and 10 keys up from the root, the 1st, 3rd, 5th and 7th of F major, with the 3rd and 7th one key down (A♭ and E♭, not A and E). 2nd inversion: the 5th, C, is lowest.',
     )
     expect(chord('D', 'sus4', 1)).toBe(
-      'Sus4: the 1st, 4th and 5th of D major, the 4th in place of the 3rd. 1st inversion: the 4th, G, is lowest.',
+      'Sus4: 5 and 7 keys up from the root, the 1st, 4th and 5th of D major, the 4th in place of the 3rd. 1st inversion: the 4th, G, is lowest.',
     )
     expect(chord('Bb', '9')).toMatch(
-      /^Dominant 9th: the 1st, 3rd, 5th, 7th and 9th of B♭ major, every other note \(the 9th: the 2nd an octave up\), with the 7th a half-step down \(A♭, not A\)\./,
+      /^Dominant 9th: 4, 7, 10 and 14 keys up from the root, the 1st, 3rd, 5th, 7th and 9th of B♭ major, with the 7th one key down \(A♭, not A\)\./,
     )
-    expect(chord('C', 'aug')).toMatch(/with the 5th a half-step up \(G♯, not G\)\./)
+    expect(chord('C', 'aug')).toMatch(/with the 5th one key up \(G♯, not G\)\./)
   })
 
   it('names the bass the keys show and their own spellings, short enough to fit', () => {
@@ -205,40 +205,20 @@ describe('the explanation (P4-T11)', () => {
     expect(drillOf('scale:Db:minor:updown1').names[9]).toBe('B♭♭')
   })
 
-  it('gives a scale’s whole and half steps against the major scale', () => {
+  it('counts a scale’s keys up from the root, then compares it with the major scale', () => {
     expect(scale('major').explain).toBe(
-      'Steps up: W W H W W W H (W a whole step, two half-steps; H a half step). The other scales and the chords here are measured against it.',
+      '2, 4, 5, 7, 9, 11 and 12 keys up from the root. The other scales and the chords here are measured against it.',
     )
     expect(scale('minor').explain).toBe(
-      'Steps up: W H W W H W W (W a whole step, two half-steps; H a half step). Against C major: the 3rd, 6th and 7th a half-step down (E♭, A♭ and B♭, not E, A and B).',
-    )
-    expect(scale('majPent').explain).toMatch(
-      /\(W a whole step, two half-steps; 1½ three half-steps\)\. Against C major: no 4th or 7th\.$/,
+      '2, 3, 5, 7, 8, 10 and 12 keys up from the root. Against C major: the 3rd, 6th and 7th one key down (E♭, A♭ and B♭, not E, A and B).',
     )
     expect(scale('blues').explain).toBe(
-      'Steps up: 1½ W H H 1½ W (W a whole step, two half-steps; H a half step; 1½ three half-steps). Against C major: the 3rd and 7th a half-step down (E♭ and B♭, not E and B); the ♭5, G♭, added beside the 5th; no 2nd or 6th.',
+      '3, 5, 6, 7, 10 and 12 keys up from the root. Against C major: the 3rd and 7th one key down (E♭ and B♭, not E and B); the ♭5, G♭, added beside the 5th; no 2nd or 6th.',
     )
-    expect(scale('blues').tones.map((t) => t.step ?? '')).toEqual([
-      '',
-      '1½',
-      'W',
-      'H',
-      'H',
-      '1½',
-      'W',
-    ])
-    // every scale's steps are its notes' gaps, climbing one octave
-    const half: Record<string, number> = { H: 1, W: 2, '1½': 3 }
     for (const root of ROOTS)
       for (const quality of LIBRARY[2]!.qualities) {
         const e = entry({ root, type: 'scale', quality, inversion: 0 })
-        const steps = /^Steps up: (.+?) \(/.exec(e.explain)![1]!.split(' ')
-        expect(steps).toEqual(e.tones.slice(1).map((t) => t.step))
-        expect(steps.reduce((sum, s) => sum + half[s]!, 0)).toBe(12)
         expect(e.explain.length, e.explain).toBeLessThanOrEqual(225)
-        expect(e.tones.slice(1).map((t) => half[t.step!])).toEqual(
-          e.tones.slice(1).map((t, i) => t.note - e.tones[i]!.note),
-        )
       }
   })
 })

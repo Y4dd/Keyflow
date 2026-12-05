@@ -103,7 +103,7 @@ test('the tallest stage keeps the prompt, the hint and the marked keys on screen
   }
   await toLevel('1')
   const anchor = await canvasHash(page)
-  await toLevel('2') // marks only the root, as level 1 does, plus the half-step ruler (P3-T8)
+  await toLevel('2') // marks only the root, as level 1 does, plus the ruler (P3-T8)
   const before = await canvasHash(page)
   expect(before).not.toBe(anchor)
   await toLevel('3')
