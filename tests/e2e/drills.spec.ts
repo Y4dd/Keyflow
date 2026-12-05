@@ -72,7 +72,9 @@ test('chord in key', async ({ page }) => {
   await drill(page, 'rn:G:major:vi')
   await expect(prompt(page)).toHaveText('The vi chord in G')
   await play(page, [55, 59, 62])
-  await expect(result(page)).toHaveText('You played G major.')
+  await expect(result(page)).toHaveText(
+    'You played G B D: 4 then 3, G major (white keys alone: C, F and G are major).',
+  )
   await play(page, [52, 55, 59])
   await expect(result(page)).toContainText(': E minor')
 })
@@ -82,7 +84,9 @@ test('build it, from the formula', async ({ page }) => {
   await expect(prompt(page)).toHaveText('Build D minor from its formula')
   await expect(page.getByText('Minor: root, +3 half-steps, +4 half-steps')).toBeVisible()
   await play(page, [62, 66, 69])
-  await expect(result(page)).toHaveText('You played D major.')
+  await expect(result(page)).toHaveText(
+    'You played D F♯ A: 4 then 3, D major. For D minor, lower F♯ to F.',
+  )
   await play(page, [62, 65, 69])
   await expect(result(page)).toContainText('Right,')
 })
@@ -141,6 +145,26 @@ test('a quick answer is graded and saved; a skip after trying counts as Again', 
   await page.getByRole('button', { name: 'Back to Learn' }).click()
   await expect.poll(() => logs(page, 'geo:Ab')).toMatchObject([{ rating: 1, ms: null }])
   expect(await logs(page, 'geo:Eb')).toHaveLength(1) // the finished drill isn't logged again
+})
+
+// P4-T16: a miss says why in one line, with one fix
+test('a miss says why: the half-steps, the white keys and one fix', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await drill(page, 'chord:D:maj:root')
+  await play(page, [62, 65, 69])
+  const line = result(page)
+  await expect(line).toHaveText(
+    'You played D F A: 3 then 4, D minor (white keys alone: D, E and A are minor). For D major, raise F to F♯.',
+  )
+  // the longest line still sits in the drill's column, over the keys, at most two lines high
+  const box = (await line.boundingBox())!
+  const keys = (await page.locator('canvas').first().boundingBox())!
+  expect(box.x + box.width).toBeLessThanOrEqual(1280)
+  expect(box.y + box.height).toBeLessThanOrEqual(keys.y)
+  expect(box.height).toBeLessThanOrEqual(2 * 18 * 1.6)
+  await play(page, [62, 66, 69])
+  await expect(line).toContainText('Right,')
+  await expect.poll(() => logs(page, 'chord:D:maj:root')).toMatchObject([{ hintLevel: 0 }])
 })
 
 // The readout spells as the drill does (P2-T28): E major held in an E minor drill has G♯, not

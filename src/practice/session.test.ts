@@ -128,6 +128,25 @@ describe('buildSession', () => {
     expect(scale?.kind === 'scale' && scale.bpm).toBe(70)
   })
 
+  it('says what to look and listen for before a chord quality’s first drill, once (P4-T16)', () => {
+    const stage = stagesOf()
+    const before = CURRICULUM.filter((x) => stage.get(x.id)! < 2).flatMap((x) => x.items)
+    const stable = before.map((id) => {
+      const item = due(id, 30)
+      return { ...item, card: { ...item.card, stability: 30, dueAt: daysAgo(-9) } }
+    })
+    const intros = (items: Item[]) =>
+      buildSession([...stable, ...items], ratings(20, 0), NOW).filter((d) =>
+        d.detail?.includes('It sounds'),
+      )
+    const minor = /^chord:[^:]+:min:/
+    const fresh1 = buildSession(stable, ratings(20, 0), NOW).filter((d) => minor.test(d.item))
+    expect(fresh1.length).toBeGreaterThan(1)
+    expect(intros([]).map((d) => d.item)).toEqual([fresh1[0]!.item])
+    // a minor triad drilled before: minor is no longer new
+    expect(intros([fresh('chord:E:min:root')])).toEqual([])
+  })
+
   it('skips rows no drill can play', () => {
     expect(
       buildSession([due('lick:riff1:C')], ratings(10, 0), NOW).map((d) => d.item),

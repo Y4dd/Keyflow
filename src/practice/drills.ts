@@ -6,13 +6,7 @@
 // Prompts use note names, chord symbols and Roman numerals only, never notation.
 
 import { Chord, ChordType, Interval, Note, Scale } from 'tonal'
-import {
-  checkChord,
-  checkScale,
-  detectChord,
-  type ChordMode,
-  type PlayedNote,
-} from '../analysis/recognize.ts'
+import { checkChord, checkScale, type ChordMode, type PlayedNote } from '../analysis/recognize.ts'
 import type { InputEvent } from '../input/types.ts'
 import { degreesOf, type Degree } from '../music/degrees.ts'
 import { chordOf, pc } from '../music/harmony.ts'
@@ -22,6 +16,7 @@ import { phraseDrill } from './ear/phrase.ts'
 import { keyDrill } from './ear/key.ts'
 import type { CueNote } from './ear/shell.ts'
 import type { Hint } from './grading.ts'
+import { chordLabel, introLine, missLine } from './why.ts'
 
 // ---- Vocabulary (learning-design.md ids → tonal) ----
 
@@ -139,6 +134,8 @@ export type Drill =
 export interface DrillOptions {
   /** A chord item as "Build it": the prompt asks for the formula, shown with it. */
   build?: boolean
+  /** A chord item that is its quality's first drill (P4-T16): what to look and listen for. */
+  intro?: boolean
   /** A scale item in time at this tempo. */
   bpm?: number
   /** An ear item's key, as its tonic's pitch class; a random key when left out. */
@@ -176,26 +173,6 @@ function namesFrom(spelled: string[], byDegree = false): string[] {
   const keep = byDegree && new Set(spelled.map((n) => n[0])).size === spelled.length
   for (const n of spelled) names[Note.chroma(n)!] = !keep && /bb|##/.test(n) ? Note.simplify(n) : n
   return names.map(pretty)
-}
-
-/** "E minor", "B♭ major", "Fm7", "Bm7♭5" from a root name and tonal's chord type id. */
-function chordLabel(root: string, tonal: string): string {
-  const words: Record<string, string> = {
-    M: 'major',
-    m: 'minor',
-    dim: 'diminished',
-    aug: 'augmented',
-  }
-  return words[tonal] ? `${root} ${words[tonal]}` : root + pretty(` ${tonal}`).slice(1)
-}
-
-/**
- * A detected chord in the prompts' words (polish D9), so E major beside an E minor prompt never
- * reads as the note E: "EM" → "E major", "CM/E" → "C major over E", "Cmaj7" stays a symbol.
- */
-function heardLabel(symbol: string): string {
-  const [, root, type, bass] = /^([A-G][#b]*)([^/]*)(?:\/(.+))?$/.exec(symbol)!
-  return chordLabel(pretty(root!), type!) + (bass ? ` over ${pretty(bass)}` : '')
 }
 
 /**
@@ -262,7 +239,7 @@ export function drillOf(item: string, opts: DrillOptions = {}): Drill {
         kind: 'chord',
         item,
         prompt: name,
-        detail: `${voicing.words}. The root is optional.`,
+        detail: `${opts.intro ? `${introLine(q.word, q.tonal)} ` : ''}${voicing.words}. The root is optional.`,
         hintStart: 1,
         names,
         tones,
@@ -286,7 +263,7 @@ export function drillOf(item: string, opts: DrillOptions = {}): Drill {
         : inversion === null
           ? name
           : `${name}, ${INVERSION_WORDS[inversion]}`,
-      detail: opts.build ? `${q.word}: ${formula}` : null,
+      detail: opts.intro ? introLine(q.word, q.tonal) : opts.build ? `${q.word}: ${formula}` : null,
       hintStart: opts.build ? 2 : 1,
       names,
       tones,
@@ -389,7 +366,13 @@ export interface Attempt {
  * time starts again (from the slipped note when it's the root).
  */
 export function createAttempt(drill: Drill, shownAt: number): Attempt {
-  const s: AttemptState = { done: false, ms: null, wrongNotes: 0, say: null, tried: false }
+  const s: AttemptState = {
+    done: false,
+    ms: null,
+    wrongNotes: 0,
+    say: null,
+    tried: false,
+  }
   const name = (note: number) => drill.names[pc(note)]!
   let played: PlayedNote[] = []
   let touched = false
@@ -452,13 +435,11 @@ export function createAttempt(drill: Drill, shownAt: number): Attempt {
         const needed = drill.tones.length - (drill.mode.kind === 'rootless' && !rootHeld ? 1 : 0)
         if (new Set(held.map(pc)).size < needed) return
         const bass = drill.mode.kind === 'inversion' ? drill.tones[drill.mode.inversion]! : 0
-        const heard = detectChord(held, drill.names)[0]
-        s.say =
-          !c.missing.length && !c.extra.length
-            ? `Right notes. Put ${name(bass)} at the bottom.`
-            : heard
-              ? `You played ${heardLabel(heard)}.`
-              : 'Not that one yet.'
+        if (!c.missing.length && !c.extra.length) {
+          s.say = `Right notes. Put ${name(bass)} at the bottom.`
+          return
+        }
+        s.say = missLine(drill, held)
       }
     },
     state: () => ({ ...s }),

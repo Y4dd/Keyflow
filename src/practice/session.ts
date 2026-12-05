@@ -97,13 +97,19 @@ export function interleave(ids: readonly string[], previous: string | null = nul
  * The drill for a session item: scales in time, a chord item new to the learner built, and an ear
  * phrase as long as the phrase items' attempts in `phrases` (oldest first) have earned (P4-T3).
  */
-function drillFor(id: string, isNew: boolean, phrases: readonly Tried[] = []): Drill | null {
+function drillFor(
+  id: string,
+  isNew: boolean,
+  phrases: readonly Tried[] = [],
+  intro = false,
+): Drill | null {
   try {
     const variant = id.split(':')[3]
     return drillOf(id, {
       bpm: SCALE_BPM,
       build: isNew && typeOf(id) === 'chord' && (variant === 'root' || variant === 'any'),
       length: phraseLength(phrases),
+      intro,
     })
   } catch {
     return null // a row drills can't play (a lick item, a bad import): skipped
@@ -134,9 +140,18 @@ export function buildSession(
   due.push(...earDue)
   fresh.push(...earNew.filter((id) => drillFor(id, true)))
   const first = interleave(due, previous)
+  // a chord quality never drilled before says what to look and listen for, once (P4-T16)
+  const met = new Set(
+    items.filter((i) => i.card.reps > 0 && typeOf(i.id) === 'chord').map((i) => i.id.split(':')[2]),
+  )
   return [
     ...first.map((id) => drillFor(id, false, phrases)!),
-    ...interleave(fresh, first.at(-1) ?? previous).map((id) => drillFor(id, true, phrases)!),
+    ...interleave(fresh, first.at(-1) ?? previous).map((id) => {
+      const q = typeOf(id) === 'chord' ? id.split(':')[2]! : null
+      const intro = q !== null && !met.has(q)
+      if (intro) met.add(q)
+      return drillFor(id, true, phrases, intro)!
+    }),
   ]
 }
 

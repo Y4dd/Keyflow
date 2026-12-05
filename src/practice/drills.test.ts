@@ -269,7 +269,7 @@ describe('attempts', () => {
     expect(play(a, [on(60), on(64), on(67), on(71)])).toMatchObject({
       done: false,
       wrongNotes: 1,
-      say: 'You played Cmaj7.',
+      say: 'You played C E G B: 4, 3 and 4, Cmaj7. For E minor, leave out C.',
     })
     const b = createAttempt(drillOf('chord:E:min:root'), 0)
     expect(play(b, [on(55), on(59), on(64)])).toMatchObject({
@@ -280,12 +280,53 @@ describe('attempts', () => {
 
   // polish D9: a triad's quality in full, as prompts spell it, so E major never reads as "E"
   it.each([
-    ['chord:E:min:any', [64, 68, 71], 'You played E major.'],
-    ['chord:C:maj:any', [60, 63, 67], 'You played C minor.'],
-    ['chord:Bb:min:any', [58, 62, 65], 'You played B♭ major.'],
-    ['chord:C:min:any', [60, 63, 66], 'You played C diminished.'],
-    ['chord:C:maj:any', [60, 64, 68], 'You played C augmented.'],
-    ['chord:E:min:any', [52, 55, 60], 'You played C major over E.'],
+    // P4-T16: the notes, their half-steps, what they make, then one fix spelled from the asked note
+    [
+      'chord:E:min:any',
+      [64, 68, 71],
+      'You played E G♯ B: 4 then 3, E major. For E minor, lower G♯ to G.',
+    ],
+    [
+      'chord:C:maj:any',
+      [60, 63, 67],
+      'You played C E♭ G: 3 then 4, C minor. For C major, raise E♭ to E.',
+    ],
+    [
+      'chord:Bb:min:any',
+      [58, 62, 65],
+      'You played B♭ D F: 4 then 3, B♭ major. For B♭ minor, lower D to D♭.',
+    ],
+    [
+      'chord:C:min:any',
+      [60, 63, 66],
+      'You played C E♭ G♭: 3 then 3, C diminished. For C minor, raise G♭ to G.',
+    ],
+    [
+      'chord:C:maj:any',
+      [60, 64, 68],
+      'You played C E G♯: 4 then 4, C augmented. For C major, lower G♯ to G.',
+    ],
+    [
+      'chord:E:min:any',
+      [52, 55, 60],
+      'You played E G C: C major over E. For E minor, lower C to B.',
+    ],
+    [
+      'chord:D:maj:root',
+      [62, 65, 69],
+      'You played D F A: 3 then 4, D minor (white keys alone: D, E and A are minor). For D major, raise F to F♯.',
+    ],
+    [
+      'chord:D:maj:any',
+      [64, 68, 71],
+      'You played E G♯ B: 4 then 3, E major. For D major, start from D.',
+    ],
+    ['chord:F:m7:any', [53, 56, 60], null], // three of four tones: not judged yet
+    [
+      'rn:G:major:vi',
+      [55, 59, 62],
+      'You played G B D: 4 then 3, G major (white keys alone: C, F and G are major).',
+    ],
   ])('%s, holding %j: %s', (item, notes, say) => {
     expect(
       play(
@@ -328,7 +369,7 @@ describe('attempts', () => {
     expect(play(guide(), [on(57), on(60)])).toMatchObject({ done: false, wrongNotes: 1 })
     expect(play(guide(), [on(53), on(57), on(60)])).toMatchObject({
       done: false,
-      say: 'You played F major.',
+      say: 'You played F A C: 4 then 3, F major. For Dm7 guide tones, leave out A.',
     })
 
     const m9 = () => createAttempt(drillOf('chord:D:m9:rootless'), 0)
@@ -351,7 +392,7 @@ describe('attempts', () => {
       ),
     ).toMatchObject({
       done: false,
-      say: 'You played F7.',
+      say: 'You played F A C E♭: 4, 3 and 3, F7. For Dm9, rootless, raise E♭ to E.',
     })
   })
 
