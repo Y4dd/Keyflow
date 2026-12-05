@@ -286,8 +286,12 @@ export function SongPanel() {
                 <span>
                   Loop {clock(loop.start)}–{clock(loop.end)}
                 </span>
-                <button type="button" onClick={() => song.setLoop(null)}>
-                  Clear loop
+                {/* "Clear" beside the span, so a loop past 10:00 keeps the row one line while
+                    recording at 1280 (P5-T8); its name stays whole.
+                    shortcut: about 13px to spare there; a loop past 100:00 wraps it, so measure
+                    again if a control joins this row */}
+                <button type="button" aria-label="Clear loop" onClick={() => song.setLoop(null)}>
+                  Clear
                 </button>
               </div>
             ) : (

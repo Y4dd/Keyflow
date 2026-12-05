@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
-import { expectViewFitsEverywhere } from './fit.ts'
+import { expectTextFont, expectViewFitsEverywhere, FIT_SIZES } from './fit.ts'
 
 // The Song view (P5-T1): a local file loads by the picker or a drop, decodes for the waveform,
 // and plays through a media element that keeps the pitch when slowed. The fixtures are a 1 s,
@@ -568,4 +568,68 @@ test('the keys follow the song’s chart, and a take over it records, reads the 
   // the song ended about where the take did: bar 3's C was played, then Save take
   expect((await info(page))!.time).toBeGreaterThan(5.2)
   expect(await page.evaluate(() => (window as JamWindow).__keyflow!.audio.heldCount())).toBe(0)
+})
+
+// P5-T8 (from P5-T7's audit): the controls row stays one line in its widest state, recording a loop
+// past 10:00, and the Tempo field wears the house input look, not the browser's.
+test('the controls row holds one line while recording a long loop, and Tempo is a house field', async ({
+  page,
+}) => {
+  await open(page)
+  await page.getByTestId('song-file').setInputFiles({
+    name: 'Late Night Groove (extended mix).wav',
+    mimeType: 'audio/wav',
+    buffer: clicksWav(100, 0.4, 640, 8000), // 10:40
+  })
+  await expect(page.getByTestId('song-tempo').getByRole('spinbutton')).toHaveValue('100.0')
+  await expect(page.getByRole('combobox', { name: 'Another key' })).toBeVisible()
+  const tempo = page.getByTestId('song-tempo').getByRole('spinbutton', { name: 'Tempo' })
+  const look = await tempo.evaluate((el) => {
+    const s = getComputedStyle(el)
+    const select = getComputedStyle(document.querySelector('.song-key select')!)
+    return {
+      size: s.fontSize,
+      same: ['fontSize', 'backgroundColor', 'borderTopColor', 'borderTopLeftRadius', 'color'].every(
+        (p) => s[p as 'fontSize'] === select[p as 'fontSize'],
+      ),
+    }
+  })
+  expect(parseFloat(look.size)).toBeGreaterThanOrEqual(14)
+  expect(look.same, 'the Tempo field looks like the key menu').toBe(true)
+
+  await page.getByRole('button', { name: 'Start audio' }).click()
+  await expect(page.getByTestId('audio-status')).toHaveAttribute('data-status', 'running')
+  await page.getByRole('combobox', { name: 'Another key' }).selectOption({ label: 'C major' })
+  // a loop 10:00–10:20, set at the playhead
+  const wave = page.getByTestId('song-wave')
+  await wave.focus()
+  await page.keyboard.press('End')
+  for (let i = 0; i < 8; i++) await page.keyboard.press('ArrowLeft')
+  await page.keyboard.press('BracketLeft')
+  for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('BracketRight')
+  await expect(page.getByTestId('song-loop')).toContainText('Loop 10:00–10:20')
+  const record = page.getByTestId('song-record')
+  const oneLine = () =>
+    page.locator('.song-controls').evaluate((row) => {
+      // by centres: the row centres its children, so a 40px chip and a 44px button share a line
+      const mids = [...row.children].map((c) => {
+        const b = c.getBoundingClientRect()
+        return b.top + b.height / 2
+      })
+      return Math.round(Math.max(...mids) - Math.min(...mids))
+    })
+  const width = () => record.evaluate((b) => b.getBoundingClientRect().width)
+  const idle = await width()
+  await record.click()
+  await expect(record).toHaveText('Save take')
+  expect(await width(), 'Record and Save take take the same room').toBeCloseTo(idle, 0)
+  for (const size of FIT_SIZES) {
+    await page.setViewportSize(size)
+    await expectTextFont(page)
+    expect(await oneLine(), `the row wraps at ${size.width}`).toBeLessThanOrEqual(2)
+  }
+  await expectViewFitsEverywhere(page, 'recording a loop past 10:00')
+  await record.click()
+  await expect(record).toHaveText('Record')
 })
