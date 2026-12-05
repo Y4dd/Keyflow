@@ -110,3 +110,20 @@ Using a hint caps the rating (see the table). The goal is that the learner can *
 - Drills can be strict. Jamming is never graded unless the user opts into a solo-coaching exercise (Phase 4).
 - **A miss leads with one action on the keys** (P4-T18): "Middle note one key up: F → F♯.", "Start from D.", "Play G, not A.", the drill's most prominent line, with the key to play marked on the keyboard and what was played under it in a few words ("You played D minor."). No half-step counts and no white-key map at the miss: the hint ladder's ruler keeps the counts, and the map sits in Learn and the contrast drill. Chords in a key get no action, which would answer the riddle.
 - **The why comes after the answer**: the chord played, then the one asked ("D minor… D major."), heard in turn on the prompt piano, then one fixed sentence for the pair, worded the same every time ("Major and minor share the root and top note. Only the middle note (the 3rd) moves: 4 keys up from the root for major, 3 for minor."). Only for two qualities on the same root one key apart; any other miss has none.
+
+## Instructional-design checklist
+
+Every task that adds or changes a learner-facing line, hint or screen applies these, and every review checks them (P4-T19, 2026-12-05). Each rule rests on a principle named in brackets; the audit that drew them up is [`design/audit-2026-12-05-instructional.md`](design/audit-2026-12-05-instructional.md).
+
+1. **One model per idea.** A chord's or a scale's shape is counted the same way everywhere it appears (Learn, the formula line, the hints, the miss, the why): keys counted up from the root, as the ruler marks them, in one unit. A test holds the words' numbers to the ruler's. [cognitive load; signalling]
+2. **A miss leads with one action on the keys**, the stage's most prominent line under the prompt, its key marked; what was played comes second, in a few words. Ear games too: a direction that doesn't give the answer away. [formative feedback: specific, actionable]
+3. **Feedback is true of this attempt.** A line about speed shows only when the answer was slow; a line about help shows only when help was used. A test plays the case that would make it false. [formative feedback: accurate]
+4. **During an attempt, at most two lines of feedback**, and a new one replaces the old: hints and miss lines never stack. [cognitive load; segmenting]
+5. **The why comes before or after the task, never between tries.** Rules and explanations live in Learn, an intro line before a first drill, or under Right. [4C/ID: supportive information before or between tasks, procedural information just in time]
+6. **Words that name keys sit beside those keys marked.** A line naming a key, a note or a move has the keys it names marked on the canvas while it shows. [contiguity; dual coding]
+7. **Every line on a drill stage is about the item asked.** Setup nudges, credits and general facts are small and to the side; a fact about other chords or keys doesn't share the stage with a drill. [coherence]
+8. **Don't say twice what the keys already show.** A hint points at the ruler's marks or lists numbers, not both in full. [redundancy]
+9. **Help fades: anchor, method, answer, then an unaided retry.** The first hint waits longer as the item settles, and the answer step is always followed by one try on your own. [worked examples and fading]
+10. **A term is named before it's used.** Root position, the 3rd, half-step, guide tones and rootless appear in a prompt only once Learn or an intro line has said what they are. [pre-training]
+11. **After a run or a take, one suggestion.** Numbers that measure it stay smaller and to the side and never add a second suggestion. [this doc's feedback tone; formative feedback: manageable]
+12. **New material ends in use.** A session or drill that adds something offers one musical place to use it (Jam with the scale, Comp with the chord). [Merrill: application; Gagné: transfer]

@@ -229,7 +229,7 @@ Manual: one taste step, the lines read from the stand after a D minor/D major mi
 - **Layout:** the action is at `--result-size` weight 650 in bone (yellow stays for the hint, the marks and the next step). The result area reserves two lines, so nothing moves while you play. The why sits on its own line, at most 84ch wide, so a pair's rule takes two lines and the tallest stage fits at 1280×720 in Firefox too.
 - **Out of scope:** note, scale and ear drills keep their lines; the P4-T19 audit covers them.
 
-### P4-T19: Instructional-design audit (the user, 2026-12-05)
+### P4-T19: Instructional-design audit (the user, 2026-12-05) [done 2026-12-05]
 **Depends on:** P4-T15, P4-T17 and P4-T18 (it audits their result, not what they replace). **Model:** Opus.
 
 A spike, not a build: walk every learner-facing flow through the simulated MIDI source (Welcome and onboarding, Learn, every drill kind with its hint ladder and miss lines, the session summary, jam highlighting, comping runs, the ear games, call and response, song import) and judge it against instructional-design and computer-based-instruction research. The lenses: cognitive load (element interactivity, split attention), Clark and Mayer's principles (coherence, signalling, contiguity, segmenting, redundancy, pre-training), 4C/ID (supportive information before or between tasks, procedural information just in time, fading), Gagné's events, Merrill's first principles, Shute's formative-feedback guidelines, worked examples and their fading, and the 2026-12-05 rule that feedback leads with one action on the keys. Cite each source as a principle, not a quotation, and don't state a finding the walk-through didn't show. If a backup export is under `local/`, read it for evidence of where learners stall; it never leaves the machine.
@@ -240,3 +240,15 @@ Delivers, writing no product code:
 - **At most three fix tasks**, written in the report for the Main Agent to add (it alone edits `PLAN.md`); every other finding goes to `docs/backlog.md`.
 - **A proposed line** for the reviewer agent's brief (`.claude/agents/`, which sessions can't edit) so reviews check the checklist; the report gives it as text, and the user applies it.
 Manual: none (the fix tasks bring their own).
+
+**Built:** a spike, no product code.
+- **The walk:** a throwaway Playwright spec (not committed), muted Chromium at 1280×720 on `d5ff5a4` (P4-T18 in, CI green). It covered Welcome's first two steps, Setup, Learn, a first session, every drill kind with its miss and hint ladder, the contrast drill, all four ear games, Jam, a missed exercise run, a late Comp run, and Song. Not walked: a free take's suggestion, a song chart, call and response answered right, Comp with two hands, the first-drill intro, the heatmap.
+- **No backup export** was under `local/`, so the findings come from the walk alone.
+- **Outputs:**
+  - **The checklist:** 12 rules in `docs/learning-design.md` ("Instructional-design checklist").
+  - **The findings:** eight, ranked, in [`audit-2026-12-05-instructional.md`](../design/audit-2026-12-05-instructional.md), with the shots they cite.
+  - **The fix tasks:** three, in the report for the Main Agent: one way to count keys, a speed line only when slow, and the why on the keys.
+  - **The backlog:** five entries. One replaces P4-T9's ear entry, which the games' instant miss lines made stale.
+  - **The reviewer-brief line:** given as text in the report.
+- **The worst finding:** major and minor are counted four ways, in "half-steps" and "keys". This is the learner's own confusion.
+- **A wrong line:** "Aim for under 3.0 s." shows after a fast answer once a miss has marked a key, because P4-T18's cap makes it Hard without a hint.
