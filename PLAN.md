@@ -59,7 +59,7 @@ Each phase file stands alone: goal, scope, tasks with IDs and acceptance criteri
 | 1 | Jam mode: grooves, highlighting, record and replay | Done (2026-11-27) | [phase-1-jam-mode.md](docs/phases/phase-1-jam-mode.md) |
 | 2 | Drills and curriculum: spaced review, soloing scales, chords | Done (2026-12-04) | [phase-2-drills-curriculum.md](docs/phases/phase-2-drills-curriculum.md) |
 | 3 | Comping mode | Done (2026-12-04); P3-T16, T17 taste checks deferred | [phase-3-comping.md](docs/phases/phase-3-comping.md) |
-| 4 | Solo coaching and ear training | Built (2026-12-04); 11 manual checks pending, real-use read awaits an export | [phase-4-solo-coaching-ear-training.md](docs/phases/phase-4-solo-coaching-ear-training.md) |
+| 4 | Solo coaching and ear training | In progress (P4-T15–T17, from the user's checks); 5 checks pending | [phase-4-solo-coaching-ear-training.md](docs/phases/phase-4-solo-coaching-ear-training.md) |
 | 5 | Song import | Built (2026-12-04); 6 manual checks pending | [phase-5-song-import.md](docs/phases/phase-5-song-import.md) |
 | 6 | Sound lab and leads library | Not started | [phase-6-sound-lab-leads.md](docs/phases/phase-6-sound-lab-leads.md) |
 
@@ -81,6 +81,7 @@ Phase 2's entries up to its close are in [`docs/decisions/phase-2.md`](docs/deci
 
 - 2026-12-04: **A day of building without the user (the user).** Manual checks queue without stopping work: the three-must-pass and phase-end stops are waived for the day. Phase 4 finishes (P4-T5, T6, then P4-T9, which builds its own up to three fix tasks in its session, as nobody can start sessions today) and Phase 5 starts at once. No session can be started over Remote Control, so each task goes by message to an idle Phase 4 session, which rebases and takes it as a new task. Phase 4's real-use read waits for an export. Reason: the user can't test today and asked to finish Phase 4 and move into Phase 5.
 - 2026-12-05: **No downtime waiting on the user (the user).** Manual checks never stop work: only a task named on a check's `blocks` line waits, and building runs at most one phase ahead of the oldest waiting must-pass check, with check-free work (backlog, test fixes) at that cap. The user tests in one daily slot of 20–30 minutes from a prepared run order. A pool of three worker sessions, started by the user once a week, takes tasks by message when the Main Agent can't start sessions. Replaces the three-must-pass and phase-end stops and the card-only starts. Reason: a day's building waited hours on the user.
+- 2026-12-05: **Phase 4 reopens for three tasks (the user).** P4-T15 a natural grand piano for every hearing drill; P4-T16 chord drills say why (the half-step rule, the white-key map, what was played against what was asked); P4-T17 major and minor before inversions, with a contrast drill. Reason: the user's check of P4-T10 and their report that the chord drills move on before major and minor are sure.
 
 
 
