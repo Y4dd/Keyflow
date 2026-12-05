@@ -41,14 +41,23 @@ describe('ear:phrase', () => {
   afterEach(() => vi.restoreAllMocks())
 
   it('starts and ends on 1, 3 or 5 in every draw, even the rare ones', () => {
-    // the blue pool's 2-note phrases came out ending on ♭7 about once in 800 draws
-    vi.spyOn(Math, 'random').mockImplementation(seeded(1))
-    for (const pool of ['home', 'major', 'blue'])
-      for (let n = LENGTH.min; n <= LENGTH.max; n++)
-        for (let i = 0; i < 3000; i++) {
-          const notes = phraseOf(ear(`ear:phrase:${pool}`, 0, n))
-          for (const m of [notes[0]!, notes.at(-1)!]) expect([0, 4, 7]).toContain((m + 24) % 12)
-        }
+    // The blue pool's 2-note phrases once ended on ♭7 about once in 800 draws (a retry loop gave
+    // up). Always taking the first or the last option is the walk's worst case, which broke that
+    // loop every time; a seeded sample covers the rest.
+    const draws: [() => number, number][] = [
+      [() => 0, 1],
+      [() => 0.999999, 1],
+      [seeded(1), 100],
+    ]
+    for (const [random, times] of draws) {
+      vi.spyOn(Math, 'random').mockImplementation(random)
+      for (const pool of ['home', 'major', 'blue'])
+        for (let n = LENGTH.min; n <= LENGTH.max; n++)
+          for (let i = 0; i < times; i++) {
+            const notes = phraseOf(ear(`ear:phrase:${pool}`, 0, n))
+            for (const m of [notes[0]!, notes.at(-1)!]) expect([0, 4, 7]).toContain((m + 24) % 12)
+          }
+    }
   })
 
   it('plays the cadence, then n notes of the pool in the key, starting and ending on 1 3 5', () => {
