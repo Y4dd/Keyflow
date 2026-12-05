@@ -214,6 +214,22 @@ test('a miss leads with one action on the keys; the why comes after the answer',
     .toMatchObject([{ hintLevel: 0, rating: 2 }])
 })
 
+// P4-T21: a marked key caps the rating at Hard, but only a slow answer is told to be quicker
+test('the speed line shows only when the answer was slow', async ({ page }) => {
+  await drill(page, 'chord:D:maj:root')
+  await play(page, [62, 65, 69])
+  await expect(act(page)).toHaveText('Middle note one key up: F → F♯.')
+  await play(page, [62, 66, 69])
+  await expect(result(page)).toContainText('Right,')
+  await expect(result(page)).not.toContainText('Aim for')
+  await expect.poll(() => logs(page, 'chord:D:maj:root')).toMatchObject([{ rating: 2 }])
+
+  await drill(page, 'chord:E:maj:root')
+  await page.waitForTimeout(3300) // over a triad's 3 s target, before the first hint
+  await play(page, [64, 68, 71])
+  await expect(result(page)).toContainText('Aim for under 3.0 s.')
+})
+
 // P4-T17: the contrast drill, major then minor on the same root, one key moved
 test('major, then make it minor: one key moved', async ({ page }) => {
   await drill(page, 'chord:D:min:contrast')

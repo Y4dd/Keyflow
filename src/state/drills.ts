@@ -232,7 +232,8 @@ export const drills = {
         })
       }
       const target = targetOf(drill)
-      const slow = rating === RATING.hard && !s.hint
+      // the time itself, not the rating: a marked key caps a quick answer at Hard too (P4-T21)
+      const slow = !s.hint && (a.ms ?? 0) > target.ms
       useDrillStore.setState({
         done: true,
         ms: a.ms,

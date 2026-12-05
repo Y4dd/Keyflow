@@ -258,10 +258,12 @@ Manual: none (the fix tasks bring their own).
 
 Major and minor are counted five ways in two units ("half-steps" and "keys"), the very confusion the user reported. Say every chord and scale shape one way: keys counted up from the root, as the ruler marks them. Lines to change: the build-it formula, every hint 2 (chord, scale, note, inversion, chord-quality ear game; the ruler's numbers only), Learn's explanation, the first-drill intro and the why. "Half-step" is replaced by "key", or defined once in Learn. Automated: a unit test holds every line's numbers to the ruler's. Manual: one taste step from the stand. Audit: [`audit-2026-12-05-instructional.md`](../design/audit-2026-12-05-instructional.md).
 
-### P4-T21: A speed line only when it was slow (from the P4-T19 audit)
+### P4-T21: A speed line only when it was slow (from the P4-T19 audit) [done 2026-12-05]
 **Depends on:** P4-T18. **Model:** Sonnet.
 
 After a miss marks a key, a 1.2 s answer reads "Aim for under 3.0 s.": `slow` in `src/state/drills.ts` treats any Hard rating without a hint as slow, and P4-T18's cap makes these Hard. Show the line only when the time was over the target. Automated: a `drills.spec.ts` case. Manual: none.
+
+**Built:** `slow` in `src/state/drills.ts` is now the time itself (`ms > target`, the same comparison `rate()` makes) with no hint step shown, not a Hard rating, so a quick answer that a marked key capped at Hard gets no speed line. Automated: `drills.spec.ts` plays a D minor miss then a quick D major (no line, still Hard), and an E major after 3.3 s (the line).
 
 ### P4-T22: The why on the keys (from the P4-T19 audit)
 **Depends on:** P4-T21 (both touch `src/state/drills.ts`). **Model:** Opus.
