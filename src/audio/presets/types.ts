@@ -89,17 +89,24 @@ export interface TinesPreset extends PresetBase<'brightness' | 'tremolo' | 'tone
   tremoloHz: number
 }
 
+/** P4-T15's audition of the grand piano for ear prompts; the pick stays, the rest go. */
+export type PianoId =
+  'piano-mp-room' | 'piano-mf-room' | 'piano-layers-room' | 'piano-salamander-room'
+
 /**
- * Grand Piano (P4-T10): recorded samples on a Tone.Sampler, each note played from the nearest one
+ * Grand Piano (P4-T10): recorded samples on Tone.Samplers, each note played from the nearest one
  * repitched. Ear prompts only: not in PRESETS (the sound picker), so no knobs and no per-note bend.
  */
 export interface SampledPreset extends Omit<PresetBase<never>, 'id'> {
-  id: 'grand-piano'
+  id: PianoId
   kind: 'sampled'
   voice: 'poly'
-  /** Folder under the app's base URL holding one `<midi>.mp3` per note in `notes`. */
-  folder: string
+  /** The notes sampled: each layer's folder holds one `<midi>.mp3` per note. */
   notes: readonly number[]
+  /** Velocity layers, softest first: a folder under the app's base URL, the lowest velocity (0..1) it plays. */
+  layers: readonly { folder: string; from: number }[]
+  /** A light room reverb: its wet share (0..1) and decay (s). None: dry. */
+  room?: { wet: number; decay: number }
   /** Fade after a note-off, s. */
   release: number
 }

@@ -28,15 +28,15 @@ const close = () => {
 }
 
 const PIANO_STATE = {
-  idle: '',
   ready: '',
   loading: 'Loading the piano…',
   failed: 'The piano didn’t load, so EP keys plays.',
 }
 
-/** shortcut: P4-T10's audition of the prompt sound, removed with the sound not picked. */
+/** shortcut: P4-T15's audition of the prompt sound, removed with the sounds not picked. */
 function CueSoundPick() {
-  const { sound, piano } = useEarStore()
+  const sound = useEarStore((s) => s.sound)
+  const piano = useEarStore((s) => s.piano[s.sound])
   return (
     <>
       <label className="field">
@@ -55,7 +55,7 @@ function CueSoundPick() {
           ))}
         </select>
       </label>
-      {sound === 'grand-piano' && PIANO_STATE[piano] && (
+      {piano && PIANO_STATE[piano] && (
         <span className="muted" data-testid="piano-state" aria-live="polite">
           {PIANO_STATE[piano]}
         </span>

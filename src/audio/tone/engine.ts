@@ -21,7 +21,7 @@ import {
 } from '../expression.ts'
 import { readClock, readLatency, type ClockPair, type LatencyReadout } from '../latency.ts'
 import { getPreset } from '../presets/index.ts'
-import type { KnobValues, Preset, PresetId } from '../presets/types.ts'
+import type { KnobValues, PianoId, Preset, PresetId } from '../presets/types.ts'
 import { createZoneRouter, ZONE_IDS, type KeyboardLayout, type ZoneId } from '../zones.ts'
 import { createGroovePlayer, GROOVE_BASS, type GroovePlayer } from './groove.ts'
 import { createInstrument, type Instrument } from './instrument.ts'
@@ -30,8 +30,8 @@ import { createMixBuses, MIX_RAMP_S, setMixGains } from './mixer.ts'
 import { channelGains, CHANNELS, type Channel, type MixerSettings } from '../mixer.ts'
 
 export type ContextState = 'running' | 'suspended' | 'closed'
-/** What plays the ear prompts (P4-T10's audition). */
-export type CueSound = 'ep-keys' | 'grand-piano'
+/** What plays the ear prompts (P4-T15's audition). */
+export type CueSound = 'ep-keys' | PianoId
 
 export interface EngineOptions {
   layout: KeyboardLayout

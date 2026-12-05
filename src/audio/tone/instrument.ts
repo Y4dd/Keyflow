@@ -6,6 +6,7 @@ import * as Tone from 'tone'
 import { dbToGain, midiToHz, velocityToGain } from '../curves.ts'
 import { createSustainLatch } from '../expression.ts'
 import { scaleBend } from '../../music/bend.ts'
+import { layerAt } from '../presets/index.ts'
 import type { KnobValues, Preset } from '../presets/types.ts'
 import {
   createMonoNoteStack,
@@ -69,32 +70,48 @@ export function createInstrument(
 }
 
 /**
- * Grand Piano (P4-T10): a Tone.Sampler loading its files from the app's own folder as it's
- * built, so on first use. It plays nothing until they're in; the engine plays EP Keys till then.
+ * Grand Piano (P4-T10): a Tone.Sampler per velocity layer, loading its files from the app's own
+ * folder as it's built, so on first use, then a room reverb if the preset has one (P4-T15). It
+ * plays nothing until all of it is in; the engine plays EP Keys till then.
  */
 function sampledInstrument(
   preset: Extract<Preset, { kind: 'sampled' }>,
   output: Tone.Gain,
 ): Instrument {
   let ready = false
-  let sampler!: Tone.Sampler
+  const room = preset.room
+    ? new Tone.Reverb({ decay: preset.room.decay, preDelay: 0.01, wet: preset.room.wet })
+    : null
+  room?.connect(output)
   // Tone catches a failed file and calls onerror, so a 404 or no network rejects nothing.
   // shortcut: a failed load holds for the visit (the engine keeps this instance), no retry;
   // rebuild on a later pick if offline use shows it.
-  const loaded = new Promise<boolean>((resolve) => {
-    sampler = new Tone.Sampler({
-      urls: Object.fromEntries(preset.notes.map((n) => [n, `${n}.mp3`])),
-      baseUrl: import.meta.env.BASE_URL + preset.folder,
-      release: preset.release,
-      onload: () => resolve((ready = true)),
-      onerror: () => resolve(false),
-    }).connect(output)
+  const layers = preset.layers.map((layer) => {
+    let sampler!: Tone.Sampler
+    const loaded = new Promise<boolean>((resolve) => {
+      sampler = new Tone.Sampler({
+        urls: Object.fromEntries(preset.notes.map((n) => [n, `${n}.mp3`])),
+        baseUrl: import.meta.env.BASE_URL + layer.folder,
+        release: preset.release,
+        onload: () => resolve(true),
+        onerror: () => resolve(false),
+      }).connect(room ?? output)
+    })
+    return { sampler, from: layer.from, loaded }
   })
+  const loaded = Promise.all([
+    ...layers.map((l) => l.loaded),
+    room?.ready.then(
+      () => true,
+      () => false,
+    ) ?? true,
+  ]).then((all) => (ready = all.every(Boolean)))
   const latch = createSustainLatch()
-  const held = new Set<number>()
+  const held = new Map<number, Tone.Sampler>()
   // A number is a frequency to the Sampler, so notes go in as Hz.
   const stop = (note: number, time: number) => {
-    if (held.delete(note)) sampler.triggerRelease(midiToHz(note), time)
+    held.get(note)?.triggerRelease(midiToHz(note), time)
+    held.delete(note)
   }
 
   return {
@@ -104,7 +121,9 @@ function sampledInstrument(
     noteOn(note, velocity, time) {
       if (!ready) return
       latch.forget(note) // a re-press while the pedal holds it starts it afresh
-      held.add(note)
+      const { sampler } = layers[layerAt(preset.layers, velocity)]!
+      if (held.get(note) !== sampler) stop(note, time) // a re-press on another layer
+      held.set(note, sampler)
       sampler.triggerAttack(midiToHz(note), time, velocityToGain(velocity, preset.velocityRangeDb))
     },
     noteOff(note, time) {
@@ -113,7 +132,7 @@ function sampledInstrument(
     releaseAll(time) {
       latch.clear()
       held.clear()
-      if (ready) sampler.releaseAll(time)
+      if (ready) for (const l of layers) l.sampler.releaseAll(time)
     },
     setSustain(down, time) {
       for (const note of latch.hold(down)) stop(note, time)
@@ -127,7 +146,8 @@ function sampledInstrument(
     restartLfo() {},
     heldCount: () => held.size,
     dispose() {
-      sampler.dispose()
+      for (const l of layers) l.sampler.dispose()
+      room?.dispose()
       output.dispose()
     },
   }

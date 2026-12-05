@@ -4,7 +4,7 @@
 
 import * as Tone from 'tone'
 import { defaultKnobs, getPreset } from '../audio/presets/index.ts'
-import type { KnobValues, PresetId } from '../audio/presets/types.ts'
+import type { KnobValues, Preset, PresetId } from '../audio/presets/types.ts'
 import { channelGains, DEFAULT_MIXER, type MixerSettings } from '../audio/mixer.ts'
 import { createMixBuses } from '../audio/tone/mixer.ts'
 import { createGroovePlayer, GROOVE_BASS } from '../audio/tone/groove.ts'
@@ -23,7 +23,7 @@ export interface RenderNote {
 }
 
 export interface RenderSpec {
-  preset: PresetId
+  preset: Preset['id']
   knobs?: KnobValues
   notes: RenderNote[]
   /** Bends, as the engine sends them: semitones from center, sliding over `ramp` s. */
@@ -62,7 +62,7 @@ export async function renderPreset(spec: RenderSpec): Promise<RenderResult> {
   const preset = getPreset(spec.preset)
   const knobs = { ...defaultKnobs(preset), ...spec.knobs }
   const buffer = await Tone.Offline(
-    (context) => {
+    async (context) => {
       if (spec.bpm !== undefined) context.transport.bpm.value = spec.bpm
       const master =
         spec.master === false ? null : createMaster({ limiter: spec.master !== 'noLimiter' })
@@ -71,6 +71,7 @@ export async function renderPreset(spec: RenderSpec): Promise<RenderResult> {
         knobs,
         master ? master.input : Tone.getDestination(),
       )
+      await instrument.loaded // a sampled preset plays once its files are in
       // In time order, as live input arrives: the voice logic decides from the order of calls,
       // and a scale bend from the note sounding. At equal times: note-offs, bends, note-ons.
       const events = [
