@@ -7,6 +7,7 @@ import type { ZoneId } from '../audio/zones.ts'
 import { useAudioStore } from './audio.ts'
 import { calibration } from './calibration.ts'
 import { compRun } from './comprun.ts'
+import { drillOf, SCALE_BPM } from '../practice/drills.ts'
 import { drills } from './drills.ts'
 import { session, useSessionStore } from './session.ts'
 import { song } from './song.ts'
@@ -42,7 +43,26 @@ function leave(from: Route | null, to: Route | null) {
   if (from === 'song') song.pause()
 }
 
+/**
+ * A manual check's way in: `#try=ear:key:minor` opens that drill on Practice whatever the
+ * curriculum has opened, and its attempts are recorded nowhere (no FSRS change, no log).
+ */
+function tryDrill(hash: string): boolean {
+  const item = /^#try=(.+)$/.exec(hash)?.[1]
+  if (item === undefined) return false
+  try {
+    const drill = drillOf(decodeURIComponent(item), { bpm: SCALE_BPM })
+    session.leave()
+    drills.start(drill, null, true)
+  } catch {
+    // an unknown item: Practice as it is, a session left running
+  }
+  location.replace('#/practice')
+  return true
+}
+
 window.addEventListener('hashchange', () => {
+  if (tryDrill(location.hash)) return
   const next = parse(location.hash)
   if (next === null) return void location.replace('#/jam') // an old or mistyped link
   leave(current, next)
@@ -63,7 +83,7 @@ export const useRoute = () => useSyncExternalStore(subscribe, () => current)
  * someone who has never started sound here, and Jam for everyone else.
  */
 export function startRoute() {
-  if (current !== null) return
+  if (current !== null || tryDrill(location.hash)) return
   const s = useAudioStore.getState() // sound started while settings loaded counts too
   location.replace(s.startedBefore || s.status === 'running' ? '#/jam' : '#/welcome')
 }

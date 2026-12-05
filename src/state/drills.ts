@@ -119,6 +119,8 @@ let cueTimer = 0
 const RIGHT_AT = 1.25
 // after a right answer: the session's next drill; null for a one-off from Learn
 let onNext: (() => void) | null = null
+// a drill opened to try it (route.ts's #try=): graded on screen, recorded nowhere
+let dry = false
 let advance = 0 // the beat's timer
 let tapAt: number | null = null // when the pedal went down, once the answer was right
 // while Practice is hidden: the store as it was, and since when
@@ -167,9 +169,10 @@ function grade(drill: Drill, a: AttemptState): Grade {
     marked ? RATING.hard : RATING.easy,
   ) as Grade
   // on demand: state/items.ts loads the FSRS scheduler, which the app doesn't need at start
-  import('./items.ts')
-    .then((m) => m.recordAttempt(drill.item, rating, result))
-    .catch((err: unknown) => console.error('Keyflow: could not save the attempt', err))
+  if (!dry)
+    import('./items.ts')
+      .then((m) => m.recordAttempt(drill.item, rating, result))
+      .catch((err: unknown) => console.error('Keyflow: could not save the attempt', err))
   return rating
 }
 
@@ -272,12 +275,14 @@ export const drills = {
   /**
    * Shows a drill and starts timing it now; the one before, if left unanswered, is recorded.
    * `next` follows it once right (a session's next drill, which also comes by itself); without
-   * one the drill is a one-off from Learn, and Next goes back there.
+   * one the drill is a one-off from Learn, and Next goes back there. `tryOnly`: its attempts
+   * change no schedule and no log (a manual check's #try= link).
    */
-  start(drill: Drill, next: (() => void) | null = null) {
+  start(drill: Drill, next: (() => void) | null = null, tryOnly = false) {
     end()
     const r = run
     onNext = next
+    dry = tryOnly
     // an ear drill is timed from its question (P4-T4)
     attempt = createAttempt(
       drill,
