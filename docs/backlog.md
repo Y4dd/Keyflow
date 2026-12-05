@@ -4,7 +4,6 @@ Ideas and findings that aren't in a phase yet. A phase's design round puts all b
 
 - **Gate `main` on a green branch run** (workflow review, 2026-12-04). Only if `main` still goes red after P2-T42: push to `task/<id>`, wait for CI, then fast-forward `main` to the same commit. It costs a second CI run per task.
 - **Comp's lane has no key** (P3-T10 audit, 2026-12-04). Nothing on screen says what a mark or the rhythm strip's bars mean; a first-timer has to guess. A one-line legend under the lane, or names on hover.
-- **Comp's top-bar line is cut while a run plays at 1280** (P3-T10 audit, 2026-12-04). "Electro-funk vamp in D minor: comp Dorian funk vamp as a score…"; a shorter line such as "Comping Dorian funk vamp in D minor, scored."
 - **A finished run as a stage** (P3-T10 audit, 2026-12-04). Like a session's end: the lane frozen and marked, the suggestion at prompt size, Play as Again. Consider after F1 lands.
 - **"Again in the next key" in Comp** (P3-T10 audit, 2026-12-04). A power user has to reselect key and progression to cycle keys.
 - **Practice's legend and the full heatmap** (P3-T10 audit, 2026-12-04). The legend leads with "Not open yet 317"; with every track open the grid is about 300 small marks. Show only the track today's session draws from at full size?

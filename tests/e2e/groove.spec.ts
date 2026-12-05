@@ -39,7 +39,7 @@ test('plays after a count-in, follows key and tempo changes, and Stop leaves not
   await open(page)
   const play = card(page).getByRole('button', { name: 'Play' })
   await expect(play).toBeDisabled()
-  await expect(page.getByTestId('jam-line')).toHaveText(/^Start audio, then press Play/)
+  await expect(page.getByTestId('jam-line')).toHaveText(/^Start audio, then solo in/)
   await startSound(page)
 
   await play.click()

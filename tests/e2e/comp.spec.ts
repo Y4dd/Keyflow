@@ -39,9 +39,7 @@ test('stopped, Comp shows the first chord, the next, and a voicing that fades wi
   page,
 }) => {
   await open(page)
-  await expect(page.getByTestId('jam-line')).toHaveText(
-    'Start audio, then press Play and comp the chords.',
-  )
+  await expect(page.getByTestId('jam-line')).toHaveText('Start audio, then comp the chords.')
   // The electro-funk vamp in D minor: Dm7 for two bars, then G7.
   await expect(page.getByTestId('along-now')).toHaveText('Dm7')
   await expect(page.getByTestId('along-rn')).toHaveText('i7')
@@ -202,7 +200,7 @@ test('a scored run marks each chord as it goes, then rates it and gives one sugg
   await card(page).getByLabel('Tempo').fill('140')
   await page.getByRole('combobox', { name: 'Chords' }).selectOption({ label: 'Dorian funk vamp' })
   await expect(page.getByTestId('jam-line')).toHaveText(
-    'Press Play, then comp Dorian funk vamp as a scored run.',
+    'Press Play, then comp Dorian funk vamp in D minor.',
   )
   await expect(page.getByTestId('along-now')).toHaveText('Dm7')
   const lane = page.locator('.along-lane canvas')

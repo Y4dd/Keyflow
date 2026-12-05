@@ -22,6 +22,7 @@ import {
 import { useRoute, useShellStore } from '../state/route.ts'
 import { takes, useTakesStore } from '../state/takes.ts'
 import { EXERCISE, EXERCISES } from '../practice/exercises.ts'
+import { jamLine } from './jamLine.ts'
 import { DEGREE_SETS, useViewStore, view, type DegreeSet } from '../state/view.ts'
 import type { Degree } from '../music/degrees.ts'
 import type { Look } from './canvas/keys.ts'
@@ -42,16 +43,6 @@ const SCALE_NAMES: Record<ScaleId, string> = {
   dorian: 'Dorian',
   'major pentatonic': 'Major pentatonic',
   major: 'Major',
-  mixolydian: 'Mixolydian',
-}
-
-/** As Jam's top line says it after the tonic: "D minor pentatonic", "D Dorian". */
-const SCALE_PHRASE: Record<ScaleId, string> = {
-  'minor pentatonic': 'minor pentatonic',
-  'minor blues': 'blues',
-  dorian: 'Dorian',
-  'major pentatonic': 'major pentatonic',
-  major: 'major',
   mixolydian: 'Mixolydian',
 }
 
@@ -251,31 +242,25 @@ export function GrooveNote() {
   const exercise = useTakesStore((s) =>
     route === 'jam' ? EXERCISES.find((e) => e.id === s.exercise) : undefined,
   )
-  const g = grooveOf(grooveId)
   const mode = shownGroove().key.mode // a run's progression has its own
-  const root = keyName({ tonic, mode })
-  const run = PROGRESSIONS.find((p) => p.id === prog)
-  const solo =
-    route !== 'comp'
-      ? `solo in ${root} ${SCALE_PHRASE[scale]}`
-      : run
-        ? `comp ${run.title} as a scored run`
-        : 'comp the chords'
+  const text = jamLine({
+    route: route === 'comp' ? 'comp' : 'jam',
+    groove: grooveOf(grooveId).name,
+    root: keyName({ tonic, mode }),
+    mode,
+    scale,
+    run: PROGRESSIONS.find((p) => p.id === prog)?.title,
+    exercise: exercise?.name,
+    soloRun,
+    running,
+    playing,
+    recording,
+    replaying,
+    bars: EXERCISE.bars,
+  })
   return (
     <p className="jam-line" data-testid="jam-line">
-      {recording && exercise && soloRun
-        ? `${exercise.name}: ${EXERCISE.bars} bars after the count-in, then it stops.`
-        : recording
-          ? 'Recording: play over the groove. Stop or Save take keeps it.'
-          : replaying
-            ? 'Replaying a take over its groove, key and tempo.'
-            : exercise && running
-              ? `Press Record for ${exercise.name}: ${EXERCISE.bars} bars, then a check.`
-              : !running
-                ? `Start audio, then press Play and ${solo}.`
-                : playing
-                  ? `${g.name} in ${root} ${mode}: ${solo}.`
-                  : `Press Play, then ${solo}.`}
+      {text}
     </p>
   )
 }

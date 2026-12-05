@@ -1,0 +1,55 @@
+import type { ScaleId } from '../music/harmony.ts'
+
+// Jam's and Comp's one line in the top bar (P5-T9: pure, so an e2e can measure every wording, each
+// of which fits the 451px the five tabs and the setup sticker leave at 1280).
+
+/** As the line says it after the tonic: "D minor pentatonic", "D Dorian". */
+const SCALE_PHRASE: Record<ScaleId, string> = {
+  'minor pentatonic': 'minor pentatonic',
+  'minor blues': 'blues',
+  dorian: 'Dorian',
+  'major pentatonic': 'major pentatonic',
+  major: 'major',
+  mixolydian: 'Mixolydian',
+}
+
+export interface LineState {
+  route: 'jam' | 'comp'
+  groove: string // the groove's name
+  root: string // the key's tonic, spelled
+  mode: 'major' | 'minor'
+  scale: ScaleId
+  run?: string // Comp: the scored progression's title
+  exercise?: string // Jam: the exercise chosen
+  soloRun: boolean // an exercise run is recording
+  running: boolean // sound is on
+  playing: boolean
+  recording: boolean
+  replaying: boolean
+  bars: number // an exercise run's length
+}
+
+/** What is playing, or the one next step. */
+export function jamLine(s: LineState): string {
+  const solo =
+    s.route !== 'comp'
+      ? `solo in ${s.root} ${SCALE_PHRASE[s.scale]}`
+      : s.run
+        ? `comp ${s.run} in ${s.root} ${s.mode}` // a run's title names no key
+        : 'comp the chords'
+  if (s.recording && s.exercise && s.soloRun)
+    return `${s.exercise}: ${s.bars} bars after the count-in, then it stops.`
+  if (s.recording) return 'Recording: play over the groove, then Save take.'
+  if (s.replaying) return 'Replaying a take over its groove, key and tempo.'
+  if (s.exercise && s.running)
+    return `Press Record for ${s.exercise}: ${s.bars} bars, then a check.`
+  if (!s.running) return `Start audio, then ${solo}.`
+  // the key is said once: by the solo scale, the run, or (Comp's own chords) after the groove
+  if (s.playing)
+    return s.route === 'jam'
+      ? `${s.groove}: ${solo}.`
+      : s.run
+        ? `Scored run: ${solo}.`
+        : `${s.groove} in ${s.root} ${s.mode}: ${solo}.`
+  return `Press Play, then ${solo}.`
+}
