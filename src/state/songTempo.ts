@@ -1,7 +1,8 @@
 // The Song view's tempo and beat grid (P5-T4): the song's tempo and first beat from its audio,
 // then the user's corrections: a typed or tapped tempo, the grid nudged earlier or later, and the
 // bar's first beat moved a beat at a time. The estimate is a suggestion; `grid` is what the
-// waveform draws, the loop snaps to and P5-T5's bars read. Nothing is stored: a new song starts over.
+// waveform draws, the loop snaps to and P5-T5's bars read. A new song starts over; the same file
+// again gets its grid back (songMemory.ts).
 
 import { create } from 'zustand'
 import { estimateTempo, onsetEnvelope, tapTempo, type BeatGrid } from '../analysis/tempo.ts'

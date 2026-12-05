@@ -76,8 +76,8 @@ function all<T>(rows: unknown[], parse: (r: unknown) => T | null): T[] | null {
 export function parseBackup(raw: unknown, version: number): BackupData | string {
   if (!isObj(raw) || raw.app !== BACKUP_APP || !Number.isInteger(raw.version)) return NOT_A_BACKUP
   if ((raw.version as number) > version) return NEWER_BACKUP
-  // shortcut: every backup so far is from database version 3 (export came with it), so older
-  // ones aren't converted; convert them here once the database changes again.
+  // shortcut: every backup so far is from database version 3 or 4 (export came with 3, and 4 only
+  // added songs, which backups don't hold), so none is converted; convert here once one must be.
   const { settings, takes, items, reviewLogs } = raw
   if (!isObj(settings) || !Array.isArray(takes) || !Array.isArray(items)) return NOT_A_BACKUP
   if (!Array.isArray(reviewLogs)) return NOT_A_BACKUP

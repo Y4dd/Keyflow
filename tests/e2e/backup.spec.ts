@@ -97,7 +97,7 @@ test('export, wipe and import bring every table back', async ({ page }) => {
   await ready(page)
   await seed(page)
   const json = await exportFile(page)
-  expect(JSON.parse(json)).toMatchObject({ app: 'keyflow', version: 3 })
+  expect(JSON.parse(json)).toMatchObject({ app: 'keyflow', version: 4 })
   // after the export: its click starts sound, and the export saves that setting first
   const before = await dump(page)
   expect(before.items).toHaveLength(2)

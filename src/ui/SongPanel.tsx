@@ -5,6 +5,7 @@ import { useAudioStore } from '../state/audio.ts'
 import { SPEEDS, song, songTitle, useSongStore } from '../state/song.ts'
 import { useSongKeyStore } from '../state/songKey.ts'
 import { useSongTempoStore } from '../state/songTempo.ts'
+import '../state/songMemory.ts' // a song's key, grid, loop and chart come back with its file
 import { takes, useTakesStore } from '../state/takes.ts'
 import { drawWaveform, timeAt } from './canvas/waveform.ts'
 import { RecordIcon } from './GroovePanel.tsx'

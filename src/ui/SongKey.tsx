@@ -3,8 +3,8 @@ import { keyName } from '../music/spelling.ts'
 import { songKey, useSongKeyStore } from '../state/songKey.ts'
 
 // The Song view's key line (P5-T3): the song's three likeliest keys as chips to pick from, and any
-// other key from a menu. The estimate is a suggestion; the user's pick is the key. Nothing is
-// stored, so a new song starts over.
+// other key from a menu. The estimate is a suggestion; the user's pick is the key, which comes
+// back with the same file (songMemory.ts); a new song starts over.
 
 const label = (k: Key) => `${keyName(k)} ${k.mode}`
 const id = (k: Key) => `${k.tonic}-${k.mode}`

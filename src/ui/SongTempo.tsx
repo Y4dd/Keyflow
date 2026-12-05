@@ -3,7 +3,8 @@ import { BPM_RANGE, songTempo, useSongTempoStore } from '../state/songTempo.ts'
 
 // The Song view's tempo line (P5-T4): the tempo heard in the song, which the user can type or tap,
 // and the grid lined up with the music: moved 10 ms at a time, and beat 1 moved a beat at a time.
-// The waveform draws the grid and the loop snaps to it. Nothing is stored.
+// The waveform draws the grid and the loop snaps to it. The grid comes back with the same file
+// (songMemory.ts).
 
 /** One press of Earlier or Later, s: a hop of the estimate's envelope is 5 ms, a nudge two. */
 const NUDGE = 0.01

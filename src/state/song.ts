@@ -1,7 +1,8 @@
 // The Song view's song (P5-T1): a local audio file decoded for its waveform (and for P5-T3's key
 // and P5-T4's tempo, which read `buffer`), played by a media element so `preservesPitch` slows it
 // without changing its key. The file never leaves the browser and its audio is never stored: a
-// reload forgets it (a song take, P5-T6, keeps its name and chart text to replay over it). Changes on a load, a click or the media element's own events, never per frame (the
+// reload forgets it (a song take, P5-T6, keeps its name and chart text to replay over it), and
+// loading the same file again brings back its key, grid, loop and chart (songMemory.ts). Changes on a load, a click or the media element's own events, never per frame (the
 // canvas reads `song.time()`).
 
 import { create } from 'zustand'
@@ -20,8 +21,10 @@ export const songTitle = (name: string | null) => (name ?? '').replace(/\.[^.\s]
 
 export interface SongState {
   status: 'empty' | 'loading' | 'ready' | 'error'
-  /** The file's name, for the view; stored only in a song take (P5-T6). */
+  /** The file's name, for the view; stored in a song take (P5-T6) and the song's memory. */
   name: string | null
+  /** The file's length in bytes: with its name, the song's memory key. */
+  size: number
   duration: number
   /**
    * The decoded audio, for analysis. shortcut: held whole in memory (a 5-minute stereo song is
@@ -38,6 +41,7 @@ export interface SongState {
 export const useSongStore = create<SongState>(() => ({
   status: 'empty',
   name: null,
+  size: 0,
   duration: 0,
   buffer: null,
   peaks: new Float32Array(0),
@@ -117,7 +121,7 @@ export const song = {
   async load(file: File) {
     const n = ++loads
     song.pause()
-    set({ status: 'loading', name: file.name })
+    set({ status: 'loading', name: file.name, size: file.size })
     try {
       // decoded off any live context, so loading a song starts no sound engine
       const decoded = await new OfflineAudioContext(1, 1, SONG_RATE).decodeAudioData(

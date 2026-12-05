@@ -633,3 +633,82 @@ test('the controls row holds one line while recording a long loop, and Tempo is 
   await record.click()
   await expect(record).toHaveText('Record')
 })
+
+// Song memory (the backlog's, from P5-T5): a song's confirmed key, corrected grid, loop and chart
+// are stored under its file's name and length, never its audio, and come back when the same file
+// is loaded after a reload. Another file starts over.
+const storedSongs = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<Record<string, unknown>[]>((resolve, reject) => {
+        const req = indexedDB.open('keyflow')
+        req.onerror = () => reject(req.error)
+        req.onsuccess = () => {
+          const all = req.result.transaction('songs').objectStore('songs').getAll()
+          all.onsuccess = () => {
+            req.result.close()
+            resolve(all.result)
+          }
+          all.onerror = () => reject(all.error)
+        }
+      }),
+  )
+
+test('a song’s key, grid, loop and chart come back with its file after a reload', async ({
+  page,
+}) => {
+  const file = { name: 'clicks.wav', mimeType: 'audio/wav', buffer: clicksWav(100, 0.4, 12) }
+  await open(page)
+  await page.getByTestId('song-file').setInputFiles(file)
+  const tempo = page.getByTestId('song-tempo').getByRole('spinbutton', { name: 'Tempo' })
+  await expect(tempo).toHaveValue('100.0')
+  const key = page.getByTestId('song-key')
+  await expect(key).toHaveAttribute('data-status', /done|error/)
+
+  await key.getByLabel('Another key').selectOption({ label: 'F major' })
+  await tempo.fill('96')
+  await tempo.press('Enter')
+  await page.getByTestId('song-tempo').getByRole('button', { name: 'Grid 10 ms earlier' }).click()
+  const wave = page.getByTestId('song-wave')
+  await wave.focus()
+  await page.keyboard.press('Home')
+  await page.keyboard.press('ArrowRight') // 5 s
+  await expect.poll(async () => (await info(page))!.time).toBe(5)
+  await page.keyboard.press(']')
+  const chart = page.getByTestId('song-chart')
+  await chart.locator('summary').click()
+  await chart.getByRole('textbox', { name: 'Chords' }).fill('| F | ii7 V7 |')
+  await chart.getByRole('textbox', { name: 'Chords' }).press('Escape')
+  const before = (await info(page))!
+  expect(before.loop).not.toBeNull()
+
+  // stored as metadata only: these five fields, no audio
+  await expect.poll(async () => (await storedSongs(page))[0]?.chart).toBe('| F | ii7 V7 |')
+  const [row] = await storedSongs(page)
+  expect(Object.keys(row!).sort()).toEqual(['chart', 'grid', 'id', 'key', 'loop'])
+  expect(row).toMatchObject({ id: `clicks.wav:${file.buffer.length}`, key: { tonic: 5 } })
+
+  await page.reload()
+  await open(page)
+  await page.getByTestId('song-file').setInputFiles(file)
+  await expect(key.getByRole('radio', { name: 'F major' })).toBeChecked()
+  await expect(tempo).toHaveValue('96.0')
+  await expect.poll(async () => (await info(page))!.grid).toEqual(before.grid)
+  expect((await info(page))!.loop).toEqual(before.loop)
+  await chart.locator('summary').click()
+  await expect(chart.getByRole('textbox', { name: 'Chords' })).toHaveValue('| F | ii7 V7 |')
+  await chart.getByRole('textbox', { name: 'Chords' }).press('Escape')
+
+  // another file starts over, and the first one's memory stays
+  await load(page, 'tone.wav')
+  await expect(key).toHaveAttribute('data-status', 'done')
+  await expect(key.locator('input:checked')).toHaveCount(0)
+  expect((await info(page))!.loop).toBeNull()
+  // an edit on it saves under its own id, after any stray save of the switch would have landed:
+  // the first song's row is still exactly as it was saved, the restore and the switch wrote nothing
+  await key.getByLabel('Another key').selectOption({ label: 'G major' })
+  await expect
+    .poll(async () => (await storedSongs(page)).find((r) => String(r.id).startsWith('tone.wav:')))
+    .toMatchObject({ key: { tonic: 7 }, chart: '', loop: null })
+  expect((await storedSongs(page)).find((r) => r.id === row!.id)).toEqual(row)
+})

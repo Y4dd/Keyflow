@@ -1,6 +1,7 @@
 // The Song view's key (P5-T3): the song's likely keys from its audio (a chromagram in a worker),
 // and the key the user confirms or corrects. The estimate is only ever a suggestion; `confirmed`
-// is what P5-T5's chart reads. Nothing is stored: a new song starts over.
+// is what P5-T5's chart reads. A new song starts over; the same file again gets its confirmed key
+// back (songMemory.ts).
 
 import { create } from 'zustand'
 import { rankKeys, sampleFrames, type KeyGuess } from '../analysis/key.ts'

@@ -6,10 +6,15 @@
 // Version 3 (P2-T1) adds `items` (one FSRS card per skill item, indexed by when it's due) and
 // `reviewLogs` (every attempt, by item and time), the only Phase 2 schema change, and likewise
 // keeps the settings and takes as they are.
+// Version 4 (the backlog's song memory) adds `songs`, a song's key, beat grid, loop and chart by
+// its file's name and length, and changes nothing else: no upgrade function, every row kept.
 
 import { Dexie, liveQuery, type EntityTable } from 'dexie'
 import type { Grade } from 'ts-fsrs'
+import type { Loop } from '../analysis/loop.ts'
+import type { BeatGrid } from '../analysis/tempo.ts'
 import { parseTake, type Take } from '../analysis/take.ts'
+import type { Key } from '../music/harmony.ts'
 import type { Item, ReviewLog } from '../practice/items.ts'
 import type { BackupData, Dump } from './backup.ts'
 
@@ -17,6 +22,28 @@ interface SettingRow {
   key: string
   value: unknown
 }
+
+/**
+ * What a song's view would lose on a reload, never its audio: stored under `songId`, so the same
+ * file loaded again gets them back.
+ */
+export interface SongMemory {
+  id: string
+  /** The key the user confirmed, or null. */
+  key: Key | null
+  /** The beat grid in use, the user's corrections included. */
+  grid: BeatGrid | null
+  loop: Loop | null
+  /** The chord chart as typed. */
+  chart: string
+}
+
+/**
+ * A song's memory key: its file's name and length in bytes.
+ * shortcut: two files with one name and length (two WAV bounces of one length) share a memory;
+ * add the file's lastModified if that bites.
+ */
+export const songId = (name: string, size: number) => `${name}:${size}`
 
 /** A saved take with its key. */
 export type StoredTake = Take & { id: number }
@@ -26,6 +53,7 @@ const db = new Dexie('keyflow') as Dexie & {
   takes: EntityTable<StoredTake, 'id'>
   items: EntityTable<Item, 'id'>
   reviewLogs: EntityTable<ReviewLog, 'id'>
+  songs: EntityTable<SongMemory, 'id'>
 }
 db.version(1).stores({ settings: 'key' })
 db.version(2).stores({ settings: 'key', takes: '++id' })
@@ -34,6 +62,13 @@ db.version(3).stores({
   takes: '++id',
   items: 'id, card.dueAt',
   reviewLogs: '++id, item, at',
+})
+db.version(4).stores({
+  settings: 'key',
+  takes: '++id',
+  items: 'id, card.dueAt',
+  reviewLogs: '++id, item, at',
+  songs: 'id',
 })
 
 /** Every stored setting as one object, unchecked: pass it to parseSettings. */
@@ -148,10 +183,28 @@ export async function loadRecentRatings(n: number): Promise<Grade[]> {
   return logs.reverse().map((l) => l.rating)
 }
 
+/**
+ * A song's stored memory, or undefined.
+ * shortcut: rows aren't checked (only this app writes them); check them like parseTake if
+ * anything else ever writes songs.
+ */
+export async function loadSongMemory(id: string): Promise<SongMemory | undefined> {
+  return db.songs.get(id)
+}
+
+/** Stores a song's memory, replacing what was stored under its id. */
+export async function saveSongMemory(row: SongMemory): Promise<void> {
+  await db.songs.put(row)
+}
+
 /** The database version this app declares, which a backup file is checked against (P2-T8). */
 export const DB_VERSION = db.verno
 
-/** Every row of every table, as stored (backup.ts checks them). Takes are all of them. */
+/**
+ * Every row of every table, as stored (backup.ts checks them). Takes are all of them.
+ * shortcut: songs' memory isn't in a backup (an import leaves it as it is); add it once losing a
+ * song's chart with the browser's data matters.
+ */
 export async function dumpAll(): Promise<Dump> {
   return db.transaction('r', [db.settings, db.takes, db.items, db.reviewLogs], async () => ({
     settings: await loadSettings(),

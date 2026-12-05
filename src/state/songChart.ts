@@ -1,10 +1,8 @@
 // The Song view's chord chart (P5-T5): the chords as the user types them, bar by bar from the beat
 // grid's first downbeat (P5-T4), read in the key they confirmed (P5-T3) into the grooves' own
 // timeline (src/grooves/chart.ts), which P5-T6 plays Jam's highlighting over. The text is kept as
-// typed, so symbols wait for a key and numerals follow a key change. Nothing is stored, like the
-// key, grid and loop: a new song starts over.
-// shortcut: a reload loses the chart; store it with the song's key, grid and loop (one Dexie table
-// keyed by the file's name and length, with a migration) when coming back to a song matters.
+// typed, so symbols wait for a key and numerals follow a key change. A new song starts over; the
+// same file again gets its chart back with its key, grid and loop (songMemory.ts).
 
 import { create } from 'zustand'
 import { beatAt, type BeatGrid } from '../analysis/tempo.ts'
