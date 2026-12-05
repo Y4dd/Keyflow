@@ -1,20 +1,21 @@
 import { useEffect, useRef, useState } from 'react'
 import { loopFrom, setEdge, snap, type Loop } from '../analysis/loop.ts'
+import { beatTimes } from '../analysis/tempo.ts'
 import { SPEEDS, song, useSongStore } from '../state/song.ts'
+import { useSongTempoStore } from '../state/songTempo.ts'
 import { drawWaveform, timeAt } from './canvas/waveform.ts'
 import { SongKey } from './SongKey.tsx'
+import { SongTempo } from './SongTempo.tsx'
 
 // The Song view (P5-T1): a song the user owns, loaded from a file picker or dropped anywhere on the
 // view, its waveform with a playhead, Play, and a speed that keeps the pitch. One card and no tab,
-// like Learn: the top bar names it. P5-T3's key line (SongKey) sits under the waveform, and the
-// waveform canvas is where P5-T2's loop and P5-T4's grid draw.
+// like Learn: the top bar names it. P5-T3's key line (SongKey) and P5-T4's tempo line (SongTempo)
+// sit under the waveform, and the waveform canvas is where P5-T2's loop and P5-T4's grid draw.
 
 /** How far, CSS px, a press moves before it's a loop drag rather than a click. */
 const DRAG_PX = 4
-/** A loop end within this of a grid time snaps to it, CSS px. */
+/** A loop end within this of a beat (P5-T4's grid) snaps to it, CSS px. */
 const SNAP_PX = 8
-/** shortcut: no grid yet, so nothing snaps; P5-T4 passes its beat times here. */
-const GRID: readonly number[] = []
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
 
@@ -42,14 +43,18 @@ function Waveform() {
             end: timeAt(Math.max(d.from, d.to), duration, width),
           }
         : useSongStore.getState().loop
-      const key = `${width}x${height}@${time}:${loop?.start}-${loop?.end}`
+      // shortcut: the grid comes from the decoded buffer (no encoder lead-in, tested) and the playhead
+      // from the media element's clock, assumed to match (too jittery to test); if P5-T4's MP3 check
+      // finds a fixed lag, offset the playhead per format.
+      const { grid } = useSongTempoStore.getState()
+      const key = `${width}x${height}@${time}:${loop?.start}-${loop?.end}|${grid?.bpm}/${grid?.offset}`
       if (!ctx || key === drawn) return
       drawn = key
       const dpr = window.devicePixelRatio || 1
       if (canvas.width !== Math.round(width * dpr)) canvas.width = Math.round(width * dpr)
       if (canvas.height !== Math.round(height * dpr)) canvas.height = Math.round(height * dpr)
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-      drawWaveform(ctx, width, height, peaks, duration, time, loop)
+      drawWaveform(ctx, width, height, peaks, duration, time, loop, grid)
       timeRef.current!.textContent = `${clock(time)} / ${clock(duration)}`
       canvas.setAttribute('aria-valuenow', String(Math.round(time)))
       canvas.setAttribute('aria-valuetext', clock(time))
@@ -89,8 +94,10 @@ function Waveform() {
           drag.current = null
           if (!d) return
           const { width } = e.currentTarget.getBoundingClientRect()
+          const { grid } = useSongTempoStore.getState()
+          const beats = grid ? beatTimes(grid, duration) : []
           const at = (x: number) =>
-            snap(timeAt(x, duration, width), GRID, (SNAP_PX / width) * duration)
+            snap(timeAt(x, duration, width), beats, (SNAP_PX / width) * duration)
           // a press too short for a loop (under 4 px, or 0.5 s) is a click: play from there
           const loop =
             Math.abs(d.to - d.from) < DRAG_PX ? null : loopFrom(at(d.from), at(d.to), duration)
@@ -211,6 +218,7 @@ export function SongPanel() {
         <>
           <Waveform />
           <SongKey />
+          <SongTempo />
           <div className="song-controls">
             <button ref={playRef} type="button" className="primary song-play" onClick={song.toggle}>
               {playing ? 'Pause' : 'Play'}

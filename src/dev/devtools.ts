@@ -24,6 +24,7 @@ import { useViewStore } from '../state/view.ts'
 import type { ExpressionTargets } from '../audio/expression.ts'
 import type { CueSound } from '../audio/tone/engine.ts'
 import { song, useSongStore } from '../state/song.ts'
+import { useSongTempoStore } from '../state/songTempo.ts'
 import type { LatencyReadout } from '../audio/latency.ts'
 import type { ZoneId } from '../audio/zones.ts'
 import type { Channel } from '../audio/mixer.ts'
@@ -79,6 +80,8 @@ export interface KeyflowDevApi {
     duration: number
     sampleRate: number | null
     loop: { start: number; end: number } | null
+    /** The beat grid in use (P5-T4), null until the song is read. */
+    grid: { bpm: number; offset: number } | null
   } | null
   /** Opens a drill for an item ID (P2-T3), timed from now; returns it (an ear phrase's cue, P4-T3). */
   drill(item: string, opts?: DrillOptions): Drill
@@ -191,6 +194,7 @@ export function installDevTools() {
             duration,
             sampleRate: buffer?.sampleRate ?? null,
             loop: useSongStore.getState().loop,
+            grid: useSongTempoStore.getState().grid,
           }
         : null
     },

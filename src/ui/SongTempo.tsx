@@ -1,0 +1,108 @@
+import { useRef, useState } from 'react'
+import { BPM_RANGE, songTempo, useSongTempoStore } from '../state/songTempo.ts'
+
+// The Song view's tempo line (P5-T4): the tempo heard in the song, which the user can type or tap,
+// and the grid lined up with the music: moved 10 ms at a time, and beat 1 moved a beat at a time.
+// The waveform draws the grid and the loop snaps to it. Nothing is stored.
+
+/** One press of Earlier or Later, s: a hop of the estimate's envelope is 5 ms, a nudge two. */
+const NUDGE = 0.01
+const bpmText = (bpm: number) => bpm.toFixed(1)
+
+export function SongTempo() {
+  const { grid, guess, taps } = useSongTempoStore()
+  // once typed in, the field shows what's typed until it loses focus, so a half-typed tempo isn't overwritten
+  const [typed, setTyped] = useState<string | null>(null)
+  const field = useRef<HTMLInputElement>(null)
+  if (!grid || !guess) return null
+  const changed = grid.bpm !== guess.bpm || grid.offset !== guess.offset
+
+  return (
+    <div className="song-tempo" data-testid="song-tempo">
+      <label className="field">
+        Tempo
+        <input
+          ref={field}
+          type="number"
+          inputMode="decimal"
+          min={BPM_RANGE[0]}
+          max={BPM_RANGE[1]}
+          step={0.1}
+          value={typed ?? bpmText(grid.bpm)}
+          onChange={(e) => {
+            setTyped(e.target.value)
+            const bpm = e.target.valueAsNumber
+            if (bpm >= BPM_RANGE[0] && bpm <= BPM_RANGE[1]) songTempo.setBpm(bpm)
+          }}
+          onBlur={() => setTyped(null)}
+          onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+        />
+        <span className="muted">BPM</span>
+      </label>
+      {/* timed on the press, where the beat is; a key's click (detail 0) counts as one */}
+      <button
+        type="button"
+        onPointerDown={() => songTempo.tap()}
+        onClick={(e) => e.detail === 0 && songTempo.tap()}
+      >
+        Tap
+      </button>
+      {/* the estimate can land an octave off (see tempo.ts): one press puts it right */}
+      <button type="button" onClick={() => songTempo.setBpm(grid.bpm / 2)}>
+        Half
+      </button>
+      <button type="button" onClick={() => songTempo.setBpm(grid.bpm * 2)}>
+        Double
+      </button>
+      <div className="song-nudge" role="group" aria-labelledby="song-grid-label">
+        <span className="chips-label" id="song-grid-label">
+          Grid
+        </span>
+        <button
+          type="button"
+          aria-label="Grid 10 ms earlier"
+          onClick={() => songTempo.nudge(-NUDGE)}
+        >
+          Earlier
+        </button>
+        <button type="button" aria-label="Grid 10 ms later" onClick={() => songTempo.nudge(NUDGE)}>
+          Later
+        </button>
+      </div>
+      <div className="song-nudge" role="group" aria-labelledby="song-beat1-label">
+        <span className="chips-label" id="song-beat1-label">
+          Beat 1
+        </span>
+        <button
+          type="button"
+          aria-label="Beat 1 a beat earlier"
+          onClick={() => songTempo.shiftDownbeat(-1)}
+        >
+          Earlier
+        </button>
+        <button
+          type="button"
+          aria-label="Beat 1 a beat later"
+          onClick={() => songTempo.shiftDownbeat(1)}
+        >
+          Later
+        </button>
+      </div>
+      {changed && (
+        <button
+          type="button"
+          onClick={(e) => {
+            // the button goes with the change: keep the keyboard's place on the tempo
+            if (document.activeElement === e.currentTarget) field.current?.focus()
+            songTempo.reset()
+          }}
+        >
+          Back to {bpmText(guess.bpm)}
+        </button>
+      )}
+      <p className="muted" aria-live="polite">
+        {taps.length > 0 && taps.length < 4 ? `Keep tapping: ${4 - taps.length} more.` : ''}
+      </p>
+    </div>
+  )
+}

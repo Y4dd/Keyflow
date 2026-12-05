@@ -15,6 +15,7 @@ interface SongInfo {
   duration: number
   sampleRate: number | null
   loop: { start: number; end: number } | null
+  grid: { bpm: number; offset: number } | null
 }
 type DevWindow = Window & { __keyflow?: { song(): SongInfo | null } }
 
@@ -47,6 +48,28 @@ for (const format of ['wav', 'mp3', 'ogg', 'm4a'] as const) {
       expect(s.duration).toBeLessThan(1.2)
       expect(s.sampleRate).toBe(44100)
     } else await expect(song).toContainText('couldn’t be read as audio')
+  })
+}
+
+// A compressed file's encoder delay (P5-T4, for the beat grid): a click written at 1.000 s
+// (tests/fixtures/audio/click.*, made by ffmpeg) decodes at 1.000 s in every format, decoded the
+// way song.load decodes. The media element's clock can't be read that finely here (its currentTime
+// jitters by up to 30 ms run to run, a WAV too), so playback's side is P5-T4's manual check.
+for (const format of ['wav', 'mp3', 'ogg', 'm4a'] as const) {
+  test(`a ${format.toUpperCase()} click decodes where it was written`, async ({ page }) => {
+    await open(page)
+    const bytes = readFileSync(`${FIXTURES}/click.${format}`).toString('base64')
+    const at = await page.evaluate(async (b64) => {
+      const data = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)).buffer
+      try {
+        const buffer = await new OfflineAudioContext(1, 1, 44100).decodeAudioData(data)
+        return buffer.getChannelData(0).findIndex((v) => Math.abs(v) > 0.05) / 44100
+      } catch {
+        return null // AAC depends on the build's codecs, as in the formats test
+      }
+    }, bytes)
+    if (format !== 'm4a') expect(at).not.toBeNull()
+    if (at !== null) expect(Math.abs(at - 1)).toBeLessThan(0.002)
   })
 }
 
@@ -130,8 +153,9 @@ test('a dropped file loads, and a file that isn’t audio says so', async ({ pag
 
 // The key finder (P5-T3): a synthetic Am–Dm–E–Am (two seconds a chord) goes through the real
 // worker and FFT; the user confirms a guess or picks another key. The maths is in key.test.ts.
-function chordsWav(chords: number[][], rate = 22050, seconds = 2): Buffer {
-  const n = chords.length * seconds * rate
+/** A mono 16-bit WAV of samples in -1..1. */
+function wavOf(samples: Float32Array, rate: number): Buffer {
+  const n = samples.length
   const wav = Buffer.alloc(44 + n * 2)
   wav.write('RIFF', 0)
   wav.writeUInt32LE(36 + n * 2, 4)
@@ -145,16 +169,22 @@ function chordsWav(chords: number[][], rate = 22050, seconds = 2): Buffer {
   wav.writeUInt16LE(16, 34)
   wav.write('data', 36)
   wav.writeUInt32LE(n * 2, 40)
-  for (let i = 0; i < n; i++) {
+  samples.forEach((v, i) => wav.writeInt16LE(Math.round(v * 32767), 44 + i * 2))
+  return wav
+}
+
+function chordsWav(chords: number[][], rate = 22050, seconds = 2): Buffer {
+  const samples = new Float32Array(chords.length * seconds * rate)
+  for (let i = 0; i < samples.length; i++) {
     const notes = chords[Math.floor(i / (seconds * rate))]!
     let v = 0
     for (const m of notes) {
       const hz = 440 * 2 ** ((m - 69) / 12)
       for (let h = 1; h <= 3; h++) v += Math.sin((2 * Math.PI * hz * h * i) / rate) / h
     }
-    wav.writeInt16LE(Math.round((v / notes.length / 2) * 32767), 44 + i * 2)
+    samples[i] = v / notes.length / 2
   }
-  return wav
+  return wavOf(samples, rate)
 }
 
 test('the key finder offers likely keys, and the user confirms one or picks another', async ({
@@ -270,4 +300,87 @@ test('a drag on the waveform loops that part, and play stays inside it', async (
   await page.keyboard.press('Delete')
   expect((await info(page))!.loop).toBeNull()
   await expectViewFitsEverywhere(page, 'with a loop')
+})
+
+// The tempo and beat grid (P5-T4): a 100 BPM click track from 0.4 s goes through the real
+// estimate; the user types and taps a tempo and lines the grid up, and a loop snaps to its beats.
+// The maths is in tempo.test.ts.
+function clicksWav(bpm: number, first: number, seconds: number, rate = 22050): Buffer {
+  const samples = new Float32Array(seconds * rate)
+  for (let b = 0; first + (b * 60) / bpm < seconds; b++) {
+    const start = Math.round((first + (b * 60) / bpm) * rate)
+    for (let i = 0; i < 0.02 * rate && start + i < samples.length; i++)
+      samples[start + i] =
+        0.8 * Math.exp(-i / (0.004 * rate)) * Math.sin((2 * Math.PI * 1000 * i) / rate)
+  }
+  return wavOf(samples, rate)
+}
+
+test('the tempo is heard, typed or tapped, the grid lined up, and a loop snaps to it', async ({
+  page,
+}) => {
+  await open(page)
+  await page.getByTestId('song-file').setInputFiles({
+    name: 'clicks.wav',
+    mimeType: 'audio/wav',
+    buffer: clicksWav(100, 0.4, 12),
+  })
+  const tempo = page.getByTestId('song-tempo')
+  const field = tempo.getByRole('spinbutton', { name: 'Tempo' })
+  await expect(field).toHaveValue('100.0')
+  const heard = (await info(page))!.grid!
+  // within a hop (5 ms) and a half of a click's start
+  expect(Math.abs(heard.offset - 0.4)).toBeLessThan(0.0125)
+
+  // a loop dragged to a few px off two beats snaps onto them (P5-T2's 8 px reach)
+  const wave = page.getByTestId('song-wave')
+  const box = (await wave.boundingBox())!
+  const y = box.y + box.height / 2
+  const beatX = (n: number) => box.x + ((heard.offset + (n * 60) / heard.bpm) / 12) * box.width
+  await page.mouse.move(beatX(6) + 4, y)
+  await page.mouse.down()
+  await page.mouse.move(beatX(9), y, { steps: 3 })
+  await page.mouse.move(beatX(12) - 4, y, { steps: 3 })
+  await page.mouse.up()
+  const { loop } = (await info(page))!
+  for (const t of [loop!.start, loop!.end]) {
+    const beats = ((t - heard.offset) * heard.bpm) / 60
+    expect(Math.abs(beats - Math.round(beats)), `${t} s is on a beat`).toBeLessThan(1e-6)
+  }
+
+  // typed: the downbeat stays; the nudges move the grid 10 ms and beat 1 a beat
+  await field.fill('96')
+  await field.press('Enter')
+  expect((await info(page))!.grid).toEqual({ bpm: 96, offset: heard.offset })
+  await tempo.getByRole('button', { name: 'Grid 10 ms earlier' }).click()
+  expect((await info(page))!.grid!.offset).toBeCloseTo(heard.offset - 0.01, 6)
+  await tempo.getByRole('button', { name: 'Beat 1 a beat later' }).click()
+  expect((await info(page))!.grid!.offset).toBeCloseTo(heard.offset - 0.01 + 60 / 96, 6)
+  await tempo.getByRole('button', { name: 'Back to 100.0' }).click()
+  expect((await info(page))!.grid).toEqual(heard)
+  await expect(tempo.getByRole('button', { name: /^Back to/ })).toHaveCount(0)
+  // an octave off is one press
+  await tempo.getByRole('button', { name: 'Double' }).click()
+  await expect(field).toHaveValue('200.0')
+  await tempo.getByRole('button', { name: 'Half' }).click()
+  await expect(field).toHaveValue('100.0')
+  // Back to, from the keyboard, leaves focus on the tempo
+  await tempo.getByRole('button', { name: 'Grid 10 ms later' }).click()
+  await tempo.getByRole('button', { name: 'Back to 100.0' }).focus()
+  await page.keyboard.press('Enter')
+  await expect(field).toBeFocused()
+  await expect(field).toHaveValue('100.0')
+  await field.blur()
+
+  // tapped: four taps half a second apart set about 120
+  const tap = tempo.getByRole('button', { name: 'Tap' })
+  for (let i = 0; i < 4; i++) {
+    if (i) await page.waitForTimeout(500)
+    await tap.click()
+  }
+  await expect(tempo).not.toContainText('Keep tapping')
+  const tapped = (await info(page))!.grid!.bpm
+  expect(tapped).toBeGreaterThan(105)
+  expect(tapped).toBeLessThan(135)
+  await expectViewFitsEverywhere(page, 'with the tempo line')
 })

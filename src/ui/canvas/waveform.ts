@@ -5,6 +5,8 @@
 // read clicks with `timeAt`. The caller reads the playhead each frame and redraws; colours are the theme's.
 
 import type { Loop } from '../../analysis/loop.ts'
+import { beatAt, beatTimes, type BeatGrid } from '../../analysis/tempo.ts'
+import { BEATS_PER_BAR } from '../../grooves/groove.ts'
 import { css, palette } from './palette.ts'
 
 /** x (CSS px) of a time in a song `duration` s long drawn `width` px wide. */
@@ -15,7 +17,10 @@ export const xAt = (time: number, duration: number, width: number): number =>
 export const timeAt = (x: number, duration: number, width: number): number =>
   width > 0 ? Math.min(Math.max(x / width, 0), 1) * duration : 0
 
-/** Draws `peaks` (min, max pairs from src/analysis/waveform.ts), the loop and the playhead. */
+/** Grid marks closer than this, CSS px, are thinned to bars, then every 2nd, 4th… bar. */
+const GRID_GAP = 6
+
+/** Draws `peaks` (min, max pairs from src/analysis/waveform.ts), the beat grid, the loop and the playhead. */
 export function drawWaveform(
   ctx: CanvasRenderingContext2D,
   width: number,
@@ -24,6 +29,7 @@ export function drawWaveform(
   duration: number,
   time: number,
   loop: Loop | null,
+  grid: BeatGrid | null,
 ): void {
   ctx.clearRect(0, 0, width, height)
   if (loop) {
@@ -52,6 +58,25 @@ export function drawWaveform(
     ctx.fillStyle = css(x < head ? palette.bone : inLoop ? palette['bone-muted'] : palette.line)
     // at least a hairline, so silence still shows where the song runs
     ctx.fillRect(x, top, Math.max(1, step - 1), Math.max(1, bottom - top))
+  }
+  // the beat grid (P5-T4), over the bars so a loud master can't hide it: a bar line full height, a beat a tick at each edge
+  if (grid && duration > 0) {
+    const beatPx = (60 / grid.bpm / duration) * width
+    let every = 1
+    while (every * beatPx < GRID_GAP) every *= every === 1 ? BEATS_PER_BAR : 2
+    for (const t of beatTimes(grid, duration)) {
+      const n = Math.round(beatAt(grid, t))
+      if (n % every) continue
+      const x = Math.round(xAt(t, duration, width))
+      if (n % BEATS_PER_BAR === 0) {
+        ctx.fillStyle = css(palette['bone-muted'], 0.5)
+        ctx.fillRect(x, 0, 1, height)
+      } else {
+        ctx.fillStyle = css(palette['bone-muted'], 0.6)
+        ctx.fillRect(x, 0, 1, 8)
+        ctx.fillRect(x, height - 8, 1, 8)
+      }
+    }
   }
   ctx.fillStyle = css(palette.bone)
   ctx.fillRect(Math.min(head, width - 2), 0, 2, height)

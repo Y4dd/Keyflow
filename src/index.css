@@ -2580,7 +2580,7 @@ a:hover {
 .song-wave {
   display: block;
   width: 100%;
-  height: 160px;
+  height: 110px;
   border-radius: 4px;
   background: var(--well);
   cursor: pointer;
@@ -2640,4 +2640,27 @@ a:hover {
 
 .song-key > p {
   margin: 0;
+}
+
+/* The tempo line (P5-T4): the tempo as a field, Tap, and the grid's two nudges, like the key line. */
+.song-tempo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 24px;
+}
+
+.song-tempo > p {
+  margin: 0;
+}
+
+.song-tempo input[type='number'] {
+  width: 5.5em;
+  font-variant-numeric: tabular-nums;
+}
+
+.song-nudge {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
