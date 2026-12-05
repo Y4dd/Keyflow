@@ -203,3 +203,15 @@ P4-T16's miss line ("You played D F A: 3 then 4, D minor (white keys alone: D, E
 - Grading unchanged (the 2026-12-05 P4-T16 decision stands): marking the fix's keys after a miss does not cap the rating, unless the review finds it gives the answer away; log the call.
 - Chord-in-key drills still name no fix. Keep it pure where it is pure (`why.ts`) and the keys' marking on the canvas, read each frame.
 Manual: one taste step, the lines read from the stand after a D minor/D major miss.
+
+### P4-T19: Instructional-design audit (the user, 2026-12-05)
+**Depends on:** P4-T15, P4-T17 and P4-T18 (it audits their result, not what they replace). **Model:** Opus.
+
+A spike, not a build: walk every learner-facing flow through the simulated MIDI source (Welcome and onboarding, Learn, every drill kind with its hint ladder and miss lines, the session summary, jam highlighting, comping runs, the ear games, call and response, song import) and judge it against instructional-design and computer-based-instruction research. The lenses: cognitive load (element interactivity, split attention), Clark and Mayer's principles (coherence, signalling, contiguity, segmenting, redundancy, pre-training), 4C/ID (supportive information before or between tasks, procedural information just in time, fading), Gagné's events, Merrill's first principles, Shute's formative-feedback guidelines, worked examples and their fading, and the 2026-12-05 rule that feedback leads with one action on the keys. Cite each source as a principle, not a quotation, and don't state a finding the walk-through didn't show. If a backup export is under `local/`, read it for evidence of where learners stall; it never leaves the machine.
+
+Delivers, writing no product code:
+- **A checklist** of at most a dozen testable rules, added to `docs/learning-design.md` as "Instructional-design checklist", for every later task and review to apply.
+- **Findings**, ranked by harm to this learner (a beginner at the stand, priorities solo → comping → chords), each with the screen, the rule broken and the smallest fix.
+- **At most three fix tasks**, written in the report for the Main Agent to add (it alone edits `PLAN.md`); every other finding goes to `docs/backlog.md`.
+- **A proposed line** for the reviewer agent's brief (`.claude/agents/`, which sessions can't edit) so reviews check the checklist; the report gives it as text, and the user applies it.
+Manual: none (the fix tasks bring their own).
