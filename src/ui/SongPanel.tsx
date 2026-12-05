@@ -5,6 +5,7 @@ import { SPEEDS, song, useSongStore } from '../state/song.ts'
 import { useSongTempoStore } from '../state/songTempo.ts'
 import { drawWaveform, timeAt } from './canvas/waveform.ts'
 import { SongKey } from './SongKey.tsx'
+import { SongChart, SongChartNow } from './SongChart.tsx'
 import { SongTempo } from './SongTempo.tsx'
 
 // The Song view (P5-T1): a song the user owns, loaded from a file picker or dropped anywhere on the
@@ -66,6 +67,7 @@ function Waveform() {
     <>
       <div className="song-head">
         <p className="song-name">{name}</p>
+        <SongChartNow />
         <span className="muted song-time" ref={timeRef} />
       </div>
       <canvas
@@ -253,6 +255,7 @@ export function SongPanel() {
                 Drag on the waveform to loop a part
               </span>
             )}
+            <SongChart />
             {choose}
           </div>
         </>

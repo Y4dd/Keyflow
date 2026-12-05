@@ -129,6 +129,8 @@ interface HarmonyAt {       // what's sounding at a moment in a groove or song (
   soloScale: number[];      // pitch classes for the chosen solo scale, tonic first
 }
 // Display strings ("C minor", "Fm7") are derived from these with tonal at the UI boundary.
+// A song's chord chart (src/grooves/chart.ts, P5-T5) is a key plus a progression of numerals, as a
+// groove is, so harmonyAt, stepIndexAt and nextChangeAt read a song unchanged, tick 0 on the grid's first downbeat.
 ```
 
 ## MIDI parsing facts

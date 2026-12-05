@@ -384,3 +384,55 @@ test('the tempo is heard, typed or tapped, the grid lined up, and a loop snaps t
   expect(tapped).toBeLessThan(135)
   await expectViewFitsEverywhere(page, 'with the tempo line')
 })
+
+// The chord chart (P5-T5): typed bar by bar, read in the confirmed key from the grid's first bar
+// line, and the bar and chord at the playhead shown beside it. The parsing is in chart.test.ts.
+test('a chord chart is read in the confirmed key, bar by bar from the grid', async ({ page }) => {
+  await open(page)
+  await page.getByTestId('song-file').setInputFiles({
+    name: 'clicks.wav',
+    mimeType: 'audio/wav',
+    buffer: clicksWav(100, 0.4, 12),
+  })
+  await expect(page.getByTestId('song-tempo').getByRole('spinbutton')).toHaveValue('100.0')
+  const chart = page.getByTestId('song-chart')
+  const field = chart.getByRole('textbox', { name: 'Chords' })
+  const now = page.getByTestId('song-chart-now')
+  // the panel opens from the Chords pill over the key and tempo lines; Escape closes it
+  const pill = chart.locator('summary')
+  await pill.click()
+  await expect(chart).toContainText('a | between bars')
+
+  // a symbol waits for the key; a bar that doesn't read is named
+  await field.fill('| C | Hm7 |')
+  await expect(chart).toContainText('Close this and confirm the key first')
+  await field.press('Escape')
+  await expect(field).toBeHidden()
+  await expect(pill).toBeFocused()
+  await page.getByRole('combobox', { name: 'Another key' }).selectOption({ label: 'C major' })
+  // a press outside closes it too
+  await pill.click()
+  await page.locator('.song-head .song-name').click()
+  await expect(field).toBeHidden()
+  await pill.click()
+  await expect(chart).toContainText('Bar 2: Not a chord or numeral: Hm7.')
+
+  // symbols and numerals together; three bars of a five-bar song repeat
+  await field.fill('| C Am | F | ii7 V7 |')
+  await expect(chart).toContainText(
+    '3 bars from the grid’s first bar line, then again from the top.',
+  )
+  await expectViewFitsEverywhere(page, 'with the chord panel open')
+  await field.press('Escape')
+  // before the first downbeat (0.4 s) there's no bar; at 5 s, beat 7.7, it's bar 2's F
+  const wave = page.getByTestId('song-wave')
+  await wave.focus()
+  await page.keyboard.press('Home')
+  await expect(now).toHaveText('')
+  await page.keyboard.press('ArrowRight')
+  await expect(now).toHaveText('Bar 2 · F → Dm7')
+  // a key change moves the numerals, not the symbols: in F, ii7 is Gm7
+  await page.getByRole('combobox', { name: 'Another key' }).selectOption({ label: 'F major' })
+  await expect(now).toHaveText('Bar 2 · F → Gm7')
+  await expectViewFitsEverywhere(page, 'with a chord chart')
+})

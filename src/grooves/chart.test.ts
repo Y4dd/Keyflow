@@ -1,0 +1,130 @@
+import { describe, expect, it } from 'vitest'
+import { harmonyAt, nextChangeAt, PPQ } from './groove.ts'
+import { chordOf, type Key } from '../music/harmony.ts'
+import { barsOf, chartOf, numeralOf } from './chart.ts'
+
+const C: Key = { tonic: 0, mode: 'major' }
+const A_MINOR: Key = { tonic: 9, mode: 'minor' }
+const BAR = 4 * PPQ
+
+describe('numeralOf', () => {
+  it('names a chord as the grooves write it, in the key', () => {
+    expect(numeralOf(5, 'm7', C)).toBe('iv7')
+    expect(numeralOf(10, '7', C)).toBe('bVII7')
+    expect(numeralOf(0, 'maj7', C)).toBe('Imaj7')
+    expect(numeralOf(7, 'M', C)).toBe('V')
+    expect(numeralOf(11, 'm7b5', C)).toBe('viiø7')
+    expect(numeralOf(11, 'dim', C)).toBe('vii°')
+    expect(numeralOf(6, 'dim7', C)).toBe('bv°7')
+    expect(numeralOf(0, 'aug', C)).toBe('I+')
+    expect(numeralOf(0, 'mMaj7', C)).toBe('iMaj7')
+    expect(numeralOf(7, '7sus4', C)).toBe('V7sus4')
+    // a minor key counts from the major scale, as the grooves do: C in A minor is ♭III
+    expect(numeralOf(0, 'M', A_MINOR)).toBe('bIII')
+  })
+
+  it('always gives back the chord it was given', () => {
+    for (const quality of [
+      'M',
+      'm',
+      '7',
+      'm7',
+      'maj7',
+      'm7b5',
+      'dim',
+      'dim7',
+      'aug',
+      '9',
+      'm9',
+      'maj9',
+      '6',
+      'm6',
+      '7sus4',
+      'sus4',
+      'sus2',
+      '7#9',
+      '13',
+      'mMaj7',
+      'Madd9',
+    ])
+      for (let root = 0; root < 12; root++) {
+        const rn = numeralOf(root, quality, C)
+        expect(rn, `${root} ${quality}`).not.toBeNull()
+        expect(chordOf(rn!, 0)).toMatchObject({ root, quality })
+      }
+  })
+})
+
+describe('barsOf', () => {
+  it('splits at bar lines, the outer ones optional, a line break only a space', () => {
+    expect(barsOf('| Fm7 | Bb7 |')).toEqual([' Fm7 ', ' Bb7 '])
+    expect(barsOf('Fm7 | Bb7\n| Eb |')).toEqual(['Fm7 ', ' Bb7\n', ' Eb '])
+    expect(barsOf('Fm7 || Bb7')).toEqual(['Fm7 ', '', ' Bb7'])
+    // two lines, each between bar lines, are four bars, not five
+    expect(barsOf('| C | F |\n| G | C |')).toEqual([' C ', ' F ', ' G ', ' C '])
+    expect(barsOf('  ')).toEqual([])
+    expect(barsOf('|')).toEqual([])
+  })
+})
+
+describe('chartOf', () => {
+  it('turns typed symbols into the grooves’ timeline, a bar each', () => {
+    const { chart, problems } = chartOf(['Fm7', 'Bb7', 'Ebmaj7', 'Cm7'], {
+      tonic: 3,
+      mode: 'major',
+    })
+    expect(problems).toEqual([null, null, null, null])
+    expect(chart!.bars).toBe(4)
+    expect(chart!.progression).toEqual([
+      { rn: 'ii7', beats: 4 },
+      { rn: 'V7', beats: 4 },
+      { rn: 'Imaj7', beats: 4 },
+      { rn: 'vi7', beats: 4 },
+    ])
+    const h = harmonyAt(chart!, BAR + 10)
+    expect(h).toMatchObject({ keyTonic: 3, rn: 'V7', chordRoot: 10, chordQuality: '7' })
+    expect(h.chordTones).toEqual([10, 2, 5, 8])
+    expect(nextChangeAt(chart!, BAR + 10)).toBe(2 * BAR)
+  })
+
+  it('reads Roman numerals in the key, with ♭, ♯, ° and ø as typed', () => {
+    const { chart } = chartOf(['i7', '♭VII', '♭VI', 'iiø7 V7'], A_MINOR)
+    expect(chart!.progression.map((s) => chordOf(s.rn, 9).root)).toEqual([9, 7, 5, 11, 4])
+    // half-diminished either way round: "viiø" and "Bø7" as well as "viiø7" and "Bø"
+    expect(chartOf(['viiø', 'Bø7', 'Bø'], C).chart!.progression).toEqual([
+      { rn: 'viiø7', beats: 12 },
+    ])
+  })
+
+  it('splits a bar evenly between its chords, and an empty bar or % holds the chord', () => {
+    const { chart, problems } = chartOf(['C Am', '', 'F G7 C %', '%'], C)
+    expect(problems).toEqual([null, null, null, null])
+    expect(chart!.progression).toEqual([
+      { rn: 'I', beats: 2 },
+      { rn: 'vi', beats: 6 }, // Am, then the empty bar
+      { rn: 'IV', beats: 1 },
+      { rn: 'V7', beats: 1 },
+      { rn: 'I', beats: 6 }, // C, %, and the bar of %
+    ])
+    expect(chart!.bars).toBe(4)
+  })
+
+  it('reads a slash chord by its chord, the bass left out', () => {
+    expect(chartOf(['C/E'], C).chart!.progression).toEqual([{ rn: 'I', beats: 4 }])
+  })
+
+  it('says what is wrong in each bar, and gives no timeline until all read', () => {
+    const { chart, problems } = chartOf(['', 'Hm7', 'C D E F G', 'Fm7'], C)
+    expect(chart).toBeNull()
+    expect(problems).toEqual([
+      'Start with a chord: an empty first bar has none to hold.',
+      'Not a chord or numeral: Hm7.',
+      'At most 4 chords a bar.',
+      null,
+    ])
+  })
+
+  it('has no timeline for an empty chart', () => {
+    expect(chartOf([], C).chart).toBeNull()
+  })
+})

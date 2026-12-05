@@ -2571,8 +2571,8 @@ a:hover {
   white-space: nowrap;
 }
 
+/* the chart's bar and chord (P5-T5) stand right before it, at the row's right end */
 .song-time {
-  margin-left: auto;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -2663,4 +2663,45 @@ a:hover {
   display: flex;
   align-items: center;
   gap: 8px;
+}
+
+/* The chord chart (P5-T5): a pill in the controls row whose panel rises over the key and tempo
+   lines, as Groove options rises over the view: Chords, the field across, its "?", and the line
+   of words under the field. The bar and chord at the playhead sit in the head row. */
+.song-controls {
+  position: relative;
+}
+
+.song-chart-body {
+  position: absolute;
+  inset: auto 0 calc(100% + 12px);
+  z-index: 1;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 16px;
+  padding: 12px 0;
+  background: var(--card);
+}
+
+.song-chart-body > p {
+  grid-column: 2;
+  margin: 0;
+}
+
+.song-chart textarea {
+  font: inherit;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--card-raised);
+  color: var(--bone);
+  resize: none;
+}
+
+.song-chart-now {
+  margin-left: auto;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
