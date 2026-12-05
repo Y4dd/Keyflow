@@ -15,7 +15,7 @@ Ideas and findings that aren't in a phase yet. A phase's design round puts all b
 - **An ear game gives no sign of a wrong answer until the next hint** (P4-T9 audit, 2026-12-04). The drills do the same, but a game by ear has nothing else to go on: a brief mark on the key played, never red, could say "not that one".
 - **Ear prompts take two lines even at 1536** (P4-T9 audit, 2026-12-04). "Play back the / phrase you hear" makes the stage's height change between drill kinds; shorter prompts or a width that holds them.
 - **Learn's scale row wraps raggedly at 1280** (P4-T9 audit, 2026-12-04). A 7-note scale with its steps breaks after the 6th, leaving "H C ♭7 W D R" alone on a line.
-- **Temporary auditions still on screen** (P4-T9 audit, 2026-12-04). P4-T7's Tag colours and P4-T10's Prompt sound selects go once their taste picks are made.
+- **Temporary audition still on screen** (P4-T9 audit, 2026-12-04). P4-T7's Tag colours select goes once its taste pick is made (P4-T10's Prompt sound select went with P4-T15).
 - **Song memory** (P5-T5, 2026-12-04). A reload loses a song's key, beat grid, loop and chart. Store them together as metadata (no audio), with a Dexie migration, keyed by the file's name and length.
 - **`highlight.spec` tag-colour test still flakes** (P5-T5, 2026-12-04). It sometimes fails in Chromium under the full suite, even after 562e8a4's fix.
 - **Record says why it's off only in a hover title** (P5-T7 audit, 2026-12-04). In the Song view, with sound off, no key confirmed or no beat found, Record is dimmed and its reason lives in `title`, which nobody at the stand hovers; a line in the controls row, or the key line saying a take needs it.
