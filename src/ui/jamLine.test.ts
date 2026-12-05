@@ -26,7 +26,7 @@ describe('jamLine', () => {
 
   it('gives one step at a time: sound, then Play', () => {
     expect(jamLine({ ...base, running: false, playing: false })).toBe(
-      'Start audio, then solo in F♯ minor pentatonic.',
+      'Start audio to solo in F♯ minor pentatonic.',
     )
     expect(jamLine({ ...base, playing: false, scale: 'dorian' })).toBe(
       'Press Play, then solo in F♯ Dorian.',

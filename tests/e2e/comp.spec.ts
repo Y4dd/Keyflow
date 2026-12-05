@@ -39,7 +39,7 @@ test('stopped, Comp shows the first chord, the next, and a voicing that fades wi
   page,
 }) => {
   await open(page)
-  await expect(page.getByTestId('jam-line')).toHaveText('Start audio, then comp the chords.')
+  await expect(page.getByTestId('jam-line')).toHaveText('Start audio to comp the chords.')
   // The electro-funk vamp in D minor: Dm7 for two bars, then G7.
   await expect(page.getByTestId('along-now')).toHaveText('Dm7')
   await expect(page.getByTestId('along-rn')).toHaveText('i7')

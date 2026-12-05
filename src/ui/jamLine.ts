@@ -1,7 +1,8 @@
 import type { ScaleId } from '../music/harmony.ts'
 
 // Jam's and Comp's one line in the top bar (P5-T9: pure, so an e2e can measure every wording, each
-// of which fits the 451px the five tabs and the setup sticker leave at 1280).
+// of which fits the 451px the five tabs and the setup sticker leave at 1280, with room for Linux's
+// wider text: the CI's Chromium measured one line 1% or more wider than Windows does).
 
 /** As the line says it after the tonic: "D minor pentatonic", "D Dorian". */
 const SCALE_PHRASE: Record<ScaleId, string> = {
@@ -38,12 +39,11 @@ export function jamLine(s: LineState): string {
         ? `comp ${s.run} in ${s.root} ${s.mode}` // a run's title names no key
         : 'comp the chords'
   if (s.recording && s.exercise && s.soloRun)
-    return `${s.exercise}: ${s.bars} bars after the count-in, then it stops.`
+    return `${s.exercise}: ${s.bars} bars, then it stops for a check.`
   if (s.recording) return 'Recording: play over the groove, then Save take.'
   if (s.replaying) return 'Replaying a take over its groove, key and tempo.'
-  if (s.exercise && s.running)
-    return `Press Record for ${s.exercise}: ${s.bars} bars, then a check.`
-  if (!s.running) return `Start audio, then ${solo}.`
+  if (s.exercise && s.running) return `Press Record for ${s.exercise}: ${s.bars} bars, checked.`
+  if (!s.running) return `Start audio to ${solo}.`
   // the key is said once: by the solo scale, the run, or (Comp's own chords) after the groove
   if (s.playing)
     return s.route === 'jam'

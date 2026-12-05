@@ -82,5 +82,9 @@ test('every wording of Jam’s and Comp’s line fits the top bar at 1280', asyn
     }
   }, lines)
   expect(font).toContain('Source Sans 3') // measured in the line's own face
-  expect(over.slice(0, 12), `${over.length} of ${lines.length} lines over ${room}px`).toEqual([])
+  // each offender with its width, so a failure on another platform's fonts says what to shorten
+  expect(
+    over.slice(0, 12).map(([t, w]) => `${w}px: ${t}`),
+    `${over.length} of ${lines.length} lines over ${room - 8}px (${room}px less 8 spare)`,
+  ).toEqual([])
 })

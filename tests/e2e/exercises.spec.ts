@@ -81,12 +81,12 @@ test('an exercise run is checked at its end, shown and rated; one stopped early 
     /^Space: At most 4 notes in any bar/,
   )
   await expect(page.getByTestId('jam-line')).toHaveText(/^Press Record for Space: 8 bars/)
-  await expectLineFits(page, 'Press Record for Play two, rest two: 8 bars, then a check.')
+  await expectLineFits(page, 'Press Record for Play two, rest two: 8 bars, checked.')
 
   await groove.getByRole('button', { name: 'Record', exact: true }).click()
   await expect(picker).toBeDisabled()
-  await expect(page.getByTestId('jam-line')).toHaveText(/^Space: 8 bars after the count-in/)
-  await expectLineFits(page, 'Play two, rest two: 8 bars after the count-in, then it stops.')
+  await expect(page.getByTestId('jam-line')).toHaveText(/^Space: 8 bars, then it stops/)
+  await expectLineFits(page, 'Play two, rest two: 8 bars, then it stops for a check.')
   // the card says what the run listens for, in the take's place (P4-T13)
   await expect(takes.getByTestId('exercise-goal')).toHaveText(/^Space\. At most 4 notes in any bar/)
   await playRun(page, 3, true) // the left hand's notes don't count
