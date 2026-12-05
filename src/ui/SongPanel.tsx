@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { loopFrom, setEdge, snap, type Loop } from '../analysis/loop.ts'
 import { beatTimes } from '../analysis/tempo.ts'
 import { useAudioStore } from '../state/audio.ts'
-import { SPEEDS, song, useSongStore } from '../state/song.ts'
+import { SPEEDS, song, songTitle, useSongStore } from '../state/song.ts'
 import { useSongKeyStore } from '../state/songKey.ts'
 import { useSongTempoStore } from '../state/songTempo.ts'
 import { takes, useTakesStore } from '../state/takes.ts'
@@ -70,7 +70,7 @@ function Waveform() {
   return (
     <>
       <div className="song-head">
-        <p className="song-name">{name}</p>
+        <p className="song-name">{songTitle(name)}</p>
         <SongChartNow />
         <span className="muted song-time" ref={timeRef} />
       </div>
@@ -82,7 +82,7 @@ function Waveform() {
         // arrow keys step 5 s, [ and ] set the loop's ends at the playhead, Delete clears it.
         role="slider"
         tabIndex={0}
-        aria-label={`Play ${name} from`}
+        aria-label={`Play ${songTitle(name)} from`}
         aria-valuemin={0}
         aria-valuemax={Math.round(duration)}
         onPointerDown={(e) => {
@@ -309,7 +309,7 @@ export function SongPanel() {
             {over
               ? 'Drop it to load it'
               : status === 'loading'
-                ? `Reading ${name}…`
+                ? `Reading ${songTitle(name)}…`
                 : 'Drop a song you own here'}
           </p>
           <p className="muted" aria-live="polite">

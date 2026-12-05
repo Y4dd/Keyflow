@@ -80,7 +80,7 @@ test('a song plays, slows without changing pitch, seeks, and stops when you leav
   await expect(page.getByTestId('song')).toContainText('Drop a song you own here')
   await load(page, 'tone.mp3')
   await expect(page.getByTestId('song')).toHaveAttribute('data-status', 'ready')
-  await expect(page.getByTestId('song')).toContainText('tone.mp3')
+  await expect(page.locator('.song-name')).toHaveText('tone') // shown without its extension
   await expect(page.getByTestId('song')).toContainText('0:00 / 0:01')
 
   await page.getByRole('radio', { name: '50%' }).check()
@@ -117,7 +117,7 @@ test('a song plays, slows without changing pitch, seeks, and stops when you leav
   expect((await info(page))!.time).toBeGreaterThan(0.9) // 5 s on, clamped to the 1 s song
   // another song keeps the speed
   await load(page, 'tone.ogg')
-  await expect(page.getByTestId('song')).toContainText('tone.ogg')
+  await expect(page.getByTestId('song')).toHaveAttribute('data-status', 'ready')
   expect((await info(page))!.rate).toBe(0.5)
   await expectViewFitsEverywhere(page, 'with a song loaded')
 })
@@ -147,7 +147,7 @@ test('a dropped file loads, and a file that isn’t audio says so', async ({ pag
   await expect(page.getByTestId('song')).toContainText('Drop it to load it')
   await page.dispatchEvent('.topbar', 'drop', { dataTransfer: drop })
   await expect(page.getByTestId('song')).toHaveAttribute('data-status', 'ready')
-  await expect(page.getByTestId('song')).toContainText('dropped.ogg')
+  await expect(page.locator('.song-name')).toHaveText('dropped')
   expect(page.url()).toContain('#/song')
 })
 
@@ -538,13 +538,13 @@ test('the keys follow the song’s chart, and a take over it records, reads the 
   await page.locator('.topbar').getByRole('link', { name: 'Jam', exact: true }).click()
   const takes = page.getByTestId('takes')
   await expect(page.getByRole('combobox', { name: 'Take', exact: true })).toContainText(
-    'Song: clicks.wav · C major · 100 BPM',
+    'Song: clicks · C major · 100 BPM',
   )
   const roll = takes.locator('.roll-canvas')
   await expect(roll).toHaveAttribute('data-strong', '2')
   await expect(roll).toHaveAttribute('data-chord-tones', '2')
   await expect(roll).toHaveAttribute('data-out', '2') // F and B: C major pentatonic has neither
-  await expect(roll).toHaveAccessibleName(/ over Song: clicks\.wav, .*2 of 2 on beats 1 and 3/)
+  await expect(roll).toHaveAccessibleName(/ over Song: clicks, .*2 of 2 on beats 1 and 3/)
 
   // Replay goes to Song and plays the take over the song from where it started, then stops
   await page.evaluate(() => {

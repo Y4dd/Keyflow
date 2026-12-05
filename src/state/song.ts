@@ -15,6 +15,8 @@ export const SPEEDS = [1, 0.9, 0.75, 0.6, 0.5] as const
 const PEAKS = 1600
 /** Decoding resamples to this rate: CD rate, which the analysis tasks (P5-T3, T4) can rely on. */
 export const SONG_RATE = 44100
+/** A song file's name as the screen shows it, without its extension; the stored name keeps it (takes match on it). */
+export const songTitle = (name: string | null) => (name ?? '').replace(/\.[^.\s]{1,5}$/, '')
 
 export interface SongState {
   status: 'empty' | 'loading' | 'ready' | 'error'

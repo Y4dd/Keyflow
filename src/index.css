@@ -111,9 +111,10 @@ strong {
   font-size: 14px;
 }
 
-/* Help lines don't leave one word alone on their last line (P2-T28). */
+/* Help lines and cards' text don't leave one word alone on their last line (P2-T28). */
 .muted.small,
-.blurb {
+.blurb,
+.card p {
   text-wrap: pretty;
 }
 
@@ -1912,7 +1913,7 @@ a:hover {
 
 .drills-what {
   flex: 1 1 40ch;
-  max-width: 80ch;
+  max-width: 66ch; /* about 80 letters: ch is a digit's width */
   font-size: 14px;
   color: var(--bone-muted);
 }

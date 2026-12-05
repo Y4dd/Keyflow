@@ -20,6 +20,7 @@ import { EXERCISE, EXERCISES, exerciseItem, type ExerciseId } from '../practice/
 import { loadItems, type StoredTake } from '../storage/db.ts'
 import { useAudioStore } from '../state/audio.ts'
 import { grooveOf, useGrooveStore } from '../state/groove.ts'
+import { songTitle } from '../state/song.ts'
 import { canReplay, takes, useTakesStore } from '../state/takes.ts'
 import { drawRoll, noteLabel, type RollFocus } from './canvas/roll.ts'
 import { HelpTip } from './HelpTip.tsx'
@@ -41,7 +42,7 @@ const when = (t: number) =>
 // exists yet); store the groove's name and mode in the take if one does.
 const grooveName = (take: Take) =>
   take.song
-    ? `Song: ${take.song.name}`
+    ? `Song: ${songTitle(take.song.name)}`
     : (GROOVES.find((g) => g.id === take.grooveId)?.name ?? 'A groove no longer in the app')
 
 const modeOf = (take: Take) => take.song?.mode ?? grooveOf(take.grooveId).key.mode
@@ -376,7 +377,7 @@ function TakeView({
               title={
                 !canReplay(take)
                   ? take.song
-                    ? `Load ${take.song.name} in Song to replay it over the song; the export still works.`
+                    ? `Load ${songTitle(take.song.name)} in Song to replay it over the song; the export still works.`
                     : 'Its groove isn’t in the app any more, so it can’t replay; the export still works.'
                   : !running
                     ? 'Turn sound on to replay.'
