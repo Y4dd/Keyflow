@@ -84,8 +84,8 @@ function sampledInstrument(
     : null
   room?.connect(output)
   // Tone catches a failed file and calls onerror, so a 404 or no network rejects nothing.
-  // shortcut: a failed load holds for the visit (the engine keeps this instance), no retry;
-  // rebuild on a later pick if offline use shows it.
+  // shortcut: a failed load holds for the visit (the engine keeps this instance), so every ear
+  // prompt stays on EP Keys until a reload; retry on the next prompt if failed loads show in use.
   const layers = preset.layers.map((layer) => {
     let sampler!: Tone.Sampler
     const loaded = new Promise<boolean>((resolve) => {

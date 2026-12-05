@@ -138,51 +138,32 @@ export const PRESETS: readonly Exclude<Preset, SampledPreset>[] = [
 ]
 
 /**
- * Splendid Grand Piano (public domain, src/assets/LICENSES.md), its Mp and MF layers re-encoded by
- * scripts/encode-piano.sh: no key of 36-96 is more than a semitone from a sample. Not in PRESETS:
- * it plays the ear prompts (P4-T10). P4-T15 auditions three takes on it and one on Salamander.
+ * Salamander Grand Piano V3 (a Yamaha C5 by Alexander Holm, CC BY 3.0: the ear drill credits him,
+ * src/assets/LICENSES.md), re-encoded by scripts/encode-piano.sh: a sample every minor third over
+ * 36-96, so no key repitches past a semitone. Not in PRESETS: it plays every ear prompt (P4-T10;
+ * the user's pick of P4-T15's four).
  */
-const PIANO = {
+export const GRAND_PIANO: SampledPreset = {
+  id: 'grand-piano',
   name: 'Grand Piano',
   description: 'A recorded grand piano, for ear prompts.',
   kind: 'sampled',
   voice: 'poly',
-  // Rendered on one degree cue (dev render, before the limiter), this peaks with EP Keys; P4-T10's
-  // -8 sat about 8 dB under it. Mp and MF measure within 0.5 LUFS of each other, so the layers share one level.
-  levelDb: -1,
+  // Its files aren't normalised: at +7, one degree cue (dev render, before the limiter) peaks with
+  // EP Keys'. Its C4 at v13 runs hotter than its neighbours.
+  levelDb: 7,
   velocityRangeDb: 18,
-  notes: [37, 40, 43, 45, 48, 50, 53, 56, 59, 62, 65, 67, 69, 72, 74, 77, 80, 83, 86, 89, 92, 95],
-  release: 0.7, // the SFZ's own default
-  knobs: {},
-} as const
-const MP = { folder: 'samples/piano/mp/', from: 0 }
-const MF = { folder: 'samples/piano/mf/', from: 0 }
-const ROOM = { wet: 0.2, decay: 1.4 }
-
-/**
- * Salamander Grand Piano V3 (a Yamaha C5 by Alexander Holm, CC BY 3.0, src/assets/LICENSES.md):
- * a sample every minor third over 36-96, its layers v10 and v13, the SFZ's own for where the
- * prompts' 0.6 and 0.8 fall. Its files aren't normalised, so it sits higher: within about a dB of
- * the others on one cue before the limiter (its C4 at v13 runs hotter than its neighbours).
- */
-const SALAMANDER = {
   notes: [36, 39, 42, 45, 48, 51, 54, 57, 60, 63, 66, 69, 72, 75, 78, 81, 84, 87, 90, 93, 96],
+  // The SFZ's own layers for where the prompts fall: 0.55-0.6 (cadences, chords) and 0.8 (the
+  // question, echo phrases); the split sits between them.
   layers: [
     { folder: 'samples/piano/salamander/v10/', from: 0 },
     { folder: 'samples/piano/salamander/v13/', from: 0.7 },
   ],
+  room: { wet: 0.2, decay: 1.4 },
   release: 1, // the SFZ's default (Release at half of 2 s)
+  knobs: {},
 }
-
-/** P4-T15's candidates. Prompts play at 0.55-0.6 (cadences, chords) and 0.8 (the question). */
-export const PIANOS: readonly SampledPreset[] = [
-  { ...PIANO, id: 'piano-mp-room', layers: [MP], room: ROOM },
-  { ...PIANO, id: 'piano-mf-room', layers: [MF], room: ROOM },
-  // the context soft, the question struck: the split sits between the two prompt velocities. Only
-  // the degree drill has both: chord prompts are all 0.6 (Mp only), echo phrases all 0.8 (MF only).
-  { ...PIANO, id: 'piano-layers-room', layers: [MP, { ...MF, from: 0.7 }], room: ROOM },
-  { ...PIANO, ...SALAMANDER, id: 'piano-salamander-room', levelDb: 7, room: ROOM },
-]
 
 /** Which of a sampled preset's layers plays a velocity (0..1): the loudest it reaches. */
 export function layerAt(layers: SampledPreset['layers'], velocity: number): number {
@@ -193,7 +174,7 @@ export function layerAt(layers: SampledPreset['layers'], velocity: number): numb
 }
 
 export function getPreset(id: Preset['id']): Preset {
-  const preset = [...PRESETS, ...PIANOS].find((p) => p.id === id)
+  const preset = [...PRESETS, GRAND_PIANO].find((p) => p.id === id)
   if (!preset) throw new Error(`Unknown preset ${id}`)
   return preset
 }

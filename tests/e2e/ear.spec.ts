@@ -54,7 +54,7 @@ test('a degree prompt plays on its own keys, then takes the note in any octave',
   await expect(page.getByTestId('drill-prompt')).toHaveText('Play the note you hear')
   await expect(page.locator('.drill-detail')).toContainText('In D major')
   await expect.poll(() => ticks(page)).toBeNull() // the groove stopped
-  await expect.poll(() => cueHeld(page)).toBeGreaterThan(0) // the cadence sounds…
+  await expect.poll(() => cueHeld(page), { timeout: 10_000 }).toBeGreaterThan(0) // the cadence sounds…
   // …not on your keys
   expect(await page.evaluate(() => (window as DevWindow).__keyflow!.audio.heldCount())).toBe(0)
 
@@ -96,7 +96,7 @@ test('the page’s first click can start a session on an ear item, and its promp
   await page.getByRole('button', { name: 'Start today’s session' }).click()
   await expect(page.getByTestId('session-count')).toHaveText('Session: 1 of 1')
   await expect(page.getByTestId('drill-prompt')).toHaveText('Play the note you hear')
-  await expect.poll(() => cueHeld(page)).toBeGreaterThan(0)
+  await expect.poll(() => cueHeld(page), { timeout: 10_000 }).toBeGreaterThan(0)
 })
 
 test('ear ratings don’t pace the drills’ new items', async ({ page }) => {
@@ -144,7 +144,7 @@ test('a phrase plays on its own keys, then takes it back an octave down (P4-T3)'
   const notes = d.cue.slice(-3).map((n) => n.note - 12)
   await expect(page.getByTestId('drill-prompt')).toHaveText('Play back the phrase you hear')
   await expect(page.locator('.drill-detail')).toContainText('In D major')
-  await expect.poll(() => cueHeld(page)).toBeGreaterThan(0)
+  await expect.poll(() => cueHeld(page), { timeout: 10_000 }).toBeGreaterThan(0)
   expect(await page.evaluate(() => (window as DevWindow).__keyflow!.audio.heldCount())).toBe(0)
   // the phrase back, after its last note
   await page.evaluate(
@@ -195,7 +195,7 @@ test('a chord’s quality is answered on another root, and a wrong one named (P4
     (window as DevWindow).__keyflow!.drill('ear:chord:m7', { tonic: 2 }),
   )
   await expect(page.getByTestId('drill-prompt')).toHaveText('Play a chord of the kind you hear')
-  await expect.poll(() => cueHeld(page)).toBeGreaterThan(0)
+  await expect.poll(() => cueHeld(page), { timeout: 10_000 }).toBeGreaterThan(0)
   const chord = (notes: number[], at: number) =>
     page.evaluate(
       ([notes, at]) =>

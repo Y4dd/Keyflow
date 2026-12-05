@@ -3,55 +3,27 @@
 // store calls it as an ear drill starts, resumes, replays or ends.
 
 import { create } from 'zustand'
-import type { CueSound, Engine } from '../audio/tone/engine.ts'
+import type { Engine } from '../audio/tone/engine.ts'
 import type { Drill } from '../practice/drills.ts'
 import { audio, useAudioStore } from './audio.ts'
 import { groove, grooveOf, useGrooveStore } from './groove.ts'
 
-/**
- * P4-T15's audition: EP Keys or one of four grand pianos for the prompts. shortcut: kept in
- * localStorage, outside the settings and the backup; the pick becomes the only prompt sound and
- * this goes.
- */
-export const CUE_SOUNDS: Record<CueSound, string> = {
-  'ep-keys': 'EP keys',
-  'piano-mp-room': 'Piano A: soft, in a room',
-  'piano-mf-room': 'Piano B: brighter, in a room',
-  'piano-layers-room': 'Piano C: soft to bright, in a room',
-  // CC BY 3.0 asks for the credit where the sound is offered
-  'piano-salamander-room': 'Piano D: Salamander Grand by Alexander Holm (CC BY), in a room',
-}
-const SOUND_KEY = 'keyflow-cue-sound'
 /** How long a prompt waits for the piano to load before it plays on EP Keys instead. */
 export const PIANO_WAIT_MS = 3000
 
-function storedSound(): CueSound {
-  try {
-    const s = localStorage.getItem(SOUND_KEY)
-    return s !== null && s in CUE_SOUNDS ? (s as CueSound) : 'ep-keys'
-  } catch {
-    return 'ep-keys' // no storage (tests in node, a locked-down browser)
-  }
-}
-
 export interface EarState {
-  sound: CueSound
-  /** Each piano's files: coming in, in, or one failed (EP Keys plays); absent if not asked for. */
-  piano: Partial<Record<CueSound, 'loading' | 'ready' | 'failed'>>
+  /** The Grand Piano's files (P4-T15's pick): coming in, in, or one failed (EP Keys plays); absent until first asked for. */
+  piano?: 'loading' | 'ready' | 'failed'
 }
 
-export const useEarStore = create<EarState>(() => ({ sound: storedSound(), piano: {} }))
+export const useEarStore = create<EarState>(() => ({}))
 
-/** Starts loading the chosen sound and settles once it can play, failed, or the wait is over. */
+/** Starts loading the piano and settles once it can play, failed, or the wait is over. */
 function load(engine: Engine): Promise<unknown> {
-  const { sound, piano } = useEarStore.getState()
-  if (sound === 'ep-keys') return Promise.resolve()
-  const loaded = engine.loadCue(sound) // the same promise every call: built once
-  if (!piano[sound]) {
-    const set = (state: 'loading' | 'ready' | 'failed') =>
-      useEarStore.setState((s) => ({ piano: { ...s.piano, [sound]: state } }))
-    set('loading')
-    void loaded.then((ok) => set(ok ? 'ready' : 'failed'))
+  const loaded = engine.loadCue('grand-piano') // the same promise every call: built once
+  if (!useEarStore.getState().piano) {
+    useEarStore.setState({ piano: 'loading' })
+    void loaded.then((ok) => useEarStore.setState({ piano: ok ? 'ready' : 'failed' }))
   }
   return Promise.race([loaded, new Promise((r) => setTimeout(r, PIANO_WAIT_MS))])
 }
@@ -95,9 +67,7 @@ export const ear = {
         if (r !== run || useAudioStore.getState().status !== 'running' || !engine) return false
         void (loop ? Promise.resolve() : load(engine)).then(() => {
           if (r !== run) return
-          stopCue = loop
-            ? playLoop(engine, loop)
-            : engine.playCue(cue, useEarStore.getState().sound)
+          stopCue = loop ? playLoop(engine, loop) : engine.playCue(cue, 'grand-piano')
           resolve(performance.now() - asked)
         })
         return true
@@ -111,16 +81,5 @@ export const ear = {
     run++
     stopCue?.()
     stopCue = null
-  },
-  /** Picks the prompt sound; the piano starts loading now if sound is on. */
-  setSound(sound: CueSound) {
-    try {
-      localStorage.setItem(SOUND_KEY, sound)
-    } catch {
-      // not kept; the choice still holds this visit
-    }
-    useEarStore.setState({ sound })
-    const engine = audio.engine()
-    if (engine) void load(engine)
   },
 }

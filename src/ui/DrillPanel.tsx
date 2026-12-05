@@ -4,8 +4,7 @@ import { isTextEntry } from '../input/computer/keyboard.ts'
 import { pretty } from '../music/spelling.ts'
 import { useCalibrationStore } from '../state/calibration.ts'
 import { drills, useDrillStore } from '../state/drills.ts'
-import { CUE_SOUNDS, ear, useEarStore } from '../state/ear.ts'
-import type { CueSound } from '../audio/tone/engine.ts'
+import { useEarStore } from '../state/ear.ts'
 import { useShellStore } from '../state/route.ts'
 import {
   session,
@@ -33,33 +32,22 @@ const PIANO_STATE = {
   failed: 'The piano didn’t load, so EP keys plays.',
 }
 
-/** shortcut: P4-T15's audition of the prompt sound, removed with the sounds not picked. */
-function CueSoundPick() {
-  const sound = useEarStore((s) => s.sound)
-  const piano = useEarStore((s) => s.piano[s.sound])
+/** The prompt piano's load, and its credit: shown wherever it plays, our reading of CC BY 3.0. */
+function PianoNote() {
+  const piano = useEarStore((s) => s.piano)
   return (
     <>
-      <label className="field">
-        Prompt sound
-        <select
-          value={sound}
-          onChange={(e) => {
-            ear.setSound(e.target.value as CueSound)
-            e.currentTarget.blur() // the computer keys play notes, not the select
-          }}
-        >
-          {Object.entries(CUE_SOUNDS).map(([id, name]) => (
-            <option key={id} value={id}>
-              {name}
-            </option>
-          ))}
-        </select>
-      </label>
       {piano && PIANO_STATE[piano] && (
         <span className="muted" data-testid="piano-state" aria-live="polite">
           {PIANO_STATE[piano]}
         </span>
       )}
+      <span className="muted small" data-testid="piano-credit">
+        Piano: Salamander Grand Piano by Alexander Holm, edited,{' '}
+        <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noreferrer">
+          CC BY 3.0
+        </a>
+      </span>
     </>
   )
 }
@@ -298,7 +286,7 @@ export function DrillPanel() {
               <button type="button" onClick={drills.replay}>
                 Hear it again
               </button>
-              {!drill.loop && <CueSoundPick />}
+              {!drill.loop && <PianoNote />}
             </div>
           )}
           {drill.kind === 'scale' && drill.bpm !== null && !calibrated && (
