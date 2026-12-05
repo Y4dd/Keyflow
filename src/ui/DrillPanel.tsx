@@ -131,7 +131,7 @@ function usePlan(showing: boolean) {
  * never per note.
  */
 export function DrillPanel() {
-  const { drill, done, ms, say, played, fix, why, hint } = useDrillStore()
+  const { drill, done, ms, say, played, fix, why, whyKeys, hint } = useDrillStore()
   const calibrated = useCalibrationStore((s) => s.offsetMs != null)
   const { status, at, total, extra, jam, tally } = useSessionStore()
   const stage = useDrillStage()
@@ -313,7 +313,11 @@ export function DrillPanel() {
                 {why && (
                   <>
                     <span className="drill-break" />
-                    <span className="drill-why" data-testid="drill-why">
+                    <span
+                      className="drill-why"
+                      data-testid="drill-why"
+                      data-keys={whyKeys?.map((k) => `${k.note}:${k.degree ?? ''}`).join(' ')}
+                    >
                       {why}
                     </span>
                     <PianoNote />

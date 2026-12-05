@@ -137,7 +137,7 @@ export function OnscreenPiano({
       }
       // The groove's highlighting shows only in Jam (P2-T16): elsewhere it would advertise the
       // groove's key; and it would give drill answers away, so it is off while a drill is open.
-      const { drill, hint, fix } = useDrillStore.getState()
+      const { drill, hint, fix, whyKeys } = useDrillStore.getState()
       const shown = (mode === 'jam' || over) && !drill ? wheels : 0
       const harmony = harmonyAt(g, tick, scale)
       const { chordRoot, chordQuality } = harmony
@@ -147,8 +147,10 @@ export function OnscreenPiano({
       }
       const jam = { harmony, wheels: shown, names, degrees, look }
       // a miss's action marks its keys (P4-T18) until a hint step or the answer replaces them
-      const marks = fix
-        ? new Map(fix.map((k) => [k.note, k]))
+      // after the answer, the why's chord sounding (P4-T22)
+      const keyed = fix ?? whyKeys
+      const marks = keyed
+        ? new Map(keyed.map((k) => [k.note, k]))
         : hint
           ? new Map(hint.keys.map((k) => [k.note, k]))
           : mode === 'comp'
@@ -225,7 +227,13 @@ export function OnscreenPiano({
       if (keyboardConnected(s) !== keyboardConnected(prev)) redraw()
     })
     const unsubscribeDrill = useDrillStore.subscribe((s, prev) => {
-      if (!s.drill !== !prev.drill || s.hint !== prev.hint || s.fix !== prev.fix) redraw()
+      if (
+        !s.drill !== !prev.drill ||
+        s.hint !== prev.hint ||
+        s.fix !== prev.fix ||
+        s.whyKeys !== prev.whyKeys
+      )
+        redraw()
     })
     const unsubscribeLibrary = useLibraryStore.subscribe((s, prev) => {
       if (s.marks !== prev.marks) redraw()

@@ -265,7 +265,20 @@ After a miss marks a key, a 1.2 s answer reads "Aim for under 3.0 s.": `slow` in
 
 **Built:** `slow` in `src/state/drills.ts` is now the time itself (`ms > target`, the same comparison `rate()` makes) with no hint step shown, not a Hard rating, so a quick answer that a marked key capped at Hard gets no speed line. Automated: `drills.spec.ts` plays a D minor miss then a quick D major (no line, still Hard), and an E major after 3.3 s (the line).
 
-### P4-T22: The why on the keys (from the P4-T19 audit)
+### P4-T22: The why on the keys (from the P4-T19 audit) [built 2026-12-05, manual check pending]
 **Depends on:** P4-T21 (both touch `src/state/drills.ts`). **Model:** Opus.
 
 Under Right, the why sentence sits over a blank keyboard. While each of its two chords sounds, mark that chord's keys, the 3rd in its degree colour, read each frame, clearing on Next, Skip or leaving. Automated: a `drills.spec.ts` case using `pianoKey`. Manual: one taste step.
+
+**Built:**
+- **The marks:** when the prompt piano starts the why's two chords, the keys of the chord played are marked (`whyKeys` in the drill store, drawn like a miss's marks and read each frame). At 1.25 s, as the asked chord sounds, its keys replace them and stay until Next, Skip or leaving (`end()`, `pause()`, the closed store).
+- **Names and degrees:** a pure helper, `whyMarks` in `src/practice/whyKeys.ts`, so `why.ts` stays P4-T20's.
+  - The asked chord and the notes both chords share take the drill's own names and degrees, so a rootless or inverted answer still marks its 3rd as the 3rd.
+  - The moved note gets its degree from its distance above the root. Semitones are safe here because a why only pairs qualities one key apart on one root; a `shortcut:` says when to change that.
+  - The moved note is spelled as the chord played spells it (C7's B♭), never with a double accidental, as the miss line does.
+- **Sound off:** the chords can't play, so the asked chord's keys show at once.
+- **Leaving mid-why:** a why left mid-chord comes back on the asked chord's keys when Practice returns.
+- **Automated:**
+  - `whyKeys.test.ts`: D minor then D major; a Cm7 inversion and a rootless D9 read from the drill; maj7/7, sus2/sus4 and dim/min moved notes; no B♭♭ or C♯♯.
+  - `drills.spec.ts`: both browsers record the marks in order, check them drawn on the canvas with `pianoKey` and cleared by Next, and check that with sound off the asked chord's keys show at once.
+- **Manual:** [`P4-T22.md`](../manual-tests/P4-T22.md), one taste step.

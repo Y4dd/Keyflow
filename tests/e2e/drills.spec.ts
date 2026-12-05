@@ -10,6 +10,7 @@ type SimEvent = Record<string, unknown> & { kind: string; at?: number }
 interface DevApi {
   inject(events: SimEvent[]): Promise<void>
   drill(item: string, opts?: { build?: boolean; bpm?: number }): void
+  pianoKey(note: number): { tag: number[] } | null
   items: { logs(id: string): Promise<{ rating: number; hintLevel: number; ms: number | null }[]> }
   audio: { cueHeld(): number }
 }
@@ -214,6 +215,35 @@ test('a miss leads with one action on the keys; the why comes after the answer',
     .toMatchObject([{ hintLevel: 0, rating: 2 }])
 })
 
+// P4-T22: while the why's chords sound, each one's keys are marked, the 3rd in both
+test('the why marks each chord’s keys as it sounds, and Next clears them', async ({ page }) => {
+  await page.keyboard.press('Enter') // sound on, for the two chords
+  await expect(page.getByTestId('audio-status')).toHaveAttribute('data-status', 'running')
+  await drill(page, 'chord:D:maj:root')
+  const tag = () => page.evaluate(() => (window as DevWindow).__keyflow!.pianoKey(62)!.tag)
+  const bare = await tag()
+  // every marking the why shows, in order: the heard one lasts only while its chord sounds
+  await page.evaluate(() => {
+    const seen: string[] = ((window as DevWindow & { __whyKeys?: string[] }).__whyKeys = [])
+    new MutationObserver(() => {
+      const keys = document.querySelector('[data-testid="drill-why"]')?.getAttribute('data-keys')
+      if (keys && keys !== seen.at(-1)) seen.push(keys)
+    }).observe(document.body, { subtree: true, childList: true, attributes: true })
+  })
+  await play(page, [62, 65, 69])
+  await play(page, [62, 66, 69])
+  await expect(page.getByTestId('drill-why')).toContainText('D minor… D major.')
+  // the one played, then the one asked, each with its degrees: the 3rd moved one key
+  await expect
+    .poll(() => page.evaluate(() => (window as DevWindow & { __whyKeys?: string[] }).__whyKeys), {
+      timeout: 10_000,
+    })
+    .toEqual(['62:R 65:3 69:5', '62:R 66:3 69:5'])
+  await expect.poll(tag).not.toEqual(bare) // drawn on the canvas
+  await page.keyboard.press('Enter')
+  await expect.poll(tag).toEqual(bare)
+})
+
 // P4-T21: a marked key caps the rating at Hard, but only a slow answer is told to be quicker
 test('the speed line shows only when the answer was slow', async ({ page }) => {
   await drill(page, 'chord:D:maj:root')
@@ -222,6 +252,8 @@ test('the speed line shows only when the answer was slow', async ({ page }) => {
   await play(page, [62, 66, 69])
   await expect(result(page)).toContainText('Right,')
   await expect(result(page)).not.toContainText('Aim for')
+  // sound is off here: the chords can't play, so the asked one's keys show at once (P4-T22)
+  await expect(page.getByTestId('drill-why')).toHaveAttribute('data-keys', '62:R 66:3 69:5')
   await expect.poll(() => logs(page, 'chord:D:maj:root')).toMatchObject([{ rating: 2 }])
 
   await drill(page, 'chord:E:maj:root')

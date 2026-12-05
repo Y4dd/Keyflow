@@ -28,6 +28,7 @@ import {
 } from '../practice/grading.ts'
 import type { CueNote } from '../practice/ear/shell.ts'
 import type { Mark } from '../practice/why.ts'
+import { whyMarks, type Asked } from '../practice/whyKeys.ts'
 import { loadItem } from '../storage/db.ts'
 import { useAudioStore } from './audio.ts'
 import { ear } from './ear.ts'
@@ -46,6 +47,8 @@ export interface DrillState {
   fix: Mark[] | null
   /** Once right after a named miss: the two chords and the rule, while they sound in turn. */
   why: string | null
+  /** The why's chord sounding, its keys marked; the asked one's stay until Next (P4-T22). */
+  whyKeys: Mark[] | null
   /** The hint step showing, or null. */
   hint: Hint | null
   /** A hint was shown for this drill (stays true after the hint clears on the answer). */
@@ -80,6 +83,7 @@ const CLOSED = {
   played: null,
   fix: null,
   why: null,
+  whyKeys: null,
   hint: null,
   helped: false,
   rating: null,
@@ -106,8 +110,13 @@ let said: string | null = null
 let carried: AttemptState['why'] = null
 // a miss marked the key to play (P4-T18): help like a hint's, so the rating is at most Hard
 let marked = false
-// the why's two chords, waiting for every key to come up so they don't sound over the answer
+// the why's two chords, waiting for every key to come up so they don't sound over the answer,
+// and their keys, marked in turn as each sounds (P4-T22)
 let cue: CueNote[] | null = null
+let cueKeys: readonly [heard: Mark[], right: Mark[]] | null = null
+let cueTimer = 0
+/** When the why's second chord, the one asked, sounds after the first, s. */
+const RIGHT_AT = 1.25
 // after a right answer: the session's next drill; null for a one-off from Learn
 let onNext: (() => void) | null = null
 let advance = 0 // the beat's timer
@@ -177,6 +186,7 @@ function end() {
   giveUp()
   clearTimeout(timer)
   clearTimeout(advance)
+  clearTimeout(cueTimer)
   ear.stop()
   run++
   paused = null
@@ -319,6 +329,7 @@ export const drills = {
     if (paused || !s.drill) return
     clearTimeout(timer)
     clearTimeout(advance)
+    clearTimeout(cueTimer)
     ear.stop()
     paused = s
     pausedAt = performance.now()
@@ -330,7 +341,8 @@ export const drills = {
     attempt!.pauseFor(performance.now() - pausedAt)
     tapAt = null
     if (paused.drill?.kind === 'ear' && !paused.done) prompt(paused.drill, 'resume')
-    useDrillStore.setState(paused)
+    // a why left mid-chord (or before its chords) comes back on the asked chord's keys
+    useDrillStore.setState(paused.why ? { ...paused, whyKeys: cueKeys?.[1] ?? null } : paused)
     paused = null
     schedule() // the hint's wait starts over
     arm()
@@ -365,10 +377,14 @@ function after(why: AttemptState['why']): Partial<DrillState> {
   if (why) {
     const chord = (notes: number[], at: number) =>
       notes.map((note) => ({ note, at, dur: 1, velocity: 0.7 }))
-    cue = [...chord(why.heard, 0), ...chord(why.right, 1.25)]
+    cue = [...chord(why.heard, 0), ...chord(why.right, RIGHT_AT)]
+    // only chord drills have a why, and they carry the root and degrees the marks read
+    cueKeys = whyMarks(useDrillStore.getState().drill as Asked, why.heard, why.right)
     sound()
   }
-  return { played: null, fix: null, why: why?.line ?? null }
+  // with sound off the chords can't play, so the asked one's keys show at once
+  const silent = why && useAudioStore.getState().status !== 'running'
+  return { played: null, fix: null, why: why?.line ?? null, whyKeys: silent ? cueKeys![1] : null }
 }
 
 /**
@@ -378,7 +394,14 @@ function after(why: AttemptState['why']): Partial<DrillState> {
  */
 function sound() {
   if (!cue || paused || held.notes().length) return
-  void ear.play({ cue })
+  const [heard, right] = cueKeys!
+  const r = run
+  // marked as each sounds: the prompt resolves as it starts, never if Next or leaving stopped it
+  void ear.play({ cue }).then(() => {
+    if (r !== run) return
+    useDrillStore.setState({ whyKeys: heard })
+    cueTimer = window.setTimeout(() => useDrillStore.setState({ whyKeys: right }), RIGHT_AT * 1000)
+  })
   cue = null
 }
 
@@ -387,6 +410,7 @@ function restart() {
   carried = null
   marked = false
   cue = null
+  cueKeys = null
   next = 0
   stability = null
   tried = false
