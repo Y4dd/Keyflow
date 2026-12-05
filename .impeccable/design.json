@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-04T23:55:18.329Z",
+  "generatedAt": "2026-12-05T01:29:57.859Z",
   "title": "Design System: Keyflow",
   "extensions": {
     "colorMeta": {
@@ -517,12 +517,12 @@
       "css": ".ds-chips{display:flex;flex-wrap:wrap;gap:8px;font:400 16px/1.5 'Source Sans 3','Segoe UI Variable Text','Segoe UI',system-ui,sans-serif;color:var(--bone,#f1e8da)}.ds-chip{position:relative;padding:6px 16px;border:2px solid var(--line,#8a7462);border-radius:999px;cursor:pointer}.ds-chip input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}.ds-chip:has(input:checked){border-color:var(--bone,#f1e8da);background:var(--bone,#f1e8da);color:var(--bin,#140e0b);font-weight:650}.ds-chip:has(input:focus-visible){outline:2px solid var(--now,#ffd25a);outline-offset:2px}"
     },
     {
-      "name": "Select",
+      "name": "Select and fields",
       "kind": "input",
       "refersTo": "select",
-      "description": "Native select in the palette.",
-      "html": "<select class=\"ds-select\"><option>Digital Keyboard-1</option></select>",
-      "css": ".ds-select{font:400 16px/1.5 'Source Sans 3','Segoe UI Variable Text','Segoe UI',system-ui,sans-serif;padding:6px 10px;border:1px solid var(--line,#8a7462);border-radius:6px;background:var(--card-raised,#2c221c);color:var(--bone,#f1e8da);color-scheme:dark;cursor:pointer}.ds-select:focus-visible{outline:2px solid var(--now,#ffd25a);outline-offset:2px}"
+      "description": "Native select in the palette; the Song view's Tempo number field (P5-T8) and chord-chart textarea (P5-T5) wear the same look.",
+      "html": "<select class=\"ds-select\"><option>Digital Keyboard-1</option></select> <input class=\"ds-select ds-number\" type=\"number\" value=\"96.0\" aria-label=\"Tempo\">",
+      "css": ".ds-select{font:400 16px/1.5 'Source Sans 3','Segoe UI Variable Text','Segoe UI',system-ui,sans-serif;padding:6px 10px;border:1px solid var(--line,#8a7462);border-radius:6px;background:var(--card-raised,#2c221c);color:var(--bone,#f1e8da);color-scheme:dark;cursor:pointer}.ds-select:focus-visible{outline:2px solid var(--now,#ffd25a);outline-offset:2px}.ds-number{width:5.5em;font-variant-numeric:tabular-nums;cursor:text}"
     },
     {
       "name": "Zone Pill",
@@ -563,6 +563,14 @@
       "description": "A chord or scale tone’s degree in its tag’s colour (P4-T7): Learn’s note row and Groove options’ key, matching the canvas keyboard’s tags. Always labelled, never red.",
       "html": "<ul class=\"ds-tones\"><li><strong>D</strong> <span class=\"ds-deg\" style=\"background:var(--deg-r,#fba952)\">R</span></li><li><strong>F</strong> <span class=\"ds-deg\" style=\"background:var(--deg-3,#fd95dc)\">♭3</span></li><li><strong>A</strong> <span class=\"ds-deg\" style=\"background:var(--deg-5,#73edfa)\">5</span></li><li><strong>C</strong> <span class=\"ds-deg\" style=\"background:var(--deg-7,#d2f66b)\">♭7</span></li><li><strong>E</strong> <span class=\"ds-deg\" style=\"background:var(--deg-9,#688fe8)\">9</span></li><li><strong>G</strong> <span class=\"ds-deg\" style=\"background:var(--deg-ext,#ccb1a0)\">11</span></li></ul>",
       "css": ".ds-tones{display:flex;flex-wrap:wrap;gap:8px 16px;margin:0;padding:0;list-style:none;color:var(--bone,#f1e8da);font:400 16px/1.5 'Source Sans 3','Segoe UI Variable Text','Segoe UI',system-ui,sans-serif}.ds-deg{display:inline-block;min-width:28px;padding:1px 8px;border-radius:999px;color:var(--bin,#140e0b);font-weight:650;text-align:center}"
+    },
+    {
+      "name": "Waveform",
+      "kind": "custom",
+      "refersTo": "",
+      "description": "The Song view's canvas (P5-T1, T2, T4): bars bone where played and line ahead on the well, a 2px bone playhead, the A/B loop a 12% bone band with bone-muted edges (never yellow), bar lines and beat ticks in bone-muted over the bars; a slider with a now focus ring.",
+      "html": "<div class=\"ds-wave\" role=\"img\" aria-label=\"Waveform\"><span style=\"height:6px;background:var(--bone,#f1e8da)\"></span><span style=\"height:10px;background:var(--bone,#f1e8da)\"></span><span style=\"height:14px;background:var(--bone,#f1e8da)\"></span><span style=\"height:22px;background:var(--bone,#f1e8da)\"></span><span style=\"height:30px;background:var(--bone,#f1e8da)\"></span><span style=\"height:26px;background:var(--bone,#f1e8da)\"></span><span style=\"height:34px;background:var(--bone,#f1e8da)\"></span><span style=\"height:40px;background:var(--bone-muted,#bfb09c)\"></span><span style=\"height:36px;background:var(--bone-muted,#bfb09c)\"></span><span style=\"height:28px;background:var(--bone-muted,#bfb09c)\"></span><span style=\"height:38px;background:var(--bone-muted,#bfb09c)\"></span><span style=\"height:44px;background:var(--bone-muted,#bfb09c)\"></span><span style=\"height:40px;background:var(--line,#8a7462)\"></span><span style=\"height:30px;background:var(--line,#8a7462)\"></span><span style=\"height:24px;background:var(--line,#8a7462)\"></span><span style=\"height:36px;background:var(--line,#8a7462)\"></span><span style=\"height:42px;background:var(--line,#8a7462)\"></span><span style=\"height:38px;background:var(--line,#8a7462)\"></span><span style=\"height:26px;background:var(--line,#8a7462)\"></span><span style=\"height:18px;background:var(--line,#8a7462)\"></span><i class=\"ds-loop\"></i><i class=\"ds-head\"></i></div>",
+      "css": ".ds-wave{position:relative;display:flex;align-items:center;gap:2px;height:110px;padding:0 4px;border-radius:4px;background:var(--well,#0b0806)}.ds-wave>span{flex:1}.ds-loop{position:absolute;top:0;bottom:0;left:35%;width:25%;background:rgb(241 232 218/.12);border-left:2px solid var(--bone-muted,#bfb09c);border-right:2px solid var(--bone-muted,#bfb09c)}.ds-head{position:absolute;top:0;bottom:0;left:36%;width:2px;background:var(--bone,#f1e8da)}"
     }
   ],
   "narrative": {
