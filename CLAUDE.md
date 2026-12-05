@@ -11,7 +11,8 @@ A browser app that teaches an adult to play **synth solos and chords over groove
 
 ## Sessions
 - The user's **Main Agent** session coordinates and follows the `main-agent` skill. It writes no product code, and it alone edits `PLAN.md`.
-- Each task, and each side job (a fix, a doc update), runs in its own fresh session and worktree, and follows the `task-session` skill. It writes only its own phase-file section and its own `docs/manual-tests/` file.
+- Each task, and each side job (a fix, a doc update), runs in a session with its own worktree and follows the `task-session` skill. It writes only its own phase-file section and its own `docs/manual-tests/` file.
+- **Worker pool:** the app lets the Main Agent start sessions only while the user is at the desktop, so the user starts three worker sessions once a week and the Main Agent feeds them one task at a time by message. A worker rebases on `origin/main` before each task and treats earlier tasks as background. When it can start sessions, the Main Agent starts unblocked tasks itself, without asking.
 
 ## Working autonomously (standing authorization from the user)
 The user wants to be in the loop as little as possible. Work through tasks in order without stopping to ask about routine steps.
@@ -21,7 +22,8 @@ The user wants to be in the loop as little as possible. Work through tasks in or
 - **Stop for the user only when:**
   1. a task should change what it delivers (rule 4 above);
   2. an action is destructive: force-push, rewriting history, deleting user data, or a Dexie change without a migration;
-  3. the next task appears in a waiting check's **blocks** list, three must-pass checks are waiting, or a phase is finished (all its tasks built). Then present the whole queue as one run.
+  3. a task appears in a waiting check's **blocks** list: only that task waits.
+- **Manual checks never stop other work.** Building may run at most one phase ahead of the oldest waiting must-pass check (taste and deferred checks don't count): while a Phase 4 must-pass waits, Phase 5 builds but Phase 6 doesn't start. At that cap, workers take check-free work (the backlog, test fixes, pure logic, docs) instead of idling.
 
 ## Design
 - **Design with the `impeccable` skill** whenever a task designs a component or screen, following the app's theme, mood board and design system so every screen stays consistent. A change to the theme itself is the user's call. The hard rules still win: no notation, out-of-scale notes dimmed never red, canvas reads state each frame, no per-note React re-renders.
@@ -36,9 +38,9 @@ The app logs every attempt (rating, response time, hint level, wrong notes). At 
 ## Manual checks
 Batching means later tasks get built on checks you haven't done yet. These rules keep that safe.
 - **Only hands, ears or the real keyboard.** Anything the simulated MIDI source, an offline render or Playwright can check is automated, never a manual check.
-- **Scripts live in [`docs/manual-tests/`](docs/manual-tests/README.md)**, one file per waiting task (`P1-T1.md`); the folder holds only waiting checks. Under its title each file has a **Queue** line that `npm run status` prints: `**Queue:** must-pass 1, 2, 3 · taste 4 · blocks none · Chrome · 6 min`. **Blocks** lists task IDs whose work depends on a must-pass result, or "none"; give both browsers only when audio or MIDI timing changed.
+- **Scripts live in [`docs/manual-tests/`](docs/manual-tests/README.md)**, one file per waiting task (`P1-T1.md`); the folder holds only waiting checks. Under its title each file has a **Queue** line that `npm run status` prints: `**Queue:** must-pass 1, 2, 3 · taste 4 · blocks none · Chrome · 6 min`. **Blocks** lists only task IDs whose code would change with a must-pass result, or "none" (the Main Agent removes a block that isn't real); give both browsers only when audio or MIDI timing changed.
 - **Each script** has at most six steps and one setup line (browser, page, Local Control off), and for every step says what a pass sounds or looks like *and* what a failure looks like. Steps are labelled **must-pass** (works or doesn't: stuck notes, clicks, wrong sound, lag) or **taste** (a preference that becomes a default). Taste never blocks anything.
-- **One run:** when work stops, the Main Agent gives the user one run order across the waiting files (linked, not copied), so setup happens once.
+- **A daily slot:** the user tests once a day, about 20–30 minutes at the stand. Before it, the Main Agent gives one run order across the waiting files (linked, not copied), oldest must-pass first and sized to the slot, so setup happens once.
 - **Results are shorthand:** `P0-T6 pass`, `P0-T6 3 fail: F3 kept sounding`, `P0-T6 taste: split F3, left −1`. A pass marks the task `[done …]`, records the result in the phase file and deletes its script; after a failure the file stays until a re-check passes. A failure becomes the next task: first reproduce it as an automated test (the simulated source, or a fixture recorded with the dev inspector), then fix it. A taste answer becomes the default and is recorded in the task's section.
 
 ## Commands (Node 26)
