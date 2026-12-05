@@ -252,3 +252,18 @@ Manual: none (the fix tasks bring their own).
   - **The reviewer-brief line:** given as text in the report.
 - **The worst finding:** major and minor are counted four ways, in "half-steps" and "keys". This is the learner's own confusion.
 - **A wrong line:** "Aim for under 3.0 s." shows after a fast answer once a miss has marked a key, because P4-T18's cap makes it Hard without a hint.
+
+### P4-T20: One way to count keys (from the P4-T19 audit)
+**Depends on:** P4-T18. **Model:** Opus.
+
+Major and minor are counted five ways in two units ("half-steps" and "keys"), the very confusion the user reported. Say every chord and scale shape one way: keys counted up from the root, as the ruler marks them. Lines to change: the build-it formula, every hint 2 (chord, scale, note, inversion, chord-quality ear game; the ruler's numbers only), Learn's explanation, the first-drill intro and the why. "Half-step" is replaced by "key", or defined once in Learn. Automated: a unit test holds every line's numbers to the ruler's. Manual: one taste step from the stand. Audit: [`audit-2026-12-05-instructional.md`](../design/audit-2026-12-05-instructional.md).
+
+### P4-T21: A speed line only when it was slow (from the P4-T19 audit)
+**Depends on:** P4-T18. **Model:** Sonnet.
+
+After a miss marks a key, a 1.2 s answer reads "Aim for under 3.0 s.": `slow` in `src/state/drills.ts` treats any Hard rating without a hint as slow, and P4-T18's cap makes these Hard. Show the line only when the time was over the target. Automated: a `drills.spec.ts` case. Manual: none.
+
+### P4-T22: The why on the keys (from the P4-T19 audit)
+**Depends on:** P4-T21 (both touch `src/state/drills.ts`). **Model:** Opus.
+
+Under Right, the why sentence sits over a blank keyboard. While each of its two chords sounds, mark that chord's keys, the 3rd in its degree colour, read each frame, clearing on Next, Skip or leaving. Automated: a `drills.spec.ts` case using `pianoKey`. Manual: one taste step.

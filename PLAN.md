@@ -59,7 +59,7 @@ Each phase file stands alone: goal, scope, tasks with IDs and acceptance criteri
 | 1 | Jam mode: grooves, highlighting, record and replay | Done (2026-11-27) | [phase-1-jam-mode.md](docs/phases/phase-1-jam-mode.md) |
 | 2 | Drills and curriculum: spaced review, soloing scales, chords | Done (2026-12-04) | [phase-2-drills-curriculum.md](docs/phases/phase-2-drills-curriculum.md) |
 | 3 | Comping mode | Done (2026-12-04); P3-T16, T17 taste checks deferred | [phase-3-comping.md](docs/phases/phase-3-comping.md) |
-| 4 | Solo coaching and ear training | In progress (P4-T19 audit running; P4-T15, T17, T18 built); 6 checks pending, 2 deferred | [phase-4-solo-coaching-ear-training.md](docs/phases/phase-4-solo-coaching-ear-training.md) |
+| 4 | Solo coaching and ear training | In progress (P4-T20–T22 from the P4-T19 audit; P4-T15, T17, T18 built); 6 checks pending, 2 deferred | [phase-4-solo-coaching-ear-training.md](docs/phases/phase-4-solo-coaching-ear-training.md) |
 | 5 | Song import | Built (2026-12-04); 6 manual checks pending | [phase-5-song-import.md](docs/phases/phase-5-song-import.md) |
 | 6 | Sound lab and leads library | Not started | [phase-6-sound-lab-leads.md](docs/phases/phase-6-sound-lab-leads.md) |
 
@@ -89,6 +89,7 @@ Phase 2's entries up to its close are in [`docs/decisions/phase-2.md`](docs/deci
 - 2026-12-05: **Feedback leads with one action on the keys; the why comes after the answer (the user).** Miss lines give one move, shown on the keyboard, and name what was played in a few words; the rule comes after the item is right, worded the same every time, with the two chords heard in turn. Applies to every drill's feedback from P4-T18 on. Reason: the user found P4-T16's one-line why hard to follow; cognitive-load and feedback research (P4-T18).
 - 2026-12-05 (P4-T18): a miss that marks the key to play caps the rating at Hard, as hint levels 1–2 do; the review found the held notes plus the mark are the whole answer. This supersedes the P4-T16 "no cap" line. The logged hintLevel stays the hints' own.
 - 2026-12-05: **An instructional-design audit closes Phase 4 (the user).** P4-T19 walks every learner-facing flow against instructional-design research once P4-T15, T17 and T18 land, adds a checklist to `docs/learning-design.md`, and yields at most three fix tasks (the rest to the backlog), so Phase 6 is planned against it. It's in addition to the phase's Impeccable round. Reason: the user wants the whole app instructional-design compliant; auditing after the hint rebuild avoids re-flagging what's being replaced.
+- 2026-12-05: `learning-design.md` gains a 12-rule Instructional-design checklist (P4-T19); every task that touches a learner-facing line, hint or screen applies it, and every review checks it. The audit's three fix tasks are P4-T20–T22; its other findings are in the backlog.
 
 
 
