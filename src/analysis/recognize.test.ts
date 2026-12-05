@@ -2,12 +2,13 @@ import { describe, expect, it } from 'vitest'
 import type { PedalMode } from '../audio/expression.ts'
 import type { InputEvent } from '../input/types.ts'
 import { pc } from '../music/harmony.ts'
-import { noteNames } from '../music/spelling.ts'
+import { noteNames, spellNote } from '../music/spelling.ts'
 import {
   checkChord,
   checkScale,
   createHeldNotes,
   detectChord,
+  heldNames,
   nameHeld,
   type PlayedNote,
 } from './recognize.ts'
@@ -333,6 +334,42 @@ describe('checkScale', () => {
       expect(checkScale(run([57]), target, { bpm: 70 }).timing).toBeNull()
       expect(checkScale(run([57]), [57], { bpm: 70 })).toMatchObject({ status: 'done', ok: false })
     })
+  })
+})
+
+// the P4-T19 audit: D4 and F♯4 over the D minor vamp read "major 3rd" but showed "D4 G♭4"
+describe('heldNames', () => {
+  const Dm = noteNames({ tonic: 2, mode: 'minor' }, 'minor pentatonic')
+  const shown = (held: number[], names = Dm) =>
+    held.map((n) => spellNote(n, heldNames(held, names))).join(' ')
+
+  it('spells an interval’s upper note by the interval named', () => {
+    expect(Dm[6]).toBe('G♭') // the key's own spelling of that key
+    expect(nameHeld([62, 66], Dm, null).name).toBe('major 3rd')
+    expect(shown([62, 66])).toBe('D4 F♯4')
+    expect(shown([62, 78])).toBe('D4 F♯5') // past the octave, as nameHeld names it
+    expect(shown([66, 70])).toBe('G♭4 B♭4') // in the key already: unchanged
+  })
+
+  it('every interval from every lower note: the letters are the interval’s', () => {
+    for (let low = 60; low < 72; low++)
+      for (let up = 1; up < 12; up++) {
+        if (up === 6) continue // the tritone: either spelling
+        const [a, b] = shown([low, low + up]).split(' ')
+        const steps = ['C', 'D', 'E', 'F', 'G', 'A', 'B']
+        const span = (steps.indexOf(b![0]!) - steps.indexOf(a![0]!) + 7) % 7
+        // a 2nd spans one letter, a 3rd two, …; a minor 2nd or 6th up from a flat would need a
+        // double flat (D♭ to E𝄫), so the key's name stays
+        const wanted = [0, 1, 1, 2, 2, 3, 0, 4, 5, 5, 6, 6][up]!
+        if (heldNames([low, low + up], Dm) === Dm) expect(a, `${a} ${b}`).toMatch(/♭/)
+        else expect(span, `${a} ${b}`).toBe(wanted)
+      }
+  })
+
+  it('leaves chords, single notes and the tritone to the key', () => {
+    expect(heldNames([62, 66, 69], Dm)).toBe(Dm)
+    expect(heldNames([62], Dm)).toBe(Dm)
+    expect(heldNames([62, 68], Dm)).toBe(Dm)
   })
 })
 

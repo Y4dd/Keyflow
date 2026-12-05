@@ -16,7 +16,7 @@ import { phraseDrill } from './ear/phrase.ts'
 import { keyDrill } from './ear/key.ts'
 import type { CueNote } from './ear/shell.ts'
 import type { Hint } from './grading.ts'
-import { chordLabel, introLine, keyCounts, keysUp, missOf, WHITE_KEYS, type Mark } from './why.ts'
+import { chordLabel, introLine, keyCounts, keysUp, missOf, type Mark } from './why.ts'
 
 // ---- Vocabulary (learning-design.md ids → tonal) ----
 
@@ -164,6 +164,13 @@ const EAR_GAMES: Record<
 
 const pretty = (n: string) => n[0] + n.slice(1).replaceAll('b', '♭').replaceAll('#', '♯')
 const semis = (intervals: string[]) => intervals.map((i) => Interval.semitones(i)!)
+/** "D major is D F♯ A", "D minor is D F A, all white keys": one side of a contrast drill. */
+function contrastSide(r: { pc: number; name: string }, names: string[], tonal: 'M' | 'm') {
+  const notes = ChordType.get(tonal).intervals.map((i) => names[pc(r.pc + Interval.semitones(i)!)]!)
+  const white = notes.every((n) => n.length === 1)
+  return `${chordLabel(pretty(r.name), tonal)} is ${notes.join(' ')}${white ? ', all white keys' : ''}`
+}
+
 export const formulaOf = (tones: number[]) => `${keysUp(keyCounts(tones))} from the root`
 
 /**
@@ -282,9 +289,10 @@ export function drillOf(item: string, opts: DrillOptions = {}): Drill {
           : inversion === null
             ? name
             : `${name}, ${INVERSION_WORDS[inversion]}`,
-      // P4-T18: the white-key map sits with the contrast drill, beside the one key between them
+      // the item's own two chords, the one key between them and where they're all white (the
+      // P4-T19 audit: P4-T18's white-key map here spoke of other roots)
       detail: contrast
-        ? `On the white keys alone, ${WHITE_KEYS.M}; ${WHITE_KEYS.m}.`
+        ? `${contrastSide(r, names, 'M')}; ${contrastSide(r, names, 'm')}.`
         : opts.intro
           ? introLine(q.word, q.tonal)
           : opts.build

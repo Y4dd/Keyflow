@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { Note } from 'tonal'
-import { createHeldNotes, nameHeld } from '../analysis/recognize.ts'
+import { createHeldNotes, heldNames, nameHeld } from '../analysis/recognize.ts'
 import { inputBus } from '../input/bus.ts'
 import { noteNames, spellNote } from '../music/spelling.ts'
 import { useAudioStore } from '../state/audio.ts'
@@ -63,8 +63,10 @@ export function LiveInput() {
       }
       if (notesRef.current) {
         const notes = [...held].sort((a, b) => a - b)
+        // an interval's upper note spelled as the interval named (D, F♯: "major 3rd", not G♭)
+        const byInterval = heldNames(sounding.notes(), spelled)
         notesRef.current.textContent =
-          notes.length === 0 ? 'none' : notes.map((n) => spellNote(n, spelled)).join(' ')
+          notes.length === 0 ? 'none' : notes.map((n) => spellNote(n, byInterval)).join(' ')
       }
       if (pedalRef.current) {
         pedalRef.current.textContent = pedal === null ? 'not used yet' : pedal ? 'down' : 'up'

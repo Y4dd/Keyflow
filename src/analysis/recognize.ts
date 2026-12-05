@@ -145,6 +145,24 @@ const INTERVALS = [
   'minor 7th',
   'major 7th',
 ]
+/** Each of INTERVALS as tonal spells it; the tritone has none, either spelling being right. */
+const SPELLED = ['1P', '2m', '2M', '3m', '3M', '4P', null, '5P', '6m', '6M', '7m', '7M']
+
+/**
+ * The names to spell held notes by: with two pitch classes, the upper one is spelled by the
+ * interval the readout names from the lower (D and F♯ read "major 3rd", so F♯, never G♭, from
+ * the P4-T19 audit); otherwise, and where that would need a double accidental, `names`.
+ */
+export function heldNames(held: readonly number[], names: readonly string[]): readonly string[] {
+  const pcs = [...new Set(sorted(held).map(pc))]
+  const interval = pcs.length === 2 ? SPELLED[pc(pcs[1]! - pcs[0]!)] : null
+  if (!interval) return names
+  const lower = names[pcs[0]!]!.replaceAll('♭', 'b').replaceAll('♯', '#')
+  const upper = Note.transpose(lower, interval)
+  if (/bb|##/.test(upper)) return names
+  return names.map((n, p) => (p === pcs[1] ? pretty(upper) : n))
+}
+
 // Degrees count from the major scale in every mode, as the Roman numerals in harmony.ts do.
 const NUMERALS = ['I', '♭II', 'II', '♭III', 'III', 'IV', '♭V', 'V', '♭VI', 'VI', '♭VII', 'VII']
 

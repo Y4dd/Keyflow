@@ -431,13 +431,41 @@ describe('attempts', () => {
 
 // P4-T17: the same root as major, then minor, so the one key between them is what's drilled
 describe('the contrast drill', () => {
+  // every root: the line names this item's two chords, spelled as its keys, and calls a side all
+  // white only when it is
+  it.each(['C', 'Db', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'])(
+    '%s: the line is about its own root',
+    (root) => {
+      const d = drillOf(`chord:${root}:min:contrast`)
+      if (d.kind !== 'chord') throw new Error('unreachable')
+      const side = (tones: number[], name: string) =>
+        `${name} is ${tones.map((t) => d.names[t]).join(' ')}${tones.every((t) => d.names[t]!.length === 1) ? ', all white keys' : ''}`
+      expect(d.detail).toBe(
+        `${side(d.from!.tones, d.from!.chordName)}; ${side(d.tones, d.chordName)}.`,
+      )
+      expect(d.detail).not.toContain('white keys alone')
+    },
+  )
+
+  it('spells the sides as their keys, white only when both are', () => {
+    expect(drillOf('chord:Db:min:contrast').detail).toBe(
+      'D♭ major is D♭ F A♭; D♭ minor is D♭ F♭ A♭.',
+    )
+    expect(drillOf('chord:F#:min:contrast').detail).toBe(
+      'F♯ major is F♯ A♯ C♯; F♯ minor is F♯ A C♯.',
+    )
+    expect(drillOf('chord:C:min:contrast').detail).toBe(
+      'C major is C E G, all white keys; C minor is C E♭ G.',
+    )
+  })
+
   it('asks for the major, then the minor, spelling both', () => {
     const d = drillOf('chord:D:min:contrast')
     expect(d).toMatchObject({
       kind: 'chord',
       prompt: 'D major, then make it minor',
-      // P4-T18: the white-key map sits with the contrast, every time
-      detail: 'On the white keys alone, C, F and G are major; D, E and A are minor.',
+      // the item's own two chords, not other roots' (P4-T19 audit)
+      detail: 'D major is D F♯ A; D minor is D F A, all white keys.',
       chordName: 'D minor',
       tones: [2, 5, 9],
       from: { tones: [2, 6, 9], chordName: 'D major' },
