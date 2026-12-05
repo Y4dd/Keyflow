@@ -60,7 +60,7 @@ Each phase file stands alone: goal, scope, tasks with IDs and acceptance criteri
 | 2 | Drills and curriculum: spaced review, soloing scales, chords | Done (2026-12-04) | [phase-2-drills-curriculum.md](docs/phases/phase-2-drills-curriculum.md) |
 | 3 | Comping mode | Done (2026-12-04); P3-T16, T17 taste checks deferred | [phase-3-comping.md](docs/phases/phase-3-comping.md) |
 | 4 | Solo coaching and ear training | Built (2026-12-04); 11 manual checks pending, real-use read awaits an export | [phase-4-solo-coaching-ear-training.md](docs/phases/phase-4-solo-coaching-ear-training.md) |
-| 5 | Song import | In progress (T1–T4 built; T5 building; T6, T7 waiting in their sessions) | [phase-5-song-import.md](docs/phases/phase-5-song-import.md) |
+| 5 | Song import | In progress (T1–T5 built; T6 building; T7 waiting in its session) | [phase-5-song-import.md](docs/phases/phase-5-song-import.md) |
 | 6 | Sound lab and leads library | Not started | [phase-6-sound-lab-leads.md](docs/phases/phase-6-sound-lab-leads.md) |
 
 Status values: `Not started`, `In progress (task X)`, `Done`, `Revised (see log)`.
@@ -83,6 +83,7 @@ Phase 2's entries up to its close are in [`docs/decisions/phase-2.md`](docs/deci
 - 2026-12-04: **Song formats (P5-T1).** WAV, MP3, M4A (AAC) and Ogg Vorbis decode in Chromium, Firefox and Chrome on Windows and in CI's Linux Chromium and Firefox; songs play through a media element with `preservesPitch`, outside the app's mixer, and nothing about a song is stored yet. Reason: the phase's open question, answered by `song.spec.ts`.
 - 2026-12-04: **Song key (P5-T3).** An in-house chromagram against Krumhansl–Kessler profiles, the FFT in a module Web Worker; the panel sits under the waveform, and the confirmed key is `useSongKeyStore.confirmed`, which P5-T5 reads. Its check blocks nothing (the Main Agent): P5-T5 reads only the key the user confirms, never the estimate.
 - 2026-12-04: **Song tempo (P5-T4).** The estimate can land an octave off: one drum pattern fits two tempos an octave apart, and no threshold handles both, so Half and Double buttons fix it in one press. Its check blocks nothing (the Main Agent): P5-T5's bars follow the grid as the user nudges it, so a grid that needs nudging doesn't change P5-T5's code.
+- 2026-12-04: **Song charts reuse the grooves' timeline (P5-T5).** A chart is a key and a progression of numerals, so `harmonyAt` reads a song as it reads a groove. Nothing about a song is stored yet (key, grid, loop, chart). Reason: P5-T6 reuses Jam's highlighting unchanged.
 
 
 

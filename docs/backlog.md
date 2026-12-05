@@ -18,3 +18,5 @@ Ideas and findings that aren't in a phase yet. A phase's design round puts all b
 - **Ear prompts take two lines even at 1536** (P4-T9 audit, 2026-12-04). "Play back the / phrase you hear" makes the stage's height change between drill kinds; shorter prompts or a width that holds them.
 - **Learn's scale row wraps raggedly at 1280** (P4-T9 audit, 2026-12-04). A 7-note scale with its steps breaks after the 6th, leaving "H C ♭7 W D R" alone on a line.
 - **Temporary auditions still on screen** (P4-T9 audit, 2026-12-04). P4-T7's Tag colours and P4-T10's Prompt sound selects go once their taste picks are made.
+- **Song memory** (P5-T5, 2026-12-04). A reload loses a song's key, beat grid, loop and chart. Store them together as metadata (no audio), with a Dexie migration, keyed by the file's name and length.
+- **`highlight.spec` tag-colour test still flakes** (P5-T5, 2026-12-04). It sometimes fails in Chromium under the full suite, even after 562e8a4's fix.
