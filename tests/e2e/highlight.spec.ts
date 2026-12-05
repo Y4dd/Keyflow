@@ -248,27 +248,31 @@ test('chord tones’ tags are coloured by degree', async ({ page }) => {
         }),
       )
     })
-  const tags = async () => {
-    const out: number[][] = []
-    for (let n = 48; n < 72; n++) {
-      const k = await key(page, n)
-      if (k.tier === 'chord') out.push(k.tag)
-    }
-    return out
-  }
+  // One read of every key, so a redraw (or a canvas resize clearing it) can't land between keys.
+  const tags = () =>
+    page.evaluate(() => {
+      const api = (window as DevWindow).__keyflow!
+      const out: number[][] = []
+      for (let n = 48; n < 72; n++) {
+        const k = api.pianoKey(n)!
+        if (k.tier === 'chord') out.push(k.tag)
+      }
+      return out
+    })
   const neon = await tokens()
-  // polled: the keys redraw in the frame after the help level changes
+  // polled as a whole: the keys redraw in the frame after the help level changes
   await expect
-    .poll(
-      async () =>
-        (await tags()).filter((t) => Object.values(neon).some((c) => String(c) === String(t)))
-          .length,
-    )
-    .toBeGreaterThanOrEqual(6) // two octaves of a chord
-  const seen = await tags()
-  for (const t of seen) expect(Object.values(neon)).toContainEqual(t)
-  expect(seen).toContainEqual(neon.r) // the root
-  expect(new Set(seen.map(String)).size).toBeGreaterThanOrEqual(3) // R, 3 and 5 at least
+    .poll(async () => {
+      const seen = await tags()
+      const colours = Object.values(neon).map(String)
+      return (
+        seen.length >= 6 && // two octaves of a chord
+        seen.every((t) => colours.includes(String(t))) &&
+        seen.some((t) => String(t) === String(neon.r)) && // the root
+        new Set(seen.map(String)).size >= 3 // R, 3 and 5 at least
+      )
+    })
+    .toBe(true)
 
   await card(page).getByRole('combobox', { name: 'Tag colours' }).selectOption({ label: 'Chalk' })
   const chalk = await tokens()
