@@ -61,7 +61,7 @@ Each phase file stands alone: goal, scope, tasks with IDs and acceptance criteri
 | 3 | Comping mode | Done (2026-12-04); P3-T16, T17 taste checks deferred | [phase-3-comping.md](docs/phases/phase-3-comping.md) |
 | 4 | Solo coaching and ear training | Built (2026-12-05), P4-T15–T22 from the user's checks and the P4-T19 audit; 6 checks pending, 2 deferred | [phase-4-solo-coaching-ear-training.md](docs/phases/phase-4-solo-coaching-ear-training.md) |
 | 5 | Song import | Built (2026-12-04); 6 manual checks pending | [phase-5-song-import.md](docs/phases/phase-5-song-import.md) |
-| 6 | Sound lab and leads library | Not started | [phase-6-sound-lab-leads.md](docs/phases/phase-6-sound-lab-leads.md) |
+| 6 | Sound lab and leads library | Planned (2026-12-05); starts when P4-T15 passes | [phase-6-sound-lab-leads.md](docs/phases/phase-6-sound-lab-leads.md) |
 
 Status values: `Not started`, `In progress (task X)`, `Done`, `Revised (see log)`.
 
@@ -78,6 +78,8 @@ Checks only the user can do (hands, ears, the real YPT-380). Work carries on pas
 Newest last. Format: `YYYY-MM-DD: decision. Reason.` This log holds only decisions that reach beyond one task: rules, the workflow, anything a later phase must know. A task's own decisions go in its phase-file section (`Built:` line). At each phase end, or sooner if this file nears its 12 KB cap (`check:rules` fails past it), the Main Agent moves the entries to `docs/decisions/phase-N.md`, where they stay in force: grep there for the area a task touches. Archived so far: [Phase 0 and the workflow before it](docs/decisions/phase-0.md), [Phase 1](docs/decisions/phase-1.md).
 
 Phase 2's entries up to its close are in [`docs/decisions/phase-2.md`](docs/decisions/phase-2.md), Phase 3's in [`docs/decisions/phase-3.md`](docs/decisions/phase-3.md), Phase 4's to its close (2026-12-05) in [`docs/decisions/phase-4.md`](docs/decisions/phase-4.md), and Phase 5's in [`docs/decisions/phase-5.md`](docs/decisions/phase-5.md).
+
+- 2026-12-05: **Phase 6 planned (the user).** No community lick PRs yet: the library ships original licks written for the project. A "match this sound" lab game is in, as P6-T7. Phase 6 starts once P4-T15's must-pass passes (the one-phase-ahead cap); until then idle workers take check-free backlog fixes.
 
 
 
