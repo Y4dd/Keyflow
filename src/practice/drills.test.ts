@@ -446,3 +446,53 @@ describe('attempts', () => {
     expect(play(a, [on(61, 9)])).toMatchObject({ done: true, ms: 5, wrongNotes: 0 })
   })
 })
+
+// P4-T17: the same root as major, then minor, so the one key between them is what's drilled
+describe('the contrast drill', () => {
+  it('asks for the major, then the minor, spelling both', () => {
+    const d = drillOf('chord:D:min:contrast')
+    expect(d).toMatchObject({
+      kind: 'chord',
+      prompt: 'D major, then make it minor',
+      chordName: 'D minor',
+      tones: [2, 5, 9],
+      from: { tones: [2, 6, 9], chordName: 'D major' },
+      mode: { kind: 'pcs' },
+    })
+    const db = drillOf('chord:Db:min:contrast')
+    expect([db.names[1], db.names[4], db.names[5], db.names[8]]).toEqual(['D♭', 'F♭', 'F', 'A♭'])
+    expect(() => drillOf('chord:D:maj:contrast')).toThrow()
+    expect(() => drillOf('chord:D:m7:contrast')).toThrow()
+  })
+
+  it('is right once the major becomes the minor', () => {
+    const a = createAttempt(drillOf('chord:D:min:contrast'), 0)
+    let s = play(a, [on(62, 100), on(66, 110), on(69, 120)])
+    expect(s).toMatchObject({ done: false, wrongNotes: 0, say: 'Now make it minor: move one key.' })
+    s = play(a, [off(66, 500)])
+    expect(s.done).toBe(false)
+    a.apply(on(65, 600), [62, 65, 69])
+    expect(a.state()).toMatchObject({ done: true, ms: 600, wrongNotes: 0 })
+  })
+
+  it('the minor alone is not enough: the major comes first', () => {
+    const a = createAttempt(drillOf('chord:D:min:contrast'), 0)
+    const s = play(a, [on(62, 100), on(65, 110), on(69, 120)])
+    expect(s).toMatchObject({ done: false, say: 'First D major, then make it minor.' })
+  })
+
+  it('judges a wrong move against the minor, and a pause keeps the major played', () => {
+    const a = createAttempt(drillOf('chord:D:min:contrast'), 0)
+    play(a, [on(62, 100), on(66, 110), on(69, 120)])
+    a.apply(off(69, 300), [62, 66])
+    a.apply(on(68, 400), [62, 66, 68])
+    expect(a.state()).toMatchObject({ done: false, wrongNotes: 1 })
+    expect(a.state().say).toContain('For D minor')
+    a.pauseFor(1000)
+    a.apply(off(68, 2900), [62, 66])
+    a.apply(off(66, 2950), [62])
+    a.apply(on(65, 3000), [62, 65])
+    a.apply(on(69, 3010), [62, 65, 69])
+    expect(a.state()).toMatchObject({ done: true, ms: 2010 })
+  })
+})

@@ -47,6 +47,7 @@ const VARIANTS: Record<string, string> = {
   inv2: '2nd inversion',
   guide: 'guide tones',
   rootless: 'rootless',
+  contrast: 'from major',
 }
 
 const label = (type: 'chord' | 'scale', quality: string, variant: string) => {
@@ -60,6 +61,7 @@ const SHORT_VARIANTS: Record<string, string> = {
   inv2: '2nd inv.',
   guide: 'guide',
   rootless: 'rootless',
+  contrast: 'from maj',
 }
 
 /** "Major 1st inv.", "m7 2nd inv.", "maj9 rootless", "Minor pent.": about 14 characters at most. */

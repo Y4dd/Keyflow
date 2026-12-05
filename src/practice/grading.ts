@@ -51,7 +51,7 @@ export function targetOf(drill: Drill): { ms: number; easyMs: number } {
     drill.kind === 'note'
       ? t.note
       : drill.tones.length <= 3
-        ? t.triad
+        ? t.triad * (drill.kind === 'chord' && drill.from ? 2 : 1) // P4-T17: two triads
         : t.seventh + (drill.tones.length > 4 ? 1000 : 0)
   return { ms, easyMs: ms / 2 }
 }
@@ -179,9 +179,12 @@ export function hintsFor(drill: Drill): Hint[] {
     }
     const onRuler = counts(anchor, stacked.slice(1))
     const steps = stacked.slice(1).map((n, i) => `+${n - stacked[i]!}`)
+    const from = drill.kind === 'chord' ? drill.from : undefined
     const answer = {
       level: 3,
-      say: `This is ${drill.chordName}. Play it, ${AGAIN}`,
+      say: from
+        ? `This is ${drill.chordName}: ${from.chordName} with the middle note (the 3rd) one key down. Play ${from.chordName}, then this, ${AGAIN}`
+        : `This is ${drill.chordName}. Play it, ${AGAIN}`,
       keys: drill.answer.map((n) => mark(n)),
     } as const
     if (drill.kind === 'chordInKey') {
@@ -208,7 +211,9 @@ export function hintsFor(drill: Drill): Hint[] {
           level: 2,
           say: inverted
             ? `From the bass, ${name(anchor)}: ${steps.join(', ')} half-steps.${onRuler}`
-            : `From ${name(rootNote)}: ${drill.formula}.${onRuler}`,
+            : from // P4-T17: the major's shape first, then the move
+              ? `From ${name(rootNote)}: +4, +3 half-steps is ${from.chordName}. Then the middle note (the 3rd) one key down.`
+              : `From ${name(rootNote)}: ${drill.formula}.${onRuler}`,
           ...method,
         },
         answer,

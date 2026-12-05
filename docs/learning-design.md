@@ -31,12 +31,13 @@ ID scheme: `<type>:<segments…>`, colon-separated. The segments depend on the t
 **Shared quality vocabulary** (use exactly these ids everywhere):
 - chords: `maj`, `min`, `dim`, `aug`, `sus2`, `sus4`, `maj7`, `m7`, `7`, `m7b5`, `maj9`, `m9`, `9`, `7sus4`
 - scales: `major`, `minor`, `minPent`, `majPent`, `blues`, `dorian`, `mixolydian`
-- variants: `root`, `inv1`, `inv2`, `inv3`, `any`, `asc1`, `desc1`, `updown1`, and the soul voicings `guide` (3rd and 7th) and `rootless` (a 9th chord's 3rd, 5th, 7th and 9th), whose root may be added or left out
+- variants: `root`, `inv1`, `inv2`, `inv3`, `any`, `asc1`, `desc1`, `updown1`, the soul voicings `guide` (3rd and 7th) and `rootless` (a 9th chord's 3rd, 5th, 7th and 9th), whose root may be added or left out, and `contrast` (minor only: the same root's major first, then the one key that makes it minor, P4-T17)
 
 Examples:
 - `geo:F#`: find F♯ anywhere on the keyboard
 - `chord:E:min:root`: E minor triad, root position
 - `chord:E:min:inv1`: E minor triad, 1st inversion
+- `chord:D:min:contrast`: D major, then make it minor (move one key)
 - `chord:F:m7:any`: Fm7, any voicing
 - `scale:A:minPent:asc1`: A minor pentatonic, ascending one octave
 - `rn:G:major:vi`: the vi chord in G (chord in key; a minor key writes `rn:A:minor:bVII`)
@@ -56,7 +57,7 @@ Items unlock along a **curriculum graph** of prerequisites (Phase 2), in **stage
 3. Major and minor triads in root position
 4. Chords in a key (Roman numerals, the functions)
 5. 7th chords (and the Roman-numeral 7ths, which need them)
-6. The triads' variations: diminished, sus2 and sus4, first and second inversions
+6. The triads' variations: major to minor on the same root (the contrast drill) first, then diminished, sus2 and sus4, then first and second inversions, which wait until major and minor triads are stable in all 12 keys (P4-T17)
 7. Soul voicings (P3-T3): guide tones of the 7ths, the 7ths in 2nd inversion (a root moving up a 4th, the commonest move in the progressions, lands smoothest there from root position and back), rootless 9ths after their guide tones, and 7sus4
 8. Progressions (`prog:`, P3-T4): six chord changes in all 12 keys, the grooves' keys first (D, E♭, D♭, F), then around the circle of fifths. They need the Roman-numeral 7ths. Comp's runs play them (P3-T11): a session skips them, and Comp's Chords picker marks the due ones.
 

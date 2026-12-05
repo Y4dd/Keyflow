@@ -88,6 +88,7 @@ describe('heatmap', () => {
       'maj7 2nd inv.',
       'm7 guide',
       '9 rootless',
+      'Minor from maj',
     ])
       expect(shorts).toContain(s)
     for (const s of shorts) expect(s.length).toBeLessThanOrEqual(14)

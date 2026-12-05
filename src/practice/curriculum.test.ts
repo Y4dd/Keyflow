@@ -292,7 +292,7 @@ describe('unlockNext', () => {
       ['guide-m7', ['m7']],
       ['guide-dom7', ['dom7']],
       ['guide-maj7', ['maj7']],
-      ['sevenths-inv2', ['m7', 'dom7', 'maj7']],
+      ['sevenths-inv2', ['m7', 'dom7', 'maj7', 'triads-inv1']],
       ['m9', ['guide-m7']],
       ['dom9', ['guide-dom7']],
       ['maj9', ['guide-maj7']],
@@ -342,5 +342,55 @@ describe('the ear track (P4-T4)', () => {
     expect(currentStage(shaky)).toBe(currentStage(white))
     expect(unlockNext(shaky, 99)).toEqual(unlockNext(white, 99))
     expect(unlockNext(shaky, 99).some((id) => id.startsWith('ear:'))).toBe(false)
+  })
+})
+
+// P4-T17: the user met inversions while still confusing major and minor
+describe('major and minor before inversions (P4-T17)', () => {
+  const triads = [...unitOf('triads-min').items, ...unitOf('triads-maj').items]
+  // six keys of each stable, as UNLOCK.share allows, the other six open but shaky
+  const learning = triads.filter((_, i) => i % 12 >= 6).map((id) => known(id, 2))
+  const half = triads.filter((_, i) => i % 12 < 6)
+  const others = stageItems(5).filter((id) => !triads.includes(id))
+  const contrast = unitOf('triads-contrast').items
+
+  it('has a contrast item for every root, ahead of the other variations', () => {
+    expect(contrast).toEqual(unitOf('triads-min').items.map((id) => id.replace('root', 'contrast')))
+    expect(stage.get('triads-contrast')).toBe(5)
+    const variations = CURRICULUM.filter((x) => stage.get(x.id) === 5).map((x) => x.id)
+    expect(variations[0]).toBe('triads-contrast')
+  })
+
+  it('opens the contrast drills first, and no inversion while triads are half learned', () => {
+    const items = [...stableAll([...others, ...half]), ...learning]
+    const picks = unlockNext(items, 999)
+    expect(picks.slice(0, 3)).toEqual(contrast.slice(0, 3))
+    expect(picks.some((id) => /:inv[12]$/.test(id))).toBe(false)
+  })
+
+  it('opens the inversions once major and minor are stable in all 12 keys', () => {
+    const items = stableAll([...others, ...triads, ...contrast])
+    expect(unlockNext(items, 999)).toEqual(expect.arrayContaining([...unitOf('triads-inv1').items]))
+    const short = items.map((i) => (i.id === 'chord:F#:maj:root' ? known(i.id, 6) : i))
+    expect(unlockNext(short, 999).some((id) => id.endsWith(':inv1'))).toBe(false)
+  })
+
+  it('waiting inversions hold no stage back: the voicings still open', () => {
+    const variations = CURRICULUM.filter((x) => stage.get(x.id) === 5 && !/inv/.test(x.id))
+    const items = [
+      ...stableAll([...others, ...half, ...variations.flatMap((x) => x.items)]),
+      ...learning,
+    ]
+    expect(currentStage(items)).toBe(6)
+    const picks = unlockNext(items, 999)
+    expect(picks[0]).toBe('chord:D:m7:guide')
+    expect(picks.some((id) => /:inv[12]$/.test(id))).toBe(false) // 7ths' inversions wait too
+  })
+
+  it('keeps inversions already open: they come back as reviews', () => {
+    const open = unitOf('triads-inv1').items.map((id) => known(id, 1))
+    const picks = unlockNext([...stableAll([...others, ...half]), ...learning, ...open], 999)
+    expect(picks.some((id) => open.some((i) => i.id === id))).toBe(false)
+    expect(picks[0]).toBe(contrast[0])
   })
 })

@@ -167,6 +167,25 @@ test('a miss says why: the half-steps, the white keys and one fix', async ({ pag
   await expect.poll(() => logs(page, 'chord:D:maj:root')).toMatchObject([{ hintLevel: 0 }])
 })
 
+// P4-T17: the contrast drill, major then minor on the same root, one key moved
+test('major, then make it minor: one key moved', async ({ page }) => {
+  await drill(page, 'chord:D:min:contrast')
+  await expect(prompt(page)).toHaveText('D major, then make it minor')
+  await play(page, [62, 65, 69])
+  await expect(result(page)).toHaveText('First D major, then make it minor.')
+  const key = (kind: string, note: number, at: number) => ({ kind, note, velocity: 0.8, at })
+  await page.evaluate(
+    (events) => (window as DevWindow).__keyflow!.inject(events),
+    [key('noteOn', 62, 0), key('noteOn', 66, 0), key('noteOn', 69, 0)],
+  )
+  await expect(result(page)).toHaveText('Now make it minor: move one key.')
+  await page.evaluate(
+    (events) => (window as DevWindow).__keyflow!.inject(events),
+    [key('noteOff', 66, 0), key('noteOn', 65, 100)],
+  )
+  await expect(result(page)).toContainText('Right,')
+})
+
 // The readout spells as the drill does (P2-T28): E major held in an E minor drill has G♯, not
 // the groove's A♭.
 test('the readout spells held notes by the open drill', async ({ page }) => {

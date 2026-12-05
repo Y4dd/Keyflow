@@ -38,6 +38,8 @@ describe('targetOf', () => {
     expect(targetOf(drillOf('chord:E:min:root')).ms).toBe(GRADING.targetMs.triad)
     expect(targetOf(drillOf('chord:E:min:any', { build: true })).ms).toBe(GRADING.targetMs.triad)
     expect(targetOf(drillOf('rn:G:major:V7')).ms).toBe(GRADING.targetMs.seventh)
+    // P4-T17: two triads, the major then the minor
+    expect(targetOf(drillOf('chord:D:min:contrast')).ms).toBe(2 * GRADING.targetMs.triad)
     expect(targetOf(drillOf('chord:F:m7:inv3'))).toEqual({
       ms: GRADING.targetMs.seventh,
       easyMs: GRADING.targetMs.seventh / 2,
@@ -78,6 +80,18 @@ describe('hintDelays', () => {
 })
 
 describe('hintsFor', () => {
+  it('a contrast drill’s answer says how the major becomes it (P4-T17)', () => {
+    const ladder = hintsFor(drillOf('chord:D:min:contrast'))
+    expect(ladder[1]!.say).toBe(
+      'From D: +4, +3 half-steps is D major. Then the middle note (the 3rd) one key down.',
+    )
+    const answer = ladder.at(-1)!
+    expect(answer.say).toBe(
+      'This is D minor: D major with the middle note (the 3rd) one key down. Play D major, then this, then once more on your own.',
+    )
+    expect(answer.keys.map((k) => k.label)).toEqual(['D', 'F', 'A'])
+  })
+
   const keys = (item: string, level: number, opts = {}) =>
     hintsFor(drillOf(item, opts)).find((h) => h.level === level)?.keys
 

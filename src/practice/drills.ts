@@ -104,6 +104,8 @@ export type Drill =
       answer: number[]
       /** "root, +3 half-steps, +4 half-steps": the steps between the tones, root first. */
       formula: string
+      /** A contrast drill's first chord (P4-T17), played before this one: the same root's major. */
+      from?: { tones: number[]; chordName: string }
     })
   | (Base & {
       kind: 'scale'
@@ -225,13 +227,24 @@ export function drillOf(item: string, opts: DrillOptions = {}): Drill {
     // own keys only, so "toString" or "constructor" can't pass as a quality
     const voicing = Object.hasOwn(VOICINGS, seg[2]!) ? VOICINGS[seg[2]!]! : null
     if (!Object.hasOwn(CHORDS, seg[1]!)) throw bad()
-    if (voicing ? !voicing.qualities.includes(seg[1]!) : !Object.hasOwn(INVERSIONS, seg[2]!))
+    // P4-T17: `contrast`, the same root's major first, is a minor triad's only
+    const contrast = seg[2] === 'contrast'
+    if (
+      contrast
+        ? seg[1] !== 'min'
+        : voicing
+          ? !voicing.qualities.includes(seg[1]!)
+          : !Object.hasOwn(INVERSIONS, seg[2]!)
+    )
       throw bad()
     const q = CHORDS[seg[1] as keyof typeof CHORDS]
     const intervals = ChordType.get(q.tonal).intervals
     const steps = semis(intervals)
     const degrees = degreesOf(r.pc, intervals)
-    const names = namesFrom(Chord.getChord(q.tonal, r.name).notes)
+    const names = namesFrom([
+      ...(contrast ? Chord.getChord('M', r.name).notes : []),
+      ...Chord.getChord(q.tonal, r.name).notes,
+    ])
     if (voicing) {
       const tones = steps.filter((s) => s === 0 || voicing.pick(s)).map((s) => pc(r.pc + s))
       const name = chordLabel(pretty(r.name), q.tonal) + voicing.suffix
@@ -250,7 +263,7 @@ export function drillOf(item: string, opts: DrillOptions = {}): Drill {
         formula: formulaOf(tones),
       }
     }
-    const inversion = INVERSIONS[seg[2]!]!
+    const inversion = contrast ? null : INVERSIONS[seg[2]!]!
     const tones = steps.map((s) => pc(r.pc + s))
     if (inversion !== null && inversion >= tones.length) throw bad()
     const name = chordLabel(pretty(r.name), q.tonal)
@@ -260,9 +273,11 @@ export function drillOf(item: string, opts: DrillOptions = {}): Drill {
       item,
       prompt: opts.build
         ? `Build ${name} from its formula`
-        : inversion === null
-          ? name
-          : `${name}, ${INVERSION_WORDS[inversion]}`,
+        : contrast
+          ? `${chordLabel(pretty(r.name), 'M')}, then make it minor`
+          : inversion === null
+            ? name
+            : `${name}, ${INVERSION_WORDS[inversion]}`,
       detail: opts.intro ? introLine(q.word, q.tonal) : opts.build ? `${q.word}: ${formula}` : null,
       hintStart: opts.build ? 2 : 1,
       names,
@@ -272,6 +287,12 @@ export function drillOf(item: string, opts: DrillOptions = {}): Drill {
       chordName: name,
       answer: stack(tones, inversion ?? 0),
       formula,
+      ...(contrast && {
+        from: {
+          tones: [0, 4, 7].map((x) => pc(r.pc + x)),
+          chordName: chordLabel(pretty(r.name), 'M'),
+        },
+      }),
     }
   }
 
@@ -378,6 +399,9 @@ export function createAttempt(drill: Drill, shownAt: number): Attempt {
   let touched = false
   let judge = drill.kind === 'ear' ? drill.listen() : null
   let quiet = shownAt // an ear drill ignores keys before this: they play along with its prompt
+  // a contrast drill's major, until it's played (P4-T17)
+  const from = drill.kind === 'chord' ? drill.from : undefined
+  let first = from
   const finish = (time: number) => {
     s.done = true
     s.ms = time - shownAt
@@ -398,10 +422,18 @@ export function createAttempt(drill: Drill, shownAt: number): Attempt {
         }
         return
       }
+      // the chord asked for now: a contrast drill's major first
+      const live =
+        drill.kind === 'note' || drill.kind === 'scale' || !first ? drill : { ...drill, ...first }
+      const right = (time: number) => {
+        if (!first) return finish(time)
+        first = undefined
+        s.say = 'Now make it minor: move one key.'
+      }
       if (e.kind !== 'noteOn') {
         // only a chord can become right without a key going down
-        const chord = drill.kind !== 'note' && drill.kind !== 'scale'
-        if (chord && touched && checkChord(held, drill.tones, drill.mode).ok) finish(e.time)
+        const chord = live.kind !== 'note' && live.kind !== 'scale'
+        if (chord && touched && checkChord(held, live.tones, live.mode).ok) right(e.time)
         return
       }
       touched = true
@@ -413,11 +445,11 @@ export function createAttempt(drill: Drill, shownAt: number): Attempt {
       } else if (drill.kind === 'scale') {
         played.push({ note: e.note, time: e.time })
         const c = checkScale(played, drill.target, drill.bpm ? { bpm: drill.bpm } : {})
-        const first = name(drill.target[0]!)
+        const start = name(drill.target[0]!)
         if (c.ok) return finish(e.time)
         if (c.status === 'wrong') {
           s.wrongNotes++
-          s.say = `Note ${c.matched + 1} should be ${name(c.expected!)}. Start again from ${first}.`
+          s.say = `Note ${c.matched + 1} should be ${name(c.expected!)}. Start again from ${start}.`
           played = pc(e.note) === pc(drill.target[0]!) ? [played.at(-1)!] : []
         } else if (c.status === 'done') {
           s.say =
@@ -426,20 +458,24 @@ export function createAttempt(drill: Drill, shownAt: number): Attempt {
               : `Right notes at ${c.timing!.bpm} BPM. Again at ${drill.bpm} BPM.`
           played = []
         }
-      } else {
-        if (!drill.tones.includes(pc(e.note))) s.wrongNotes++
-        const c = checkChord(held, drill.tones, drill.mode)
-        if (c.ok) return finish(e.time)
+      } else if (live.kind !== 'note' && live.kind !== 'scale') {
+        if (!live.tones.includes(pc(e.note))) s.wrongNotes++
+        const c = checkChord(held, live.tones, live.mode)
+        if (c.ok) return right(e.time)
+        if (first && drill.kind === 'chord' && checkChord(held, drill.tones, drill.mode).ok) {
+          s.say = `First ${first.chordName}, then make it minor.`
+          return
+        }
         // a voicing played without its root needs one tone fewer before it's judged
-        const rootHeld = held.some((n) => pc(n) === drill.tones[0])
-        const needed = drill.tones.length - (drill.mode.kind === 'rootless' && !rootHeld ? 1 : 0)
+        const rootHeld = held.some((n) => pc(n) === live.tones[0])
+        const needed = live.tones.length - (live.mode.kind === 'rootless' && !rootHeld ? 1 : 0)
         if (new Set(held.map(pc)).size < needed) return
-        const bass = drill.mode.kind === 'inversion' ? drill.tones[drill.mode.inversion]! : 0
+        const bass = live.mode.kind === 'inversion' ? live.tones[live.mode.inversion]! : 0
         if (!c.missing.length && !c.extra.length) {
           s.say = `Right notes. Put ${name(bass)} at the bottom.`
           return
         }
-        s.say = missLine(drill, held)
+        s.say = missLine(live, held)
       }
     },
     state: () => ({ ...s }),

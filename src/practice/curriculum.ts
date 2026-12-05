@@ -34,6 +34,8 @@ export interface Unit {
   after: readonly string[]
   /** The stage it opens in when not its track's (P2-T41: inversions, sus and dim after the 7ths). */
   stage?: StageId
+  /** The share of each prerequisite's items that must be stable, when not UNLOCK.share. */
+  share?: number
 }
 
 /**
@@ -130,6 +132,17 @@ export const CURRICULUM: readonly Unit[] = [
   u('triads-maj', 'triads', 'Major triads in all 12 keys', chords('maj', 'root'), 'geo-white'),
   // the variations stay in the triads track (Learn and the heatmap group them there) but open in
   // the last stage; no Roman numeral here needs one (no vii° or ii°)
+  // P4-T17: first, the same root as major then minor, so the one key between them is what's drilled
+  variation(
+    u(
+      'triads-contrast',
+      'triads',
+      'Major to minor, one key',
+      chords('min', 'contrast'),
+      'triads-min',
+      'triads-maj',
+    ),
+  ),
   variation(
     u(
       'triads-dim',
@@ -150,16 +163,23 @@ export const CURRICULUM: readonly Unit[] = [
       'triads-maj',
     ),
   ),
-  variation(
-    u(
-      'triads-inv1',
-      'triads',
-      'First inversions',
-      [...chords('maj', 'inv1'), ...chords('min', 'inv1')],
-      'triads-min',
-      'triads-maj',
+  // P4-T17: inversions wait until major and minor are stable in all 12 keys, not about half.
+  // shortcut: one lapsed key holds every new inversion back; lower the share if that stalls them.
+  {
+    ...variation(
+      u(
+        'triads-inv1',
+        'triads',
+        'First inversions',
+        [...chords('maj', 'inv1'), ...chords('min', 'inv1')],
+        'triads-min',
+        'triads-maj',
+      ),
     ),
-  ),
+    share: 1,
+  },
+  // shortcut: needs only inv1 half stable, so data from before P4-T17 (inv1 already well along) can
+  // open these while a triad key is shaky; add the triads at share 1 if the logs show that.
   variation(
     u(
       'triads-inv2',
@@ -210,6 +230,7 @@ export const CURRICULUM: readonly Unit[] = [
       'm7',
       'dom7',
       'maj7',
+      'triads-inv1', // P4-T17: no inversion before major and minor are sure in all 12 keys
     ),
   ),
   u('m9', 'voicings', 'Rootless minor 9ths', chords('m9', 'rootless'), 'guide-m7'),
@@ -337,16 +358,28 @@ export function stagesOf(units: readonly Unit[] = CURRICULUM): Map<string, numbe
   return stage
 }
 
+/** Whether a unit's prerequisites are stable enough for it to open (its share, or UNLOCK.share). */
+function readyIn(units: readonly Unit[], items: readonly Progress[]): (unit: Unit) => boolean {
+  const byId = new Map(units.map((x) => [x.id, x]))
+  return (unit) =>
+    unit.after.every((p) => unitProgress(byId.get(p)!, items) >= (unit.share ?? UNLOCK.share))
+}
+
 /**
  * The stage new items come from: the first with a unit that isn't stable yet, by the rule a
  * prerequisite uses (UNLOCK.share of its items at UNLOCK.stableDays). STAGES.length once all are.
+ * A unit that can't open yet holds no stage (P4-T17: inversions waiting for all 12 keys of major
+ * and minor don't hold the voicings back); its unstable prerequisite holds an earlier one anyway.
  */
 export function currentStage(
   items: readonly Progress[],
   units: readonly Unit[] = CURRICULUM,
 ): number {
   const stage = stagesOf(units)
-  const unstable = units.filter((x) => !beside(x) && unitProgress(x, items) < UNLOCK.share)
+  const ready = readyIn(units, items)
+  const unstable = units.filter(
+    (x) => !beside(x) && ready(x) && unitProgress(x, items) < UNLOCK.share,
+  )
   return Math.min(STAGES.length, ...unstable.map((x) => stage.get(x.id)!))
 }
 
@@ -365,9 +398,7 @@ export function unlockNext(
   ear = false,
 ): string[] {
   const open = new Set(items.filter((i) => i.unlocked).map((i) => i.id))
-  const byId = new Map(units.map((x) => [x.id, x]))
-  const ready = (unit: Unit) =>
-    unit.after.every((p) => unitProgress(byId.get(p)!, items) >= UNLOCK.share)
+  const ready = readyIn(units, items)
   const stage = stagesOf(units)
   const now = currentStage(items, units)
   return units
