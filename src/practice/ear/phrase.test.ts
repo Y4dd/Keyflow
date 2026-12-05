@@ -1,5 +1,5 @@
 import type { Grade } from 'ts-fsrs'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { InputEvent } from '../../input/types.ts'
 import { createAttempt, drillOf } from '../drills.ts'
 import { hintsFor, rate, RATING, targetOf } from '../grading.ts'
@@ -27,7 +27,30 @@ const play = (d: ReturnType<typeof ear>, notes: number[], from = d.askAt * 1000 
   return a.state()
 }
 
+/** mulberry32: a seeded random number, so a run is the same every time. */
+function seeded(seed: number) {
+  return () => {
+    seed = (seed + 0x6d2b79f5) | 0
+    let x = Math.imul(seed ^ (seed >>> 15), 1 | seed)
+    x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x
+    return ((x ^ (x >>> 14)) >>> 0) / 4294967296
+  }
+}
+
 describe('ear:phrase', () => {
+  afterEach(() => vi.restoreAllMocks())
+
+  it('starts and ends on 1, 3 or 5 in every draw, even the rare ones', () => {
+    // the blue pool's 2-note phrases came out ending on ♭7 about once in 800 draws
+    vi.spyOn(Math, 'random').mockImplementation(seeded(1))
+    for (const pool of ['home', 'major', 'blue'])
+      for (let n = LENGTH.min; n <= LENGTH.max; n++)
+        for (let i = 0; i < 3000; i++) {
+          const notes = phraseOf(ear(`ear:phrase:${pool}`, 0, n))
+          for (const m of [notes[0]!, notes.at(-1)!]) expect([0, 4, 7]).toContain((m + 24) % 12)
+        }
+  })
+
   it('plays the cadence, then n notes of the pool in the key, starting and ending on 1 3 5', () => {
     const pools = { home: [0, 4, 7], major: [0, 2, 4, 5, 7, 9, 11], blue: [0, 2, 3, 4, 7, 9, 10] }
     for (const [pool, steps] of Object.entries(pools))

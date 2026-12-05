@@ -75,17 +75,22 @@ function phraseOf(pool: readonly number[], home: number, n: number): number[] {
     .flatMap((o) => pool.map((s) => home + o + s))
     .filter((m) => m >= home - 5 && m <= home + 12)
   const chordTone = (i: number) => TRIAD.includes(pc(ladder[i]! - home))
-  const starts = ladder.map((_, i) => i).filter((i) => chordTone(i) && ladder[i]! >= home)
-  let at: number[] = []
-  // shortcut: retries a random walk until it ends on a chord tone; a pool without 1 3 5 would
-  // give up after 50 and end anywhere, so every pool holds them
-  for (let tries = 0; tries < 50 && !(at.length && chordTone(at.at(-1)!)); tries++) {
-    at = [pick(starts)]
-    while (at.length < n) {
-      const moves = [-2, -1, 1, 2].map((d) => at.at(-1)! + d).filter((i) => ladder[i] !== undefined)
-      at.push(pick(moves))
-    }
-  }
+  const moves = (i: number) =>
+    [-2, -1, 1, 2].map((d) => i + d).filter((j) => ladder[j] !== undefined)
+  // ends[k]: the rungs from which k more moves can still end on a chord tone, so the walk never
+  // takes a step it can't finish (a retry loop gave up now and then and ended on ♭7)
+  const ends = [new Set(ladder.map((_, i) => i).filter(chordTone))]
+  for (let k = 1; k < n; k++)
+    ends.push(
+      new Set(ladder.map((_, i) => i).filter((i) => moves(i).some((j) => ends[k - 1]!.has(j)))),
+    )
+  const starts = ladder
+    .map((_, i) => i)
+    .filter((i) => chordTone(i) && ladder[i]! >= home && ends[n - 1]!.has(i))
+  // every pool holds 1 3 5, so some start can always finish (the tests walk every pool and length)
+  const at = [pick(starts)]
+  while (at.length < n)
+    at.push(pick(moves(at.at(-1)!).filter((j) => ends[n - at.length - 1]!.has(j))))
   return at.map((i) => ladder[i]!)
 }
 
