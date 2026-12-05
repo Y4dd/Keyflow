@@ -9,9 +9,10 @@
 import { create } from 'zustand'
 import { beatAt, type BeatGrid } from '../analysis/tempo.ts'
 import { barsOf, chartOf, type Chart } from '../grooves/chart.ts'
-import { PPQ } from '../grooves/groove.ts'
-import type { Key } from '../music/harmony.ts'
-import { useSongStore } from './song.ts'
+import { harmonyAt, PPQ } from '../grooves/groove.ts'
+import type { HarmonyAt, Key } from '../music/harmony.ts'
+import { song, useSongStore } from './song.ts'
+import { useSongTempoStore } from './songTempo.ts'
 import { useSongKeyStore } from './songKey.ts'
 
 export interface SongChartState {
@@ -54,6 +55,23 @@ export const songChart = {
 
 /** The chart's tick at a song time: 0 at the grid's first downbeat, negative before it. */
 export const chartTick = (grid: BeatGrid, time: number): number => beatAt(grid, time) * PPQ
+
+/**
+ * Where the song is in its chart now (P5-T6): the chart and its tick, or null before the grid's
+ * first downbeat, or without a grid or a chart that reads. The Song view's keys and Record read it.
+ */
+export function songAt(): { chart: Chart; tick: number } | null {
+  const { chart } = songChart.read()
+  const { grid } = useSongTempoStore.getState()
+  const tick = chart && grid ? chartTick(grid, song.time()) : -1
+  return chart && tick >= 0 ? { chart, tick } : null
+}
+
+/** The harmony the Song view's keys show now, over the key's pentatonic, or null (as songAt). */
+export function songHarmony(): HarmonyAt | null {
+  const at = songAt()
+  return at && harmonyAt(at.chart, at.tick)
+}
 
 // a new song starts with no chart, as it does with no key
 useSongStore.subscribe((s, prev) => {

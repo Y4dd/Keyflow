@@ -2,6 +2,7 @@ import { useEffect, useRef, type PointerEvent } from 'react'
 import { inputBus } from '../input/bus.ts'
 import { attachWheelBend } from '../input/computer/bend.ts'
 import { KEY_OFFSETS } from '../input/computer/keyboard.ts'
+import type { Chart } from '../grooves/chart.ts'
 import { harmonyAt, stepIndexAt, type Groove } from '../grooves/groove.ts'
 import type { KeyboardLayout } from '../audio/zones.ts'
 import { ChordType } from 'tonal'
@@ -16,6 +17,7 @@ import { useLibraryStore } from '../state/library.ts'
 import { keyboardConnected, useMidiStore } from '../state/midi.ts'
 import { shownGroove, shownTick, twoHanded, useGrooveStore } from '../state/groove.ts'
 import { laptopBend, pointerPiano } from '../state/input.ts'
+import { songAt } from '../state/songChart.ts'
 import { toggleDrawer } from '../state/route.ts'
 import { useViewStore } from '../state/view.ts'
 import { drawKeyboard, ZONE_STRIP } from './canvas/keyboard.ts'
@@ -30,18 +32,20 @@ const KEY_LABELS: [code: string, label: string][] = Object.keys(KEY_OFFSETS).map
  * The 61-key canvas keyboard: lights every held note by velocity, whatever the source (MIDI,
  * computer keys, pointer, sim), shows the zones and the split point, highlights the groove's
  * chord and scale tones in Jam and a suggested voicing in Comp (P3-T1; a drill's hint keys or the
- * library's chord instead, P2-T4, P2-T10), and plays on click or touch. It redraws in an
+ * library's chord instead, P2-T4, P2-T10), Jam's highlighting over the song's chart in Song
+ * (P5-T6), and plays on click or touch. It redraws in an
  * animation frame after a change, reading state there, never through React (hot-path rule 4).
  * While a groove plays it checks each frame whether the shown chord moved on, and redraws only
- * when it did.
+ * when it did; in Song it checks every frame, as a paused seek or a chart edit moves the chord too.
  */
 export function OnscreenPiano({
   baseNote,
   mode,
 }: {
   baseNote: number
-  /** The view whose help the keys show: Jam's highlighting, Comp's suggested voicing, or none. */
-  mode: 'jam' | 'comp' | null
+  /** The view whose help the keys show: Jam's highlighting (over the song's chart in Song),
+   *  Comp's suggested voicing, or none. */
+  mode: 'jam' | 'comp' | 'song' | null
 }) {
   // a P3-T10 direction colours the keys' stage by the main sound; changes only with the sound
   const mainSound = useAudioStore((s) => s.layout.main.presetId)
@@ -61,6 +65,7 @@ export function OnscreenPiano({
     let frame = 0
     let watch = 0
     let shownStep = -1
+    let shownChart: Chart | null = null // the song's chart the keys show, in Song
     let names: string[] = []
     let namesFor = '' // the key and scale \`names\` was spelled for: it changes only with them
     let voicings: number[][] = []
@@ -112,10 +117,19 @@ export function OnscreenPiano({
         showLetters ? KEY_LABELS.map(([code, label]) => [base + KEY_OFFSETS[code], label]) : [],
       )
       const { layout } = useAudioStore.getState()
-      const { scale, wheels, tonic } = useGrooveStore.getState()
-      const g = shownGroove()
-      const tick = shownTick()
-      shownStep = stepIndexAt(g, tick)
+      const mode = modeRef.current
+      // Song shows its chart over the key's pentatonic, from its first downbeat (P5-T6)
+      const over = mode === 'song' ? songAt() : null
+      const groove = useGrooveStore.getState()
+      const { wheels } = groove
+      const scale = over ? over.chart.soloScale : groove.scale
+      const tonic = over ? over.chart.key.tonic : groove.tonic
+      const own = shownGroove()
+      const g: Chart = over?.chart ?? own
+      const tick = over?.tick ?? shownTick()
+      shownChart = over?.chart ?? null
+      shownStep = mode === 'song' && !over ? -1 : stepIndexAt(g, tick)
+      if (mode === 'song' && watch === 0) watch = requestAnimationFrame(follow)
       const key = { tonic, mode: g.key.mode }
       if (namesFor !== `${tonic} ${key.mode} ${scale}`) {
         names = noteNames(key, scale)
@@ -124,8 +138,7 @@ export function OnscreenPiano({
       // The groove's highlighting shows only in Jam (P2-T16): elsewhere it would advertise the
       // groove's key; and it would give drill answers away, so it is off while a drill is open.
       const { drill, hint } = useDrillStore.getState()
-      const mode = modeRef.current
-      const shown = mode === 'jam' && !drill ? wheels : 0
+      const shown = (mode === 'jam' || over) && !drill ? wheels : 0
       const harmony = harmonyAt(g, tick, scale)
       const { chordRoot, chordQuality } = harmony
       if (degreesFor !== `${chordRoot} ${chordQuality}`) {
@@ -136,7 +149,7 @@ export function OnscreenPiano({
       const marks = hint
         ? new Map(hint.keys.map((k) => [k.note, k]))
         : mode === 'comp'
-          ? ghost(g, layout, shownStep, harmony.chordTones, wheels)
+          ? ghost(own, layout, shownStep, harmony.chordTones, wheels)
           : useLibraryStore.getState().marks
       const ruler = hint?.ruler ?? null
       // The ghost's notes, for e2e (the canvas is aria-hidden): written only when they change.
@@ -157,13 +170,20 @@ export function OnscreenPiano({
       if (frame === 0) frame = requestAnimationFrame(draw)
     }
     redrawRef.current = redraw
-    // While playing: one cheap step lookup a frame, a redraw only when the chord moves on.
+    // While playing (or in Song): one cheap step lookup a frame, a redraw only when the chord moves on.
     const follow = () => {
-      if (!useGrooveStore.getState().playing) {
+      const song = modeRef.current === 'song'
+      if (!song && !useGrooveStore.getState().playing) {
         watch = 0
         return
       }
-      if (stepIndexAt(shownGroove(), shownTick()) !== shownStep) redraw()
+      const over = song ? songAt() : null
+      const step = over
+        ? stepIndexAt(over.chart, over.tick)
+        : song
+          ? -1
+          : stepIndexAt(shownGroove(), shownTick())
+      if (step !== shownStep || (over?.chart ?? null) !== shownChart) redraw()
       watch = requestAnimationFrame(follow)
     }
 

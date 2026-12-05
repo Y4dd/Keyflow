@@ -105,6 +105,32 @@ function useHelp() {
 // A focused menu takes the computer keys (type-ahead), so let go after a choice.
 const blur = (e: ChangeEvent<HTMLSelectElement>) => e.currentTarget.blur()
 
+/** The Help on the keys menu: Groove options, and the Song view's Chords panel (P5-T6). */
+export function HelpOnKeys({ describedBy }: { describedBy?: string }) {
+  const { value } = useHelp()
+  return (
+    <label className="field">
+      Help on the keys
+      <select
+        value={value}
+        aria-describedby={describedBy}
+        onChange={(e) => {
+          const h = HELP.find((x) => helpValue(x.wheels, x.look) === e.target.value)!
+          groove.setWheels(h.wheels)
+          if (h.look) view.setLook(h.look)
+          blur(e)
+        }}
+      >
+        {HELP.map((h) => (
+          <option key={h.label} value={helpValue(h.wheels, h.look)}>
+            {h.label}
+          </option>
+        ))}
+      </select>
+    </label>
+  )
+}
+
 function TransportIcon({ playing }: { playing: boolean }) {
   return (
     <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
@@ -118,7 +144,7 @@ function TransportIcon({ playing }: { playing: boolean }) {
 }
 
 /** A filled dot: record (no red: the dot is the shape, bone like the other icons). */
-function RecordIcon() {
+export function RecordIcon() {
   return (
     <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
       <circle cx="8" cy="8" r="5.5" fill="currentColor" />
@@ -317,7 +343,7 @@ export function Transport() {
   const running = useAudioStore((s) => s.status === 'running')
   const g = grooveOf(grooveId)
   const [min, max] = tempoRange(g)
-  const { value: helpNow, wheels: wheelsNow, help } = useHelp()
+  const { wheels: wheelsNow, help } = useHelp()
   const look = useViewStore((s) => s.look)
   const degrees = useViewStore((s) => s.degrees)
   const route = useRoute()
@@ -469,25 +495,7 @@ export function Transport() {
               ))}
             </select>
           </label>
-          <label className="field">
-            Help on the keys
-            <select
-              value={helpNow}
-              aria-describedby="help-text"
-              onChange={(e) => {
-                const h = HELP.find((x) => helpValue(x.wheels, x.look) === e.target.value)!
-                groove.setWheels(h.wheels)
-                if (h.look) view.setLook(h.look)
-                blur(e)
-              }}
-            >
-              {HELP.map((h) => (
-                <option key={h.label} value={helpValue(h.wheels, h.look)}>
-                  {h.label}
-                </option>
-              ))}
-            </select>
-          </label>
+          <HelpOnKeys describedBy="help-text" />
           <p className="help-text" id="help-text">
             {route === 'comp' ? COMP_HELP[wheelsNow] : help.text}
           </p>

@@ -2590,7 +2590,7 @@ a:hover {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 12px 24px;
+  gap: 12px 16px; /* 16, not 24: Record (P5-T6) and a loop keep the row to one line at 1280 */
 }
 
 .song-controls > :last-child {
@@ -2684,7 +2684,8 @@ a:hover {
   background: var(--card);
 }
 
-.song-chart-body > p {
+.song-chart-body > p,
+.song-chart-help {
   grid-column: 2;
   margin: 0;
 }

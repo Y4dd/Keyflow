@@ -1,7 +1,7 @@
 // The Song view's song (P5-T1): a local audio file decoded for its waveform (and for P5-T3's key
 // and P5-T4's tempo, which read `buffer`), played by a media element so `preservesPitch` slows it
-// without changing its key. The file never leaves the browser and nothing is stored: a reload
-// forgets it. Changes on a load, a click or the media element's own events, never per frame (the
+// without changing its key. The file never leaves the browser and its audio is never stored: a
+// reload forgets it (a song take, P5-T6, keeps its name and chart text to replay over it). Changes on a load, a click or the media element's own events, never per frame (the
 // canvas reads `song.time()`).
 
 import { create } from 'zustand'
@@ -18,7 +18,7 @@ export const SONG_RATE = 44100
 
 export interface SongState {
   status: 'empty' | 'loading' | 'ready' | 'error'
-  /** The file's name, for the view; never stored. */
+  /** The file's name, for the view; stored only in a song take (P5-T6). */
   name: string | null
   duration: number
   /**
@@ -48,6 +48,11 @@ const set = useSongStore.setState
 let media: HTMLAudioElement | null = null
 let url: string | null = null
 let loads = 0
+/**
+ * A song take's one linear pass (P5-T6), or null: it pauses at `end` (s) instead of wrapping the
+ * loop, and a seek, speed or loop change pauses it, so the take's clock never jumps.
+ */
+let pass: { end: number } | null = null
 
 function element(): HTMLAudioElement {
   if (media) return media
@@ -62,8 +67,9 @@ function element(): HTMLAudioElement {
   media.onpause = () => set({ playing: false })
   // a loop running to the song's end: the element stops first, so start it again from the loop
   media.onended = () => {
-    if (useSongStore.getState().loop) void song.toggle()
+    if (useSongStore.getState().loop && !pass) void song.toggle()
     else set({ playing: false })
+    pass = null
   }
   // Also on timeupdate (a few times a second), expected to keep firing where frames stop, as in a
   // hidden tab (not verified); there the wrap can overshoot by up to its interval.
@@ -73,8 +79,18 @@ function element(): HTMLAudioElement {
 
 /** Back to the loop's start once playback reaches its end. */
 function keepInLoop() {
+  if (pass) {
+    if (media && media.currentTime >= pass.end) endPass()
+    return
+  }
   const to = media && loopBack(media.currentTime, useSongStore.getState().loop)
   if (media && to !== null && to !== undefined) media.currentTime = to
+}
+
+/** Ends a pass where it is, at once: the pause event comes later, maybe after a new pass began. */
+function endPass() {
+  pass = null
+  media?.pause()
 }
 
 /**
@@ -130,7 +146,8 @@ export const song = {
     const el = media
     if (!el || useSongStore.getState().status !== 'ready') return
     const { loop } = useSongStore.getState()
-    if (!el.paused && !el.ended) return el.pause()
+    if (!el.paused && !el.ended) return endPass()
+    pass = null
     if (useGrooveStore.getState().playing) groove.stop()
     // from the loop's start when outside it (or at the song's end)
     if (loop && (el.ended || el.currentTime < loop.start || el.currentTime >= loop.end))
@@ -141,19 +158,45 @@ export const song = {
       set({ playing: false })
     })
   },
-  pause() {
-    media?.pause()
+  /**
+   * Plays one pass for a song take (P5-T6): from `from` s, or as Play does (from the loop's start
+   * when outside it), on from where it is if already playing; until `end` s, else the loop's end,
+   * else the song's. Resolves true once playing, false if it couldn't start.
+   */
+  async playPass(from: number | null, end: number | null): Promise<boolean> {
+    const el = media
+    if (!el || useSongStore.getState().status !== 'ready') return false
+    if (useGrooveStore.getState().playing) groove.stop()
+    const { loop } = useSongStore.getState()
+    if (from !== null) el.currentTime = from
+    else if (loop && (el.ended || el.currentTime < loop.start || el.currentTime >= loop.end))
+      el.currentTime = loop.start
+    const inLoop = loop && el.currentTime < loop.end
+    pass = { end: end ?? (inLoop ? loop.end : Infinity) }
+    try {
+      const started = pass
+      await el.play()
+      return pass === started // a pause before it started ended the pass
+    } catch {
+      endPass()
+      set({ playing: false })
+      return false
+    }
   },
+  pause: endPass,
   seek(time: number) {
+    if (pass) endPass()
     if (media) media.currentTime = time
   },
   /** Sets or clears the loop; a playhead outside the new loop moves to its start. */
   setLoop(loop: Loop | null) {
+    if (pass) endPass()
     set({ loop })
     if (media && loop && (media.currentTime < loop.start || media.currentTime >= loop.end))
       media.currentTime = loop.start
   },
   setRate(rate: number) {
+    if (pass && rate !== useSongStore.getState().rate) endPass()
     if (media) media.playbackRate = rate
     set({ rate })
   },

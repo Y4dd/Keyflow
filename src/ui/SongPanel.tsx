@@ -1,9 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { loopFrom, setEdge, snap, type Loop } from '../analysis/loop.ts'
 import { beatTimes } from '../analysis/tempo.ts'
+import { useAudioStore } from '../state/audio.ts'
 import { SPEEDS, song, useSongStore } from '../state/song.ts'
+import { useSongKeyStore } from '../state/songKey.ts'
 import { useSongTempoStore } from '../state/songTempo.ts'
+import { takes, useTakesStore } from '../state/takes.ts'
 import { drawWaveform, timeAt } from './canvas/waveform.ts'
+import { RecordIcon } from './GroovePanel.tsx'
 import { SongKey } from './SongKey.tsx'
 import { SongChart, SongChartNow } from './SongChart.tsx'
 import { SongTempo } from './SongTempo.tsx'
@@ -132,6 +136,41 @@ function Waveform() {
   )
 }
 
+/**
+ * Record over the song (P5-T6): one pass from where Play would start to the loop's end (or the
+ * song's), saved as a take in Jam's Takes; Save take, Pause, a seek or a speed change ends it.
+ */
+function SongRecord() {
+  const recording = useTakesStore((s) => s.recording)
+  const replaying = useTakesStore((s) => s.replaying !== null)
+  const running = useAudioStore((s) => s.status === 'running')
+  // a groove's take (from Jam) isn't this button's to save: it ends when the groove stops
+  const playing = useSongStore((s) => s.playing)
+  const key = useSongKeyStore((s) => s.confirmed)
+  const grid = useSongTempoStore((s) => s.grid)
+  const why = !running
+    ? 'Turn sound on to record.'
+    : !key
+      ? 'Confirm the key first: the take is read in it.'
+      : !grid
+        ? 'No beat was found in this song, so a take has no bars.'
+        : 'Plays the song to the loop’s end (or the song’s) and saves what you play as a take in Jam’s Takes.'
+  return (
+    <button
+      type="button"
+      className="transport-record"
+      data-on={recording}
+      data-testid="song-record"
+      disabled={recording ? !playing : !running || !key || !grid || replaying}
+      title={recording ? 'Saves the take: see it in Jam’s Takes.' : why}
+      onClick={recording ? song.pause : () => void takes.recordSong()}
+    >
+      <RecordIcon />
+      {recording ? 'Save take' : 'Record'}
+    </button>
+  )
+}
+
 export function SongPanel() {
   const { status, name, playing, rate, loop } = useSongStore()
   const [over, setOver] = useState(false)
@@ -189,7 +228,7 @@ export function SongPanel() {
       className={status === 'ready' ? undefined : 'primary'}
       onClick={() => pick.current!.click()}
     >
-      {status === 'ready' ? 'Choose another song' : 'Choose a song file'}
+      {status === 'ready' ? 'Another song' : 'Choose a song file'}
     </button>
   )
 
@@ -225,6 +264,7 @@ export function SongPanel() {
             <button ref={playRef} type="button" className="primary song-play" onClick={song.toggle}>
               {playing ? 'Pause' : 'Play'}
             </button>
+            <SongRecord />
             <div className="chips" role="radiogroup" aria-labelledby="song-speed-label">
               <span className="chips-label" id="song-speed-label">
                 Speed
@@ -252,7 +292,7 @@ export function SongPanel() {
               </div>
             ) : (
               <span className="muted" data-testid="song-loop">
-                Drag on the waveform to loop a part
+                Drag the waveform to loop
               </span>
             )}
             <SongChart />

@@ -25,6 +25,7 @@ import type { ExpressionTargets } from '../audio/expression.ts'
 import type { CueSound } from '../audio/tone/engine.ts'
 import { song, useSongStore } from '../state/song.ts'
 import { useSongTempoStore } from '../state/songTempo.ts'
+import { songHarmony } from '../state/songChart.ts'
 import type { LatencyReadout } from '../audio/latency.ts'
 import type { ZoneId } from '../audio/zones.ts'
 import type { Channel } from '../audio/mixer.ts'
@@ -97,8 +98,8 @@ export interface KeyflowDevApi {
     /** Notes the groove's bass and chords hold; 0 before audio or the first play. */
     heldCount(): number
     /**
-     * A comping run's (P3-T11) or a soloing exercise's (P4-T2) transport start, performance ms,
-     * while one plays, else null.
+     * A comping run's (P3-T11) or a soloing exercise's (P4-T2) transport start, or a song take's
+     * first downbeat (P5-T6), performance ms, while one plays, else null.
      */
     runOrigin(): number | null
     /** The chord stabs a bar of the groove plays: none while a rhythm pattern is set (P3-T5). */
@@ -137,10 +138,12 @@ function pianoKey(note: number) {
   const at = (x: number, y: number) =>
     canvas.getContext('2d')!.getImageData(Math.floor(x * dpr), Math.floor(y * dpr), 1, 1).data
   const pixel = at(p.x, p.y)
-  // As the canvas: the groove's highlighting shows only in Jam (P2-T16)
-  const jam = /^#\/?jam$/.test(location.hash)
+  // As the canvas: the groove's highlighting shows only in Jam (P2-T16), the song chart's in Song
+  // from its first downbeat (P5-T6)
+  const over = /^#\/?song$/.test(location.hash) ? songHarmony() : null
+  const jam = /^#\/?jam$/.test(location.hash) || over !== null
   const wheels = jam ? useGrooveStore.getState().wheels : 0
-  const tier = tierOf(note, shownHarmony(), wheels)
+  const tier = tierOf(note, over ?? shownHarmony(), wheels)
   const idle = idleFill(key.black, tier, useViewStore.getState().look, wheels)
   return {
     x: rect.left + p.x,

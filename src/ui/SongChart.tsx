@@ -5,6 +5,7 @@ import { song, useSongStore } from '../state/song.ts'
 import { chartTick, songChart, useSongChartStore } from '../state/songChart.ts'
 import { useSongKeyStore } from '../state/songKey.ts'
 import { useSongTempoStore } from '../state/songTempo.ts'
+import { HelpOnKeys } from './GroovePanel.tsx'
 import { HelpTip } from './HelpTip.tsx'
 
 // The Song view's chord chart (P5-T5): the chords typed bar by bar, a | between bars, from the
@@ -106,6 +107,10 @@ export function SongChart() {
         <p className="muted" id="song-chart-line" aria-live="polite">
           {line}
         </p>
+        {/* the keys show the chart's chords over the key's pentatonic, as Jam's do (P5-T6) */}
+        <div className="song-chart-help">
+          <HelpOnKeys />
+        </div>
       </div>
     </details>
   )

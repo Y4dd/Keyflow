@@ -4,13 +4,20 @@ import { createSimPlayer, type SimClock } from '../input/sim/player.ts'
 import type { InputEvent } from '../input/types.ts'
 import {
   createTakeRecorder,
+  msAt,
   parseTake,
+  SONG_TAKE,
   TAKE_FORMAT,
   takeNotes,
   takeToMidi,
   tickAt,
+  timelineOf,
+  type SongRef,
   type Take,
 } from './take.ts'
+import { noteMarks } from './stats.ts'
+import { beatAt } from './tempo.ts'
+import { harmonyAt, PPQ } from '../grooves/groove.ts'
 
 const ORIGIN = 123_456.789 // a performance-time origin with a fraction, as real ones have
 
@@ -250,5 +257,75 @@ describe('takeToMidi', () => {
       [67, midi.header.ppq * 4, midi.header.ppq * 4],
     ])
     expect(notes[0]!.velocity).toBeCloseTo(0.5, 1)
+  })
+})
+
+describe('a song take (P5-T6)', () => {
+  // a 100 BPM grid with its first downbeat at 0.5 s, played at 75% from 12.3 s (mid-bar)
+  const grid = { bpm: 100, offset: 0.5 }
+  const rate = 0.75
+  const ref: SongRef = {
+    name: 'mine.mp3',
+    duration: 200,
+    at: 12.3,
+    rate,
+    startTick: beatAt(grid, 12.3) * PPQ,
+    chart: 'Dm7 | G7',
+    mode: 'minor',
+  }
+  const song = take([{ kind: 'noteOn', note: 62, velocity: 0.5, at: 0 }], {
+    grooveId: SONG_TAKE,
+    bpm: grid.bpm * rate,
+    countIn: false,
+    song: ref,
+  })
+
+  it('lands on the song’s chart ticks, at any speed and from any start', () => {
+    for (const ms of [0, 1000, 2345.6, 60_000]) {
+      const songTime = ref.at + (ms / 1000) * rate
+      expect(tickAt(song, ms)).toBeCloseTo(beatAt(grid, songTime) * PPQ, 6)
+      expect(msAt(song, tickAt(song, ms))).toBeCloseTo(ms, 6)
+    }
+    expect(msAt(take([]), tickAt(take([]), 2500))).toBeCloseTo(2500, 6) // a groove take too
+  })
+
+  it('reads its chart again from the text, in its key', () => {
+    const chart = timelineOf(song)!
+    expect(chart.key).toEqual({ tonic: 2, mode: 'minor' })
+    expect(harmonyAt(chart, 0).chordRoot).toBe(2) // Dm7
+    expect(harmonyAt(chart, 4 * PPQ).chordRoot).toBe(7) // G7, bar 2
+  })
+
+  it('marks a note on the song’s beat 1 against the chart’s chord there', () => {
+    const at = msAt(song, 20 * PPQ) // beat 21 of the song: bar 6's downbeat, the chart's G7
+    const beat = 1000 * (60 / 75) // ms a beat, as heard at 75%
+    const played = take(
+      [
+        { kind: 'noteOn', note: 67, velocity: 0.5, at },
+        { kind: 'noteOn', note: 66, velocity: 0.5, at: at + beat / 2 }, // off the beat
+        { kind: 'noteOn', note: 62, velocity: 0.5, at: at + 4 * beat }, // bar 7: Dm7
+      ],
+      { grooveId: SONG_TAKE, bpm: 75, countIn: false, song: ref, lengthMs: at + 5 * beat },
+    )
+    const marks = noteMarks(played, timelineOf(played))
+    expect(marks.map((m) => [m.strong, m.chordTone])).toEqual([
+      [true, true],
+      [false, false],
+      [true, true],
+    ])
+  })
+
+  it('keeps its song through storage and refuses a song it can’t read', () => {
+    expect(parseTake(song)).toEqual(song)
+    expect(parseTake({ ...song, song: { ...ref, rate: 0 } })).toBeNull()
+    expect(parseTake({ ...song, song: { ...ref, mode: 'dorian' } })).toBeNull()
+    expect(parseTake({ ...song, song: 'mine.mp3' })).toBeNull()
+    expect(parseTake(take([]))).not.toHaveProperty('song')
+  })
+
+  it('has no chords without a chart, or over a groove the app no longer has', () => {
+    expect(timelineOf({ ...song, song: { ...ref, chart: '' } })).toBeNull()
+    expect(timelineOf({ ...song, song: { ...ref, chart: 'Xq9' } })).toBeNull()
+    expect(timelineOf(take([], { grooveId: 'gone' }))).toBeNull()
   })
 })

@@ -6,7 +6,8 @@
 // range and the scale, and a rest with the sustain pedal down still counts as a rest; store both
 // in the take if the stats read wrong for split playing.
 
-import { harmonyAt, PPQ, BEATS_PER_BAR, type Groove } from '../grooves/groove.ts'
+import type { Chart } from '../grooves/chart.ts'
+import { harmonyAt, PPQ, BEATS_PER_BAR } from '../grooves/groove.ts'
 import { pc, scalePcs } from '../music/harmony.ts'
 import { takeNotes, tickAt, type Take, type TakeNote } from './take.ts'
 
@@ -72,7 +73,7 @@ export interface NoteMark {
 }
 
 /** Every note's flags, in press order. `groove` as for takeStats: null leaves `strong` false. */
-export function noteMarks(take: Take, groove: Groove | null): NoteMark[] {
+export function noteMarks(take: Take, groove: Chart | null): NoteMark[] {
   const scale = scalePcs(take.scale, take.tonic)
   return takeNotes(take).map((note) => {
     const tick = tickAt(take, heard(take, note.start))
@@ -99,7 +100,7 @@ export function noteMarks(take: Take, groove: Groove | null): NoteMark[] {
  */
 export function takeStats(
   take: Take,
-  groove: Groove | null,
+  groove: Chart | null,
   marks: readonly NoteMark[] = noteMarks(take, groove),
 ): TakeStats {
   const notes = marks.map((m) => m.note)

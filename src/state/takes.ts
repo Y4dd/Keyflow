@@ -15,6 +15,16 @@
 // (Save take, Stop, leaving sound) is kept as a take, unrated, as a comping run is.
 // shortcut: the verdict lives for this visit only, as the take doesn't store its exercise; store
 // it in the take (with a TAKE_FORMAT migration) if reopening a take should show it.
+//
+// Over a song (P5-T6), Record plays the Song view's song one pass (song.ts's `playPass`: no loop
+// wrap, and a seek, speed or loop change pauses it) and the take runs on the song's own clock:
+// `bpm` is the grid's at the speed played, `song` holds where it started, so its stats read the
+// chart typed then. Replay plays the same song (by name and length) from there through the same
+// simulated source. A song take ends when the song pauses, a groove's take when the groove stops.
+// shortcut: the song's clock is the media element's currentTime, read once as the take starts,
+// which can be some tens of ms off what is heard (its jitter, and an output latency the app
+// doesn't measure for it); the manual check listens for it. Upgrade by playing the song through
+// the audio context if notes sit off the beat.
 // shortcut: replay events fire on window timers, so they can land a few ms off the groove's
 // audio-clock schedule (a manual check listens for it); schedule them on the audio clock if it's
 // audible.
@@ -22,9 +32,16 @@
 import { create } from 'zustand'
 import { rightHand } from '../analysis/comping.ts'
 import { analyzeSolo } from '../analysis/solo.ts'
-import { createTakeRecorder, TAKE_FORMAT, type Take } from '../analysis/take.ts'
+import {
+  createTakeRecorder,
+  SONG_TAKE,
+  TAKE_FORMAT,
+  type SongRef,
+  type Take,
+} from '../analysis/take.ts'
 import { contextToPerfMs } from '../audio/latency.ts'
-import { BEATS_PER_BAR, transpose } from '../grooves/groove.ts'
+import { pentatonicOf } from '../grooves/chart.ts'
+import { BEATS_PER_BAR, PPQ, transpose } from '../grooves/groove.ts'
 import { GROOVES } from '../grooves/library.ts'
 import { inputBus } from '../input/bus.ts'
 import { createSimPlayer } from '../input/sim/player.ts'
@@ -39,6 +56,10 @@ import {
 import { audio, useAudioStore } from './audio.ts'
 import { useCalibrationStore } from './calibration.ts'
 import { groove, grooveOf, useGrooveStore } from './groove.ts'
+import { song, useSongStore } from './song.ts'
+import { chartTick, songChart, useSongChartStore } from './songChart.ts'
+import { useSongKeyStore } from './songKey.ts'
+import { useSongTempoStore } from './songTempo.ts'
 
 /** How many takes the list shows, newest first. */
 export const TAKE_LIST_LIMIT = 20
@@ -82,6 +103,12 @@ let recording: {
   /** An exercise's run: which, its bars, and the split point it started with (null: none). */
   run: { exercise: ExerciseId; origin: number; bars: number; split: number | null } | null
 } | null = null
+/** A song take is starting: its pass has been asked for and isn't playing yet. */
+let starting = false
+/** A song take's chart tick 0 (the grid's first downbeat), performance ms, while one records. */
+let songZero: number | null = null
+/** What the replay plays over: the groove, or the song (P5-T6). */
+let replayOver: 'groove' | 'song' = 'groove'
 
 const replayer = createSimPlayer(
   {
@@ -95,8 +122,15 @@ let replayEnd = 0
 // The Loop setting before a replay, which turns it on so the groove outlasts the take.
 let loopBefore: boolean | null = null
 
-/** A take can replay only over a groove the app still has. */
-export const canReplay = (take: Take) => GROOVES.some((g) => g.id === take.grooveId)
+/** The song loaded now is the one a song take was recorded over (by name and length). */
+const isLoaded = (ref: SongRef) => {
+  const s = useSongStore.getState()
+  return s.status === 'ready' && s.name === ref.name && Math.abs(s.duration - ref.duration) < 0.01
+}
+
+/** A take can replay only over a groove the app still has, or its song loaded in the Song view. */
+export const canReplay = (take: Take) =>
+  take.song ? isLoaded(take.song) : GROOVES.some((g) => g.id === take.grooveId)
 
 /**
  * Starts the groove from the top: the transport start in performance ms, with the clock
@@ -163,6 +197,21 @@ function rate(take: Take, id: number, run: NonNullable<NonNullable<typeof record
 function restoreLoop() {
   if (loopBefore !== null) useGrooveStore.setState({ loop: loopBefore })
   loopBefore = null
+}
+
+async function replaySong(take: Take, id: number, ref: SongRef) {
+  replayOver = 'song'
+  set({ selected: id })
+  song.setRate(ref.rate)
+  starting = true
+  const ok = await song.playPass(ref.at, ref.at + (take.lengthMs / 1000) * ref.rate)
+  starting = false
+  // replaying is set once playing, so a pause left from before can't end this replay
+  if (!ok || recording) return
+  set({ replaying: id })
+  // from where the song is as it starts, so a late start doesn't shift the notes off it
+  const origin = performance.now() - ((song.time() - ref.at) / ref.rate) * 1000
+  void replayer.play(take.events, origin)
 }
 
 function endReplay() {
@@ -234,11 +283,65 @@ export const takes = {
     set({ recording: true, error: null, result: null })
   },
 
-  /** Replays a take over its groove; Stop (or its end) stops both. */
+  /**
+   * Plays the Song view's song one pass from where Play would and records until it pauses
+   * (P5-T6): needs its key confirmed and a beat grid. Needs sound running, as Record does.
+   */
+  async recordSong() {
+    if (recording || starting || get().replaying !== null) return
+    if (!useSongKeyStore.getState().confirmed || !useSongTempoStore.getState().grid) return
+    starting = true
+    const ok = await song.playPass(null, null)
+    starting = false
+    const origin = performance.now()
+    const at = song.time()
+    const key = useSongKeyStore.getState().confirmed
+    const { grid } = useSongTempoStore.getState()
+    const { name, duration, rate } = useSongStore.getState()
+    if (!ok || !key || !grid || !name) return
+    const { chart } = songChart.read()
+    const c = useCalibrationStore.getState()
+    const recorder = createTakeRecorder(origin)
+    const startTick = chartTick(grid, at)
+    songZero = origin - (startTick / PPQ / (grid.bpm * rate)) * 60_000
+    recording = {
+      recorder,
+      header: {
+        format: TAKE_FORMAT,
+        grooveId: SONG_TAKE,
+        tonic: key.tonic,
+        bpm: grid.bpm * rate,
+        scale: chart?.soloScale ?? pentatonicOf(key.mode),
+        countIn: false,
+        offsetMs: c.offsetMs,
+        offsetLeadMs: c.outputTimestampLeadMs,
+        leadMs: null,
+        song: {
+          name,
+          duration,
+          at,
+          rate,
+          startTick,
+          chart: chart ? useSongChartStore.getState().text : '',
+          mode: key.mode,
+        },
+      },
+      unsubscribe: inputBus.subscribe(recorder.add),
+      run: null,
+    }
+    set({ recording: true, error: null, result: null })
+  },
+
+  /** Ends a replay: pauses its song, or stops its groove. */
+  stopReplay: () => (replayOver === 'song' ? song.pause() : groove.stop()),
+
+  /** Replays a take over its groove or its song; Stop (or its end) stops both. */
   replay(id: number) {
     const take = get().takes.find((t) => t.id === id)
-    if (!take || !canReplay(take) || recording) return
+    if (!take || !canReplay(take) || recording || starting) return
     endReplay()
+    if (take.song) return void replaySong(take, id, take.song)
+    replayOver = 'groove'
     const { grooveId, tonic, bpm, scale, countIn } = take
     loopBefore = useGrooveStore.getState().loop
     useGrooveStore.setState({ grooveId, tonic, bpm, scale, countIn, loop: true })
@@ -260,8 +363,11 @@ export const takes = {
 
   select: (id: number) => set({ selected: id }),
 
-  /** An exercise run's transport start, performance ms, while one records (e2e times input). */
-  origin: () => recording?.run?.origin ?? null,
+  /**
+   * An exercise run's transport start, or a song take's first downbeat (P5-T6), performance ms,
+   * while one records (e2e times input).
+   */
+  origin: () => recording?.run?.origin ?? (songTake() ? songZero : null),
 
   /** Chooses the exercise Record runs (null: a free take). Not while recording. */
   setExercise(exercise: ExerciseId | null) {
@@ -291,10 +397,25 @@ export const takes = {
   },
 }
 
-// The groove stopping, however it stops, ends a recording (saving it) and a replay.
+const songTake = () => recording?.header.song !== undefined
+
+// The groove stopping, however it stops, ends a groove take (saving it) and a replay over it.
 useGrooveStore.subscribe((s, prev) => {
   if (prev.playing && !s.playing) {
-    void finishRecording()
-    endReplay()
+    if (!songTake()) void finishRecording()
+    if (replayOver === 'groove') endReplay()
   }
+})
+
+// The song pausing (Pause, its pass's end, a seek, a groove starting) ends a song take and its replay.
+useSongStore.subscribe((s, prev) => {
+  if (prev.playing && !s.playing) {
+    if (songTake()) void finishRecording()
+    if (replayOver === 'song') endReplay()
+  }
+})
+
+// A grid moved under a song take would move its beats: end it there.
+useSongTempoStore.subscribe((s, prev) => {
+  if (s.grid !== prev.grid && songTake()) song.pause()
 })

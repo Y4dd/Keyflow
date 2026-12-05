@@ -14,6 +14,10 @@ import { BEATS_PER_BAR, type Groove, type ProgressionStep } from './groove.ts'
 /** What harmonyAt reads from a groove: a chart is a groove without its backing. */
 export type Chart = Pick<Groove, 'key' | 'progression' | 'soloScale' | 'bars'>
 
+/** A chart's solo scale: the key's pentatonic (a song take without a chart records it too, P5-T6). */
+export const pentatonicOf = (mode: Key['mode']): ScaleId =>
+  mode === 'major' ? 'major pentatonic' : 'minor pentatonic'
+
 /** A bar holds up to this many chords, split evenly. */
 const MAX_PER_BAR = 4
 
@@ -121,7 +125,7 @@ export function chartOf(
           key,
           progression,
           bars: bars.length,
-          soloScale: (key.mode === 'major' ? 'major pentatonic' : 'minor pentatonic') as ScaleId,
+          soloScale: pentatonicOf(key.mode),
         }
       : null,
     problems,

@@ -9,7 +9,8 @@
 // Glide-hold pedal glide isn't seen (only legato key overlap is) and every note counts, left hand
 // included; store both in the take if the numbers read wrong for split playing.
 
-import { harmonyAt, stepIndexAt, PPQ, type Groove } from '../grooves/groove.ts'
+import type { Chart } from '../grooves/chart.ts'
+import { harmonyAt, stepIndexAt, PPQ } from '../grooves/groove.ts'
 import { BAR_TICKS } from '../grooves/schedule.ts'
 import { pc } from '../music/harmony.ts'
 import { blueNote, heard, noteMarks, STRONG_BEAT_WINDOW, type NoteMark } from './stats.ts'
@@ -148,7 +149,7 @@ function motifOf(notes: SoloNote[]): SoloAnalysis['motif'] {
  * The take's solo analysis. `groove` is the take's groove in the take's key, or null when the
  * app no longer has it (then there are no chord landings, and nothing is on a strong beat).
  */
-export function analyzeSolo(take: Take, groove: Groove | null): SoloAnalysis {
+export function analyzeSolo(take: Take, groove: Chart | null): SoloAnalysis {
   const marks = noteMarks(take, groove)
   const at = (ms: number) => tickAt(take, heard(take, ms))
   const restTicks = SOLO.phraseRestBeats * PPQ

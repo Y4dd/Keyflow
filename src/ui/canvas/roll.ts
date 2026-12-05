@@ -15,8 +15,9 @@
 // if takes run long.
 
 import { heard, type Evidence, type NoteMark, type TakeStats } from '../../analysis/stats.ts'
-import { tickAt, type Take, type TakeNote } from '../../analysis/take.ts'
-import { BEATS_PER_BAR, harmonyAt, PPQ, stepIndexAt, type Groove } from '../../grooves/groove.ts'
+import { msAt, tickAt, type Take, type TakeNote } from '../../analysis/take.ts'
+import type { Chart } from '../../grooves/chart.ts'
+import { BEATS_PER_BAR, harmonyAt, PPQ, stepIndexAt } from '../../grooves/groove.ts'
 import { BAR_TICKS } from '../../grooves/schedule.ts'
 import { scalePcs, type ScaleId } from '../../music/harmony.ts'
 import { chordSymbol } from '../../music/spelling.ts'
@@ -92,7 +93,7 @@ export interface ChordSpan {
 }
 
 /** The chords over groove ticks [from, to), from tick 0 (the count-in has no chord of its own). */
-export function chordSpans(groove: Groove, from: number, to: number): ChordSpan[] {
+export function chordSpans(groove: Chart, from: number, to: number): ChordSpan[] {
   const starts: number[] = []
   let total = 0
   for (const s of groove.progression) {
@@ -119,8 +120,8 @@ export interface RollView {
   width: number
   height: number
   take: Take
-  /** The take's groove in the take's key. */
-  groove: Groove
+  /** The take's groove in the take's key, or its song's chart (P5-T6); null: no chord strip. */
+  groove: Chart | null
   scale: ScaleId
   /** noteMarks of the take: one per note, the flags the stats count. */
   marks: readonly NoteMark[]
@@ -162,8 +163,7 @@ export function drawRoll(ctx: CanvasRenderingContext2D, v: RollView) {
   const x = (ms: number) => ROLL_GUTTER + (ms / span) * (width - ROLL_GUTTER)
   // Notes, the rest and the ghost sit where they were heard, so they line up with the beat lines.
   const xHeard = (ms: number) => x(heard(take, ms))
-  const xOfTick = (tick: number) =>
-    x(((tick + (take.countIn ? BAR_TICKS : 0)) / PPQ / take.bpm) * 60_000)
+  const xOfTick = (tick: number) => x(msAt(take, tick))
   const y = (note: number) => ROLL_STRIP + rowOf.get(note)! * rowH
   const bodyH = height - ROLL_STRIP
   const root = (n: number) => n % 12 === take.tonic % 12
@@ -193,9 +193,11 @@ export function drawRoll(ctx: CanvasRenderingContext2D, v: RollView) {
 
   // Beats 1 and 3 behind the notes, bar lines stronger; none in the count-in, and beat 3 only
   // where the beats are far enough apart to read.
+  const startTick = Math.max(0, tickAt(take, 0)) // a song take starts where it was in the song
   const endTick = tickAt(take, take.lengthMs)
   const beatPx = xOfTick(PPQ) - xOfTick(0)
-  for (let beat = 0; beat * PPQ <= endTick; beat += 2) {
+  const first = Math.ceil(startTick / PPQ / 2) * 2 // beats 1 and 3: even beats
+  for (let beat = first; beat * PPQ <= endTick; beat += 2) {
     const bar = beat % BEATS_PER_BAR === 0
     if (!bar && beatPx < 6) continue
     ctx.fillStyle = bar ? LINE : RULE
@@ -211,16 +213,18 @@ export function drawRoll(ctx: CanvasRenderingContext2D, v: RollView) {
     ctx.font = SMALL_FONT
     fitText(ctx, 'Count-in', x(0) + 6, ROLL_STRIP / 2, xOfTick(0) - x(0) - 8)
   }
-  chordSpans(v.groove, 0, endTick).forEach((c, i) => {
-    const left = xOfTick(c.start)
-    const right = xOfTick(c.end)
-    ctx.fillStyle = i % 2 ? CARD_RAISED : CARD
-    ctx.fillRect(left, 0, right - left, ROLL_STRIP)
-    ctx.fillStyle = BONE
-    ctx.font = LABEL_FONT
-    const symbol = chordSymbol(harmonyAt(v.groove, c.start, v.scale), v.names)
-    fitText(ctx, symbol, left + 6, ROLL_STRIP / 2, right - left - 8)
-  })
+  const chart = v.groove
+  if (chart)
+    chordSpans(chart, startTick, endTick).forEach((c, i) => {
+      const left = xOfTick(c.start)
+      const right = xOfTick(c.end)
+      ctx.fillStyle = i % 2 ? CARD_RAISED : CARD
+      ctx.fillRect(left, 0, right - left, ROLL_STRIP)
+      ctx.fillStyle = BONE
+      ctx.font = LABEL_FONT
+      const symbol = chordSymbol(harmonyAt(chart, c.start, v.scale), v.names)
+      fitText(ctx, symbol, left + 6, ROLL_STRIP / 2, right - left - 8)
+    })
 
   // A hairline under each root, so the scale's octaves read without counting rows.
   ctx.fillStyle = LINE

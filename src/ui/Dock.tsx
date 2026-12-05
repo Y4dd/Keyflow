@@ -173,7 +173,7 @@ export function Dock({ inert }: { inert: boolean }) {
           <ZoneButton zone="main" />
         </div>
       </div>
-      <OnscreenPiano baseNote={base} mode={grooved ? route : null} />
+      <OnscreenPiano baseNote={base} mode={grooved || route === 'song' ? route : null} />
     </footer>
   )
 }

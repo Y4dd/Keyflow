@@ -11,16 +11,15 @@ import {
   type Suggestion,
   type TakeStats,
 } from '../analysis/stats.ts'
-import { takeToMidi, type Take } from '../analysis/take.ts'
-import type { Groove } from '../grooves/groove.ts'
+import { takeToMidi, timelineOf, type Take } from '../analysis/take.ts'
+import type { Chart } from '../grooves/chart.ts'
 import { pc } from '../music/harmony.ts'
-import { transpose } from '../grooves/groove.ts'
 import { GROOVES } from '../grooves/library.ts'
 import { keyName, noteNames } from '../music/spelling.ts'
 import { EXERCISE, EXERCISES, exerciseItem, type ExerciseId } from '../practice/exercises.ts'
 import { loadItems, type StoredTake } from '../storage/db.ts'
 import { useAudioStore } from '../state/audio.ts'
-import { groove, grooveOf, useGrooveStore } from '../state/groove.ts'
+import { grooveOf, useGrooveStore } from '../state/groove.ts'
 import { canReplay, takes, useTakesStore } from '../state/takes.ts'
 import { drawRoll, noteLabel, type RollFocus } from './canvas/roll.ts'
 import { HelpTip } from './HelpTip.tsx'
@@ -38,13 +37,17 @@ const when = (t: number) =>
     minute: '2-digit',
   })
 
-// shortcut: a take whose groove was removed from the app shows the first groove's key mode and
-// chords in its roll (none exists yet); store the groove's name and mode in the take if one does.
+// shortcut: a take whose groove was removed from the app shows the first groove's key mode (none
+// exists yet); store the groove's name and mode in the take if one does.
 const grooveName = (take: Take) =>
-  GROOVES.find((g) => g.id === take.grooveId)?.name ?? 'A groove no longer in the app'
+  take.song
+    ? `Song: ${take.song.name}`
+    : (GROOVES.find((g) => g.id === take.grooveId)?.name ?? 'A groove no longer in the app')
+
+const modeOf = (take: Take) => take.song?.mode ?? grooveOf(take.grooveId).key.mode
 
 const keyOf = (take: Take) => {
-  const mode = grooveOf(take.grooveId).key.mode
+  const mode = modeOf(take)
   return `${keyName({ tonic: take.tonic, mode })} ${mode}`
 }
 
@@ -68,8 +71,8 @@ function download(take: Take) {
 
 /** What the roll and the stats share: one take's marks, stats and evidence (P2-T11). */
 interface Analysis {
-  /** The take's groove in its key, for the roll's chords. */
-  shown: Groove
+  /** The take's groove in its key, or its song's chart, for the roll's chords; null: none. */
+  shown: Chart | null
   names: readonly string[]
   marks: NoteMark[]
   stats: TakeStats
@@ -78,13 +81,11 @@ interface Analysis {
 }
 
 function analyse(take: StoredTake): Analysis {
-  const g = grooveOf(take.grooveId)
-  const shown = transpose(g, take.tonic - g.key.tonic)
-  const names = noteNames(shown.key, take.scale)
-  // Without its groove there are no chords to compare with.
-  const compare = canReplay(take) ? shown : null
-  const marks = noteMarks(take, compare)
-  const stats = takeStats(take, compare, marks)
+  // Without its groove (or its song's chart) there are no chords to compare with.
+  const shown = timelineOf(take)
+  const names = noteNames({ tonic: take.tonic, mode: modeOf(take) }, take.scale)
+  const marks = noteMarks(take, shown)
+  const stats = takeStats(take, shown, marks)
   const suggestion = suggest(stats, take)
   const ev = evidence(suggestion, take, marks)
   return {
@@ -163,7 +164,7 @@ function Roll({ take, a, state }: { take: StoredTake; a: Analysis; state: RefObj
         data-out={out}
         data-strong={strong}
         data-chord-tones={chordTones}
-        aria-label={`Piano roll: ${marks.length} notes${range} over ${grooveName(take)}, ${clock(take.lengthMs)} long; ${marks.length - out} in the scale, ${out} outside it${canReplay(take) ? `; ${chordTones} of ${strong} on beats 1 and 3 landed on a chord tone` : ''}`}
+        aria-label={`Piano roll: ${marks.length} notes${range} over ${grooveName(take)}, ${clock(take.lengthMs)} long; ${marks.length - out} in the scale, ${out} outside it${a.shown ? `; ${chordTones} of ${strong} on beats 1 and 3 landed on a chord tone` : ''}`}
       />
     </div>
   )
@@ -374,12 +375,23 @@ function TakeView({
               disabled={!running || recording || !canReplay(take)}
               title={
                 !canReplay(take)
-                  ? 'Its groove isn’t in the app any more, so it can’t replay; the export still works.'
-                  : running
-                    ? 'Replays over its groove, through the sounds set now.'
-                    : 'Turn sound on to replay.'
+                  ? take.song
+                    ? `Load ${take.song.name} in Song to replay it over the song; the export still works.`
+                    : 'Its groove isn’t in the app any more, so it can’t replay; the export still works.'
+                  : !running
+                    ? 'Turn sound on to replay.'
+                    : take.song
+                      ? 'Replays over its song in Song, through the sounds set now.'
+                      : 'Replays over its groove, through the sounds set now.'
               }
-              onClick={isReplaying ? groove.stop : () => takes.replay(take.id)}
+              onClick={
+                isReplaying
+                  ? takes.stopReplay
+                  : () => {
+                      if (take.song) location.hash = '#/song' // its keys show the song's chords
+                      takes.replay(take.id)
+                    }
+              }
             >
               {isReplaying ? 'Stop replay' : 'Replay'}
             </button>

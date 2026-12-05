@@ -9,11 +9,19 @@
 //
 // shortcut: assumes the audio and performance clocks don't drift apart over a take (unmeasured);
 // re-pair the clocks per bar if long takes drift from the groove on replay.
+//
+// A take over a song (P5-T6) is the same shape on the song's clock: `bpm` is the song's tempo
+// as heard (the beat grid's times the playback rate), and `song` says where in which file it
+// started, so `tickAt` lands on the song's chart (src/grooves/chart.ts). One linear pass: a
+// seek, a loop's wrap or a speed change ends the take (src/state/takes.ts).
 
 import { Midi } from '@tonejs/midi'
 import { PPQ } from '../grooves/groove.ts'
 import { BAR_TICKS } from '../grooves/schedule.ts'
-import { SCALE_IDS, type ScaleId } from '../music/harmony.ts'
+import { barsOf, chartOf, type Chart } from '../grooves/chart.ts'
+import { transpose } from '../grooves/groove.ts'
+import { GROOVES } from '../grooves/library.ts'
+import { SCALE_IDS, type KeyMode, type ScaleId } from '../music/harmony.ts'
 import type { InputEvent } from '../input/types.ts'
 
 /** Bumped when the stored shape changes, with a migration (CLAUDE.md: never break user data). */
@@ -49,6 +57,27 @@ export interface Take {
   offsetMs: number | null
   offsetLeadMs: number | null
   leadMs: number | null
+  /** Played over a song (P5-T6), not a groove: then `grooveId` is SONG_TAKE. */
+  song?: SongRef
+}
+
+/** A song take's `grooveId`: no groove has it. */
+export const SONG_TAKE = 'song'
+
+/** Where a song take was played: kept so it can replay and be read against the chart later. */
+export interface SongRef {
+  /** The file's name and length (s): replay needs that song loaded. Never the audio itself. */
+  name: string
+  duration: number
+  /** Song time at the take's start, s. */
+  at: number
+  /** The playback rate it was played at. */
+  rate: number
+  /** The chart's tick at the take's start (0 at the grid's first downbeat; negative before it). */
+  startTick: number
+  /** The chord chart as typed ('' for none) and the key's mode; the tonic is the take's. */
+  chart: string
+  mode: KeyMode
 }
 
 /** On the 0.001 ms grid, so a replay re-recorded gives back the same numbers. */
@@ -175,6 +204,8 @@ export function parseTake(raw: unknown): Take | null {
     !nullableNum(t.leadMs)
   )
     return null
+  const song = parseSong(t.song)
+  if (song === null) return null
   return {
     format: TAKE_FORMAT,
     createdAt: t.createdAt,
@@ -189,7 +220,34 @@ export function parseTake(raw: unknown): Take | null {
     // Takes recorded in the first P1-T7 build (2026-11-26) don't have it.
     offsetLeadMs: (t.offsetLeadMs ?? null) as number | null,
     leadMs: t.leadMs as number | null,
+    ...(song && { song }),
   }
+}
+
+/** A take's song, checked: undefined for a groove take, null if it's there but can't be read. */
+function parseSong(raw: unknown): SongRef | undefined | null {
+  if (raw === undefined) return undefined
+  if (typeof raw !== 'object' || raw === null) return null
+  const s = raw as Record<string, unknown>
+  return typeof s.name === 'string' &&
+    isNum(s.duration) &&
+    isNum(s.at) &&
+    s.at >= 0 &&
+    isNum(s.rate) &&
+    s.rate > 0 &&
+    isNum(s.startTick) &&
+    typeof s.chart === 'string' &&
+    (s.mode === 'major' || s.mode === 'minor')
+    ? {
+        name: s.name,
+        duration: s.duration,
+        at: s.at,
+        rate: s.rate,
+        startTick: s.startTick,
+        chart: s.chart,
+        mode: s.mode,
+      }
+    : null
 }
 
 /** A key press as a bar: pressed at `start`, released at `end` (ms from the take's start). */
@@ -226,9 +284,29 @@ export function takeNotes(take: Take): TakeNote[] {
 /** Transport ticks at `ms` into a take (the count-in bar included). */
 const transportTicks = (take: Take, ms: number) => (ms / 60_000) * take.bpm * PPQ
 
+/** Ticks before the take's own start: a count-in's bar, or a song take's place in its chart. */
+const shift = (take: Take) => (take.song?.startTick ?? 0) - (take.countIn ? BAR_TICKS : 0)
+
 /** Groove ticks at `ms` into a take: negative in the count-in, as harmonyAt takes them. */
-export const tickAt = (take: Take, ms: number): number =>
-  transportTicks(take, ms) - (take.countIn ? BAR_TICKS : 0)
+export const tickAt = (take: Take, ms: number): number => transportTicks(take, ms) + shift(take)
+
+/** The ms into a take at groove tick `tick`: tickAt's inverse. */
+export const msAt = (take: Take, tick: number): number =>
+  ((tick - shift(take)) / PPQ / take.bpm) * 60_000
+
+/**
+ * The chords a take was played over, in its key: its groove's, or its song's chart read again;
+ * null when the app can't (a groove since removed, no chart, a chart that no longer reads).
+ */
+export function timelineOf(take: Take): Chart | null {
+  const { song } = take
+  if (song)
+    return song.chart
+      ? chartOf(barsOf(song.chart), { tonic: take.tonic, mode: song.mode }).chart
+      : null
+  const g = GROOVES.find((x) => x.id === take.grooveId)
+  return g ? transpose(g, take.tonic - g.key.tonic) : null
+}
 
 /**
  * The take as a Standard MIDI File: one track of the keys pressed, at the take's tempo. Time 0
