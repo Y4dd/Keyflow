@@ -2,9 +2,10 @@ import { useEffect } from 'react'
 import { LAB_STEPS } from '../audio/presets/lab.ts'
 import { useAudioStore } from '../state/audio.ts'
 import { groove, useGrooveStore } from '../state/groove.ts'
-import { EDITOR, LAB, lab, useLabStore } from '../state/lab.ts'
+import { EDITOR, LAB, lab, MATCH_STEP, useLabStore } from '../state/lab.ts'
 import { BackIcon, NextIcon } from './icons.tsx'
 import { CheckMark } from './SetupSteps.tsx'
+import { MatchGame } from './MatchGame.tsx'
 import { SoundEditor } from './SoundEditor.tsx'
 import { Knobs } from './SoundPanel.tsx'
 
@@ -26,7 +27,8 @@ function GrooveButton() {
 /**
  * The sound lab (P6-T1): seven short steps on Lab Synth, each one idea with its knobs, what to
  * listen for and a challenge passed by playing; then Your sound, every knob and your saved sounds
- * (P6-T2). The keys play Lab Synth while it shows.
+ * (P6-T2), and Match this sound, the lab's knobs practised by ear (P6-T7). The keys play Lab Synth
+ * while it shows.
  */
 export function LabPanel() {
   const { step, part, done } = useLabStore()
@@ -65,6 +67,15 @@ export function LabPanel() {
             onChange={() => lab.open(EDITOR)}
           />
           Your sound
+        </label>
+        <label className="chip">
+          <input
+            type="radio"
+            name="lab-step"
+            checked={step === MATCH_STEP}
+            onChange={() => lab.open(MATCH_STEP)}
+          />
+          Match a sound
         </label>
       </div>
       {s ? (
@@ -133,6 +144,8 @@ export function LabPanel() {
             </div>
           </div>
         </div>
+      ) : step === MATCH_STEP ? (
+        <MatchGame />
       ) : (
         <SoundEditor groove={<GrooveButton />} />
       )}

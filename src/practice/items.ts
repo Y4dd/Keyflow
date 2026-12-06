@@ -47,6 +47,7 @@ const SEGMENTS: Record<string, number> = {
   ear: 2,
   solo: 1,
   lick: 2,
+  sound: 1, // P6-T7: a Lab Synth knob matched by ear
 }
 
 /**

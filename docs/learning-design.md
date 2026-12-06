@@ -49,6 +49,7 @@ Examples:
 - `ear:key:minor`: find home in a minor groove looping in a random key (P4-T5; also `major`)
 - `solo:space`: a soloing exercise (P4-T2), one goal over 8 bars of any groove in any key
 - `lick:<lickId>:<key>`: an original lick in a key (Phase 6)
+- `sound:cutoff`: match a Lab Synth knob by ear (P6-T7; one per knob the lab teaches)
 
 Items unlock along a **curriculum graph** of prerequisites (Phase 2), in **stages** (P2-T40, P2-T41):
 
@@ -64,6 +65,8 @@ Items unlock along a **curriculum graph** of prerequisites (Phase 2), in **stage
 **Soloing exercises** (P4-T2) are in no stage or track: each `solo:` item is made by its first run in Jam and comes back spaced, marked due in Jam's Exercise picker, never in a session (they are opt-in). Met is Good, not yet Again, and their ratings don't pace the drills' new items.
 
 **Licks** (P6-T4) are opt-in in the same way: a `lick:` item is made by its first from-memory pass in Jam's Licks panel and comes back spaced, marked due in its picker, never in a session, and its ratings don't pace the drills' new items. A lick is learned on a ladder (listen, play along slowly with the keys shown on the tempo ramp, at tempo as the keys fade, from memory, then jam with it), and only the from-memory pass is rated. Going back to the keys shown (a play-along pass) before it is hint level 2, not 3, though the keys are the answer: the from-memory pass itself shows nothing, so it is still recall. Listening first is 3, the lick heard just before.
+
+**Sound matches** (P6-T7) are opt-in too: a `sound:<knob>` item is made by its first round of the Sound lab's Match a sound and comes back spaced there (due knobs first, then new ones in the lab's order), never in a session, and its ratings don't pace the drills' new items. A target Lab Synth patch plays and you turn one knob, or two once both are settled (FSRS stability of 7 days, as unlocks), until yours sounds the same. Each knob is judged by slider travel (12% is a match), a choice knob by its choice, and rated on its own: Easy within 5% on the first check, Good on the first check (a choice: Good), Hard after a miss's direction ("Brighter: turn Cutoff up.", never the value; for Waveform and Sub path, whose few choices any word would name, only "Not this Waveform"), Again when Show me put the target on, which the next round asks again.
 
 Beside the stages, the **ear track** (P4-T4): scale degrees by ear, home and the tonic triad (1, 5, 3) first, then 2, 4, 6, 7, then the soul and blues notes (♭3, ♭7, ♭5), then ♭2 and ♭6; and a phrase to play back from each of the first three units' notes (call and response, P4-T3): 1, 3 and 5 straight after those three open, the others once their unit is stable, 2 to 5 notes long, one length shared by the phrase items, growing after an Easy or three right in a row (an answer whose notes a hint showed doesn't count) and shrinking after an Again, which settles near 80% right when attempts come back to back (slower at FSRS's spacing); and, after 1, 5, 3, their phrase and the major and minor chords, finding home in a groove looping in a random key (P4-T5), minor grooves first. It waits only for the white keys, since every answer is played, and opens one item a session; ear items make up at most about a third of a session (the user, 2026-12-04).
 

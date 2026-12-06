@@ -9,6 +9,7 @@ import { audio } from '../state/audio.ts'
 import { calibration } from '../state/calibration.ts'
 import { compRun } from '../state/comprun.ts'
 import { licks } from '../state/licks.ts'
+import { useMatchStore } from '../state/match.ts'
 import { takes } from '../state/takes.ts'
 import { drills } from '../state/drills.ts'
 import { drillOf, type Drill, type DrillOptions } from '../practice/drills.ts'
@@ -114,6 +115,8 @@ export interface KeyflowDevApi {
   renderGroove(spec: GrooveRenderSpec): Promise<{ peak: number; bars: number[]; dropouts: number }>
   /** The running tap test's clicks (performance ms, audio-clock s), or null (P0-T8). */
   calibrationClicks(): { perf: number[]; context: number[] } | null
+  /** Match this sound's round (P6-T7): what it asks and its target, which the page never shows. */
+  matchRound(): { asks: readonly string[]; target: Record<string, number> } | null
   /** Every row of every table, as stored (P2-T8). */
   dump(): Promise<Dump>
   /** Writes pending settings to IndexedDB now, so a test can reload (P0-T9). */
@@ -227,6 +230,10 @@ export function installDevTools() {
     render: (spec) => import('./render.ts').then((m) => m.renderPreset(spec)),
     renderGroove: (spec) => import('./render.ts').then((m) => m.renderGroove(spec)),
     calibrationClicks: () => calibration.clicks(),
+    matchRound: () => {
+      const r = useMatchStore.getState().round
+      return r && { asks: r.context.asks, target: r.target }
+    },
     dump: dumpAll,
     flushSettings,
     pianoKey,

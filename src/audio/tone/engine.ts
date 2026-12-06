@@ -20,7 +20,7 @@ import {
   type ExpressionTargets,
 } from '../expression.ts'
 import { readClock, readLatency, type ClockPair, type LatencyReadout } from '../latency.ts'
-import { getPreset } from '../presets/index.ts'
+import { getPreset, LAB_SYNTH } from '../presets/index.ts'
 import type { KnobValues, Preset, PresetId } from '../presets/types.ts'
 import { createZoneRouter, ZONE_IDS, type KeyboardLayout, type ZoneId } from '../zones.ts'
 import { createGroovePlayer, GROOVE_BASS, type GroovePlayer } from './groove.ts'
@@ -80,6 +80,14 @@ export interface Engine {
   /** Starts loading a prompt sound: true once it can play, false if it never will. */
   loadCue(sound: CueSound): Promise<boolean>
   /**
+   * Plays notes as playCue does, on a Lab Synth of its own set to `knobs` (Match this sound's
+   * target, P6-T7): your Lab Synth's knobs never reach it, nor its yours.
+   */
+  playPatch(
+    notes: readonly { note: number; at: number; dur: number; velocity: number }[],
+    knobs: KnobValues,
+  ): () => void
+  /**
    * Dev tools: pitches a zone's instruments hold (including presets switched away from), or the
    * ear prompt's (one sound's, given as `cue:<sound>`).
    */
@@ -122,6 +130,29 @@ export function createEngine(options: EngineOptions): Engine {
   const current: Record<ZoneId, Instrument> = {
     main: instrumentFor('main', layout.main.presetId),
     left: instrumentFor('left', layout.left.presetId),
+  }
+  /** Match this sound's target (P6-T7), built on first use. */
+  let patch: Instrument | null = null
+  /**
+   * Plays a prompt's notes (s from now) on `cue`, stepped by timers, each note at
+   * Tone.immediate(), so stopping is clearing them and releasing: notes scheduled ahead on the
+   * audio clock couldn't be taken back. Not the live path, so a timer's few ms of lateness don't
+   * matter.
+   */
+  const playOn = (
+    cue: Instrument,
+    notes: readonly { note: number; at: number; dur: number; velocity: number }[],
+  ) => {
+    const at = (s: number, fn: () => void) =>
+      window.setTimeout(() => state === 'running' && fn(), s * 1000)
+    const timers = notes.flatMap((n) => [
+      at(n.at, () => cue.noteOn(n.note, n.velocity, Tone.immediate())),
+      at(n.at + n.dur, () => cue.noteOff(n.note, Tone.immediate())),
+    ])
+    return () => {
+      timers.forEach(clearTimeout)
+      cue.releaseAll(Tone.immediate())
+    }
   }
   const router = createZoneRouter()
   let state = toState(context.state)
@@ -188,6 +219,7 @@ export function createEngine(options: EngineOptions): Engine {
   const releaseAll = () => {
     const now = Tone.immediate()
     for (const instrument of instruments.values()) instrument.releaseAll(now)
+    patch?.releaseAll(now)
     router.releaseAll()
   }
 
@@ -296,21 +328,16 @@ export function createEngine(options: EngineOptions): Engine {
     },
     loadCue: (sound) => instrumentFor('cue', sound).loaded ?? Promise.resolve(true),
     playCue(notes, sound) {
-      // Stepped by timers, each note at Tone.immediate(), so stopping is clearing them and
-      // releasing: notes scheduled ahead on the audio clock couldn't be taken back. Not the live
-      // path, so a timer's few ms of lateness don't matter.
       const wanted = instrumentFor('cue', sound)
-      const cue = wanted.ready?.() === false ? instrumentFor('cue', 'ep-keys') : wanted
-      const at = (s: number, fn: () => void) =>
-        window.setTimeout(() => state === 'running' && fn(), s * 1000)
-      const timers = notes.flatMap((n) => [
-        at(n.at, () => cue.noteOn(n.note, n.velocity, Tone.immediate())),
-        at(n.at + n.dur, () => cue.noteOff(n.note, Tone.immediate())),
-      ])
-      return () => {
-        timers.forEach(clearTimeout)
-        cue.releaseAll(Tone.immediate())
-      }
+      return playOn(wanted.ready?.() === false ? instrumentFor('cue', 'ep-keys') : wanted, notes)
+    },
+    playPatch(notes, values) {
+      // Not in `instruments`, so setKnob's loop over them leaves it alone.
+      patch ??= createInstrument(LAB_SYNTH, values, buses.channels.you)
+      patch.releaseAll(Tone.immediate())
+      for (const [id, value] of Object.entries(values)) patch.setKnob(id, value)
+      patch.restartLfo(Tone.immediate()) // every play starts the wobble at the same point
+      return playOn(patch, notes)
     },
     heldCount(zone) {
       let n = 0

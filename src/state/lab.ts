@@ -14,6 +14,8 @@ import { startSettings } from './settings.ts'
 export const LAB: PresetId = 'lab-synth'
 /** The step after the seven (P6-T2): every knob, and your saved sounds. */
 export const EDITOR = LAB_STEPS.length
+/** Then Match this sound (P6-T7): a target plays, you turn the knobs to it. */
+export const MATCH_STEP = EDITOR + 1
 
 export const useLabStore = create<{ step: number; part: number; done: readonly number[] }>(() => ({
   step: 0,
@@ -93,10 +95,10 @@ export const lab = {
     keep = true
   },
 
-  /** Opens a step from its start patch, its challenge from the top; the editor keeps the knobs. */
+  /** Opens a step from its start patch, its challenge from the top; the editor and the game keep the knobs. */
   open(step: number) {
     const s = LAB_STEPS[step]
-    if (!s && step !== EDITOR) return
+    if (!s && step !== EDITOR && step !== MATCH_STEP) return
     opened = true
     useLabStore.setState({ step, part: 0 })
     if (s) for (const [id, value] of Object.entries(labStart(s))) audio.setKnob(LAB, id, value)

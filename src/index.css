@@ -2791,6 +2791,23 @@ a:hover {
   font-size: 14px;
 }
 
+/* Match a sound (P6-T7): the lab's two columns; the miss line is the stage's biggest. */
+.match-line {
+  display: grid;
+  gap: 4px;
+  min-height: 2lh;
+}
+
+.match-act {
+  font-size: 20px;
+  font-weight: 650;
+  line-height: 1.25;
+}
+
+.match .actions {
+  margin-top: 12px;
+}
+
 .sound-drawer .lab-link {
   grid-area: knobs;
   margin-top: 14px;
