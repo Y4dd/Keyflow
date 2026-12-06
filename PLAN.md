@@ -61,7 +61,7 @@ Each phase file stands alone: goal, scope, tasks with IDs and acceptance criteri
 | 3 | Comping mode | Done (2026-12-04); P3-T16, T17 taste checks deferred | [phase-3-comping.md](docs/phases/phase-3-comping.md) |
 | 4 | Solo coaching and ear training | Built (2026-12-05), P4-T15–T22 from the user's checks and the P4-T19 audit; 8 taste checks pending | [phase-4-solo-coaching-ear-training.md](docs/phases/phase-4-solo-coaching-ear-training.md) |
 | 5 | Song import | Built (2026-12-04); 6 manual checks pending | [phase-5-song-import.md](docs/phases/phase-5-song-import.md) |
-| 6 | Sound lab and leads library | In progress (wave 1: P6-T1, P6-T3) | [phase-6-sound-lab-leads.md](docs/phases/phase-6-sound-lab-leads.md) |
+| 6 | Sound lab and leads library | In progress (P6-T3 done; P6-T1, T4 building) | [phase-6-sound-lab-leads.md](docs/phases/phase-6-sound-lab-leads.md) |
 
 Status values: `Not started`, `In progress (task X)`, `Done`, `Revised (see log)`.
 
