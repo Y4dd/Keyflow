@@ -266,6 +266,8 @@ const LAB_VOICE_GAIN = 0.45
 /** The drive's input is halved and its curve spans ±2, so a resonant peak bends, not clips. */
 const LAB_DRIVE_RANGE = 2
 const LAB_FADE_S = 0.005
+/** Filter env at 100% opens the cutoff this many octaves at a note's start. */
+const LAB_FILTER_ENV_OCTAVES = 5
 const labQ = (resonance: number) => 0.7 + 6 * resonance
 const labWave = (i: number) => LAB_WAVES[i] ?? 'sawtooth'
 const labVoices = (i: number) => LAB_VOICES[i] ?? 1
@@ -306,8 +308,20 @@ export function createLabVoice(knobs: KnobValues): MonoVoice {
   const lfo = new Tone.LFO({ type: 'sine', min: 2 ** (-k('wobble') * LAB_WOBBLE_OCTAVES), max: 1 })
   cutoff.connect(sweep)
   lfo.connect(sweep.factor)
+  // The filter envelope multiplies that by 1 up to 2^octaves (FrequencyEnvelope's base 1), so at
+  // Filter env 0 it's a steady 1. It overrides the second Multiply's factor.
+  const filterEnv = new Tone.FrequencyEnvelope({
+    attack: 0.003,
+    decay: k('filterDecay') || 0.25,
+    sustain: 0,
+    release: 0.2,
+    baseFrequency: 1,
+    octaves: k('filterEnv') * LAB_FILTER_ENV_OCTAVES,
+  })
+  const opened = new Tone.Multiply(1)
+  filterEnv.connect(opened.factor)
   const filter = new Tone.Filter({ type: 'lowpass', rolloff: -24, Q: labQ(k('resonance')) })
-  sweep.connect(filter.frequency)
+  sweep.chain(opened, filter.frequency)
   // Always synced: the rate follows the transport's tempo, as Wobble Bass's synced rates do.
   const transport = lfo.context.transport
   let perBeat: number = LAB_LFO_PER_BEAT[k('wobbleRate')] ?? 2
@@ -365,11 +379,23 @@ export function createLabVoice(knobs: KnobValues): MonoVoice {
     glide: () => glide,
     setPitch: pitch.set,
     bend: pitch.bend,
-    attack: (time, gain) => amp.triggerAttack(time, gain),
-    release: (time) => amp.triggerRelease(time),
+    attack(time, gain) {
+      filterEnv.triggerAttack(time)
+      amp.triggerAttack(time, gain)
+    },
+    release(time) {
+      filterEnv.triggerRelease(time)
+      amp.triggerRelease(time)
+    },
     setKnob(id, value) {
       const now = Tone.immediate()
       switch (id) {
+        case 'filterEnv':
+          filterEnv.octaves = value * LAB_FILTER_ENV_OCTAVES
+          break
+        case 'filterDecay':
+          filterEnv.decay = value
+          break
         case 'wave':
           for (const osc of oscs) osc.type = labWave(value)
           break
@@ -430,6 +456,8 @@ export function createLabVoice(knobs: KnobValues): MonoVoice {
         unison,
         cutoff,
         sweep,
+        filterEnv,
+        opened,
         lfo,
         filter,
         drivePre,

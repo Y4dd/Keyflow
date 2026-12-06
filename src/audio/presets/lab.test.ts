@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { LAB_SYNTH } from './index.ts'
-import { labAdvance, labStart, LAB_STEPS } from './lab.ts'
+import { labAdvance, labStart, LAB_GROUPS, LAB_STEPS } from './lab.ts'
 import type { KnobValues } from './types.ts'
 
 // Each step's challenge played through: a patch to turn the knobs to, and whether the note is
@@ -84,5 +84,12 @@ describe('the sound lab steps (P6-T1)', () => {
     const drive = LAB_STEPS.find((s) => s.id === 'drive')!
     const knobs = { ...labStart(drive), drive: 0.8, sub: 0.8, subPath: 1 }
     expect(labAdvance(drive, 1, { knobs, legato: false })).toBe(1)
+  })
+})
+
+describe('the sound editor (P6-T2)', () => {
+  it('shows every Lab Synth knob once', () => {
+    const shown = LAB_GROUPS.flatMap((g) => g.knobs)
+    expect([...shown].sort()).toEqual(Object.keys(LAB_SYNTH.knobs).sort())
   })
 })

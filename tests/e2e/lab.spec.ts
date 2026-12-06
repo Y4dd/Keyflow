@@ -13,9 +13,12 @@ interface RenderSpec {
   notes: { note: number; velocity: number; on: number; off: number }[]
   duration: number
   master: 'noLimiter'
+  windows?: [number, number][]
 }
 interface RenderResult {
   peak: number
+  /** hf: brightness, the RMS of the sample-to-sample difference over the signal's RMS. */
+  windows: { hf: number }[]
 }
 type Note = { kind: 'noteOn' | 'noteOff'; note: number }
 interface DevApi {
@@ -179,6 +182,7 @@ test('Lab Synth stays under full scale at its hottest and sounds at its plainest
     sub: 1,
     subPath: 1,
     wobble: 1,
+    filterEnv: 1,
   })
   expect(hottest.peak).toBeGreaterThan(0.05)
   expect(hottest.peak).toBeLessThan(1)
@@ -190,4 +194,32 @@ test('Lab Synth stays under full scale at its hottest and sounds at its plainest
   }
   const sines = await render({ wave: 0, voices: 3, detune: 0 })
   expect(sines.peak).toBeGreaterThan(0.05)
+})
+
+// P6-T2's filter envelope: off, a note is as bright at its end as its start; on, it opens the
+// cutoff at the note's start and closes back to it over Filter decay.
+test('Filter env opens the cutoff as a note starts, and is off by default', async ({ page }) => {
+  await page.goto('/#/lab')
+  await page.waitForFunction(() => (window as DevWindow).__keyflow !== undefined)
+  const brightness = async (filterEnv: number) => {
+    const r = await page.evaluate((spec) => (window as DevWindow).__keyflow!.render(spec), {
+      preset: 'lab-synth',
+      knobs: { cutoff: 300, filterEnv, filterDecay: 0.15 },
+      notes: [{ note: 48, velocity: 1, on: 0.05, off: 1.4 }],
+      duration: 1.6,
+      master: 'noLimiter',
+      windows: [
+        [0.06, 0.1],
+        [1, 1.3],
+      ],
+    } satisfies RenderSpec)
+    return r.windows.map((w) => w.hf)
+  }
+  const [offStart, offEnd] = await brightness(0)
+  expect(offStart! / offEnd!).toBeGreaterThan(0.8)
+  expect(offStart! / offEnd!).toBeLessThan(1.25)
+  const [onStart, onEnd] = await brightness(1)
+  expect(onStart).toBeGreaterThan(offStart! * 1.5)
+  expect(onEnd! / offEnd!).toBeGreaterThan(0.8)
+  expect(onEnd! / offEnd!).toBeLessThan(1.25)
 })

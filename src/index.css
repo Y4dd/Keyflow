@@ -2664,6 +2664,104 @@ a:hover {
   height: 26px;
 }
 
+/* Your sound (P6-T2): every knob in five columns, a knob's name and value over its slider, and a
+   sixth to name, save, load and share a sound. Fits the lab card at 1280×720. */
+.lab-groups {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr)) minmax(0, 1.3fr);
+  gap: 16px 20px;
+  align-items: start;
+}
+
+.lab-group {
+  min-width: 0;
+}
+
+.lab-group h3 {
+  margin-bottom: 4px;
+  line-height: 1.2;
+}
+
+.lab-editor .knobs {
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-auto-flow: dense;
+  gap: 0 8px;
+  margin-top: 0;
+  font-size: 14px;
+}
+
+.lab-editor .knob > span {
+  grid-column: 1;
+  margin-top: 4px;
+}
+
+.lab-editor .knob > output {
+  grid-column: 2;
+  margin-top: 4px;
+}
+
+.lab-editor .knob > input,
+.lab-editor .knob-chips,
+.lab-editor .knob > span:has(+ .knob-chips) {
+  grid-column: 1 / -1;
+}
+
+.lab-editor .knob-chips {
+  gap: 4px;
+  margin-top: 2px;
+}
+
+.lab-editor .knob-chips .chip {
+  padding: 2px 10px;
+}
+
+.lab-group > button {
+  margin-top: 12px;
+}
+
+.lab-yours {
+  display: grid;
+  gap: 8px;
+  font-size: 14px;
+}
+
+.lab-yours .field {
+  flex-wrap: nowrap;
+}
+
+.lab-yours select {
+  width: 0; /* the column's width, not its longest name's */
+  flex: 1;
+}
+
+.lab-yours .actions {
+  margin-top: 0;
+  gap: 8px;
+}
+
+.lab-name,
+.lab-load {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.lab-name {
+  align-items: stretch;
+}
+
+.lab-name input,
+.lab-load .field {
+  width: 0; /* the column's width, not the text's */
+  flex: 1;
+}
+
+.lab-yours .hint {
+  margin-top: 0;
+  padding: 6px 10px;
+  font-size: 14px;
+}
+
 .sound-drawer .lab-link {
   grid-area: knobs;
   margin-top: 14px;

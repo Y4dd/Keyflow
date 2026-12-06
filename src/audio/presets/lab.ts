@@ -204,3 +204,12 @@ export function labStart(step: LabStep): KnobValues {
 export function labAdvance(step: LabStep, part: number, play: LabPlay): number {
   return step.challenge[part]?.test(play) ? part + 1 : part
 }
+
+/** The editor's columns (P6-T2): every Lab Synth knob once, grouped as the steps teach them. */
+export const LAB_GROUPS: readonly { title: string; knobs: readonly LabKnob[] }[] = [
+  { title: 'Oscillator', knobs: ['wave', 'voices', 'detune', 'glide'] },
+  { title: 'Filter', knobs: ['cutoff', 'resonance', 'filterEnv', 'filterDecay'] },
+  { title: 'Amp', knobs: ['attack', 'decay', 'sustain', 'release'] },
+  { title: 'Wobble', knobs: ['wobble', 'wobbleRate'] },
+  { title: 'Drive and sub', knobs: ['drive', 'sub', 'subPath'] },
+]

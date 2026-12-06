@@ -1,5 +1,5 @@
 import { knobToPosition, positionToKnob } from '../audio/curves.ts'
-import { useId, useSyncExternalStore, type ChangeEvent } from 'react'
+import { useEffect, useId, useSyncExternalStore, type ChangeEvent } from 'react'
 import { Note } from 'tonal'
 import { MAX_BEND_TIME_MS, type PedalMode } from '../audio/expression.ts'
 import { getPreset, PRESETS } from '../audio/presets/index.ts'
@@ -12,6 +12,8 @@ import { laptopBend } from '../state/input.ts'
 import { midi, useMidiStore } from '../state/midi.ts'
 import { useShellStore } from '../state/route.ts'
 import { useSetupSteps } from '../state/setup.ts'
+import { sounds, soundOf, useSoundsStore } from '../state/sounds.ts'
+import { EDITOR, lab } from '../state/lab.ts'
 import { HelpTip } from './HelpTip.tsx'
 import { CloseIcon } from './icons.tsx'
 import { StepAction } from './SetupSteps.tsx'
@@ -187,6 +189,40 @@ export function SplitRow() {
   )
 }
 
+/**
+ * Your saved sounds (P6-T2), a native select so any number fits: picking one puts it on Lab
+ * Synth's knobs. Hidden until one is saved.
+ */
+export function SavedSounds({ label = 'Your sounds' }: { label?: string }) {
+  const list = useSoundsStore((s) => s.list)
+  const current = useAudioStore((s) => soundOf(list, s.knobs[LAB]))
+  useEffect(() => void sounds.load(), [])
+  if (!list.length) return null
+  return (
+    <label className="field">
+      {label}
+      <select
+        value={current?.id ?? ''}
+        onChange={(e) => {
+          sounds.apply(e.target.value)
+          blur(e)
+        }}
+      >
+        {!current && (
+          <option value="" disabled>
+            Not saved
+          </option>
+        )}
+        {list.map((sound) => (
+          <option key={sound.id} value={sound.id}>
+            {sound.name}
+          </option>
+        ))}
+      </select>
+    </label>
+  )
+}
+
 /** A preset's knobs; `only` picks and orders some of them (the sound lab's steps). */
 export function Knobs({ presetId, only }: { presetId: PresetId; only?: readonly string[] }) {
   const knobs = useAudioStore((s) => s.knobs[presetId])
@@ -309,7 +345,9 @@ export function ZoneControls({ zone }: { zone: ZoneId }) {
             ))}
           </select>
         </label>
-        {presetId !== LAB && (
+        {presetId === LAB ? (
+          <SavedSounds />
+        ) : (
           <a className="lab-link" href="#/lab" onClick={closeDrawer}>
             Build your own in the Sound lab
           </a>
@@ -318,7 +356,13 @@ export function ZoneControls({ zone }: { zone: ZoneId }) {
       {presetId === LAB ? (
         // Its knobs are many and taught a step at a time, so they live in the lab.
         <p className="lab-link">
-          <a href="#/lab" onClick={closeDrawer}>
+          <a
+            href="#/lab"
+            onClick={() => {
+              lab.open(EDITOR) // every knob, as the sound is now
+              closeDrawer()
+            }}
+          >
             Shape it in the Sound lab
           </a>
         </p>

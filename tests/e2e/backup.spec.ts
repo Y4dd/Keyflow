@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { expect, test, type Page } from '@playwright/test'
 
 // Data export and import (P2-T8): export → wipe → import brings back every table, songs' memory
-// included, and a file that can't be imported leaves the data as it was. The checks on each row are unit-tested
+// and saved sounds (P6-T2) included, and a file that can't be imported leaves the data as it was. The checks on each row are unit-tested
 // (src/storage/backup.test.ts).
 
 interface Dump {
@@ -11,6 +11,7 @@ interface Dump {
   items: Record<string, unknown>[]
   reviewLogs: Record<string, unknown>[]
   songs: Record<string, unknown>[]
+  sounds: Record<string, unknown>[]
 }
 interface DevApi {
   dump(): Promise<Dump>
@@ -30,9 +31,10 @@ const dump = async (page: Page): Promise<Dump> => {
   const { audioStarted: _, ...settings } = d.settings
   return { ...d, settings }
 }
-// Takes and logs get new ids on import.
+// Takes and logs get new ids on import; a saved sound's knobs come back whole (checked apart).
 const withoutIds = (d: Dump) => ({
   ...d,
+  sounds: d.sounds.map((s) => ({ ...s, knobs: undefined })),
   takes: d.takes.map((t) => ({ ...t, id: undefined })),
   reviewLogs: d.reviewLogs.map((l) => ({ ...l, id: undefined })),
 })
@@ -45,11 +47,17 @@ const SONG = {
   loop: { start: 2, end: 6.5 },
   chart: '| F | ii7 V7 |',
 }
+const SOUND = {
+  id: 'b7d1c3e0-0000-4000-8000-000000000001',
+  name: 'Slow Lantern',
+  knobs: { cutoff: 900, filterEnv: 0.6, wobble: 0.4, drive: 0.7, sub: 0.5, subPath: 1 },
+  savedAt: new Date(NOW),
+}
 
 async function seed(page: Page) {
   await page.getByLabel('Computer-key letters without a keyboard').uncheck()
   await page.evaluate(
-    async ([now, song]) => {
+    async ([now, song, sound]) => {
       const api = (window as DevWindow).__keyflow!
       await api.flushSettings()
       await api.items.record('chord:E:min:root', 3, { ms: 2100, hintLevel: 1, wrongNotes: 2 }, now)
@@ -59,8 +67,9 @@ async function seed(page: Page) {
         const req = indexedDB.open('keyflow')
         req.onerror = () => reject(req.error)
         req.onsuccess = () => {
-          const tx = req.result.transaction(['takes', 'songs'], 'readwrite')
+          const tx = req.result.transaction(['takes', 'songs', 'sounds'], 'readwrite')
           tx.objectStore('songs').put(song)
+          tx.objectStore('sounds').put(sound)
           tx.objectStore('takes').add({
             format: 1,
             createdAt: now,
@@ -86,7 +95,7 @@ async function seed(page: Page) {
         }
       })
     },
-    [NOW, SONG] as const,
+    [NOW, SONG, SOUND] as const,
   )
 }
 
@@ -122,7 +131,7 @@ test('export, wipe and import bring every table back', async ({ page }) => {
   await ready(page)
   await seed(page)
   const json = await exportFile(page)
-  expect(JSON.parse(json)).toMatchObject({ app: 'keyflow', version: 4 })
+  expect(JSON.parse(json)).toMatchObject({ app: 'keyflow', version: 5 })
   // after the export: its click starts sound, and the export saves that setting first
   const before = await dump(page)
   expect(before.items).toHaveLength(2)
@@ -131,6 +140,7 @@ test('export, wipe and import bring every table back', async ({ page }) => {
   expect(before.settings).toMatchObject({ keyLetters: false })
   expect(before.songs).toEqual([SONG])
   expect(JSON.parse(json).songs).toEqual([SONG]) // metadata only, as stored
+  expect(before.sounds).toEqual([SOUND])
 
   // wipe: a fresh database, as in a new browser
   await wipe(page)
@@ -141,6 +151,7 @@ test('export, wipe and import bring every table back', async ({ page }) => {
     items: [],
     reviewLogs: [],
     songs: [],
+    sounds: [],
   })
 
   page.once('dialog', (d) => void d.accept())
@@ -149,7 +160,9 @@ test('export, wipe and import bring every table back', async ({ page }) => {
   await reloaded
   await ready(page)
   await expect(page.getByLabel('Computer-key letters without a keyboard')).not.toBeChecked()
-  expect(withoutIds(await dump(page))).toEqual(withoutIds(before))
+  const after = await dump(page)
+  expect(withoutIds(after)).toEqual(withoutIds(before))
+  expect(after.sounds[0]!.knobs).toMatchObject(SOUND.knobs)
   await page.getByRole('link', { name: 'Jam', exact: true }).click() // the takes are in Jam
   await expect(
     page.getByRole('combobox', { name: 'Take', exact: true }).locator('option'),
@@ -191,9 +204,10 @@ test('a file that can’t be imported leaves the data as it was', async ({ page 
   expect(await dump(page)).toEqual(before)
 })
 
-// A file from before backups held songs (version 3, or version 4's first exports) still imports,
-// and leaves each song's stored key and chords as they are.
-test('a file without songs keeps the songs here; one with songs replaces them', async ({
+// A file from before backups held songs (version 3, or version 4's first exports) or saved sounds
+// (before version 5) still imports, and leaves each song's stored key and chords, and the saved
+// sounds, as they are.
+test('a file without songs or sounds keeps them here; one with them replaces them', async ({
   page,
 }) => {
   await page.goto('/#/setup')
@@ -204,8 +218,10 @@ test('a file without songs keeps the songs here; one with songs replaces them', 
   for (const version of [3, 4]) {
     const old: Record<string, unknown> = { ...file, version, takes: [] }
     delete old.songs
+    delete old.sounds
     page.once('dialog', (d) => {
       expect(d.message()).toContain('Each song’s key and chords stay as they are.')
+      expect(d.message()).toContain('Your saved sounds stay as they are.')
       void d.accept()
     })
     const reloaded = page.waitForEvent('load')
@@ -215,12 +231,14 @@ test('a file without songs keeps the songs here; one with songs replaces them', 
     const after = await dump(page)
     expect(after.takes).toEqual([])
     expect(after.songs).toEqual(before.songs)
+    expect(after.sounds).toEqual(before.sounds)
   }
-  // a file with songs replaces the ones here, even with none
+  // a file with them replaces the ones here, even with none
   page.once('dialog', (d) => void d.accept())
   const reloaded = page.waitForEvent('load')
-  await importFile(page, JSON.stringify({ ...file, songs: [] }))
+  await importFile(page, JSON.stringify({ ...file, songs: [], sounds: [] }))
   await reloaded
   await ready(page)
   expect((await dump(page)).songs).toEqual([])
+  expect((await dump(page)).sounds).toEqual([])
 })

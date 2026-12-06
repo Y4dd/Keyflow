@@ -8,7 +8,7 @@ import {
   type ExpressionSettings,
 } from '../audio/expression.ts'
 import { CHANNELS, clampLevel, DEFAULT_MIXER, type MixerSettings } from '../audio/mixer.ts'
-import { defaultKnobs, PRESETS } from '../audio/presets/index.ts'
+import { defaultKnobs, PRESETS, readKnobs } from '../audio/presets/index.ts'
 import type { KnobValues, PresetId } from '../audio/presets/types.ts'
 import {
   clampOctave,
@@ -120,22 +120,13 @@ function layout(v: unknown): KeyboardLayout {
   }
 }
 
-/** Each preset's own knobs, clamped to their range; unknown knobs are dropped. */
+/** Each preset's own knobs, clamped to their range; unknown knobs are dropped (readKnobs). */
 function knobs(v: unknown): Record<PresetId, KnobValues> {
   const saved = isObj(v) ? v : {}
-  const out = {} as Record<PresetId, KnobValues>
-  for (const preset of PRESETS) {
-    const values = isObj(saved[preset.id]) ? (saved[preset.id] as Obj) : {}
-    out[preset.id] = Object.fromEntries(
-      Object.entries(preset.knobs).map(([id, spec]) => {
-        const x = values[id]
-        if (!num(x)) return [id, spec.default]
-        const v = Math.min(spec.max, Math.max(spec.min, x))
-        return [id, spec.unit === 'choice' ? Math.round(v) : v]
-      }),
-    )
-  }
-  return out
+  return Object.fromEntries(PRESETS.map((p) => [p.id, readKnobs(p, saved[p.id])])) as Record<
+    PresetId,
+    KnobValues
+  >
 }
 
 function expression(v: unknown): ExpressionSettings {

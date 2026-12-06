@@ -193,6 +193,17 @@ export const LAB_SYNTH: LabPreset = {
       choices: ['1', '3', '5', '7'],
     },
     detune: { label: 'Detune', min: 0, max: 1, default: 0.3, curve: 'linear', unit: '%' },
+    // P6-T2: a filter envelope opens the cutoff at each new note and closes it over Filter decay,
+    // the snap of a funk lead. Off by default, so every lab step starts as it did.
+    filterEnv: { label: 'Filter env', min: 0, max: 1, default: 0, curve: 'linear', unit: '%' },
+    filterDecay: {
+      label: 'Filter decay',
+      min: 0.02,
+      max: 2,
+      default: 0.25,
+      curve: 'log',
+      unit: 's',
+    },
   },
 }
 
@@ -245,6 +256,29 @@ export function getPreset(id: Preset['id']): Preset {
   const preset = [...PRESETS, GRAND_PIANO].find((p) => p.id === id)
   if (!preset) throw new Error(`Unknown preset ${id}`)
   return preset
+}
+
+/**
+ * A preset's knob values read from untrusted data (saved settings, a sound file): each of its
+ * knobs a finite number clamped to its range, a choice rounded to one, else its default. Only the
+ * preset's own knob ids are read, so nothing else in the data comes through.
+ */
+export function readKnobs(preset: Preset, raw: unknown): KnobValues {
+  const values =
+    typeof raw === 'object' && raw !== null && !Array.isArray(raw)
+      ? (raw as Record<string, unknown>)
+      : {}
+  const out: KnobValues = {}
+  for (const [id, spec] of Object.entries(preset.knobs)) {
+    const x = Object.hasOwn(values, id) ? values[id] : undefined
+    if (typeof x !== 'number' || !Number.isFinite(x)) {
+      out[id] = spec.default
+      continue
+    }
+    const v = Math.min(spec.max, Math.max(spec.min, x))
+    out[id] = spec.unit === 'choice' ? Math.round(v) : v
+  }
+  return out
 }
 
 export function defaultKnobs(preset: Preset): KnobValues {

@@ -12,6 +12,8 @@ import { audio, useAudioStore } from './audio.ts'
 import { startSettings } from './settings.ts'
 
 export const LAB: PresetId = 'lab-synth'
+/** The step after the seven (P6-T2): every knob, and your saved sounds. */
+export const EDITOR = LAB_STEPS.length
 
 export const useLabStore = create<{ step: number; part: number; done: readonly number[] }>(() => ({
   step: 0,
@@ -26,7 +28,8 @@ export const useLabStore = create<{ step: number; part: number; done: readonly n
 let before: KeyboardLayout | null = null
 let entry = 0
 // shortcut: the first lab visit per page load opens its step, resetting Lab Synth to that step's
-// start; keep the sound when P6-T2 saves named presets.
+// start, unless it came in on the editor (the drawer's "Shape it" link); a sound worth keeping is
+// saved under Your sound. Keep unsaved knobs too if losing them surprises anyone.
 let opened = false
 let keep = false
 const held = new Set<number>()
@@ -43,7 +46,8 @@ function handle(e: InputEvent) {
   const { status, layout } = audioState
   if (status !== 'running' || layout.main.presetId !== LAB || layout.split) return
   const { step, part, done } = useLabStore.getState()
-  const s = LAB_STEPS[step]!
+  const s = LAB_STEPS[step]
+  if (!s) return // the editor has no challenge
   const next = labAdvance(s, part, { knobs: audioState.knobs[LAB], legato })
   if (next === part) return
   const finished = next === s.challenge.length && !done.includes(step)
@@ -89,12 +93,12 @@ export const lab = {
     keep = true
   },
 
-  /** Opens a step from its start patch, its challenge from the top. */
+  /** Opens a step from its start patch, its challenge from the top; the editor keeps the knobs. */
   open(step: number) {
     const s = LAB_STEPS[step]
-    if (!s) return
+    if (!s && step !== EDITOR) return
     opened = true
     useLabStore.setState({ step, part: 0 })
-    for (const [id, value] of Object.entries(labStart(s))) audio.setKnob(LAB, id, value)
+    if (s) for (const [id, value] of Object.entries(labStart(s))) audio.setKnob(LAB, id, value)
   },
 }

@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 
 // Items (P2-T1): a rated attempt schedules the item's FSRS card, and the card and its log are
-// in IndexedDB after a reload; the upgrades to database versions 3 and 4 keep every row. The
+// in IndexedDB after a reload; the upgrades to database versions 3, 4 and 5 keep every row. The
 // scheduling itself is unit-tested (src/practice/items.test.ts).
 
 interface StoredItem {
@@ -132,17 +132,21 @@ test('the database upgrade to version 3 keeps settings and takes', async ({ page
       }),
   )
   expect(stored).toEqual({
-    version: 40,
-    stores: ['items', 'reviewLogs', 'settings', 'songs', 'takes'],
+    version: 50,
+    stores: ['items', 'reviewLogs', 'settings', 'songs', 'sounds', 'takes'],
     takes: 1,
   })
 })
 
-// Version 4 (the backlog's song memory) only adds `songs`: a version 3 database (IndexedDB version
-// 30), as a visit before it left one, holding a row in every table, comes through with every row
-// as it was. The item and its log are the app's own, written through it first; the setting and
-// take are written by hand, as the version 3 test's are.
+// Version 4 (the backlog's song memory) only adds `songs`, and version 5 (P6-T2) only `sounds`: a
+// database a version older (IndexedDB version 30 or 40), as a visit before it left one, holding a
+// row in every table, comes through with every row as it was. The item and its log are the app's
+// own, written through it first; the other rows are written by hand, as the version 3 test's are.
 const V3_STORES = ['items', 'reviewLogs', 'settings', 'takes'] as const
+const UPGRADES = [
+  { to: 4, from: 30, stores: V3_STORES, added: 'songs' },
+  { to: 5, from: 40, stores: [...V3_STORES, 'songs'], added: 'sounds' },
+] as const
 type Rows = Record<string, unknown[]>
 
 const readAll = (page: Page) =>
@@ -169,66 +173,75 @@ const readAll = (page: Page) =>
       }),
   )
 
-test('the database upgrade to version 4 keeps every row', async ({ page }) => {
-  await open(page)
-  await page.evaluate(
-    ([now, good]) =>
-      (window as DevWindow).__keyflow!.items.record(
-        'chord:E:min:root',
-        good,
-        { ms: 2100, hintLevel: 1, wrongNotes: 2 },
-        now,
-      ),
-    [NOW, GOOD] as const,
-  )
-  const before = (await readAll(page)).rows
-  expect(before.items).toHaveLength(1)
-  expect(before.reviewLogs).toHaveLength(1)
-  // a setting and a take beside them
-  before.settings = [{ key: 'keyLetters', value: false }]
-  before.takes = [{ id: 1, events: [], lengthMs: 1000 }]
+for (const { to, from, stores, added } of UPGRADES)
+  test(`the database upgrade to version ${to} keeps every row`, async ({ page }) => {
+    await open(page)
+    await page.evaluate(
+      ([now, good]) =>
+        (window as DevWindow).__keyflow!.items.record(
+          'chord:E:min:root',
+          good,
+          { ms: 2100, hintLevel: 1, wrongNotes: 2 },
+          now,
+        ),
+      [NOW, GOOD] as const,
+    )
+    const before = (await readAll(page)).rows
+    expect(before.items).toHaveLength(1)
+    expect(before.reviewLogs).toHaveLength(1)
+    // a setting and a take beside them
+    before.settings = [{ key: 'keyLetters', value: false }]
+    before.takes = [{ id: 1, events: [], lengthMs: 1000 }]
+    before.songs = [{ id: 'song-hash', key: { tonic: 0, mode: 'minor' } }]
 
-  // the same rows in a version 3 database, with version 3's tables and indexes
-  await page.evaluate(
-    ([rows, names]) =>
-      new Promise<void>((resolve, reject) => {
-        const del = indexedDB.deleteDatabase('keyflow') // Dexie closes on versionchange
-        del.onerror = () => reject(del.error)
-        del.onsuccess = () => {
-          const req = indexedDB.open('keyflow', 30)
-          req.onupgradeneeded = () => {
-            const db = req.result
-            db.createObjectStore('settings', { keyPath: 'key' })
-            db.createObjectStore('takes', { keyPath: 'id', autoIncrement: true })
-            db.createObjectStore('items', { keyPath: 'id' }).createIndex('card.dueAt', 'card.dueAt')
-            const logs = db.createObjectStore('reviewLogs', { keyPath: 'id', autoIncrement: true })
-            logs.createIndex('item', 'item')
-            logs.createIndex('at', 'at')
-          }
-          req.onerror = () => reject(req.error)
-          req.onsuccess = () => {
-            const tx = req.result.transaction([...names], 'readwrite')
-            for (const name of names) for (const row of rows[name]!) tx.objectStore(name).put(row)
-            tx.oncomplete = () => {
-              req.result.close()
-              resolve()
+    // the same rows in the older database, with its tables and indexes
+    await page.evaluate(
+      ([rows, names, version]) =>
+        new Promise<void>((resolve, reject) => {
+          const del = indexedDB.deleteDatabase('keyflow') // Dexie closes on versionchange
+          del.onerror = () => reject(del.error)
+          del.onsuccess = () => {
+            const req = indexedDB.open('keyflow', version)
+            req.onupgradeneeded = () => {
+              const db = req.result
+              db.createObjectStore('settings', { keyPath: 'key' })
+              db.createObjectStore('takes', { keyPath: 'id', autoIncrement: true })
+              db.createObjectStore('items', { keyPath: 'id' }).createIndex(
+                'card.dueAt',
+                'card.dueAt',
+              )
+              const logs = db.createObjectStore('reviewLogs', {
+                keyPath: 'id',
+                autoIncrement: true,
+              })
+              logs.createIndex('item', 'item')
+              logs.createIndex('at', 'at')
+              if (names.includes('songs')) db.createObjectStore('songs', { keyPath: 'id' })
             }
-            tx.onerror = () => reject(tx.error)
+            req.onerror = () => reject(req.error)
+            req.onsuccess = () => {
+              const tx = req.result.transaction([...names], 'readwrite')
+              for (const name of names) for (const row of rows[name]!) tx.objectStore(name).put(row)
+              tx.oncomplete = () => {
+                req.result.close()
+                resolve()
+              }
+              tx.onerror = () => reject(tx.error)
+            }
           }
-        }
-      }),
-    [before, V3_STORES] as const,
-  )
-  await page.reload()
-  await page.waitForFunction(() => (window as DevWindow).__keyflow !== undefined)
-  // the app reads them back through the upgrade
-  expect(
-    (await page.evaluate(() => (window as DevWindow).__keyflow!.items.get('chord:E:min:root')))!
-      .card.reps,
-  ).toBe(1)
-  const after = await readAll(page)
-  expect(after.version).toBe(40)
-  expect(after.stores).toEqual(['items', 'reviewLogs', 'settings', 'songs', 'takes'])
-  for (const name of V3_STORES) expect(after.rows[name], name).toEqual(before[name])
-  expect(after.rows.songs).toEqual([])
-})
+        }),
+      [before, stores as readonly string[], from] as const,
+    )
+    await page.reload()
+    await page.waitForFunction(() => (window as DevWindow).__keyflow !== undefined)
+    // the app reads them back through the upgrade
+    expect(
+      (await page.evaluate(() => (window as DevWindow).__keyflow!.items.get('chord:E:min:root')))!
+        .card.reps,
+    ).toBe(1)
+    const after = await readAll(page)
+    expect(after.version).toBe(50)
+    expect(after.stores).toEqual(['items', 'reviewLogs', 'settings', 'songs', 'sounds', 'takes'])
+    for (const name of stores) expect(after.rows[name], name).toEqual(before[name])
+    expect(after.rows[added]).toEqual([])
+  })

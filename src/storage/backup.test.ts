@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { Rating } from 'ts-fsrs'
 import { TAKE_FORMAT, type Take } from '../analysis/take.ts'
+import { defaultKnobs, LAB_SYNTH } from '../audio/presets/index.ts'
+import { toSoundFile } from '../audio/presets/user.ts'
 import { newItem, review } from '../practice/items.ts'
 import {
+  A_SOUND,
   DAMAGED_BACKUP,
   NEWER_BACKUP,
   NOT_A_BACKUP,
@@ -43,12 +46,19 @@ const songRow = {
   loop: { start: 2, end: 6.5 },
   chart: '| F | ii7 V7 |',
 } as const
+const soundRow = {
+  id: 'snd-1',
+  name: 'Night Drive',
+  knobs: defaultKnobs(LAB_SYNTH),
+  savedAt: new Date('2026-12-05T20:00:00Z'),
+}
 const dump: Dump = {
   settings: { keyLetters: false, wheels: 0, look: 'nope' }, // an invalid setting falls back to its default
   takes: [{ ...take, id: 4 }],
   items: [reviewed.item, locked],
   reviewLogs: [{ ...reviewed.log, id: 7 }],
   songs: [songRow, { id: 'bare.wav:9', key: null, grid: null, loop: null, chart: '' }],
+  sounds: [soundRow],
 }
 // What the file holds once written and read back: Dates become strings.
 const file = () => JSON.parse(JSON.stringify(toBackup(dump, 4, now))) as Record<string, unknown>
@@ -63,13 +73,26 @@ describe('backup', () => {
       items: [reviewed.item, locked],
       reviewLogs: [reviewed.log],
       songs: dump.songs,
+      sounds: [soundRow],
     })
+  })
+
+  // your sounds came into backups with version 5 (P6-T2)
+  it('a file without sounds imports, leaving the stored sounds be', () => {
+    const old: Record<string, unknown> = { ...file(), version: 4 }
+    delete old.sounds
+    expect(parseBackup(old, 5)).toMatchObject({ songs: dump.songs, sounds: null })
+  })
+
+  it('a sound file given as a backup says where it goes', () => {
+    expect(parseBackup(toSoundFile(soundRow), 5)).toBe(A_SOUND)
   })
 
   // song memory (metadata only) came into backups after version 4's first exports
   it.each([3, 4])('a version %i file without songs imports, leaving the stored songs be', (v) => {
     const old: Record<string, unknown> = { ...file(), version: v }
     delete old.songs
+    delete old.sounds
     expect(parseBackup(old, 4)).toMatchObject({ items: [reviewed.item, locked], songs: null })
   })
 
@@ -153,6 +176,13 @@ describe('backup', () => {
     ['a backwards loop', () => song({ loop: { start: 4, end: 2 } }), DAMAGED_BACKUP],
     ['a chart not text', () => song({ chart: 5 }), DAMAGED_BACKUP],
     ['a duplicate song', () => ({ ...file(), songs: [songRow, songRow] }), DAMAGED_BACKUP],
+    ['sounds not a list', () => ({ ...file(), sounds: {} }), NOT_A_BACKUP],
+    [
+      'a sound without a name',
+      () => ({ ...file(), sounds: [{ ...soundRow, name: '' }] }),
+      DAMAGED_BACKUP,
+    ],
+    ['a duplicate sound', () => ({ ...file(), sounds: [soundRow, soundRow] }), DAMAGED_BACKUP],
   ])('rejects %s', (_, raw, message) => {
     expect(parseBackup(raw(), 4)).toBe(message)
   })

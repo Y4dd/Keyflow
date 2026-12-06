@@ -133,6 +133,8 @@ export type LabKnob =
   | 'subPath'
   | 'voices'
   | 'detune'
+  | 'filterEnv'
+  | 'filterDecay'
 
 export type Preset = LeadPreset | WobblePreset | FmPreset | TinesPreset | LabPreset | SampledPreset
 export type PresetId =

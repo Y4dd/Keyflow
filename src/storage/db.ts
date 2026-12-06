@@ -8,6 +8,8 @@
 // keeps the settings and takes as they are.
 // Version 4 (the backlog's song memory) adds `songs`, a song's key, beat grid, loop and chart by
 // its file's name and length, and changes nothing else: no upgrade function, every row kept.
+// Version 5 (P6-T2) adds `sounds`, the sounds you save from the Sound lab (a name and a Lab Synth
+// patch), and likewise keeps every row as it is.
 
 import { Dexie, liveQuery, type EntityTable } from 'dexie'
 import type { Grade } from 'ts-fsrs'
@@ -16,6 +18,7 @@ import type { BeatGrid } from '../analysis/tempo.ts'
 import { parseTake, type Take } from '../analysis/take.ts'
 import type { Key } from '../music/harmony.ts'
 import type { Item, ReviewLog } from '../practice/items.ts'
+import type { UserSound } from '../audio/presets/user.ts'
 import type { BackupData, Dump } from './backup.ts'
 
 interface SettingRow {
@@ -54,6 +57,7 @@ const db = new Dexie('keyflow') as Dexie & {
   items: EntityTable<Item, 'id'>
   reviewLogs: EntityTable<ReviewLog, 'id'>
   songs: EntityTable<SongMemory, 'id'>
+  sounds: EntityTable<UserSound, 'id'>
 }
 db.version(1).stores({ settings: 'key' })
 db.version(2).stores({ settings: 'key', takes: '++id' })
@@ -69,6 +73,14 @@ db.version(4).stores({
   items: 'id, card.dueAt',
   reviewLogs: '++id, item, at',
   songs: 'id',
+})
+db.version(5).stores({
+  settings: 'key',
+  takes: '++id',
+  items: 'id, card.dueAt',
+  reviewLogs: '++id, item, at',
+  songs: 'id',
+  sounds: 'id',
 })
 
 /** Every stored setting as one object, unchecked: pass it to parseSettings. */
@@ -196,6 +208,23 @@ export async function saveSongMemory(row: SongMemory): Promise<void> {
   await db.songs.put(row)
 }
 
+/**
+ * Your saved sounds, oldest first.
+ * Rows aren't checked here: the app writes them, and an import checks them (parseUserSound).
+ */
+export async function loadSounds(): Promise<UserSound[]> {
+  return (await db.sounds.toArray()).sort((a, b) => +a.savedAt - +b.savedAt)
+}
+
+/** Saves a sound, replacing the one stored under its id. */
+export async function saveSound(sound: UserSound): Promise<void> {
+  await db.sounds.put(sound)
+}
+
+export async function deleteSound(id: string): Promise<void> {
+  await db.sounds.delete(id)
+}
+
 /** The database version this app declares, which a backup file is checked against (P2-T8). */
 export const DB_VERSION = db.verno
 
@@ -203,29 +232,36 @@ export const DB_VERSION = db.verno
 export async function dumpAll(): Promise<Dump> {
   return db.transaction(
     'r',
-    [db.settings, db.takes, db.items, db.reviewLogs, db.songs],
+    [db.settings, db.takes, db.items, db.reviewLogs, db.songs, db.sounds],
     async () => ({
       settings: await loadSettings(),
       takes: await db.takes.toArray(),
       items: await db.items.toArray(),
       reviewLogs: await db.reviewLogs.toArray(),
       songs: await db.songs.toArray(),
+      sounds: await db.sounds.toArray(),
     }),
   )
 }
 
 /**
  * Replaces all user data with a checked backup, in one transaction: if any write fails, the
- * transaction aborts and the data is left as it was. A file without songs leaves them be.
+ * transaction aborts and the data is left as it was. A file without songs, or without sounds,
+ * leaves those be.
  */
 export async function replaceAll(data: BackupData): Promise<void> {
-  const tables = [db.settings, db.takes, db.items, db.reviewLogs, db.songs]
+  const tables = [db.settings, db.takes, db.items, db.reviewLogs, db.songs, db.sounds]
+  const kept = new Set<string>([
+    ...(data.songs ? [] : [db.songs.name]),
+    ...(data.sounds ? [] : [db.sounds.name]),
+  ])
   await db.transaction('rw', tables, async () => {
-    for (const table of tables) if (table !== db.songs || data.songs) await table.clear()
+    for (const table of tables) if (!kept.has(table.name)) await table.clear()
     await db.settings.bulkAdd(Object.entries(data.settings).map(([key, value]) => ({ key, value })))
     await db.takes.bulkAdd(data.takes as StoredTake[])
     await db.items.bulkAdd(data.items)
     await db.reviewLogs.bulkAdd(data.reviewLogs)
     if (data.songs) await db.songs.bulkAdd(data.songs)
+    if (data.sounds) await db.sounds.bulkAdd(data.sounds)
   })
 }
