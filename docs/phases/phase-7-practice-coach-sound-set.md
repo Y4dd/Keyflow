@@ -18,7 +18,7 @@ Sampled recordings of real instruments that aren't public domain or CC0; presets
 
 ## Tasks
 
-**Order** (planned 2026-12-05): wave 1 is P7-T1 and P7-T4, both check-free (pure logic; measurement and research), so they run while Phase 5's must-pass checks wait. P7-T2, T3, T5, T6 and T7 add manual checks, so they start once Phase 5's must-pass checks pass (the one-phase-ahead cap). P7-T2 and P7-T3 after P7-T1 (no shared file: the screen and the modes' entry points); P7-T5 and P7-T6 after P7-T4 (kits and instruments); P7-T7 after P7-T6; P7-T8 last. Every learner-facing line follows `learning-design.md`'s Instructional-design checklist.
+**Order** (planned 2026-12-05): wave 1 is P7-T1 and P7-T4, both check-free (pure logic; measurement and research), so they run while Phase 5's must-pass checks wait. P7-T3 adds no manual check of its own, so it follows P7-T1 at once (Main Agent, 2026-12-06). P7-T2, T5, T6 and T7 add manual checks, so they start once Phase 5's must-pass checks pass (the one-phase-ahead cap). P7-T2 and P7-T3 after P7-T1 (no shared file: the screen and the modes' entry points); P7-T5 and P7-T6 after P7-T4 (kits and instruments); P7-T7 after P7-T6; P7-T8 last. Every learner-facing line follows `learning-design.md`'s Instructional-design checklist.
 
 ### P7-T1: Today's plan (pure) [done 2026-12-05]
 **Depends on:** none. **Model:** Opus.
