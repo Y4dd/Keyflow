@@ -2,7 +2,6 @@
 
 Ideas and findings that aren't in a phase yet. A phase's design round puts all but its three fix tasks here, and the Main Agent reads this file when it plans the next phase. Each entry names its source and date. Delete an entry once a phase takes it or it no longer matters.
 
-- **Gate `main` on a green branch run** (workflow review, 2026-12-04). Only if `main` still goes red after P2-T42: push to `task/<id>`, wait for CI, then fast-forward `main` to the same commit. It costs a second CI run per task.
 - **A finished run as a stage** (P3-T10 audit, 2026-12-04). Like a session's end: the lane frozen and marked, the suggestion at prompt size, Play as Again. Consider after F1 lands.
 - **The sound drawer's knobs, for the "?" tip** (P3-T13, 2026-12-04; the rest of the jargon entry went with the 2026-12-05 side job). `HelpTip` is reusable; the knobs were left for P6-T1's sound lab, which reshapes them.
 - **Sound overhaul and a grand piano** (the user, 2026-12-04, Phase 4 planning). The sounds lack musical coherence as a set and need an overhaul; a grand piano is wanted, for ear prompts first. The piano is P4-T10 (research found a public-domain set, about 1.3 MB); the overhaul waits for Phase 6, the sound lab.
