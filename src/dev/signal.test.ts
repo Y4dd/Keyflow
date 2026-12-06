@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { dropouts, onsetTime, pitchHz, windowStats } from './signal.ts'
+import {
+  dropouts,
+  noteShape,
+  OCTAVES,
+  onsetTime,
+  pitchHz,
+  spectrum,
+  windowStats,
+} from './signal.ts'
 
 const RATE = 1000
 const sine = (hz: number, amp: number, seconds: number) =>
@@ -75,5 +83,77 @@ describe('dropouts', () => {
   it('ignores silence before the first sound and after the last, and rests', () => {
     expect(dropouts(run([0, 6], [0.5, 10], [0, 6]), RATE)).toBe(0)
     expect(dropouts(run([0.5, 10], [0, 114], [0.5, 10]), RATE)).toBe(0)
+  })
+})
+
+describe('spectrum (P7-T4)', () => {
+  const R = 48000
+  const tone = (hz: number, amp: number, seconds = 1) =>
+    Float32Array.from({ length: seconds * R }, (_, i) => amp * Math.sin((2 * Math.PI * hz * i) / R))
+
+  it('puts a sine in its octave band, at its RMS level', () => {
+    const s = spectrum(tone(1000, 0.5), R, 0, 1)
+    const band = OCTAVES.indexOf(1000)
+    expect(s.bandsDb[band]).toBeCloseTo(20 * Math.log10(0.5 / Math.SQRT2), 0)
+    for (const [i, d] of s.bandsDb.entries())
+      if (i !== band) expect(d).toBeLessThan(s.bandsDb[band]! - 30) // the window's cut edges leak a little
+    expect(s.centroidHz).toBeCloseTo(1000, -1)
+  })
+
+  it('sums its bands to the window’s RMS: a hit at its very start, a partial under the lowest band', () => {
+    const sum = (bandsDb: number[]) =>
+      10 * Math.log10(bandsDb.reduce((t, d) => t + 10 ** (d / 10), 0))
+    const hit = Float32Array.from({ length: R / 2 }, (_, i) =>
+      i < 1500 ? Math.sin((2 * Math.PI * 3000 * i) / R) * Math.exp(-i / 300) : 0,
+    )
+    for (const [x, label] of [
+      [hit, 'a 30 ms hit'],
+      [tone(35, 0.5), 'a 35 Hz sine'],
+    ] as const)
+      expect(sum(spectrum(x, R, 0, x.length / R).bandsDb), label).toBeCloseTo(
+        windowStats(x, R, 0, x.length / R).rmsDb,
+        0,
+      )
+  })
+
+  it('adds two sounds’ bands as powers, and reads silence as empty', () => {
+    const low = tone(125, 0.3)
+    const both = low.map((x, i) => x + 0.3 * Math.sin((2 * Math.PI * 4000 * i) / R))
+    const s = spectrum(both, R, 0, 1)
+    expect(s.bandsDb[OCTAVES.indexOf(125)]).toBeCloseTo(s.bandsDb[OCTAVES.indexOf(4000)]!, 0)
+    expect(s.centroidHz!).toBeGreaterThan(1500)
+    expect(spectrum(new Float32Array(R), R, 0, 1)).toEqual({
+      bandsDb: OCTAVES.map(() => -Infinity),
+      centroidHz: null,
+    })
+  })
+})
+
+describe('noteShape (P7-T4)', () => {
+  const R = 1000
+  // a 100 ms linear attack to 0.8, held, cut at 1 s, then a 200 ms linear fade
+  const shaped = Float32Array.from({ length: 2 * R }, (_, i) => {
+    const t = i / R
+    const level = t < 0.1 ? 8 * t : t < 1 ? 0.8 : Math.max(0, 0.8 * (1 - (t - 1) / 0.2))
+    return level * (i % 2 ? 1 : -1)
+  })
+
+  it('reads attack, the drop while held and the release', () => {
+    const s = noteShape(shaped, R, 0, 1, 2)
+    expect(s.attack!).toBeGreaterThan(0.07)
+    expect(s.attack!).toBeLessThan(0.1)
+    expect(s.heldDropDb).toBeCloseTo(0, 1)
+    expect(s.release!).toBeGreaterThan(0.18)
+    expect(s.release!).toBeLessThanOrEqual(0.2)
+  })
+
+  it('reads a pluck’s fall while held, and nothing for silence', () => {
+    const pluck = Float32Array.from({ length: R }, (_, i) => Math.exp(-i / 100) * (i % 2 ? 1 : -1))
+    expect(noteShape(pluck, R, 0, 0.5, 1).heldDropDb!).toBeGreaterThan(15)
+    expect(noteShape(new Float32Array(R), R, 0, 0.5, 1)).toEqual({
+      attack: null,
+      heldDropDb: null,
+      release: null,
+    })
   })
 })

@@ -33,6 +33,7 @@ import { songHarmony } from '../state/songChart.ts'
 import type { LatencyReadout } from '../audio/latency.ts'
 import type { ZoneId } from '../audio/zones.ts'
 import type { Channel } from '../audio/mixer.ts'
+import type { SoundAudit } from './soundTarget.ts'
 import type { GrooveRenderSpec, RenderResult, RenderSpec } from './render.ts'
 
 export const simPlayer = createSimPlayer(
@@ -115,6 +116,8 @@ export interface KeyflowDevApi {
   render(spec: RenderSpec): Promise<RenderResult>
   /** Renders a groove offline; its peak, each bar's, and its dropouts (src/dev/render.ts). */
   renderGroove(spec: GrooveRenderSpec): Promise<{ peak: number; bars: number[]; dropouts: number }>
+  /** The sound audit (P7-T4, src/dev/audit.ts): every built-in sound, the kit and the grooves. */
+  soundAudit(): Promise<SoundAudit>
   /** The running tap test's clicks (performance ms, audio-clock s), or null (P0-T8). */
   calibrationClicks(): { perf: number[]; context: number[] } | null
   /** Match this sound's round (P6-T7): what it asks and its target, which the page never shows. */
@@ -233,6 +236,7 @@ export function installDevTools() {
     // Imported on demand: importing Tone creates the AudioContext, which must wait for a click.
     render: (spec) => import('./render.ts').then((m) => m.renderPreset(spec)),
     renderGroove: (spec) => import('./render.ts').then((m) => m.renderGroove(spec)),
+    soundAudit: () => import('./audit.ts').then((m) => m.soundAudit()),
     calibrationClicks: () => calibration.clicks(),
     matchRound: () => {
       const r = useMatchStore.getState().round

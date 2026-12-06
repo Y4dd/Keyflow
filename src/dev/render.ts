@@ -46,6 +46,11 @@ export interface RenderSpec {
    * live input can in Chromium, whose clock moves on during a task: Tone clamps their times.
    */
   sendAt?: number
+  /**
+   * Output channels (default 1, which mixes stereo parts as their average). The audit renders 2 and
+   * reads the left: the drums' noise is stereo, and averaging its two sides reads it ~3 dB low.
+   */
+  channels?: number
 }
 
 export interface RenderResult {
@@ -58,7 +63,10 @@ export interface RenderResult {
   pitches: (number | null)[]
 }
 
-export async function renderPreset(spec: RenderSpec): Promise<RenderResult> {
+/** A preset render's samples (the first channel) and rate: the audit (./audit.ts) measures them its own way. */
+export async function presetSamples(
+  spec: RenderSpec,
+): Promise<{ samples: Float32Array; rate: number }> {
   const preset = getPreset(spec.preset)
   const knobs = { ...defaultKnobs(preset), ...spec.knobs }
   const buffer = await Tone.Offline(
@@ -95,10 +103,13 @@ export async function renderPreset(spec: RenderSpec): Promise<RenderResult> {
       else context.setTimeout(send, spec.sendAt)
     },
     spec.duration,
-    1,
+    spec.channels ?? 1,
   )
-  const samples = buffer.getChannelData(0)
-  const rate = buffer.sampleRate
+  return { samples: buffer.getChannelData(0), rate: buffer.sampleRate }
+}
+
+export async function renderPreset(spec: RenderSpec): Promise<RenderResult> {
+  const { samples, rate } = await presetSamples(spec)
   const range = spec.pitchRange
   return {
     sampleRate: rate,
@@ -120,18 +131,25 @@ export interface GrooveRenderSpec {
   mixer?: MixerSettings
   /** Starts with the count-in bar (window 0) when true. */
   countIn?: boolean
+  /** Leaves the master's limiter out, to measure levels before it (the sound audit). */
+  noLimiter?: boolean
+  /**
+   * Output channels (default 1, which mixes stereo parts as their average). The audit renders 2 and
+   * reads the left: the drums' noise is stereo, and averaging its two sides reads it ~3 dB low.
+   */
+  channels?: number
 }
 
-/** Renders a groove offline through the engine's mixer buses and master; peak per bar, and its dropouts. */
-export async function renderGroove(
+/** A groove render's samples (the first channel), rate and bar length, s. */
+export async function grooveSamples(
   spec: GrooveRenderSpec,
-): Promise<{ peak: number; bars: number[]; dropouts: number }> {
+): Promise<{ samples: Float32Array; rate: number; bar: number }> {
   const groove = GROOVES.find((g) => g.id === spec.groove)
   if (!groove) throw new Error(`Unknown groove ${spec.groove}`)
   const bar = (BEATS_PER_BAR * 60) / groove.tempo
   const buffer = await Tone.Offline(
     () => {
-      const master = createMaster()
+      const master = createMaster({ limiter: !spec.noLimiter })
       const buses = createMixBuses(master.input, channelGains(spec.mixer ?? DEFAULT_MIXER, true))
       const build = (id: PresetId, bus: Tone.Gain) =>
         createInstrument(getPreset(id), defaultKnobs(getPreset(id)), bus)
@@ -153,10 +171,16 @@ export async function renderGroove(
       )
     },
     spec.bars * bar + 0.2,
-    1,
+    spec.channels ?? 1,
   )
-  const samples = buffer.getChannelData(0)
-  const rate = buffer.sampleRate
+  return { samples: buffer.getChannelData(0), rate: buffer.sampleRate, bar }
+}
+
+/** Renders a groove offline through the engine's mixer buses and master; peak per bar, and its dropouts. */
+export async function renderGroove(
+  spec: GrooveRenderSpec,
+): Promise<{ peak: number; bars: number[]; dropouts: number }> {
+  const { samples, rate, bar } = await grooveSamples(spec)
   const bars = Array.from(
     { length: spec.bars },
     (_, i) => windowStats(samples, rate, i * bar, (i + 1) * bar).peak,

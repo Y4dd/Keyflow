@@ -76,7 +76,7 @@ Each Apply block opens its mode already set to today's material and comes back t
 
 **Built:** `apply.open(opens, onEnd)` in `src/state/apply.ts` takes a block's `opens` (P7-T1), stops a playing groove, sets the groove, key, scale, exercise, progression or lick through the stores' own setters, and goes to the mode's route; `onEnd` hears `'recorded'` (the exercise's, lick's or comp run's store logged an attempt), `'played'` (an unscored block: the groove stopped after playing) or `'left'` (the route changed first), once, and the caller (P7-T2) decides where to go, so the e2e's caller goes back to `#/practice`. The unscored Comp block (`prog: null`, the groove's own chords) records no attempt, as Comp never scored it: it ends `'played'`, and its e2e expects no `prog:` log. The lab block's `step: 'match'` opens `MATCH_STEP`; practice and lab blocks end only by leaving (Today runs Core itself, and the lab is Free play). Jam's panel choice (Takes, Licks, Mix) moved from component state into `useShellStore` so a lick block can open Licks; it still resets to Takes on leaving Jam, in the route's `leave()` rather than on unmount, which dev's StrictMode repeats before a lick block's Licks shows. The dev API gains `apply(opens)`, a promise of the end. `tests/e2e/apply.spec.ts` covers each kind in both browsers.
 
-### P7-T4: Sound audit and the set's target
+### P7-T4: Sound audit and the set's target [done 2026-12-06]
 **Depends on:** none. **Model:** Opus.
 
 Measure and describe the sounds as a set before rebuilding them. Writes no preset changes.
@@ -84,6 +84,37 @@ Measure and describe the sounds as a set before rebuilding them. Writes no prese
 - **Research** what makes the electro-funk and soul sound (described in words and synthesis terms, never copied recordings): the keys family (electric pianos, clavinet-like, organ-like, grand), leads, basses, and two or three drum kits (tight funk, electro machine, live soul). For any sample set, only public-domain or CC0, its license and size checked (the grand piano's set is the precedent).
 - **Report** `docs/design/sound-audit-2026-12.md`: what doesn't fit with what, and a target for the set: the roles and how many sounds each, a shared loudness and tone target, which sounds are synthesis and which samples, the kits per groove. Name P7-T5's and P7-T6's candidates. The user's words: "different worlds", "thin or cheap", "not funk or soul enough", "weak piano sound variety", "drum kits ... that create a coherent song".
 - **Automated:** keep the measurement as a render test the later tasks reuse. No manual check.
+
+**Built:** The report is [`docs/design/sound-audit-2026-12.md`](../design/sound-audit-2026-12.md).
+- **Measurement:**
+  - `src/dev/audit.ts` renders every built-in sound (the grand piano and Lab Synth's defaults included), each kit voice and each groove's stems offline, before the limiter, since the limiter would flatten the very differences measured. How far a sound and a groove together push past the limiter's threshold is reported apart, as pumping.
+  - Each role plays a fixed 4 s phrase at velocity 0.8, rooted on each groove's tonic at its tempo. A bass is heard with the groove's bass taken away, as "you play bass" does: it's subtracted from the mix, exact because the stems add linearly before the limiter and the bass renders the same each time.
+  - Renders are stereo and the left side is measured, since averaging the drums' independent noise sides would read them about 3 dB low.
+  - `src/dev/signal.ts` gains octave bands from a small FFT that add up to the window's RMS (frames a quarter apart, edges included, the lowest band taking everything under it), the centroid, and a note's attack, drop while held and release, read from 20 ms windows. All are unit-tested on sines, bursts and shaped envelopes.
+  - The one-note render restarts Wobble Bass's LFO on the note, as a groove does on the beat.
+  - Loudness is plain RMS, not LUFS, since nothing anchors a K-weighting here.
+- **Findings, one per phrase of the user's:**
+  - The keys are three worlds (2 kHz presence from −14 to −58 dB).
+  - Every groove is dark: 4 kHz is 22–26 dB under 125 Hz, and the drums have a hole from 500 Hz to 2 kHz.
+  - Keys pump the limiter by 5.4–7.5 dB, and the grand's chord alone peaks at 0.98 before it.
+  - Funk Lead sits 1.8–3.6 dB under the groove.
+  - Wobble Bass's notes peak 150 ms late: on the beat its wobble starts closed.
+  - Snare, clap and hats sit 10, 31 and 25 dB under the kick.
+  - One kit plays all four grooves.
+- **Target:** in code as `TARGET` in `src/dev/soundTarget.ts`:
+  - per-role loudness ±1.5 dB, a lead 2–8 dB over the groove, the rest −4 to +2;
+  - at most 3 dB past the limiter;
+  - presence bands, attack and release windows;
+  - a groove tilt of at most 18 dB;
+  - kit voices within set dB of the kick.
+- **Known misses:** `tests/e2e/sound-audit.spec.ts` (Chromium only, about 40 s) checks the misses against `KNOWN_MISSES` (30 today) within a 1 dB grey zone (`GREY_DB`). A miss by more than 1 dB must be listed, and a listed one must still miss within 1 dB. P7-T5 and P7-T6 delete entries as they fix them, so a fix nobody listed fails, and so does a new miss.
+- **Grey zone:** the drums' noise and the grand's generated reverb differ on every render. Two runs differed by up to 0.7 dB, so no exact list could hold; the grey zone covers that spread. Per-sound peaks are held under 1, and the grooves under the safety clip's knee, so their stems subtract exactly.
+- **Pumping is set-wide:** every sound misses the 3 dB pumping limit, so its fix is likely gain staging in the engine (a must-pass step for whichever task changes it).
+- **Research:** sample licences were read from each source page. Only CC0 sets small enough to ship are candidates: FreePats synthesizer percussion (1.8 MiB) and Acoustic Kit Two Handed (size not stated). Everything else stays synthesized, except the kept grand.
+- **Candidates:**
+  - **For P7-T5:** four kit sets (Dry Room, Night Machine, Found Kit, Played Kit). The kits per groove: electro machine for the vamp and the slow jam, tight funk for the soul groove, live soul for neo-soul.
+  - **For P7-T6:** three sound sets (Warm, Bite, Between) over 5 keys (new: a clav-like pluck and a drawbar organ), 3 leads (new: a round sine lead) and 3 basses (new: a rubbery mono bass), ids kept.
+- No sound changed. No manual check.
 
 ### P7-T5: Drum kits that fit the grooves
 **Depends on:** P7-T4. **Model:** Opus.
