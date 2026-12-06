@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { expectViewFitsEverywhere } from './fit.ts'
 
 // The session builder (P2-T6) end to end: a new learner's first session, and due reviews first
 // with the jam offered after. Composition (interleaving, due-first, the new-item cap) is
@@ -61,6 +62,23 @@ test('a new learner’s first session: the first white keys, then done', async (
     .toBe(1)
 })
 
+// P4-T19 audit: the end names what was new and answered (checklist rule 12), not what was skipped
+test('the session’s end names the new items answered, not the one given up', async ({ page }) => {
+  await card(page).getByRole('button', { name: 'Start today’s session' }).click()
+  for (const [i, note] of [60, 62].entries()) {
+    await expect(page.getByTestId('session-count')).toHaveText(`Session: ${i + 1} of 3`)
+    await tap(page, note)
+    await expect(page.getByTestId('drill-result')).toContainText('Right')
+  }
+  await expect(page.getByTestId('session-count')).toHaveText('Session: 3 of 3')
+  await card(page).getByRole('button', { name: 'Skip this one' }).click()
+  await expect(page.getByTestId('session-new')).toHaveText('New today: the note C and the note D.')
+  await expect(page.getByTestId('session-summary')).toHaveText(
+    '3 drills: 2 right on your own, 1 skipped.',
+  )
+  await expectViewFitsEverywhere(page, 'on the session’s end with what was new')
+})
+
 test('with the white keys known, the next session serves note names, and an ear item', async ({
   page,
 }) => {
@@ -103,6 +121,8 @@ test('due reviews come first; after the session, jam with its scale', async ({ p
     await card(page).getByRole('button', { name: 'Skip this one' }).click()
   }
   await expect(page.getByTestId('session-done')).toBeVisible()
+  // the new white keys were given up on, so the end names nothing as learned
+  await expect(page.getByTestId('session-new')).toHaveCount(0)
 
   await page
     .getByRole('button', { name: 'Jam: D minor pentatonic over the electro-funk vamp' })

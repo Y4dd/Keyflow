@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { expectViewFitsEverywhere } from './fit.ts'
 
 // Scale-degree hearing (P4-T4) end to end: the prompt plays on its own EP keys (never the input
 // bus), stops a groove, ignores keys played along with it, takes the answer in any octave, and
@@ -62,7 +63,11 @@ test('a degree prompt plays on its own keys, then takes the note in any octave',
   await tap(page, 69, 0)
   await expect(page.getByTestId('drill-result')).not.toContainText('Right')
   await tap(page, 66, 3200)
-  await expect(page.getByTestId('drill-result')).toContainText('That’s 3, F♯.')
+  // a direction first, what was played under it, and no key marked: that would answer it
+  await expect(page.locator('.drill-act')).toHaveText('Higher than that.')
+  await expect(page.getByTestId('drill-played')).toHaveText('You played 3, F♯.')
+  await expect(page.getByTestId('drill-result')).not.toHaveAttribute('data-fix')
+  await expectViewFitsEverywhere(page, 'with an ear miss’s two lines')
   await tap(page, 57, 0)
   await expect(page.getByTestId('drill-result')).toContainText('Right')
   await expect(page.getByTestId('drill-result')).toContainText('5, A')
@@ -206,7 +211,11 @@ test('a chord’s quality is answered on another root, and a wrong one named (P4
       [notes, at] as const,
     )
   await chord([50, 54, 57, 60], d.askAt * 1000 + 300) // D7, after the broken chord
-  await expect(page.getByTestId('drill-result')).toContainText('That’s a dominant 7th.')
+  await expect(page.locator('.drill-act')).toHaveText(
+    'Darker than that: listen to the second note.',
+  )
+  await expect(page.getByTestId('drill-played')).toHaveText('You played a dominant 7th.')
+  await expect(page.getByTestId('drill-result')).not.toHaveAttribute('data-fix')
   await chord([57, 60, 64, 67], 0) // Am7: same kind, another root
   await expect(page.getByTestId('drill-result')).toContainText('Right')
   await expect(page.getByTestId('drill-result')).toContainText('a minor 7th, on D')
@@ -230,7 +239,8 @@ test('finding home loops a groove in the key, counts tries, and stops with the d
   await tap(page, 64, 0) // the hunt: free
   await tap(page, 60, 200)
   await tap(page, 60, 400) // C twice: a try
-  await expect(page.getByTestId('drill-result')).toContainText('Not home: 1 try so far.')
+  await expect(page.locator('.drill-act')).toHaveText('Keep hunting.')
+  await expect(page.getByTestId('drill-played')).toHaveText('C twice isn’t home: 1 try so far.')
   await tap(page, 62, 0)
   await tap(page, 50, 200) // D twice, an octave apart
   await expect(page.getByTestId('drill-result')).toContainText('Right')
@@ -288,5 +298,26 @@ test('a degree hint marks home in the root’s colour', async ({ page }) => {
       return c.tag.join() === c.root.join()
     })
     .toBe(true)
+  // a miss and a hint never stack past two lines (checklist rule 4): the miss hides the hint…
+  await expect(page.locator('.drill-act')).toHaveText('')
+  await tap(page, 66, 0)
+  await expect(page.locator('.drill-act')).toHaveText('Higher than that.')
+  await expect(page.getByTestId('drill-hint')).toBeEmpty()
+  // …and the next hint clears the miss
+  await expect(page.getByTestId('drill-hint')).toHaveAttribute('data-level', '2', {
+    timeout: 20_000,
+  })
+  await expect(page.getByTestId('drill-hint')).not.toBeEmpty()
+  await expect(page.locator('.drill-act')).toHaveText('')
+  await expect(page.getByTestId('drill-played')).toHaveCount(0)
+  // a quiet event (the pedal) doesn't bring the old miss back over the hint
+  await page.evaluate(() =>
+    (window as DevWindow).__keyflow!.inject([
+      { kind: 'pedal', down: true },
+      { kind: 'pedal', down: false },
+    ]),
+  )
+  await expect(page.getByTestId('drill-hint')).not.toBeEmpty()
+  await expect(page.locator('.drill-act')).toHaveText('')
   await page.keyboard.press('Escape')
 })

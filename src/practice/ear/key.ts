@@ -48,7 +48,11 @@ export function keyDrill(item: string, arg: string, tonic: number): Drill {
         last = null // a third in a row starts a new pair
         if (p === tonic) return 'right'
         tries++
-        return `Not home: ${tries} ${tries === 1 ? 'try' : 'tries'} so far. Keep hunting.`
+        // the hunt's action first, what was played under it; no direction: that would answer it
+        return {
+          act: 'Keep hunting.',
+          played: `${names[p]} twice isn’t home: ${tries} ${tries === 1 ? 'try' : 'tries'} so far.`,
+        }
       }
     },
     hintStart: 1,

@@ -106,10 +106,15 @@ describe('ear:phrase', () => {
     // the second note an octave off is wrong, and said so: the phrase moves together
     const off = play(d, [notes[0]!, notes[1]! + 12])
     expect(off).toMatchObject({ done: false, wrongNotes: 1 })
-    expect(off.say).toBe('Note 2: right note, an octave too high. From the top.')
-    expect(play(d, [notes[0]!, notes[1]! - 12]).say).toContain('an octave too low')
-    // another note is named, never the one wanted
-    expect(play(d, [notes[0]!, 61]).say).toMatch(/^Note 2: that’s ♭2, \S+\. From the top\.$/)
+    expect(off).toMatchObject({ say: 'Note 2: an octave lower. From the top.', played: null })
+    expect(play(d, [notes[0]!, notes[1]! - 12]).say).toBe('Note 2: an octave higher. From the top.')
+    // another note gets a direction from it and is named under it, never the one wanted
+    const slip = play(d, [notes[0]!, 61])
+    expect(slip.say).toBe(`Note 2 is ${61 < notes[1]! ? 'higher' : 'lower'}. From the top.`)
+    expect(slip.played).toMatch(/^You played ♭2, \S+\.$/)
+    // a wrong first note: the nearest right key, any octave
+    const first = play(d, [notes[0]! + 13])
+    expect(first.say).toBe('Note 1 is lower. From the top.')
     // then the whole phrase from the top answers it
     expect(play(d, [notes[0]!, 61, ...notes])).toMatchObject({ done: true, wrongNotes: 1 })
     // a slip onto the first note counts as starting again from it

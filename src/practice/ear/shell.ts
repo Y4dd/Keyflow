@@ -21,6 +21,16 @@ export const DEGREES = ['1', 'b2', '2', 'b3', '3', '4', 'b5', '5', 'b6', '6', 'b
 export const degreeLabel = (semitones: number) => DEGREES[semitones]!.replace('b', '♭')
 
 /**
+ * "Higher" or "Lower": which way the nearest right key is from `played`, the answer being any
+ * key of pitch class `target` (any octave counts), so the word is true wherever it was played.
+ * A tritone away is as near either way, and says Higher.
+ * shortcut: on the keyboard's end keys the nearest one can be off it (Lower from C2 to a B);
+ * count the keys there if a learner answers that low.
+ */
+export const toward = (played: number, target: number) =>
+  (((target - played) % 12) + 12) % 12 <= 6 ? 'Higher' : 'Lower'
+
+/**
  * A hint key on `note`, `semitones` above home: its degree, in its tag's colour by the degree's
  * number (P4-T7), as Learn's rows colour them: ♭3 is a 3rd's, 2 a 9th's, 4 and 6 the extensions'.
  */

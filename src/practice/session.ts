@@ -5,7 +5,7 @@
 
 import type { Grade } from 'ts-fsrs'
 import type { Groove } from '../grooves/groove.ts'
-import type { ScaleId } from '../music/harmony.ts'
+import { chordOf, pc, type ScaleId } from '../music/harmony.ts'
 import { CURRICULUM, UNLOCK, unlockNext } from './curriculum.ts'
 import { drillOf, SCALE_BPM, type Drill } from './drills.ts'
 import { phraseLength, type Tried } from './ear/phrase.ts'
@@ -222,13 +222,107 @@ export interface Jam {
   /** The key's tonic as a pitch class, and its name as the item spells it ("Eb"). */
   tonic: number
   root: string
+  /** A chord to play over it instead of the scale ("E minor"), when a new chord is the reason. */
+  chord?: string
+}
+
+/**
+ * A new item in today's session, for its end (P4-T19 audit, checklist rule 12): what to call it
+ * and one musical place to use it, or null.
+ */
+export interface Fresh {
+  item: string
+  name: string
+  jam: Jam | null
+}
+
+/** The session's new items: the ones not unlocked before it, in the order they come. */
+export function freshOf(
+  session: readonly Drill[],
+  items: readonly Item[],
+  grooves: readonly Groove[],
+): Fresh[] {
+  const known = new Set(items.filter((i) => i.unlocked).map((i) => i.id))
+  return session
+    .filter((d) => !known.has(d.item))
+    .map((d) => ({
+      item: d.item,
+      name: nameOf(d),
+      jam: jamOf([d], grooves) ?? chordJam(d, grooves),
+    }))
+}
+
+const lower = (s: string) => s[0]!.toLowerCase() + s.slice(1)
+/** An ear item's skill, by its argument. */
+const EAR_CHORDS: Record<string, string> = {
+  maj: 'major chords',
+  min: 'minor chords',
+  '7': 'dominant 7ths',
+  m7: 'minor 7ths',
+  maj7: 'major 7ths',
+}
+const PHRASES: Record<string, string> = {
+  home: 'phrases on 1, 3 and 5',
+  major: 'major phrases',
+  blue: 'soul phrases',
+}
+
+/** What a drill's item is called on the session's end: "E minor", "D minor pentatonic", "hearing ♭3". */
+export function nameOf(d: Drill): string {
+  switch (d.kind) {
+    case 'note':
+    case 'chordInKey':
+      return lower(d.prompt) // "the note F♯", "the ii chord in C"
+    case 'scale':
+      return d.prompt.split(',')[0]! // its run and tempo are how it's drilled, not what it is
+    case 'build':
+      return d.chordName
+    case 'chord':
+      return d.from ? `${d.from.chordName} to ${d.chordName}` : d.prompt
+    case 'ear': {
+      const [, game, arg] = d.item.split(':')
+      if (game === 'degree') return `hearing ${arg!.replace('b', '♭')}`
+      if (game === 'chord') return `hearing ${EAR_CHORDS[arg!] ?? 'chords'}`
+      if (game === 'phrase') return `playing back ${PHRASES[arg!] ?? 'phrases'}`
+      if (game === 'key') return `finding home in a ${arg} groove`
+      return lower(d.prompt)
+    }
+  }
+}
+
+/**
+ * A jam where a new chord sounds: a groove chord that holds its notes on its root (E minor in the
+ * electro-funk vamp's i7), the groove moved so that chord's root is this one's. A groove's home
+ * chord first, so the chord is the key's and sounds most of the loop; null when no groove has one.
+ */
+export function chordJam(d: Drill, grooves: readonly Groove[]): Jam | null {
+  if (d.kind !== 'chord' && d.kind !== 'build' && d.kind !== 'chordInKey') return null
+  const root = d.tones[0]!
+  const steps = d.tones.map((t) => pc(t - root))
+  const fits = grooves.flatMap((g) =>
+    g.progression
+      .map(({ rn }) => chordOf(rn, 0))
+      .filter((c) => steps.every((s) => c.tones.includes(pc(c.root + s))))
+      .map((c) => ({ g, c })),
+  )
+  const fit = fits.find(({ c }) => c.root === 0) ?? fits[0]
+  if (!fit) return null
+  const tonic = pc(root - fit.c.root)
+  return {
+    grooveId: fit.g.id,
+    scale: fit.g.soloScale,
+    tonic,
+    root: d.names[tonic]!,
+    chord: d.chordName, // "play E minor", whatever shape it was drilled in
+  }
 }
 
 /**
  * The jam to offer after a session: the last scale practised that a groove offers as its solo
  * scale, in that scale's key; null when there's none.
- * shortcut: scales only, so early sessions (white keys) offer none; offer a comping jam for
- * chords in Phase 3.
+ * A new chord's jam (chordJam) comes first when one was learned today; this is the fallback.
+ * shortcut: notes and ear items offer none, and a chord no groove holds (sus, dim) none; give
+ * them a place once one fits.
  */
 export function jamOf(session: readonly Drill[], grooves: readonly Groove[]): Jam | null {
   for (const d of [...session].reverse()) {

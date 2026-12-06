@@ -7,7 +7,7 @@ import type { Grade } from 'ts-fsrs'
 import { pc } from '../../music/harmony.ts'
 import { noteNames } from '../../music/spelling.ts'
 import type { Drill, DrillOptions } from '../drills.ts'
-import { cadence, CADENCE_END, degreeKey, degreeLabel } from './shell.ts'
+import { cadence, CADENCE_END, degreeKey, degreeLabel, toward } from './shell.ts'
 
 /** The item IDs' prefix: the session store loads their attempts to size each phrase. */
 export const PHRASE = 'ear:phrase:'
@@ -130,10 +130,20 @@ export function phraseDrill(item: string, arg: string, tonic: number, opts: Dril
           if (next === 0) shift = e.note - notes[0]!
           return ++next === n ? 'right' : null
         }
-        const octave = next > 0 && pc(e.note - notes[next]!) === 0 // the note heard, turned round
-        const say = octave
-          ? `Note ${next + 1}: right note, an octave too ${e.note < notes[next]! + shift ? 'low' : 'high'}. From the top.`
-          : `Note ${next + 1}: that’s ${degree(e.note)}, ${names[pc(e.note)]}. From the top.`
+        // a direction, not the note (learning-design.md checklist, rule 2): from the note asked
+        // in the answer's octave once its first note set one, else the nearest right key
+        const want = notes[next]! + shift
+        const way = next > 0 ? (e.note < want ? 'Higher' : 'Lower') : toward(e.note, notes[0]!)
+        const say =
+          next > 0 && pc(e.note - want) === 0 // the note heard, an octave out
+            ? {
+                act: `Note ${next + 1}: an octave ${way.toLowerCase()}. From the top.`,
+                played: null,
+              }
+            : {
+                act: `Note ${next + 1} is ${way.toLowerCase()}. From the top.`,
+                played: `You played ${degree(e.note)}, ${names[pc(e.note)]}.`,
+              }
         // a slip onto the first note starts the phrase again from it, as a scale run does
         next = pc(e.note - notes[0]!) === 0 ? 1 : 0
         shift = e.note - notes[0]!

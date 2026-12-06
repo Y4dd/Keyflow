@@ -1,10 +1,15 @@
 import type { Grade } from 'ts-fsrs'
 import { describe, expect, it } from 'vitest'
 import { GROOVES } from '../grooves/library.ts'
+import { chordOf } from '../music/harmony.ts'
+import { drillOf } from './drills.ts'
 import { CURRICULUM, stagesOf } from './curriculum.ts'
 import { newItem, review, type Item } from './items.ts'
 import {
   buildSession,
+  chordJam,
+  freshOf,
+  nameOf,
   dueWhen,
   interleave,
   jamOf,
@@ -309,5 +314,74 @@ describe('ear items (P4-T4)', () => {
     const plan = planSession(items, ratings(10, 0), NOW)
     expect(plan.kind).toBe('more')
     expect(ears(plan.drills.map((d) => d.item))).toHaveLength(earCap(WHITE.length))
+  })
+})
+
+// P4-T19 audit: the session's end names what was new and one place to use it (checklist rule 12)
+describe('the new items at the end', () => {
+  it.each([
+    ['geo:F#', {}, 'the note F♯'],
+    ['chord:E:min:root', {}, 'E minor, root position'],
+    ['chord:F:m7:inv1', {}, 'Fm7, 1st inversion'],
+    ['chord:E:min:root', { build: true }, 'E minor'],
+    ['chord:D:min:contrast', {}, 'D major to D minor'],
+    ['scale:D:minPent:asc1', { bpm: 80 }, 'D minor pentatonic'],
+    ['rn:C:major:ii', {}, 'the ii chord in C'],
+    ['ear:degree:b3', {}, 'hearing ♭3'],
+    ['ear:chord:m7', {}, 'hearing minor 7ths'],
+    ['ear:phrase:home', {}, 'playing back phrases on 1, 3 and 5'],
+    ['ear:key:minor', {}, 'finding home in a minor groove'],
+  ])('calls %s by what it is', (id, opts, name) => {
+    expect(nameOf(drillOf(id, opts))).toBe(name)
+  })
+
+  it('offers a new chord in a groove where it sounds, moved to its root', () => {
+    // the electro-funk vamp's i7 holds a minor triad on its root
+    expect(chordJam(drillOf('chord:E:min:root'), GROOVES)).toEqual({
+      grooveId: 'electro-funk-vamp',
+      scale: 'minor pentatonic',
+      tonic: 4,
+      root: 'E',
+      chord: 'E minor',
+    })
+    // and the jam really plays it there
+    const jam = chordJam(drillOf('chord:A:m7:root'), GROOVES)!
+    const g = GROOVES.find((g) => g.id === jam.grooveId)!
+    const tones = g.progression.map(({ rn }) => chordOf(rn, jam.tonic).tones.toSorted())
+    expect(tones).toContainEqual([0, 4, 7, 9]) // A C E G
+    // a home chord before another step: C major is the soul groove's I, not the vamp's IV7
+    expect(chordJam(drillOf('chord:C:maj:root'), GROOVES)).toMatchObject({
+      grooveId: 'soul-groove',
+      tonic: 0,
+    })
+    // no home chord holds G7, so the vamp's IV7 does, in D minor: the root names the key
+    expect(chordJam(drillOf('chord:G:7:root'), GROOVES)).toEqual({
+      grooveId: 'electro-funk-vamp',
+      scale: 'minor pentatonic',
+      tonic: 2,
+      root: 'D',
+      chord: 'G7',
+    })
+  })
+
+  it('offers nothing for a chord no groove holds, or a note', () => {
+    expect(chordJam(drillOf('chord:C:dim:root'), GROOVES)).toBeNull()
+    expect(chordJam(drillOf('geo:C'), GROOVES)).toBeNull()
+  })
+
+  it('takes only the items not unlocked before the session', () => {
+    const session = ['geo:C', 'chord:E:min:root', 'scale:D:minPent:asc1'].map((id) => drillOf(id))
+    expect(freshOf(session, [due('geo:C')], GROOVES)).toEqual([
+      {
+        item: 'chord:E:min:root',
+        name: 'E minor, root position',
+        jam: expect.objectContaining({ chord: 'E minor' }),
+      },
+      {
+        item: 'scale:D:minPent:asc1',
+        name: 'D minor pentatonic',
+        jam: expect.objectContaining({ scale: 'minor pentatonic', tonic: 2 }),
+      },
+    ])
   })
 })

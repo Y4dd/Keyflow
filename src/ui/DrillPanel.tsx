@@ -97,6 +97,10 @@ function onKey(e: KeyboardEvent) {
   act()
 }
 
+/** "E minor, D minor pentatonic and hearing ♭3" (no serial comma, as the app's lines write lists). */
+const listed = (xs: string[]) =>
+  xs.length < 2 ? (xs[0] ?? '') : `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}`
+
 const Key = ({ k }: { k: string }) => <kbd aria-hidden="true">{k}</kbd>
 
 /**
@@ -133,7 +137,7 @@ function usePlan(showing: boolean) {
 export function DrillPanel() {
   const { drill, done, ms, say, played, fix, why, whyKeys, hint } = useDrillStore()
   const calibrated = useCalibrationStore((s) => s.offsetMs != null)
-  const { status, at, total, extra, jam, tally } = useSessionStore()
+  const { status, at, total, extra, jam, tally, learned } = useSessionStore()
   const stage = useDrillStage()
   const plan = usePlan(!stage && status === 'off')
   const more = plan?.kind === 'more'
@@ -253,6 +257,12 @@ export function DrillPanel() {
           <p className="drill-detail" data-testid="session-summary">
             {total === 0 ? 'New items come as the ones you have settle in.' : summary(tally)}
           </p>
+          {learned.length > 0 && (
+            // what was new, named; the Jam below is the one place to use it (checklist rule 12)
+            <p className="drill-detail" data-testid="session-new">
+              New today: {listed(learned)}.
+            </p>
+          )}
           <div className="actions">
             {jam && (
               <button
@@ -261,7 +271,7 @@ export function DrillPanel() {
                 aria-keyshortcuts="Enter"
                 onClick={session.jam}
               >
-                Jam: {pretty(jam.root)} {jam.scale} over the{' '}
+                Jam: {jam.chord ? `play ${jam.chord}` : `${pretty(jam.root)} ${jam.scale}`} over the{' '}
                 {GROOVES.find((g) => g.id === jam.grooveId)?.name.toLowerCase()} <Key k="Enter" />
               </button>
             )}
@@ -328,7 +338,7 @@ export function DrillPanel() {
               // P4-T18: one action first, the drill's most prominent line; what was played under it
               <>
                 <span className="drill-act">{say ?? ' '}</span>
-                {played && (
+                {played && hint?.level !== 3 && (
                   <span className="drill-played muted" data-testid="drill-played">
                     {played}
                   </span>
@@ -342,7 +352,10 @@ export function DrillPanel() {
             data-level={hint?.level}
             data-keys={hint?.keys.map((k) => k.note).join(' ')}
           >
-            {hint && (
+            {/* a hint and a miss replace each other, so feedback never stacks past two lines
+                (learning-design.md checklist, rule 4): a hint clears the miss, a miss hides it.
+                The answer step stays, in place of what was played: it's what to play */}
+            {hint && (!say || hint.level === 3) && (
               <>
                 <span className="drill-step">Hint {hint.level}</span> {hint.say}
               </>

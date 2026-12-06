@@ -89,6 +89,15 @@ interface Base {
   names: string[]
 }
 
+/**
+ * An ear game's wrong try (P4-T19 audit): one action that doesn't give the answer away ("Lower
+ * than that."), then what was played ("You played 3, F♯.") or null.
+ */
+export interface EarMiss {
+  act: string
+  played: string | null
+}
+
 export type Drill =
   | (Base & { kind: 'note'; pc: number; answer: number[] })
   | (Base & {
@@ -129,8 +138,11 @@ export type Drill =
       loop?: { groove: string; tonic: number }
       /** When the question sounds, s from the cue's start: keys before it don't count. */
       askAt: number
-      /** A judge for one attempt: 'right', a line for a wrong try, or null (nothing to say). */
-      listen(): (e: InputEvent, held: readonly number[]) => 'right' | string | null
+      /**
+       * A judge for one attempt: 'right', a wrong try's one action with what was played under it
+       * (or the action alone), or null (nothing to say).
+       */
+      listen(): (e: InputEvent, held: readonly number[]) => 'right' | EarMiss | null
       /** The time it should take from the question; under half, with no slips, is Easy. */
       targetMs: number
       hints: Hint[]
@@ -382,9 +394,9 @@ export interface AttemptState {
   ms: number | null
   /** Notes that weren't part of the answer (a scale's slips count one each). */
   wrongNotes: number
-  /** One line about the last try: a chord drill's one action ("Start from D."), or null. */
+  /** One line about the last try: its one action ("Start from D."), or null. */
   say: string | null
-  /** Under it, what a chord drill's last try played ("You played D minor."), or null (P4-T18). */
+  /** Under it, what the last try played ("You played D minor."), or null (P4-T18). */
   played: string | null
   /** The keys the action plays, to mark on the keyboard. */
   keys: Mark[]
@@ -408,6 +420,8 @@ export interface Attempt {
   pauseFor(ms: number): void
   /** An ear prompt plays again: keys before  (performance ms) aren't an answer either. */
   hush(until: number): void
+  /** A hint step took the last miss's place: its lines and marks go, until a try says more. */
+  clearSay(): void
 }
 
 /**
@@ -454,7 +468,8 @@ export function createAttempt(drill: Drill, shownAt: number): Attempt {
         if (said === 'right') return finish(e.time)
         if (said !== null) {
           s.wrongNotes++
-          s.say = said
+          s.say = said.act
+          s.played = said.played
         }
         return
       }
@@ -529,6 +544,11 @@ export function createAttempt(drill: Drill, shownAt: number): Attempt {
     hush(until) {
       quiet = Math.max(quiet, until)
       if (drill.kind === 'ear') judge = drill.listen()
+    },
+    clearSay() {
+      s.say = null
+      s.played = null
+      s.keys = []
     },
   }
 }

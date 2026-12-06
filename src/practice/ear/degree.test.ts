@@ -53,7 +53,18 @@ describe('ear:degree', () => {
     expect(s).toMatchObject({ done: true, wrongNotes: 1 })
     expect(s.ms).toBeCloseTo(1200)
     const wrong = play(d, [[66, ask + 100]])
-    expect(wrong).toMatchObject({ done: false, say: 'That’s 3, F♯.' })
+    // a direction to the nearest F, never the note: then what was played
+    expect(wrong).toMatchObject({
+      done: false,
+      say: 'Lower than that.',
+      played: 'You played 3, F♯.',
+    })
+    // just under home, 1 is one key up, though 7 is a higher degree than 1
+    const home = ear('ear:degree:1', 2)
+    expect(play(home, [[61, home.askAt * 1000 + 100]])).toMatchObject({
+      say: 'Higher than that.',
+      played: 'You played 7, C♯.',
+    })
   })
 
   it('ignores keys under a replayed prompt, and counts only keys it took as tried', () => {

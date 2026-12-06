@@ -5,7 +5,7 @@
 import { pc } from '../../music/harmony.ts'
 import type { Degree } from '../../music/degrees.ts'
 import { noteNames } from '../../music/spelling.ts'
-import type { Drill } from '../drills.ts'
+import type { Drill, EarMiss } from '../drills.ts'
 
 /** Each quality's steps above its root, and what a feedback line calls it. */
 const QUALITIES: Record<string, { steps: number[]; called: string }> = {
@@ -24,6 +24,24 @@ export function qualityOf(held: readonly number[]): string | null {
     for (const root of pcs)
       if (q.steps.length === pcs.size && q.steps.every((s) => pcs.has(pc(root + s)))) return id
   return null
+}
+
+/**
+ * A wrong quality's one action (P4-T19 audit): which note of the prompt's broken chord to listen to
+ * and how it should sound, in the words the line before a first chord drill uses (why.ts's
+ * SOUNDS), so it points the ear without naming the answer; then what was played.
+ */
+export function missOf(asked: string, heard: string): EarMiss {
+  const [a, h] = [QUALITIES[asked]!.steps, QUALITIES[heard]!.steps]
+  const played = `You played ${QUALITIES[heard]!.called}.`
+  // a 7th on the triad asked: only the 7th is extra (in any voicing, so not "the top one")
+  if (h.length > a.length && a[1] === h[1])
+    return { act: 'Three notes, not four: leave out the 7th.', played }
+  const act =
+    a[1] !== h[1]
+      ? `${a[1] === 4 ? 'Brighter' : 'Darker'} than that: listen to the ${a.length === 3 ? 'middle' : 'second'} note.`
+      : `${a[3] === 11 ? 'Softer' : 'Bluesier'} than that: listen to the top note.`
+  return { act, played }
 }
 
 /** The broken chord's notes, this far apart (s), after the block chord rings. */
@@ -74,7 +92,7 @@ export function chordDrill(item: string, arg: string, tonic: number): Drill {
         const heard = qualityOf(held)
         if (heard === arg) return 'right'
         if (e.kind !== 'noteOn' || new Set(held.map(pc)).size < steps.length) return null
-        return heard ? `That’s ${QUALITIES[heard]!.called}.` : 'Not that one. Listen again.'
+        return heard ? missOf(arg, heard) : { act: 'Not that one. Listen again.', played: null }
       }
     },
     hints: [

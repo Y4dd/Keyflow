@@ -6,7 +6,7 @@
 import { create } from 'zustand'
 import { GROOVES } from '../grooves/library.ts'
 import type { Drill } from '../practice/drills.ts'
-import type { Jam, Plan } from '../practice/session.ts'
+import type { Fresh, Jam, Plan } from '../practice/session.ts'
 import { PHRASE } from '../practice/ear/phrase.ts'
 import { loadItems, loadRecentRatings, loadReviewLogsFrom } from '../storage/db.ts'
 import { drills, useDrillStore } from './drills.ts'
@@ -27,6 +27,8 @@ export interface SessionState {
   jam: Jam | null
   /** How the drills went so far: right without a hint, right with one, moved on from unanswered. */
   tally: { alone: number; helped: number; skipped: number }
+  /** Once done, the new items answered today, by name ("E minor"), for the end's line. */
+  learned: string[]
 }
 
 const NONE = { alone: 0, helped: 0, skipped: 0 }
@@ -38,6 +40,7 @@ export const useSessionStore = create<SessionState>(() => ({
   extra: false,
   jam: null,
   tally: NONE,
+  learned: [],
 }))
 
 /** True while a drill or the session's end has the stage, so Practice hides its start screen. */
@@ -60,13 +63,15 @@ export function summary({ alone, helped, skipped }: SessionState['tally']): stri
 
 export type StartPlan = Plan & {
   jam: Jam | null
+  /** Its new items, each with a name and a place to use it. */
+  fresh: Fresh[]
   /** When the next review comes, said from now ("tomorrow"), or null. */
   when: string | null
 }
 
 /** What Start would play now (the start row reads it), with the builder loaded on demand. */
 async function plan(previous: string | null): Promise<StartPlan> {
-  const { planSession, jamOf, dueWhen, SESSION } = await import('../practice/session.ts')
+  const { planSession, jamOf, freshOf, dueWhen, SESSION } = await import('../practice/session.ts')
   const [items, ratings, phrases] = await Promise.all([
     loadItems().catch(() => []), // database unavailable: a new learner's session
     loadRecentRatings(SESSION.window).catch(() => []),
@@ -74,10 +79,17 @@ async function plan(previous: string | null): Promise<StartPlan> {
   ])
   const now = new Date()
   const p = planSession(items, ratings, now, previous, phrases)
-  return { ...p, jam: jamOf(p.drills, GROOVES), when: p.nextDue && dueWhen(p.nextDue, now) }
+  return {
+    ...p,
+    jam: jamOf(p.drills, GROOVES),
+    fresh: freshOf(p.drills, items, GROOVES),
+    when: p.nextDue && dueWhen(p.nextDue, now),
+  }
 }
 
 let queue: Drill[] = []
+let fresh: Fresh[] = [] // the session's new items
+let learned: Fresh[] = [] // the ones answered, right or after the answer was shown
 let run = 0 // the session a pending build belongs to
 let endedAt = 0 // when the last drill was moved on from
 
@@ -96,11 +108,14 @@ export const session = {
       extra: false,
       jam: null,
       tally: NONE,
+      learned: [],
     })
+    learned = []
     try {
       const p = await plan(useDrillStore.getState().drill?.item ?? null)
       if (r !== run) return
       queue = p.drills
+      fresh = p.fresh
       useSessionStore.setState({ total: queue.length, extra: p.kind === 'more', jam: p.jam })
     } catch (err) {
       // a chunk gone after a deploy, or a row the builder can't read: Practice says so
@@ -117,13 +132,22 @@ export const session = {
       const d = useDrillStore.getState()
       const key = !d.done && !d.retry ? 'skipped' : d.helped ? 'helped' : 'alone'
       useSessionStore.setState((s) => ({ tally: { ...s.tally, [key]: s.tally[key] + 1 } }))
+      // a new item given up on wasn't learned: the end names only what was answered
+      const f = key !== 'skipped' && fresh.find((f) => f.item === d.drill?.item)
+      if (f && !learned.includes(f)) learned.push(f)
     }
     const d = queue.shift()
     if (!d) {
       // an empty session leaves a drill opened from the library alone
       if (useSessionStore.getState().at > 0) drills.stop()
       endedAt = performance.now()
-      return useSessionStore.setState({ status: 'done' })
+      // what was new and answered, and one place to use it: the last of them that has one
+      // (learning-design.md checklist, rule 12), else the session's scale jam
+      return useSessionStore.setState((s) => ({
+        status: 'done',
+        learned: learned.map((f) => f.name),
+        jam: learned.findLast((f) => f.jam)?.jam ?? s.jam,
+      }))
     }
     useSessionStore.setState((s) => ({ status: 'on', at: s.at + 1 }))
     drills.start(d, session.next)
@@ -139,6 +163,7 @@ export const session = {
       extra: false,
       jam: null,
       tally: NONE,
+      learned: [],
     })
   },
   /** Sets the groove up with the session's scale and ends the session. */

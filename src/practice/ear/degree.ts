@@ -5,7 +5,7 @@
 import { pc } from '../../music/harmony.ts'
 import { noteNames } from '../../music/spelling.ts'
 import type { Drill } from '../drills.ts'
-import { cadence, CADENCE_END, DEGREES, degreeKey, degreeLabel } from './shell.ts'
+import { cadence, CADENCE_END, DEGREES, degreeKey, degreeLabel, toward } from './shell.ts'
 
 const MAJOR = [0, 2, 4, 5, 7, 9, 11]
 /** The question comes a breath after the cadence. */
@@ -38,7 +38,12 @@ export function degreeDrill(item: string, arg: string, tonic: number): Drill {
     solution: answer,
     listen: () => (e) => {
       if (e.kind !== 'noteOn') return null
-      return pc(e.note) === target ? 'right' : `That’s ${say(pc(e.note))}.`
+      if (pc(e.note) === target) return 'right'
+      // a direction, not the note: that would answer it (learning-design.md checklist, rule 2)
+      return {
+        act: `${toward(e.note, target)} than that.`,
+        played: `You played ${say(pc(e.note))}.`,
+      }
     },
     // home is no anchor when it's the answer: its ladder starts at the scale, as Find the note's
     // key waits for step 3

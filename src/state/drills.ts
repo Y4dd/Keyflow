@@ -139,9 +139,19 @@ function schedule() {
   const loop = drill?.kind === 'ear' && drill.loop ? Math.max(0, drill.targetMs - delays[0]!) : 0
   const cue = next === 0 ? ask + loop : 0
   timer = window.setTimeout(() => {
-    // the newest help shows: a hint step takes the place of a miss's marked keys
-    useDrillStore.setState({ hint: ladder[next++]!, helped: true, fix: null })
-    said = null // the same miss again brings its marks back
+    // the newest help shows: a hint step takes the place of a miss's lines and marked keys, so
+    // feedback never stacks past two lines (learning-design.md checklist, rule 4)
+    useDrillStore.setState({
+      hint: ladder[next++]!,
+      helped: true,
+      say: null,
+      played: null,
+      fix: null,
+    })
+    // the attempt's too, or its next quiet event would write the old miss back over the hint;
+    // the same miss played again still brings it back
+    attempt?.clearSay()
+    said = null
     schedule()
   }, delays[next]! + cue)
 }

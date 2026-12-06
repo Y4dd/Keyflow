@@ -61,7 +61,8 @@ describe('ear:key', () => {
     expect(a.state()).toMatchObject({
       done: false,
       wrongNotes: 2,
-      say: 'Not home: 2 tries so far. Keep hunting.',
+      say: 'Keep hunting.',
+      played: 'D twice isn’t home: 2 tries so far.',
     })
     a.apply(on(74, 500), []) // a third D starts a new pair, not a third try
     expect(a.state().wrongNotes).toBe(2)
@@ -80,7 +81,8 @@ describe('ear:key', () => {
     a.apply(on(64, 500), [])
     expect(a.state()).toMatchObject({
       wrongNotes: 2,
-      say: 'Not home: 2 tries so far. Keep hunting.',
+      say: 'Keep hunting.',
+      played: 'E twice isn’t home: 2 tries so far.',
     })
   })
 

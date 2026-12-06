@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { InputEvent } from '../../input/types.ts'
 import { createAttempt, drillOf } from '../drills.ts'
 import { hintsFor, targetOf } from '../grading.ts'
-import { qualityOf } from './chord.ts'
+import { missOf, qualityOf } from './chord.ts'
 
 const ear = (item: string, tonic: number) => {
   const d = drillOf(item, { tonic })
@@ -67,7 +67,11 @@ describe('ear:chord', () => {
     expect(press(a, [50, 53, 57], 300).tried).toBe(false) // along with the prompt
     expect(press(a, [50, 54, 57], ask + 100).say).toBeNull() // a triad: not yet a 7th chord
     const wrong = press(a, [50, 54, 57, 60], ask + 200) // D7
-    expect(wrong).toMatchObject({ done: false, say: 'That’s a dominant 7th.' })
+    expect(wrong).toMatchObject({
+      done: false,
+      say: 'Darker than that: listen to the second note.',
+      played: 'You played a dominant 7th.',
+    })
     const right = press(createAttempt(d, ask), [67, 57, 60, 64], ask + 900) // G A C E: Am7
     expect(right).toMatchObject({ done: true, wrongNotes: 0 })
     expect(right.ms).toBeCloseTo(900)
@@ -85,12 +89,29 @@ describe('ear:chord', () => {
       say: null,
     })
     press(a, [70, 60, 64, 67], ask + 200) // C7 (a C triad on the way would answer)
-    expect(a.state()).toMatchObject({ done: false, say: 'That’s a dominant 7th.' })
+    expect(a.state()).toMatchObject({
+      done: false,
+      say: 'Three notes, not four: leave out the 7th.',
+      played: 'You played a dominant 7th.',
+    })
     a.apply(ev('noteOff', 70, ask + 600), [60, 64, 67])
     expect(a.state()).toMatchObject({ done: true })
     const odd = ear('ear:chord:min', 0)
     const b = createAttempt(odd, odd.askAt * 1000)
-    expect(press(b, [60, 63, 66], odd.askAt * 1000 + 50).say).toBe('Not that one. Listen again.')
+    expect(press(b, [60, 63, 66], odd.askAt * 1000 + 50)).toMatchObject({
+      say: 'Not that one. Listen again.',
+      played: null,
+    })
+  })
+
+  it.each([
+    ['maj', 'min', 'Brighter than that: listen to the middle note.'],
+    ['min', 'maj', 'Darker than that: listen to the middle note.'],
+    ['m7', 'maj7', 'Darker than that: listen to the second note.'],
+    ['maj7', '7', 'Softer than that: listen to the top note.'],
+    ['7', 'maj7', 'Bluesier than that: listen to the top note.'],
+  ])('points a wrong %s at the note that differs, not at the answer', (asked, heard, act) => {
+    expect(missOf(asked, heard).act).toBe(act)
   })
 
   it('takes nothing from keys held since before the question until one goes down', () => {
