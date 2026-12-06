@@ -577,9 +577,10 @@ strong {
   right: calc(var(--gutter) + 20px);
 }
 
-/* The row the chips stand over leaves them room: the Exercise row, first in the card (P4-T2). */
-.view[data-view='jam'] .exercise-row {
-  padding-right: 200px;
+/* The row the chips stand over leaves them room: the Exercise row, first in the card (P4-T2), and
+   the Lick row (P6-T4). */
+.view[data-view='jam'] :is(.exercise-row, .lick-head) {
+  padding-right: 290px;
 }
 
 /* One line, so Play and Stop never move anything. */
@@ -2942,4 +2943,134 @@ a:hover {
   font-weight: 650;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+
+/* Licks (P6-T4): Jam's third panel. The lick's row, a line of what it is and where it fits, the
+   ladder's steps as chips, the lick on its bars' 16th grid, then the step's button and the one
+   line, read from the stand at the result size. Nothing scrolls at 1280×720. */
+
+.licks {
+  display: flex;
+  flex-direction: column;
+}
+
+.lick-head {
+  display: flex;
+  align-items: center;
+  min-height: 36px;
+}
+
+.lick-about {
+  margin: 8px 0 0;
+  color: var(--bone-muted);
+}
+
+.lick-tags {
+  color: var(--bone);
+  font-weight: 600;
+}
+
+.licks > .chips {
+  margin-top: 12px;
+}
+
+/* One row per bar, 16 columns; beat lines behind the notes (a `line` one on each bar's downbeat).
+   The rows give way to what the card leaves (two bars at 1280×720), never under 40px. */
+.lick-grid {
+  --lick-row: minmax(40px, 72px);
+  flex: 0 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(16, minmax(0, 1fr));
+  row-gap: 6px;
+  margin-top: 14px;
+}
+
+.lick-beat {
+  padding-left: 6px;
+  color: var(--bone-muted);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.lick-beat-cell {
+  border-left: 1px solid var(--rule);
+}
+
+.lick-beat-cell:nth-child(4n + 1 of .lick-beat-cell) {
+  border-left-color: var(--line);
+}
+
+.lick-notes {
+  display: contents;
+  list-style: none;
+}
+
+/* A note across its 16ths. Graded, its shape says how it went (never red): on time solid `bone`,
+   early or late a `bone` ring with the word, a wrong key or a miss the dashed `line` to-do shape. */
+.lick-note {
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  margin: 3px 2px;
+  padding: 0 8px;
+  border: 2px solid transparent;
+  border-radius: 4px;
+  background: var(--card-raised);
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.lick-note[data-mark='good'] {
+  background: var(--bone);
+  color: var(--bin);
+}
+
+.lick-note:is([data-mark='early'], [data-mark='late']) {
+  border-color: var(--bone);
+  background: transparent;
+}
+
+.lick-note:is([data-mark='wrong'], [data-mark='missed']) {
+  border: 2px dashed var(--line);
+  background: transparent;
+  color: var(--bone-muted);
+}
+
+.lick-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 22px;
+  font-weight: 650;
+  line-height: 1.2;
+}
+
+.lick-mark {
+  font-size: 14px;
+  line-height: 1.2;
+}
+
+.lick-foot {
+  display: flex;
+  align-items: flex-start;
+  gap: 24px;
+  margin-top: auto;
+  padding-top: 14px;
+}
+
+.lick-actions {
+  display: flex;
+  flex: none;
+  gap: 16px;
+}
+
+.lick-line {
+  min-height: calc(2 * 1.25 * var(--result-size));
+  margin: 0;
+  color: var(--bone);
+  font-size: var(--result-size);
+  line-height: 1.25;
 }

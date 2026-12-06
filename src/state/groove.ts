@@ -16,6 +16,8 @@ import type { RhythmPattern } from '../analysis/comping.ts'
 import { progItem } from '../music/progressions.ts'
 import { rampStart, runGroove } from '../practice/comprun.ts'
 import { exerciseGroove } from '../practice/exercises.ts'
+import { LICKS } from '../grooves/licks.ts'
+import { lickGroove } from '../practice/licks.ts'
 import type { GrooveSettings } from '../audio/tone/groove.ts'
 import { audio, useAudioStore } from './audio.ts'
 
@@ -61,6 +63,11 @@ export interface GrooveState {
    * chords to the exercise's bars once, Loop off, count-in on.
    */
   solo: boolean
+  /**
+   * A lick's pass is playing (P6-T4, set by src/state/licks.ts), by the lick's id: the groove plays
+   * its chords under the lick (lickGroove) once, Loop off, count-in on.
+   */
+  lick: string | null
 }
 
 const first = GROOVES[0]!
@@ -81,6 +88,7 @@ export const useGrooveStore = create<GrooveState>(() => ({
   ramp: false,
   twoHand: false,
   solo: false,
+  lick: null,
 }))
 
 const set = useGrooveStore.setState
@@ -98,19 +106,21 @@ export const runItem = (): string | null => {
 export const twoHanded = (): boolean => get().twoHand && useAudioStore.getState().layout.split
 
 /** Loop as the player takes it: a run (Comp's, an exercise's) is one pass. */
-export const looping = (): boolean => get().loop && get().prog === null && !get().solo
+export const looping = (): boolean =>
+  get().loop && get().prog === null && !get().solo && get().lick === null
 
 // The groove the player plays, untransposed: the chosen one, or the run's (in its own key),
 // built again only when the choice changes, since the keyboard reads it every frame.
 let based: { at: string; groove: Groove } | null = null
 function baseGroove(): Groove {
-  const { grooveId, rhythm, solo } = get()
+  const { grooveId, rhythm, solo, lick } = get()
   const item = runItem()
   const two = twoHanded()
-  const at = `${grooveId} ${item} ${rhythm} ${two} ${solo}`
+  const at = `${grooveId} ${item} ${rhythm} ${two} ${solo} ${lick}`
   if (based?.at !== at) {
     const own = item ? runGroove(grooveOf(grooveId), item) : grooveOf(grooveId)
-    const g = solo ? exerciseGroove(own) : own
+    const licked = lick && LICKS.find((l) => l.id === lick)
+    const g = solo ? exerciseGroove(own) : licked ? lickGroove(own, licked) : own
     based = {
       at,
       groove: {
@@ -137,7 +147,7 @@ function settings(): GrooveSettings {
     tonic: s.tonic,
     bpm: s.bpm,
     loop: looping(),
-    countIn: s.countIn || s.prog !== null || s.solo,
+    countIn: s.countIn || s.prog !== null || s.solo || s.lick !== null,
   }
 }
 

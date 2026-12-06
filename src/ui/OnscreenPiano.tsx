@@ -14,6 +14,7 @@ import { noteNames } from '../music/spelling.ts'
 import { useAudioStore } from '../state/audio.ts'
 import { useDrillStore } from '../state/drills.ts'
 import { useLibraryStore } from '../state/library.ts'
+import { useLickStore } from '../state/licks.ts'
 import { keyboardConnected, useMidiStore } from '../state/midi.ts'
 import { shownGroove, shownTick, twoHanded, useGrooveStore } from '../state/groove.ts'
 import { laptopBend, pointerPiano } from '../state/input.ts'
@@ -155,7 +156,7 @@ export function OnscreenPiano({
           ? new Map(hint.keys.map((k) => [k.note, k]))
           : mode === 'comp'
             ? ghost(own, layout, shownStep, harmony.chordTones, wheels)
-            : useLibraryStore.getState().marks
+            : (useLibraryStore.getState().marks ?? useLickStore.getState().marks)
       const ruler = hint?.ruler ?? null // the hint's words count on it, marks or not
       // The ghost's notes, for e2e (the canvas is aria-hidden): written only when they change.
       const ghosted = mode === 'comp' && !hint && marks ? [...marks.keys()].join(' ') : ''
@@ -238,6 +239,9 @@ export function OnscreenPiano({
     const unsubscribeLibrary = useLibraryStore.subscribe((s, prev) => {
       if (s.marks !== prev.marks) redraw()
     })
+    const unsubscribeLicks = useLickStore.subscribe((s, prev) => {
+      if (s.marks !== prev.marks) redraw()
+    })
     const detachWheel = attachWheelBend(laptopBend, container) // scroll over the keys to bend
     return () => {
       unsubscribe()
@@ -247,6 +251,7 @@ export function OnscreenPiano({
       unsubscribeMidi()
       unsubscribeDrill()
       unsubscribeLibrary()
+      unsubscribeLicks()
       observer.disconnect()
       detachWheel()
       cancelAnimationFrame(frame)

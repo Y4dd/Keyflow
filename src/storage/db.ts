@@ -172,12 +172,12 @@ export function watchProgress(
 
 /** The ratings of the latest `n` attempts at any item, oldest first (P2-T6's success rate). */
 export async function loadRecentRatings(n: number): Promise<Grade[]> {
-  // ear items (P4-T4) and soloing exercises (P4-T2) are left out: they pace the drills' new items,
-  // the ear track opens its own and an exercise is opt-in
+  // ear items (P4-T4), soloing exercises (P4-T2) and licks (P6-T4) are left out: they pace the
+  // drills' new items, the ear track opens its own and an exercise or a lick is opt-in
   const logs = await db.reviewLogs
     .orderBy('at')
     .reverse()
-    .filter((l) => !l.item.startsWith('ear:') && !l.item.startsWith('solo:'))
+    .filter((l) => !/^(ear|solo|lick):/.test(l.item))
     .limit(n)
     .toArray()
   return logs.reverse().map((l) => l.rating)

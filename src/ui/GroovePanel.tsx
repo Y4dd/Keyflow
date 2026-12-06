@@ -19,6 +19,7 @@ import {
   tempoRange,
   useGrooveStore,
 } from '../state/groove.ts'
+import { licks, useLickStore } from '../state/licks.ts'
 import { useRoute, useShellStore } from '../state/route.ts'
 import { takes, useTakesStore } from '../state/takes.ts'
 import { EXERCISE, EXERCISES } from '../practice/exercises.ts'
@@ -348,9 +349,11 @@ export function Transport() {
   const recording = useTakesStore((s) => s.recording)
   const replaying = useTakesStore((s) => s.replaying !== null)
   const inRun = useCompRunStore((s) => s.running)
+  const licksOpen = useLickStore((s) => s.open)
+  const lickPass = useLickStore((s) => s.passing)
   // A take keeps one groove, key and tempo (src/analysis/take.ts), and a replay plays the take's;
-  // so does a comping run (P3-T11).
-  const locked = recording || replaying || inRun
+  // so do a comping run (P3-T11) and a lick pass (P6-T4).
+  const locked = recording || replaying || inRun || lickPass
   const mode = shownGroove().key.mode
   const options = useRef<HTMLDetailsElement>(null)
 
@@ -379,6 +382,8 @@ export function Transport() {
       if (useAudioStore.getState().status !== 'running') return
       e.preventDefault()
       if (useGrooveStore.getState().playing) groove.stop()
+      else if (useLickStore.getState().open)
+        licks.play() // the Licks panel's step (P6-T4)
       else groove.play()
     }
     window.addEventListener('keydown', onKey)
@@ -400,7 +405,8 @@ export function Transport() {
       {/* Jam's one next step once sound is on, yellow while stopped (P2-T29). */}
       <button
         type="button"
-        className={running && !playing ? 'transport-play primary' : 'transport-play'}
+        // the Licks panel's step is the yellow one while it shows (P6-T4)
+        className={running && !playing && !licksOpen ? 'transport-play primary' : 'transport-play'}
         data-on={playing}
         aria-keyshortcuts="Enter"
         disabled={!running}
@@ -414,7 +420,7 @@ export function Transport() {
         type="button"
         className="transport-record"
         data-on={recording}
-        disabled={!running || replaying || prog !== null}
+        disabled={!running || replaying || prog !== null || lickPass}
         onClick={recording ? groove.stop : () => takes.record(route === 'jam')}
       >
         <RecordIcon />

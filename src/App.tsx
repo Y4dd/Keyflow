@@ -9,6 +9,7 @@ import { Dock } from './ui/Dock.tsx'
 import { DrillPanel } from './ui/DrillPanel.tsx'
 import { GrooveNote, Mix, StopGroove } from './ui/GroovePanel.tsx'
 import { KeysHelp } from './ui/KeysHelp.tsx'
+import { LicksPanel } from './ui/LicksPanel.tsx'
 import { MidiPanel } from './ui/MidiPanel.tsx'
 import { SetupSticker } from './ui/SetupSteps.tsx'
 import { SoundStatus } from './ui/SoundPanel.tsx'
@@ -108,13 +109,14 @@ function TopBar({ route, inert }: { route: Route | null; inert: boolean }) {
 
 const PANELS = [
   { id: 'takes', label: 'Takes' },
+  { id: 'licks', label: 'Licks' },
   { id: 'mix', label: 'Mix' },
 ] as const
 
 // The chosen panel filling the view, with the Takes · Mix switcher over its top right corner, so
 // it never moves between them (P2-T25); Jam's line is in the top bar.
 function JamView() {
-  const [panel, setPanel] = useState<'takes' | 'mix'>('takes')
+  const [panel, setPanel] = useState<(typeof PANELS)[number]['id']>('takes')
   // A recording that ends is saved, so show it.
   useEffect(
     () =>
@@ -138,7 +140,7 @@ function JamView() {
           </label>
         ))}
       </div>
-      {panel === 'takes' ? <TakesPanel /> : <Mix />}
+      {panel === 'takes' ? <TakesPanel /> : panel === 'licks' ? <LicksPanel /> : <Mix />}
     </>
   )
 }

@@ -57,11 +57,23 @@ Short interactive steps, each with one knob to explore, something to listen for,
 - No manual check: nothing plays yet. Hearing the licks rides on P6-T4's check, the first place they sound.
 - For P6-T4 and P6-T5 (from the review): the engine bends by its own bend scale (the groove's solo scale, chromatic before one is sent), so a lick drill must send `scalePcs(lick.scale, tonic)` as that scale or a bend lands on the wrong pitch; decide whether to suggest only bar starts from `fitsAt`; a personal lick computes `grooves` with `fitsAt` rather than storing it.
 
-### P6-T4: Lick learning flow
+### P6-T4: Lick learning flow [built 2026-12-05, manual check pending]
 **Depends on:** P6-T3. **Model:** Opus.
 
 Listen → play along slowly with the notes shown → play along at full tempo with hints fading → play from memory → **use it in a jam** (the app suggests where it fits over the groove).
 - Each lick in each key becomes a `lick:` item, spaced by FSRS.
+
+**Built:** Jam's third panel, **Licks** (`src/ui/LicksPanel.tsx`), over `src/state/licks.ts` and the pure `src/practice/licks.ts` (architecture.md, "Licks"). Manual check: [P6-T4](../manual-tests/P6-T4.md), which also carries P6-T3's by-ear audition. Decisions:
+- **Where:** a panel in Jam beside Takes and Mix, not a view: the groove, key and keyboard are already there, and the last step is jamming over that same groove. The picker lists the licks that fit the dock's groove, easiest first, due ones marked; a new groove or key is a new list or item.
+- **A pass** is the lick's own bars after a one-bar count-in (`lickGroove`: the groove's patterns and its own chords from the lick's first bar start), a flag in the groove store beside `prog` and `solo`. Only bar starts are suggested and played (P6-T3's hand-over): a lick starting mid-bar moves its accents.
+- **The ladder:** Listen at tempo (the lick played through the input bus, so the keys light and the engine sounds it, glides held into the next note and bends sent as bend events), then Slowly with every key marked from 70% of the tempo up 5% per clean pass (Comp's ramp, learning-design.md's tempo ramping), then at tempo with every key marked and then the first only, then From memory, then Jam. The steps are chips, so any can be chosen (autonomy); a known lick starts from memory.
+- **Rating:** only a from-memory pass, rated by the grading table: a wrong or missed key is Again, notes right but under 75% on time (60 ms) or with an extra press is Hard, Good at 75%, Easy with all on time and nothing extra. Help caps it: the first key shown is 1 (Hard), going back to the keys shown before a known lick's pass is 2, listening first is 3 (Again). A new lick's ladder is its lesson, so its first from-memory pass is uncapped. A key wrong or missed sends the step back to at tempo with the keys shown (help 2 for the next pass, the lick being rated now), right keys rated under Good keep it from memory, with the reason on the line when it was help ("Clean, but you heard it first, so it counts as practice."), and Good or better moves on to Jam.
+- **Grading:** presses as heard (the calibration offset, as takes) line up with the notes in order, each taking the first press on its key within an eighth of its time; the whole lick may be played an octave up or down. Keys and timing only: glide and bend are shown and heard, not graded (shortcut comment).
+- **The bend:** choosing a lick, and each pass, sets the groove's solo scale to the lick's, which the engine bends by (P6-T3's hand-over); Listen sends the bend's semitones, which the default bend amount clamps to that scale's next step.
+- **One line:** a miss leads with the key to play, marked on the keyboard ("Note 3: play D, not E."); timing is named only when every key was right; then what's next ("Next run 84 BPM."). The grid marks each note by shape: solid on time, a ring with "early" or "late", dashed for a wrong key or a miss.
+- **Enter** presses the panel's step, which is the yellow button while it shows (the transport's Play goes outlined there: one next step). The panel owns the tempo while it shows and gives the groove its own back on leaving (not under a take). A pass locks the dock's Groove, Key, Tempo and Record, as a comping run does.
+- **Sessions:** lick items stay out of Practice (like exercises), and their ratings don't pace the drills' new items (`loadRecentRatings`). P6-T5 should work out a personal lick's grooves with `fitsAt` rather than store them.
+- **Impeccable:** run in this task under the existing system (Operate mode, the Takes card's language); its interview step was skipped, since CLAUDE.md makes a task's design calls the builder's and taste goes to the manual check.
 
 ### P6-T5: Save a lick from your own take
 **Depends on:** P6-T3 and P6-T4 (the lick format and its items). **Model:** Opus.

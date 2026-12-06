@@ -1,0 +1,124 @@
+import { expect, test, type Page } from '@playwright/test'
+import { expectViewFitsEverywhere } from './fit.ts'
+
+// Learning a lick (P6-T4): Jam's Licks panel. Listen plays the lick through the input bus; a
+// from-memory pass is graded from the transport's start and rated on its `lick:` item; a pass
+// stopped early is not. The grading itself is unit-tested (src/practice/licks.test.ts). Browsers
+// are muted.
+
+interface DevApi {
+  inject(events: unknown[], start?: number): Promise<void>
+  groove: { runOrigin(): number | null }
+  items: {
+    record(id: string, rating: number, attempt: unknown, now?: number): Promise<unknown>
+    logs(id: string): Promise<{ rating: number; wrongNotes: number; hintLevel: number }[]>
+  }
+}
+type DevWindow = Window & { __keyflow?: DevApi }
+
+const ITEM = 'lick:pocket-pickup:D'
+// Pocket pickup in D minor over the electro-funk vamp (108 BPM, swing 0.15): A C D, A C D, C A
+const KEYS = [69, 72, 74, 69, 72, 74, 72, 69]
+const STEPS = [0, 1, 2, 6, 7, 8, 12, 14]
+const BPM = 108
+const tick = (step: number) =>
+  768 + Math.round(Math.floor(step / 2) * 96 + (step % 2 ? 96 * (0.5 + 0.15 / 6) : 0))
+const at = (step: number) => (tick(step) * 60_000) / (BPM * 192)
+
+async function open(page: Page) {
+  await page.goto('/#/jam')
+  await page.waitForFunction(() => (window as DevWindow).__keyflow !== undefined)
+}
+
+const logs = (page: Page) =>
+  page.evaluate((id) => (window as DevWindow).__keyflow!.items.logs(id), ITEM)
+
+/** Plays the lick from the pass's origin, with `keys` in place of its own. */
+async function playPass(page: Page, keys = KEYS) {
+  const origin = await page
+    .waitForFunction(() => (window as DevWindow).__keyflow!.groove.runOrigin())
+    .then((h) => h.jsonValue())
+  const events = keys.flatMap((note, i) => [
+    { kind: 'noteOn', note, velocity: 0.7, at: at(STEPS[i]!) + 5 },
+    { kind: 'noteOff', note, at: at(STEPS[i]!) + 90 },
+  ])
+  await page.evaluate(
+    ([events, origin]) => void (window as DevWindow).__keyflow!.inject(events, origin),
+    [events, origin!] as const,
+  )
+}
+
+test('a lick is heard, played from memory, rated; a miss names its key; a stop rates nothing', async ({
+  page,
+}) => {
+  test.setTimeout(90_000)
+  await open(page)
+  // reviewed a month ago, so due now
+  await page.evaluate(
+    ([id, now]) =>
+      (window as DevWindow).__keyflow!.items.record(
+        id,
+        3,
+        { ms: null, hintLevel: 0, wrongNotes: 0 },
+        now,
+      ),
+    ['lick:step-into-the-four:D', Date.now() - 30 * 86_400_000] as const,
+  )
+  await page.reload()
+  await page.waitForFunction(() => (window as DevWindow).__keyflow !== undefined)
+  await page.getByRole('radio', { name: 'Licks' }).check()
+  const panel = page.getByTestId('licks')
+  const picker = panel.getByRole('combobox', { name: 'Lick' })
+  await expect(picker).toHaveValue('pocket-pickup') // the groove's first, easiest
+  await expect(picker.locator('option', { hasText: 'Step into the four (due)' })).toHaveCount(1)
+
+  // A known lick starts from memory, and its scale becomes the groove's, for the bend.
+  await picker.selectOption('step-into-the-four')
+  await expect(panel.getByRole('radio', { name: 'From memory' })).toBeChecked()
+  await expect(page.getByTestId('jam-line')).toHaveText(/D Dorian/)
+  await expect(panel).toContainText('Fits from bar 2 of the loop, over Dm7 then G7.')
+  await expectViewFitsEverywhere(page, 'with a two-bar lick')
+
+  // A new lick starts at Listen, which plays it through the input bus and moves on.
+  await picker.selectOption('pocket-pickup')
+  await expect(panel.getByRole('radio', { name: 'Listen' })).toBeChecked()
+  // a click off the picker (which keeps its own Enter) starts sound, as any press does
+  await panel.locator('.lick-about').click()
+  await expect(page.getByTestId('audio-status')).toHaveAttribute('data-status', 'running')
+  const line = panel.getByTestId('lick-line')
+  await page.keyboard.press('Enter') // the step's button
+  await expect(panel.getByRole('button', { name: 'Stop' })).toBeVisible()
+  await expect(line).toHaveText('Now play along slowly, the keys shown.', { timeout: 15_000 })
+  await expect(panel.getByRole('radio', { name: 'Slowly' })).toBeChecked()
+  await expect(panel.getByRole('button', { name: /^Play along at 76 BPM/ })).toBeVisible()
+
+  // From memory, played clean: Easy, logged, and on to Jam.
+  await panel.getByRole('radio', { name: 'From memory' }).check()
+  await panel.getByRole('button', { name: /^Play from memory/ }).click()
+  await playPass(page)
+  await expect(line).toHaveText(/^Clean\. Now use it/, { timeout: 15_000 })
+  await expect.poll(() => logs(page).then((l) => l.length)).toBe(1)
+  expect((await logs(page))[0]).toMatchObject({ rating: 4, hintLevel: 0, wrongNotes: 0 })
+  await expect(panel.getByRole('radio', { name: 'Jam' })).toBeChecked()
+  await expect(panel.locator('.lick-note[data-mark="good"]')).toHaveCount(8)
+
+  // A wrong key: the line leads with the key to play, Again, and the keys come back.
+  await panel.getByRole('radio', { name: 'From memory' }).check()
+  await panel.getByRole('button', { name: /^Play from memory/ }).click()
+  await playPass(page, KEYS.with(2, 76))
+  await expect(line).toHaveText(/^Note 3: play D, not E\./, { timeout: 15_000 })
+  await expect.poll(() => logs(page).then((l) => l.length)).toBe(2)
+  expect((await logs(page))[1]).toMatchObject({ rating: 1, wrongNotes: 1 })
+  await expect(panel.getByRole('radio', { name: 'At tempo' })).toBeChecked()
+  await expect(panel.locator('.lick-note[data-mark="wrong"]')).toHaveCount(1)
+
+  // Stopped early: nothing graded or logged.
+  await panel.getByRole('radio', { name: 'From memory' }).check()
+  await panel.getByRole('button', { name: /^Play from memory/ }).click()
+  await page.waitForFunction(() => (window as DevWindow).__keyflow!.groove.runOrigin())
+  await panel.getByRole('button', { name: 'Stop' }).click()
+  await expect(panel.getByRole('button', { name: /^Play from memory/ })).toBeVisible()
+  await expect(line).toHaveText(/^Play it from memory/)
+  await page.waitForTimeout(500)
+  expect(await logs(page)).toHaveLength(2)
+})

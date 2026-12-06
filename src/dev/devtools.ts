@@ -8,6 +8,7 @@ import { chord, sequence, type SimEvent } from '../input/sim/script.ts'
 import { audio } from '../state/audio.ts'
 import { calibration } from '../state/calibration.ts'
 import { compRun } from '../state/comprun.ts'
+import { licks } from '../state/licks.ts'
 import { takes } from '../state/takes.ts'
 import { drills } from '../state/drills.ts'
 import { drillOf, type Drill, type DrillOptions } from '../practice/drills.ts'
@@ -98,8 +99,8 @@ export interface KeyflowDevApi {
     /** Notes the groove's bass and chords hold; 0 before audio or the first play. */
     heldCount(): number
     /**
-     * A comping run's (P3-T11) or a soloing exercise's (P4-T2) transport start, or a song take's
-     * first downbeat (P5-T6), performance ms, while one plays, else null.
+     * A comping run's (P3-T11), a soloing exercise's (P4-T2) or a lick pass's (P6-T4) transport
+     * start, or a song take's first downbeat (P5-T6), performance ms, while one plays, else null.
      */
     runOrigin(): number | null
     /** The chord stabs a bar of the groove plays: none while a rhythm pattern is set (P3-T5). */
@@ -218,7 +219,7 @@ export function installDevTools() {
     groove: {
       ticks: () => audio.engine()?.groove().ticks() ?? null,
       heldCount: () => audio.engine()?.groove().heldCount() ?? 0,
-      runOrigin: () => compRun.origin() ?? takes.origin(),
+      runOrigin: () => compRun.origin() ?? takes.origin() ?? licks.origin(),
       chordHits: () => shownGroove().chords.hits.length,
       bassNotes: () => shownGroove().bass.notes.length,
     },
