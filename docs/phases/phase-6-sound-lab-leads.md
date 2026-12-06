@@ -39,11 +39,19 @@ Short interactive steps, each with one knob to explore, something to listen for,
 - Export and import presets as JSON files (sharing without a backend).
 - Preset names must be original. Don't name presets after real artists.
 
-### P6-T3: Lick library (original content only)
+### P6-T3: Lick library (original content only) [done 2026-12-05]
 **Depends on:** none. **Model:** Opus.
 
 - Licks as data: notes, rhythm, glide and bend markings, scale, and the groove they fit. Tagged by technique (slide, blue note, repeated motif, chord-tone target).
 - Starting library: about 20 original electro-funk and soul licks written for this project.
+
+**Built:** the format is `src/grooves/lick.ts` and the 20 licks are `src/grooves/licks.ts` (architecture.md, "Licks"); no UI, storage or items yet, which are P6-T4's. Decisions:
+- Notes are semitones above the tonic, the key pressed, so a lick plays in any key and P6-T4 grades keys. Glide and bend are markings on top: glide holds the key before into the note, and a bend rises one step of the lick's scale, which the default bend amount (one scale step) reaches on the real keyboard with the pedal or laptop bend.
+- The rhythm is the grooves' straight 16th grid, with no velocity (a `shortcut:` comment covers triplets). The lick carries its key mode, since a `lick:<id>:<key>` item names only the root.
+- A lick fits a groove (`fitsAt`) when the mode matches, the groove offers its scale, and under every note the groove's chord has the same root and every tone of the lick's chord. So a lick over i7 fits the neo-soul drift's i9, but one over IV7 doesn't fit iv9. `fitsAt` gives the beats where it can start, ready for P6-T4's "where it fits".
+- Twelve licks are minor (the vamp and the drift) and eight major (the soul groove and the slow jam). They run easiest first: one bar on the home chord, then the other chords, then two bars across a change. Each technique has three or more licks, as do both markings and all four grooves.
+- The tests hold the data to its claims, not just its shape: every note is from its scale, its chord, a blue note or a key from the next note; each tag is true (a glide, a blue note, a repeated three-note cell, a chord tone on a beat to end); each lick has a rest and an off-beat note; and its groove list is exactly the grooves `fitsAt` finds.
+- No manual check: nothing plays yet. Hearing the licks rides on P6-T4's check, the first place they sound.
 
 ### P6-T4: Lick learning flow
 **Depends on:** P6-T3. **Model:** Opus.
