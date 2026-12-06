@@ -109,6 +109,21 @@ One Impeccable audit of Phase 6's screens (the lab and its editor, the match gam
 
 **Built:** The report is [`docs/design/audit-2026-12-05-p6.md`](../design/audit-2026-12-05-p6.md): technical audit 16/20, no P0, nothing red, every lab state fitting at 1280×720 and 1536×730, and the detector clean but for two P1-T0 font sizes. Its shots are in `docs/design/audit-2026-12-05-p6/`. **Doctor:** `.impeccable/design.json` gains P6-T1's Lab Orchid (`colorMeta.lab`), its only drift. DESIGN.md's size (69.8 KB; `design-compact` would make it a 6.6 KB map) is left to the user, since every task session edits it by section. The build path stays unset, since the round generates no images. **Copy:** every string the `P6-T*` commits added was read against the checklist. Lab steps, match misses and lick passes hold; two copy slips went to the backlog. **Fix tasks** (in the report, for the Main Agent to add): Licks' Enter badge on yellow (about 1.2:1), the Takes card spilling after Save lick, and the editor's untaught Filter env, Filter decay and "Amp". Five findings went to `docs/backlog.md` (two copy, three layout). **No theme round:** nothing found asks for one. No manual check.
 
+### P6-T9: Licks' Enter badge reads on its button (from the P6-T8 audit)
+**Depends on:** P6-T8. **Model:** Sonnet.
+
+On Licks' yellow Listen, Slowly, At tempo and Play from memory, `<kbd>Enter</kbd>` falls back to the bare `kbd` style (about 1.2:1 on the fill). Make the in-button `kbd` rule in `src/index.css` reach every button that carries a badge, not a list of panels, so the next panel can't miss it. Automated: an e2e contrast check on Licks' badge (at least 4.5:1 against its button), in Chromium and Firefox. No manual check.
+
+### P6-T10: The Takes card fits after Save lick (from the P6-T8 audit)
+**Depends on:** P6-T8. **Model:** Opus.
+
+After a save, the "Saved …" line grows the Takes card past its 300 px (the last stat runs onto the dock), and the run's suggestion shows beside the save row and the saved line: two lines about different things (checklist rules 7 and 11). While the save row or the saved line shows, it is the one line; the suggestion returns after. The card fits at 1280×720 and 1536×730. Automated: extend the fit check so it catches a card overflowing without scrolling the view, and an e2e for the save states. No manual check.
+
+### P6-T11: The editor names only taught knobs (from the P6-T8 audit)
+**Depends on:** P6-T8. **Model:** Opus.
+
+The editor shows Filter env and Filter decay, which no lab step teaches, and heads a column "Amp", a word no step uses (the steps say "Envelopes"). Name each before it's used (checklist rule 10): teach the filter envelope where the learner meets it (a lab step, or a one-line explanation by the knobs that says what to listen for: the funk lead's snap), and use the steps' words for the column heads. The builder picks how and records it; a new lab step follows the step format and gets an automated challenge test. Only a new sound to hear adds a taste step to a manual check.
+
 ---
 
 ## Open questions
