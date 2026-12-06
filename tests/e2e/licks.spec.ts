@@ -122,3 +122,46 @@ test('a lick is heard, played from memory, rated; a miss names its key; a stop r
   await page.waitForTimeout(500)
   expect(await logs(page)).toHaveLength(2)
 })
+
+/** The WCAG contrast of a button's `kbd` text, drawn at its opacity, against what's behind it. */
+async function badgeContrast(page: Page) {
+  return page
+    .getByTestId('licks')
+    .locator('button kbd')
+    .first()
+    .evaluate((k) => {
+      const rgba = (c: string) => (c.match(/[\d.]+/g) ?? []).map(Number)
+      const ks = getComputedStyle(k)
+      // the first opaque fill from the badge outward: its own, its button's, or the card's
+      let back = [0, 0, 0]
+      for (let e: Element | null = k; e; e = e.parentElement) {
+        const [r, g, b, alpha = 1] = rgba(getComputedStyle(e).backgroundColor)
+        if (alpha > 0) {
+          back = [r!, g!, b!]
+          break
+        }
+      }
+      const a = Number(ks.opacity)
+      const text = rgba(ks.color)
+        .slice(0, 3)
+        .map((c, i) => a * c + (1 - a) * back[i]!)
+      const lum = ([r, g, b]: number[]) =>
+        [r!, g!, b!]
+          .map((c) => c / 255)
+          .map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
+          .reduce((s, c, i) => s + c * [0.2126, 0.7152, 0.0722][i]!, 0)
+      const [hi, lo] = [lum(text), lum(back.slice(0, 3))].sort((x, y) => y - x)
+      return (hi! + 0.05) / (lo! + 0.05)
+    })
+}
+
+// P6-T9: Licks' Enter badge takes the in-button key style (no fill of its own), so it reads on
+// the yellow its button turns once sound runs. Polled: the fill fades in.
+test('Licks’ Enter badge reads on its yellow button', async ({ page }) => {
+  await open(page)
+  await page.getByRole('radio', { name: 'Licks' }).check()
+  const panel = page.getByTestId('licks')
+  await panel.locator('.lick-about').click() // starts sound, as any press does
+  await expect(panel.getByRole('button', { name: /^Listen/ })).toHaveClass(/primary/)
+  await expect.poll(() => badgeContrast(page)).toBeGreaterThanOrEqual(4.5)
+})

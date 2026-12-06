@@ -1635,14 +1635,9 @@ kbd {
   font-size: 18px;
 }
 
-/* Its key, as on Practice's buttons: quiet on the outline and on Stop's bone, ink on yellow. */
+/* Its key sits closer to the label than other buttons' keys (`button kbd`). */
 .transport-play kbd {
   margin: 0 0 0 -2px;
-  padding: 0 6px;
-  border-color: currentColor;
-  background: none;
-  font-weight: 600;
-  opacity: 0.75;
 }
 
 .transport-play[data-on='true'] {
@@ -2036,9 +2031,9 @@ a:hover {
   margin-top: 16px;
 }
 
-/* The key that takes a button's step, inside it (Enter, Esc): quiet on an outline, ink on yellow. */
-.drills button kbd,
-.drill-stage button kbd {
+/* The key that takes a button's step, inside it (Enter, Esc): quiet on an outline, ink on yellow.
+   Every button's, so a new panel's badge never falls back to the bare kbd's fill (P6-T9). */
+button kbd {
   margin: 0 0 0 8px;
   padding: 0 6px;
   border-color: currentColor;

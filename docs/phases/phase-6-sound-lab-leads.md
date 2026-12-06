@@ -109,10 +109,12 @@ One Impeccable audit of Phase 6's screens (the lab and its editor, the match gam
 
 **Built:** The report is [`docs/design/audit-2026-12-05-p6.md`](../design/audit-2026-12-05-p6.md): technical audit 16/20, no P0, nothing red, every lab state fitting at 1280×720 and 1536×730, and the detector clean but for two P1-T0 font sizes. Its shots are in `docs/design/audit-2026-12-05-p6/`. **Doctor:** `.impeccable/design.json` gains P6-T1's Lab Orchid (`colorMeta.lab`), its only drift. DESIGN.md's size (69.8 KB; `design-compact` would make it a 6.6 KB map) is left to the user, since every task session edits it by section. The build path stays unset, since the round generates no images. **Copy:** every string the `P6-T*` commits added was read against the checklist. Lab steps, match misses and lick passes hold; two copy slips went to the backlog. **Fix tasks** (in the report, for the Main Agent to add): Licks' Enter badge on yellow (about 1.2:1), the Takes card spilling after Save lick, and the editor's untaught Filter env, Filter decay and "Amp". Five findings went to `docs/backlog.md` (two copy, three layout). **No theme round:** nothing found asks for one. No manual check.
 
-### P6-T9: Licks' Enter badge reads on its button (from the P6-T8 audit)
+### P6-T9: Licks' Enter badge reads on its button (from the P6-T8 audit) [done 2026-12-05]
 **Depends on:** P6-T8. **Model:** Sonnet.
 
 On Licks' yellow Listen, Slowly, At tempo and Play from memory, `<kbd>Enter</kbd>` falls back to the bare `kbd` style (about 1.2:1 on the fill). Make the in-button `kbd` rule in `src/index.css` reach every button that carries a badge, not a list of panels, so the next panel can't miss it. Automated: an e2e contrast check on Licks' badge (at least 4.5:1 against its button), in Chromium and Firefox. No manual check.
+
+**Built:** the in-button key rule is now `button kbd` (no fill, a `currentColor` border, the whole badge at 0.75 opacity), replacing `.drills button kbd, .drill-stage button kbd`, so every button's badge gets it and the bare `kbd` style is left to keys in running text (Setup's key help). Jam's Play keeps only its tighter margin (`.transport-play kbd`, which outranks `button kbd`), so it looks as before. Licks' badge on yellow is now about 7:1. Automated: `licks.spec.ts` composites the badge's text at its opacity over the first opaque fill behind it and polls (the yellow fades in) for at least 4.5:1 in Chromium and Firefox; it fails at 1.23:1 without the change. The drills, Practice, groove, theme and Licks specs pass in Chromium.
 
 ### P6-T10: The Takes card fits after Save lick (from the P6-T8 audit)
 **Depends on:** P6-T8. **Model:** Opus.
