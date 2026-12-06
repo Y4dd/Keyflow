@@ -18,7 +18,7 @@ Run one background Bash command that exits once each dependency's heading on `or
 Build it with tests, pure logic test-first, and run the local checks (`CLAUDE.md`, "Commands"). Design work follows `CLAUDE.md`'s "Design" section. Never play audio through the user's headset or leave a browser tab open from a test.
 
 ## 3. Review
-Spawn the `reviewer` agent (`subagent_type: "reviewer"`) with the task ID and the commit the task started from. Pass no `model` (Opus) when the diff touches `src/audio/`, `src/input/`, `src/storage/`, timing or grading code, or is over about 300 changed lines; otherwise set `model` to the current Sonnet id. **Fable trial:** for a diff touching audio, storage, timing or grading, run the reviewer with `model: "fable"` instead. For the first such diff, also run an Opus review of the same diff and report both, so the user can decide. Fix the findings you confirm, re-run the checks, and note each dismissed finding with a one-line reason for the report.
+Spawn the `reviewer` agent (`subagent_type: "reviewer"`) with the task ID and the commit the task started from. Set `model: "fable"` when the diff touches `src/audio/`, `src/input/`, `src/storage/`, timing or grading code; otherwise pass no `model` (Opus) when it is over about 300 changed lines, and set `model` to the current Sonnet id for the rest. Fix the findings you confirm, re-run the checks, and note each dismissed finding with a one-line reason for the report.
 
 ## 4. Land
 1. Mark your task's heading in the phase file and add its `Built:` line. That line holds the task's decisions: what was chosen and why, a sentence each. `PLAN.md` gets a line only for a decision that reaches beyond this task (a rule, the workflow, something a later phase must know).
