@@ -16,14 +16,26 @@ export const FRAMES = 120
  */
 const LOW_HZ = 100
 const HIGH_HZ = 2000
+/**
+ * Magnitudes count as log(1 + COMPRESS × magnitude / the frame's loudest), so one loud partial can't
+ * outweigh the rest (P5-T11: a real E minor song's loudest partials, on A, ranked it A major,
+ * A minor, D major). Any value from 30 to 300 kept
+ * that song's key and an A minor song's among the three, and the synthetic songs in key.test.ts
+ * first; 100 is the middle.
+ * shortcut: tuned on two real songs and synthetic chords, and since bins are linear in Hz the
+ * compressed sum leans on the top octaves and a noise floor; revisit with more of the user's songs.
+ */
+const COMPRESS = 100
 
 /**
- * Krumhansl–Kessler key profiles (1990, published listening-test ratings of how well each pitch
- * class fits a key), tonic first.
+ * Albrecht–Shanahan key profiles (2013, how often each scale degree sounds in a corpus of major and
+ * minor works), tonic first, as transcribed in justkeydding's src/keyprofile.cc (MIT) and matched
+ * by a second transcription. P5-T11: with log-compressed magnitudes, Krumhansl–Kessler's listening
+ * ratings ranked a synthetic E major second; these keep every synthetic key first.
  */
 const PROFILES: Record<KeyMode, readonly number[]> = {
-  major: [6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88],
-  minor: [6.33, 2.68, 3.52, 5.38, 2.6, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17],
+  major: [0.238, 0.006, 0.111, 0.006, 0.137, 0.094, 0.016, 0.214, 0.009, 0.08, 0.008, 0.081],
+  minor: [0.22, 0.006, 0.104, 0.123, 0.019, 0.103, 0.012, 0.214, 0.062, 0.022, 0.061, 0.052],
 }
 
 export interface KeyGuess extends Key {
@@ -84,13 +96,14 @@ export function fft(re: Float64Array, im: Float64Array): void {
 
 /**
  * The pitch-class energy of joined frames (see `sampleFrames`): each frame's FFT magnitudes from
- * 100 Hz to 2 kHz, summed per pitch class and scaled to total 1 so a loud passage doesn't outweigh
- * a quiet one. Silent frames count for nothing; all-silent gives twelve zeros.
+ * 100 Hz to 2 kHz, log-compressed (`COMPRESS`), summed per pitch class and scaled to total 1 so a
+ * loud passage doesn't outweigh a quiet one. Silent frames count for nothing; all-silent gives twelve zeros.
  */
 export function chromagram(frames: Float32Array, rate: number): number[] {
   const chroma = new Array<number>(12).fill(0)
   const re = new Float64Array(FRAME)
   const im = new Float64Array(FRAME)
+  const mags = new Float64Array(FRAME / 2)
   // the bin to pitch class map is the same for every frame
   const pcs = new Int8Array(FRAME / 2).fill(-1)
   for (let k = 1; k < FRAME / 2; k++) {
@@ -105,16 +118,23 @@ export function chromagram(frames: Float32Array, rate: number): number[] {
       im[i] = 0
     }
     fft(re, im)
+    let loudest = 0
+    for (let k = 1; k < FRAME / 2; k++) {
+      if (pcs[k]! < 0) continue
+      mags[k] = Math.hypot(re[k]!, im[k]!)
+      loudest = Math.max(loudest, mags[k]!)
+    }
+    if (loudest <= 1e-9) continue
     const frame = new Array<number>(12).fill(0)
     let total = 0
     for (let k = 1; k < FRAME / 2; k++) {
       const pc = pcs[k]!
       if (pc < 0) continue
-      const mag = Math.hypot(re[k]!, im[k]!)
+      const mag = Math.log1p((COMPRESS * mags[k]!) / loudest)
       frame[pc]! += mag
       total += mag
     }
-    if (total > 1e-6) for (let p = 0; p < 12; p++) chroma[p]! += frame[p]! / total
+    for (let p = 0; p < 12; p++) chroma[p]! += frame[p]! / total
   }
   const sum = chroma.reduce((a, b) => a + b, 0)
   return sum > 0 ? chroma.map((c) => c / sum) : chroma

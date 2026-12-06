@@ -86,6 +86,18 @@ describe('rankKeys', () => {
     expect(best(song(chords))).toEqual(key)
   })
 
+  // P5-T11: a real E minor soul song came out A major, A minor, D major, its loudest partials on A
+  // outweighing the E minor heard across the rest of the spectrum. This missed the same way (E
+  // minor fourth) with linear magnitudes and Krumhansl–Kessler profiles.
+  it('offers E minor under a lead held on A', () => {
+    const chords = [[52, 55, 59, 62], triad(50), triad(45, true), triad(52, true)] // Em7 D Am Em
+    const audio = song(chords)
+    const lead = song(chords.map(() => [69]))
+    audio.forEach((_, i) => (audio[i]! += 0.5 * lead[i]!))
+    const guesses = rankKeys(chromagram(sampleFrames([audio], 12), RATE))
+    expect(guesses.map((g) => [g.tonic, g.mode])).toContainEqual([4, 'minor'])
+  })
+
   it('gives three candidates, best first, each with a score', () => {
     const guesses = rankKeys(
       chromagram(sampleFrames([song([triad(60), triad(65), triad(67), triad(60)])], 6), RATE),
