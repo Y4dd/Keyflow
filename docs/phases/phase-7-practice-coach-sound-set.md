@@ -1,0 +1,92 @@
+# Phase 7: Practice Coach and Sound Set
+
+**Status:** see `PLAN.md`. **Depends on:** Phase 2 (sessions), Phase 3 (comp runs), Phase 4 (soloing exercises, ear), Phase 6 (sound lab, licks, match). **Read first:** `CLAUDE.md`, [`../architecture.md`](../architecture.md), [`../learning-design.md`](../learning-design.md) ("Session structure" and the Instructional-design checklist).
+
+## Goal
+
+Two things, chosen by the user (2026-12-05):
+1. **A daily practice coach:** one plan for today, sized to the minutes you have (5 to 60), that runs the core drills, then applies today's material in solo, comping or leads, so you don't have to choose between the pillars yourself.
+2. **A coherent sound set:** the built-in sounds, piano and keys variety and drum kits, all sounding like one electro-funk and soul record, not a mix of worlds. The user hears them now as different worlds, thin or cheap, not funk or soul enough, with too little piano and keys variety and drum kits that don't make a coherent song.
+
+## In scope
+A pure day planner over the existing session builder; a Today screen; Apply blocks that open a mode already set to today's material; a measured sound audit; new drum kits; a rebuilt keys, lead and bass set; bend feels for the lead; the phase's design round.
+
+## Out of scope
+Sampled recordings of real instruments that aren't public domain or CC0; presets named after real artists or records; a mixer or DAW; changing what a core session holds.
+
+---
+
+## Tasks
+
+**Order** (planned 2026-12-05): wave 1 is P7-T1 and P7-T4, both check-free (pure logic; measurement and research), so they run while Phase 5's must-pass checks wait. P7-T2, T3, T5, T6 and T7 add manual checks, so they start once Phase 5's must-pass checks pass (the one-phase-ahead cap). P7-T2 and P7-T3 after P7-T1 (no shared file: the screen and the modes' entry points); P7-T5 and P7-T6 after P7-T4 (kits and instruments); P7-T7 after P7-T6; P7-T8 last. Every learner-facing line follows `learning-design.md`'s Instructional-design checklist.
+
+### P7-T1: Today's plan (pure)
+**Depends on:** none. **Model:** Opus.
+
+`learning-design.md` defines a day as Core (about 5 min), Apply and Free play, but only Core is built (`planSession`, P2-T6 and P2-T22), plus a Jam offer at a session's end. Add a pure planner, `src/practice/today.ts`: given the minutes chosen (5, 15, 30 or 60), the items, the recent attempts and now, it returns today's blocks in order, each with what it opens and one line on why it's today's.
+- **Core** is `planSession`'s plan, unchanged (core or Practice more). At 5 minutes it's the whole day.
+- **Apply** blocks use today's core material: a soloing exercise in the scale or key just reviewed, a comp run over the chords just reviewed, or a lick you've opted into. Pick by the priorities (solo, comping, chords, leads, songs) and by the logs: the pillar with the most Again or the slowest answers lately goes first. Never two blocks of the same pillar in a row. 15 minutes holds one Apply, 30 holds two, 60 holds two plus Free play.
+- **Free play** is one suggestion (jam, the lab, a song, Match a sound), never graded.
+- **Opt-in items stay opt-in:** licks and `sound:<knob>` items never join Core (their logged decisions stand); one may be an Apply block only once you've opted into it.
+- A block's "opens" is plain data (a route plus its settings), so P7-T2 runs it and P7-T3 fills it without sharing a file.
+- **Automated:** unit tests: each budget fits its minutes by the blocks' estimates, the opt-in rule, no repeat pillar, an empty history gets a sensible default, the same inputs give the same plan. No manual check.
+
+### P7-T2: The Today screen
+**Depends on:** P7-T1. **Model:** Opus. Design with `impeccable`.
+
+Practice's start screen becomes Today: a choice of minutes (5, 15, 30, 60, remembered), the plan's blocks as a short list with their one-line whys, and one yellow action that runs them in order. Each block's end offers the next block as its one action; any block can be skipped. The day ends on one line with tomorrow's first due time. Consistency shows gently (days practised this week), never as a broken streak. Today's session, Practice more and Practice by type stay reachable. Canvas and audio rules as everywhere: no per-note React re-renders.
+- **Automated:** e2e through the simulated source: a 15-minute day runs Core then Apply and ends; a skip moves on; the minutes are remembered; the screen fits at 1280×720 and 1536×730.
+- **Manual:** a taste step from the stand: the Today screen at a glance, and whether the whys read as reasons.
+
+### P7-T3: Apply with today's material
+**Depends on:** P7-T1. **Model:** Opus.
+
+Each Apply block opens its mode already set to today's material and comes back to Today when done: a soloing exercise (P4-T2) in the reviewed scale over a fitting groove; a comp run (P3) over a progression built from the reviewed chords; a lick's learning flow (P6-T4) for an opted-in lick. Attempts record as they do now. The modes read the block's settings; the Today screen (P7-T2) only calls them, so this task touches the modes' entry points, not the screen.
+- **Automated:** e2e for each Apply kind through the simulated source: the mode opens with today's scale, chords or lick set, an attempt is recorded, and finishing returns to the caller. No manual check of its own (P7-T2's covers the flow).
+
+### P7-T4: Sound audit and the set's target
+**Depends on:** none. **Model:** Opus.
+
+Measure and describe the sounds as a set before rebuilding them. Writes no preset changes.
+- **Measure** by offline render (the dev render tooling): every built-in preset (Funk Lead, Wobble Bass, EP Keys, Round Bass, Warm Tines, Grand Piano, Lab Synth's defaults) alone and over each groove, and the drum kit and groove bass: loudness, register, spectral balance, attack and release, and how they mask each other.
+- **Research** what makes the electro-funk and soul sound (described in words and synthesis terms, never copied recordings): the keys family (electric pianos, clavinet-like, organ-like, grand), leads, basses, and two or three drum kits (tight funk, electro machine, live soul). For any sample set, only public-domain or CC0, its license and size checked (the grand piano's set is the precedent).
+- **Report** `docs/design/sound-audit-2026-12.md`: what doesn't fit with what, and a target for the set: the roles and how many sounds each, a shared loudness and tone target, which sounds are synthesis and which samples, the kits per groove. Name P7-T5's and P7-T6's candidates. The user's words: "different worlds", "thin or cheap", "not funk or soul enough", "weak piano sound variety", "drum kits ... that create a coherent song".
+- **Automated:** keep the measurement as a render test the later tasks reuse. No manual check.
+
+### P7-T5: Drum kits that fit the grooves
+**Depends on:** P7-T4. **Model:** Opus.
+
+Two or three kits from P7-T4's target, each groove playing its own by default and any kit selectable. A taste round: 3–4 candidate kit sets selectable in the groove panel, one audition step, the pick ships and the rest are removed in this task. Groove timing doesn't change; drums stay on their own bus at their level.
+- **Automated:** offline renders hold P7-T4's loudness and no-clip targets; the groove e2e specs pass in both browsers.
+- **Manual:** one taste step (the kits over each groove). A must-pass step only if timing or the audio engine changed.
+
+### P7-T6: Keys, leads and basses as one set
+**Depends on:** P7-T4. **Model:** Opus.
+
+Rebuild the sounds to P7-T4's target, with more keys variety (the families it names). A taste round: 3–4 candidate sets switchable from the sound drawer, one audition step, the pick ships and the rest are removed in this task.
+- **Ids stay:** built-in preset ids are in saved settings and backups; a new sound is a new id, and a removed one needs a fallback on load.
+- **Lab Synth is a file format:** its knob ids, ranges, choice order and defaults don't change (saved sounds, lab steps and match targets render from them). Re-voice its sound only by re-running the lab and match render tests.
+- **The grand piano passed its check:** keep its samples; its level may move to the set's target.
+- From the backlog: Wobble Bass restarts its LFO on the next beat after a sync change, as Lab Synth does; the drawer's knobs get "?" tips (`HelpTip`) in the steps' words.
+- Any new stored data is Dexie version 7 with a migration.
+- **Automated:** offline renders hold the target; the sounds and lab specs pass in both browsers.
+- **Manual:** one taste step for the set, and a must-pass step that switching sounds under held notes leaves nothing stuck.
+
+### P7-T7: Leads that bend
+**Depends on:** P7-T6. **Model:** Opus.
+
+The user's inspiration is pitch-bent leads, on a keyboard with no bend wheel. The bend substitutes exist (P0-T7: pedal bend, Glide-hold, laptop bend, to the next scale tone); this task gives the new lead its bend feel: the pedal bend's curve and speed, a scoop into accented notes, and a delayed vibrato on held notes. A taste round: 3–4 feels selectable, one audition step, the pick ships. Pure mapping stays in `src/audio/expression.ts` with unit tests; live notes still go straight to the engine at `Tone.immediate()`.
+- **Manual:** a must-pass step with the real pedal (no lag, no pitch left bent after release) and one taste step.
+
+### P7-T8: Design round (phase end)
+**Depends on:** P7-T2, P7-T3, P7-T5, P7-T7. **Model:** Opus.
+
+One Impeccable audit of the phase's screens (Today and its blocks, the groove panel's kits, the sound drawer), after `/impeccable doctor`. Check every new learner-facing line against the Instructional-design checklist. At most three fix tasks, written in the report for the Main Agent to add; everything else goes to `docs/backlog.md`.
+
+---
+
+## Open questions
+- ~~What does "lacks coherence" mean?~~ (the user, 2026-12-05): different worlds, thin or cheap, not funk or soul enough, weak piano and keys variety, and drum kits that don't make a coherent song. In P7-T4's brief.
+
+## Done when
+On any day the user picks the minutes, presses one button and gets drills, then solo, comping or a lick with today's material; and every sound and kit sounds like it belongs on the same electro-funk or soul record.
