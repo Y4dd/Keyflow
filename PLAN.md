@@ -81,6 +81,7 @@ Newest last. Format: `YYYY-MM-DD: decision. Reason.` This log holds only decisio
 Phase 2's entries up to its close are in [`docs/decisions/phase-2.md`](docs/decisions/phase-2.md), Phase 3's in [`docs/decisions/phase-3.md`](docs/decisions/phase-3.md), Phase 4's to its close (2026-12-05) in [`docs/decisions/phase-4.md`](docs/decisions/phase-4.md), Phase 5's in [`docs/decisions/phase-5.md`](docs/decisions/phase-5.md), and Phase 6's (with the workflow review and the Fable decision) in [`docs/decisions/phase-6.md`](docs/decisions/phase-6.md).
 
 - 2026-12-05: **Phase 7 planned (the user): a daily practice coach and a coherent sound set.** Today's plan wraps `planSession` (Core unchanged) and adds Apply blocks with today's material and Free play, sized to 5–60 minutes. Licks and `sound:<knob>` items still never join Core; an opted-in one may be an Apply block. The sound overhaul covers keys variety and drum kits, measured first (P7-T4); preset ids, Lab Synth's knob format and the grand piano's samples stay.
+- 2026-12-06: **The sound set's target is code (P7-T4).** `TARGET` and `KNOWN_MISSES` in `src/dev/soundTarget.ts`, measured by `tests/e2e/sound-audit.spec.ts` (Chromium, before the limiter, 1 dB grey zone). P7-T5 and P7-T6 rebuild to it and delete each miss they fix; a new miss over 1 dB fails. Every sound pumps the limiter past 3 dB, so the fix is likely engine gain staging, a must-pass step in whichever task changes it. Samples only from CC0 sets small enough to ship; everything else synthesized, the grand kept.
 
 ---
 
