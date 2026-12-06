@@ -2,7 +2,7 @@
 // curriculum and the stored items, and which recent days had practice. src/ui/ProgressPanel.tsx
 // draws it.
 
-import { CURRICULUM, UNLOCK, type TrackId } from './curriculum.ts'
+import { CURRICULUM, UNLOCK, unlockNext, type TrackId } from './curriculum.ts'
 import { qualityWord } from './drills.ts'
 import type { Item } from './items.ts'
 
@@ -21,8 +21,6 @@ export interface Cell {
 
 export interface Row {
   label: string
-  /** A short form for four tracks across (P3-T10): symbols for 7th-family chords, "inv." */
-  short: string
   /** One per KEYS column; null where the curriculum has no item. */
   cells: (Cell | null)[]
 }
@@ -56,23 +54,6 @@ const label = (type: 'chord' | 'scale', quality: string, variant: string) => {
   return VARIANTS[variant] ? `${name}, ${VARIANTS[variant]}` : name
 }
 
-const SHORT_VARIANTS: Record<string, string> = {
-  inv1: '1st inv.',
-  inv2: '2nd inv.',
-  guide: 'guide',
-  rootless: 'rootless',
-  contrast: 'from maj',
-}
-
-/** "Major 1st inv.", "m7 2nd inv.", "maj9 rootless", "Minor pent.": about 14 characters at most. */
-export function shortLabel(type: 'chord' | 'scale', quality: string, variant: string): string {
-  const name =
-    type === 'chord' && /[79]/.test(quality)
-      ? quality.replace('b', '♭')
-      : label(type, quality, 'root').replace('pentatonic', 'pent.')
-  return SHORT_VARIANTS[variant] ? `${name} ${SHORT_VARIANTS[variant]}` : name
-}
-
 /**
  * The chord and scale items of the curriculum as rows (one per type and variant, in curriculum
  * order) grouped by track, each cell read from the stored items. Items outside the grid (note
@@ -93,7 +74,6 @@ export function heatmap(items: readonly Progress[]): Group[] {
       const rowKey = `${type}:${quality}:${variant}`
       const row = rows.get(rowKey) ?? {
         label: label(type, quality, variant),
-        short: shortLabel(type, quality, variant),
         cells: KEYS.map(() => null),
       }
       rows.set(rowKey, row)
@@ -114,6 +94,17 @@ export function openRows(groups: readonly Group[]): { groups: Group[]; rest: num
     return rows.length ? [{ ...g, rows }] : []
   })
   return { groups: open, rest }
+}
+
+/**
+ * The track Practice shows first when one track shows at a time: the one today's new items come
+ * from (unlockNext), else the newest open, since a learner past geography or with everything open
+ * reviews across them all.
+ */
+export function todayTrack(items: readonly Progress[], open: readonly Group[]): TrackId | null {
+  const next = unlockNext(items, 1)[0]
+  const track = CURRICULUM.find((u) => next !== undefined && u.items.includes(next))?.track
+  return open.find((g) => g.track === track)?.track ?? open.at(-1)?.track ?? null
 }
 
 /** Midnight starting the local day `back` days before `now`. */

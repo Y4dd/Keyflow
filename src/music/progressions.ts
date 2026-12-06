@@ -62,3 +62,9 @@ export function progOf(item: string): {
 /** The item for a progression in the key with tonic `tonic` (a pitch class), as PROG_KEYS spells it. */
 export const progItem = (id: string, tonic: number): string =>
   `prog:${id}:${PROG_KEYS.find((k) => Note.chroma(k) === ((tonic % 12) + 12) % 12)!}`
+
+/** The key after the one with tonic `tonic` in PROG_KEYS' order, as a tonic: B♭ comes round to D. */
+export const nextProgKey = (tonic: number): number => {
+  const at = PROG_KEYS.findIndex((k) => Note.chroma(k) === ((tonic % 12) + 12) % 12)
+  return Note.chroma(PROG_KEYS[(at + 1) % PROG_KEYS.length]!)!
+}

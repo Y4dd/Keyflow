@@ -260,8 +260,22 @@ test('a scored run marks each chord as it goes, then rates it and gives one sugg
         parseFloat(getComputedStyle(h).minHeight),
       ])
     expect(height, `the head row at ${size.width}×${size.height}`).toBeCloseTo(min!, 0)
+    // the run row stays one line with Again in the next key at its end
+    const again = page.getByRole('button', { name: 'Again in E♭ minor' })
+    await expect(again).toBeVisible()
+    const row = await page.locator('.along-run').boundingBox()
+    expect(row!.height, `the run row at ${size.width}×${size.height}`).toBeLessThan(44)
   }
   await page.setViewportSize(FIT_SIZES[0])
+  await page.screenshot({ path: test.info().outputPath('comp-again.png') })
+
+  // Again in the next key: the next in the curriculum's order (D, E♭, D♭…), started at once
+  await page.getByRole('button', { name: 'Again in E♭ minor' }).click()
+  await expect(card(page).locator('.transport-play')).toHaveAttribute('data-on', 'true')
+  await expect(page.getByTestId('along-now')).toHaveText('E♭m7', { timeout: 10_000 })
+  await expect(page.getByRole('button', { name: /^Again in/ })).toHaveCount(0)
+  await page.keyboard.press('Enter') // stops it: Enter kept Play's job
+  await expect(card(page).locator('.transport-play')).toHaveAttribute('data-on', 'false')
 
   // Leaving Comp brings the groove's own chords back.
   await page.evaluate(() => (location.hash = '#/jam'))

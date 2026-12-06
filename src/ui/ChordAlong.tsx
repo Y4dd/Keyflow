@@ -3,7 +3,7 @@ import { spansOf, type ChordSpan, type RhythmPattern } from '../analysis/comping
 import { harmonyAt, PPQ, STEPS_PER_BEAT, type Groove } from '../grooves/groove.ts'
 import { laneAt, laneBlocks, laneEnd, laneOnsets } from '../grooves/lane.ts'
 import { RHYTHMS, rhythmOf } from '../grooves/rhythms.ts'
-import { PROGRESSIONS, progOf } from '../music/progressions.ts'
+import { nextProgKey, PROGRESSIONS, progOf } from '../music/progressions.ts'
 import { chordSymbol, keyName, noteNames } from '../music/spelling.ts'
 import { RUN } from '../practice/comprun.ts'
 import { useAudioStore } from '../state/audio.ts'
@@ -433,7 +433,12 @@ function RunRow() {
   const split = useAudioStore((s) => s.layout.split)
   const locked = useGrooveStore((s) => s.playing && s.prog !== null)
   const saved = useCompRunStore((s) => s.saved)
+  const done = useCompRunStore((s) => !s.running && s.result !== null)
+  const tonic = useGrooveStore((s) => s.tonic)
   const stop = locked && ABOUT.locked
+  // after a run, the same progression in the next key (the backlog's power user): one press, no menus
+  const mode = PROGRESSIONS.find((p) => p.id === prog)?.mode
+  const next = nextProgKey(tonic)
   const pattern = rhythmOf(rhythm)
   // the most overdue key of each progression with one due, as a tonic
   const [due, setDue] = useState(new Map<string, number>())
@@ -541,6 +546,20 @@ function RunRow() {
           text={why(stop || (prog === null && ABOUT.noProg), ABOUT.ramp)}
         />
       </span>
+      {done && mode && (
+        // outlined, not yellow: Play (the same key again) stays the one next step
+        <button
+          type="button"
+          className="along-again"
+          onClick={(e) => {
+            groove.setTonic(next)
+            groove.play() // with sound off it only changes the key, and Play starts it
+            e.currentTarget.blur() // Enter keeps Play's job, the computer keys theirs
+          }}
+        >
+          Again in {keyName({ tonic: next, mode })} {mode}
+        </button>
+      )}
     </div>
   )
 }

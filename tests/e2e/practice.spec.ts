@@ -432,6 +432,17 @@ test('the whole Practice start fits: 16 items, every triad and scale, every type
   await expect(page.getByTestId('progress-days')).toContainText('9 in a row')
   await expect(page.getByTestId('progress-more')).toHaveText('14 more types open as you go.')
   await expectStartFits(page, 'with every triad and scale open')
+  // past two short tracks, one shows at a time (the P3-T10 audit's full grid): the newest open
+  // here, since note names are what's next, its ten rows over two tables at nearly full size
+  const tracks = page.getByRole('radiogroup', { name: 'Track' })
+  await expect(tracks.getByRole('radio', { name: 'Triads' })).toBeChecked()
+  await expect(page.locator('table.heatmap')).toHaveCount(2)
+  await expect(page.locator('td[data-item="scale:C:major:asc1"]')).toHaveCount(0)
+  expect(await cell()).toBeGreaterThanOrEqual(24)
+  await tracks.getByText('Scales').click()
+  await expect(page.locator('td[data-item="scale:C:major:asc1"]')).toHaveCount(1)
+  await expect(page.locator('table.heatmap')).toHaveCount(2)
+  await expectStartFits(page, 'showing the scales')
 
   // one item of each of the 30 types: four tracks, every row (P3-T3 added the voicings, P4-T17
   // the contrast drill)
@@ -443,8 +454,12 @@ test('the whole Practice start fits: 16 items, every triad and scale, every type
     'chord:C:min:contrast',
   ])
     await record(id)
+  await tracks.getByText('Voicings').click()
   await expect(row('chord:C:7sus4:any')).toBeVisible()
-  await expect(page.locator('table.heatmap')).toHaveCount(4)
+  await expect(tracks.getByRole('radio')).toHaveCount(4)
+  await expect(page.getByRole('table', { name: /^Voicings/ })).toHaveCount(2)
+  expect(await cell()).toBeGreaterThanOrEqual(24)
+  await page.screenshot({ path: test.info().outputPath('practice-full-grid.png') })
   await expect(page.getByTestId('progress-more')).toHaveCount(0) // nothing left to open
   await expectStartFits(page, 'with every type open')
 })

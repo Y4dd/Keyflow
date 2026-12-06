@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { CURRICULUM, UNLOCK } from './curriculum.ts'
+import { CURRICULUM, STAGES, stagesOf, UNLOCK } from './curriculum.ts'
 import {
   daysRunning,
   heatmap,
@@ -7,6 +7,7 @@ import {
   levelOf,
   openRows,
   practiceDays,
+  todayTrack,
   type Level,
 } from './progress.ts'
 import { newItem, review, type Item } from './items.ts'
@@ -77,21 +78,6 @@ describe('heatmap', () => {
     expect(labels).toContain('Minor 7th, guide tones')
     expect(labels).toContain('Dominant 9th, rootless')
     expect(labels).toContain('7sus4')
-  })
-
-  test('short labels stay short enough for four tracks across', () => {
-    const shorts = groups.flatMap((g) => g.rows.map((r) => r.short))
-    for (const s of [
-      'Minor pent.',
-      'Major 1st inv.',
-      '7',
-      'maj7 2nd inv.',
-      'm7 guide',
-      '9 rootless',
-      'Minor from maj',
-    ])
-      expect(shorts).toContain(s)
-    for (const s of shorts) expect(s.length).toBeLessThanOrEqual(14)
   })
 
   test('reads stored items and ignores ones outside the grid', () => {
@@ -170,5 +156,28 @@ describe('practiceDays and daysRunning', () => {
         ),
       ),
     ).toBe(run)
+  })
+})
+
+describe('todayTrack', () => {
+  test('the track new items come from, not the newest open', () => {
+    // note names and every scale stable, so new items come from the triads
+    const stage = stagesOf()
+    const before = CURRICULUM.filter((u) => stage.get(u.id)! < STAGES.indexOf('triads'))
+    const items = [
+      ...before.flatMap((u) => u.items.map((id) => withStability(id, 30))),
+      newItem('chord:E:min:root', DAY0, DAY0),
+      newItem('chord:C:m7:any', DAY0, DAY0), // a 7th opened early: newer, but not today's
+    ]
+    const { groups } = openRows(heatmap(items))
+    expect(groups.map((g) => g.track)).toEqual(['scales', 'triads', 'sevenths'])
+    expect(todayTrack(items, groups)).toBe('triads')
+  })
+
+  test('the newest open track when today’s new items are outside the grid, none when nothing is', () => {
+    const items = [newItem('chord:E:min:root', DAY0, DAY0), newItem('chord:C:m7:any', DAY0, DAY0)]
+    const { groups } = openRows(heatmap(items)) // note names come first: not in the grid
+    expect(todayTrack(items, groups)).toBe('sevenths')
+    expect(todayTrack([], [])).toBeNull()
   })
 })

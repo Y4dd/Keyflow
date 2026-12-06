@@ -44,7 +44,8 @@ test('attempts fill the heatmap and the practice days as they are recorded', asy
   await expect(progress.locator('table.heatmap')).toHaveCount(1)
   await expect(progress.locator('td[data-item="chord:C:maj:root"]')).toHaveCount(0)
   await expect(progress.getByTestId('progress-more')).toHaveText('29 more types open as you go.')
-  await expect(progress.locator('.legend')).toContainText('Not open yet 359') // still counts them
+  // what's still to open is shown, not counted (the P3-T10 audit: the legend led with it)
+  await expect(progress.locator('.legend li').last()).toHaveText('Not open yet')
   await expect(progress.getByTestId('progress-days')).toHaveText(
     'Practised on 1 of the last 14 days.',
   )

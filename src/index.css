@@ -356,6 +356,14 @@ strong {
   min-height: 36px;
 }
 
+/* After a run, the same progression in the next key, at the row's right end, sized to the row's
+   36px, so the lane never moves when it shows. */
+.along-again {
+  height: 36px; /* not padding: Firefox's line box is 2px taller */
+  padding-block: 0;
+  margin-left: auto;
+}
+
 /* A control and its "?" (P3-T13): the tip 8px after the control, the row's own gap after it. */
 .tipped {
   display: flex;
@@ -2276,16 +2284,22 @@ a:hover {
 
 /* The heatmaps fit the room left: their box asks for 30px cells and shrinks with the view, and
    --cell is whatever fits its height (the tallest track, the header, the count line) and its width
-   (every track's label column and 12 keys), between 16 and 30px. --rows, --tracks and --more come
-   from ProgressPanel. This holds from 1208×720 up; smaller windows get the fallback below. */
+   (every table's label column and 12 keys, and the track chips' column), between 16 and 30px.
+   --rows, --tracks (tables), --more, --side (the chips show) and --chips come from ProgressPanel.
+   This holds from 1208×720 up; smaller windows get the fallback below. */
 .heatmaps {
-  --label: 160px;
+  --label: 192px; /* "Dominant 7th, guide tones" whole: at most two tables now */
   --gap: 32px;
   --head: 22px;
   --more-line: 24px;
+  --chip-h: 36px;
+  --side-w: 124px;
   flex: 0 1 auto;
   min-height: 0;
-  height: calc(var(--head) + var(--rows) * 30px + var(--more) * var(--more-line));
+  height: max(
+    calc(var(--head) + var(--rows) * 30px + var(--more) * var(--more-line)),
+    calc(var(--side) * (var(--chips) * (var(--chip-h) + 8px) - 8px))
+  );
   margin-top: 12px;
   container-type: size;
 }
@@ -2295,7 +2309,10 @@ a:hover {
     16px,
     min(
       (100cqh - var(--head) - var(--more) * var(--more-line)) / var(--rows),
-      (100cqw - 1px - var(--tracks) * var(--label) - (var(--tracks) - 1) * var(--gap)) /
+      (
+          100cqw - 1px - var(--side) * (var(--side-w) + var(--gap)) - var(--tracks) * var(--label) -
+            (var(--tracks) - 1) * var(--gap)
+        ) /
         (12 * var(--tracks))
     ),
     30px
@@ -2305,16 +2322,18 @@ a:hover {
   gap: var(--gap);
 }
 
-/* Four tracks: short names at 14px in a 92px column, so 16px cells fit the card at 1280px
-   (P3-T10). */
-.heatmaps:has(.heatmap:nth-child(4)) {
-  --label: 92px;
-  --gap: 16px;
+/* One track at a time (the backlog's full grid of about 300 marks): its chips stacked at the left,
+   the one shown filled bone, each its row's height so four sit beside five rows of 30px cells. */
+.heatmap-tracks {
+  flex: none;
+  flex-direction: column;
+  width: var(--side-w);
 }
 
-.heatmaps:has(.heatmap:nth-child(4)) th[scope='row'] {
-  padding-right: 6px;
-  font-size: 14px;
+.heatmap-tracks .chip {
+  height: var(--chip-h);
+  padding-block: 5px;
+  white-space: nowrap;
 }
 
 .heatmap {

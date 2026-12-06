@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { isItemId } from '../practice/items.ts'
-import { PROG_KEYS, PROGRESSIONS, progItemsOf, progOf } from './progressions.ts'
+import { nextProgKey, PROG_KEYS, PROGRESSIONS, progItemsOf, progOf } from './progressions.ts'
 
 describe('progressions', () => {
   it('has the six starting progressions, each with a valid item ID in every key', () => {
@@ -88,4 +88,13 @@ describe('progressions', () => {
     'chord:ii-V-I:C',
     'prog:ii-V-I:C:x',
   ])('rejects %s', (item) => expect(() => progOf(item)).toThrow())
+})
+
+describe('nextProgKey', () => {
+  it('walks every key once in the curriculum order, coming round from B♭ to D', () => {
+    const walk = [2]
+    for (let i = 0; i < 12; i++) walk.push(nextProgKey(walk.at(-1)!))
+    expect(walk).toEqual([2, 3, 1, 5, 0, 7, 9, 4, 11, 6, 8, 10, 2])
+    expect(nextProgKey(-10)).toBe(3) // D, as any pitch class names it
+  })
 })
