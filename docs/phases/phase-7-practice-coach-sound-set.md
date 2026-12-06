@@ -62,7 +62,7 @@ A row naming a gone progression, exercise or lick is passed over.
 - the ranking, with old and too-few logs ignored and the log line only on the first block.
 
 ### P7-T2: The Today screen
-**Depends on:** P7-T1. **Model:** Opus. Design with `impeccable`.
+**Depends on:** P7-T1, P7-T3 (runs its blocks with `apply.open`; on `'recorded'` show the attempt's result before offering the next block). **Model:** Opus. Design with `impeccable`.
 
 Practice's start screen becomes Today: a choice of minutes (5, 15, 30, 60, remembered), the plan's blocks as a short list with their one-line whys, and one yellow action that runs them in order. Each block's end offers the next block as its one action; any block can be skipped. The day ends on one line with tomorrow's first due time. Consistency shows gently (days practised this week), never as a broken streak. Today's session, Practice more and Practice by type stay reachable. Canvas and audio rules as everywhere: no per-note React re-renders.
 - **Automated:** e2e through the simulated source: a 15-minute day runs Core then Apply and ends; a skip moves on; the minutes are remembered; the screen fits at 1280×720 and 1536×730.
