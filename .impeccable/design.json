@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-05T01:29:57.859Z",
+  "generatedAt": "2026-12-06T03:34:10.412Z",
   "title": "Design System: Keyflow",
   "extensions": {
     "colorMeta": {
@@ -242,6 +242,21 @@
           "#4ab6a9",
           "#94d6cd",
           "#def4f0"
+        ]
+      },
+      "lab": {
+        "role": "tertiary",
+        "displayName": "Lab Orchid",
+        "canonical": "oklch(73.0% 0.198 313)",
+        "tonalRamp": [
+          "#160021",
+          "#38014f",
+          "#600082",
+          "#832aab",
+          "#a54fcf",
+          "#c872f5",
+          "#e1abff",
+          "#f6e9fe"
         ]
       },
       "now": {
