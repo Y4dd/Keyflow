@@ -298,3 +298,28 @@ test('the readout spells held notes by the open drill', async ({ page }) => {
   )
   await expect(page.getByTestId('held-notes')).toHaveText('E4 G♯4 B4')
 })
+
+// One line for every prompt a session asks (the P4-T9 audit: ear prompts took two, so the stage's
+// height changed between drill kinds): the ear games, a chord, and the longest, a scale in time.
+test('every kind of prompt holds one line at 1280 and 1536', async ({ page }) => {
+  for (const size of [
+    { width: 1280, height: 720 },
+    { width: 1536, height: 730 },
+  ]) {
+    await page.setViewportSize(size)
+    for (const [item, opts, text] of [
+      ['ear:phrase:home', {}, 'Play back the phrase you hear'],
+      ['ear:chord:min', {}, 'Play a chord of the kind you hear'],
+      ['ear:key:minor', {}, 'Find home in this groove'],
+      ['chord:C:maj7:root', { build: true }, 'Build Cmaj7 from its formula'],
+      ['scale:Eb:minPent:asc1', { bpm: 70 }, 'E♭ minor pentatonic, up one octave, at 70 BPM'],
+    ] as const) {
+      await drill(page, item, opts)
+      await expect(prompt(page)).toHaveText(text) // this drill's, drawn
+      const lines = await prompt(page).evaluate(
+        (p) => p.getBoundingClientRect().height / parseFloat(getComputedStyle(p).lineHeight),
+      )
+      expect(Math.round(lines), `${item} at ${size.width}`).toBe(1)
+    }
+  }
+})

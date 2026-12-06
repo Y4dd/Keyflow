@@ -467,3 +467,18 @@ test('the database upgrade to version 2 keeps version 1 settings', async ({ page
   await page.getByRole('link', { name: 'Setup', exact: true }).click()
   await expect(page.getByLabel('Computer-key letters without a keyboard')).not.toBeChecked()
 })
+
+// Before the first take (the P3-T10 audit: the card was about 70% empty), a dashed frame fills
+// the room the roll will take, its one line centred in it.
+test('the empty Takes card frames the room the first take will fill', async ({ page }) => {
+  await open(page)
+  const empty = page.locator('.takes-empty')
+  await expect(empty).toContainText('No takes yet.')
+  const [frame, card] = await Promise.all([
+    empty.boundingBox(),
+    page.getByTestId('takes').boundingBox(),
+  ])
+  expect(frame!.height / card!.height, 'the frame fills most of the card').toBeGreaterThan(0.6)
+  expect(await empty.evaluate((e) => getComputedStyle(e).borderTopStyle)).toBe('dashed')
+  await expectViewFitsEverywhere(page, 'with no takes')
+})

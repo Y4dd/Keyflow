@@ -440,3 +440,22 @@ test('a "?" beside each run row option says what it is, and why one is off', asy
   await expect(shown).toHaveText(/^Your left hand plays each chord’s root/)
   await expectViewFitsEverywhere(page, 'in Comp with a tip open')
 })
+
+// The lane's key (the P3-T10 audit): one line under the lane says what its marks and the rhythm
+// strip's pills mean, only while either can show, and the view still fits with it.
+test('the lane’s key shows its marks with a run and its hits with a rhythm', async ({ page }) => {
+  await open(page)
+  const key = page.getByTestId('lane-key')
+  await expect(key).toHaveCount(0) // the groove's own chords on the changes: nothing to explain
+  await page.getByRole('combobox', { name: 'Chords' }).selectOption({ label: 'Dorian funk vamp' })
+  await expect(key).toHaveText(
+    /Right on the change.*Right, but early, late or off the rhythm.*Not the chord, or missed/,
+  )
+  await expect(key).not.toContainText('Accent')
+  await page.getByRole('combobox', { name: 'Rhythm' }).selectOption({ label: 'Soul hold' })
+  await expect(key).toContainText('Accent')
+  await expect(key).toContainText('Hit, as long as it’s held')
+  await expectViewFitsEverywhere(page, 'with the lane’s key')
+  await page.getByRole('combobox', { name: 'Chords' }).selectOption({ label: 'The groove’s own' })
+  await expect(key).not.toContainText('Right on the change')
+})

@@ -520,6 +520,28 @@ strong {
   height: 100%;
 }
 
+/* The lane's key (the P3-T10 audit): its marks and hits drawn small, each with a few words. */
+.lane-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 24px;
+  margin: 8px 0 0;
+  color: var(--bone-muted);
+  font-size: 14px;
+}
+
+.lane-key > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.lane-key-mark {
+  flex: none;
+  height: 16px;
+  width: auto;
+}
+
 /* Level with the Takes head row: the view's 12px, the card's 16px. */
 .jam-chips {
   position: absolute;
@@ -1681,11 +1703,25 @@ select:disabled,
   margin-bottom: 12px;
 }
 
+/* Before the first take, the room the roll will fill, framed in the dashed "to do" shape (as Song's
+   drop area), its one line in the middle. */
 .takes-empty {
+  flex: 1;
   min-height: 0;
-  max-width: 80ch;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  margin: 12px 0 0;
+  padding: 24px max(24px, calc(50% - 35ch));
+  border: 2px dashed var(--line);
+  border-radius: 4px;
   font-size: 16px;
-  text-wrap: pretty;
+  text-align: center;
+}
+
+/* centred, so even lines (the span: .card p sets pretty) */
+.takes-empty > span {
+  text-wrap: balance;
 }
 
 .take-view {
@@ -2070,8 +2106,10 @@ a:hover {
   margin-top: 8px;
 }
 
+/* 46ch: every prompt (the longest, a scale's "E♭ minor pentatonic, up one octave, at 70 BPM", 45
+   letters) holds one line from 1280, so the stage keeps its height between drill kinds. */
 .drill-stage .drill-prompt {
-  max-width: 24ch;
+  max-width: 46ch;
   font-size: clamp(36px, 7vh, 60px);
   font-weight: 650;
   line-height: 1.1;
@@ -2433,7 +2471,7 @@ a:hover {
   list-style: none;
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 20px;
+  gap: 4px 12px; /* a 7-note scale and its octave stay one line at 1280, D♭ minor's too */
   margin-top: 12px;
   color: var(--bone-muted);
 }
@@ -2446,7 +2484,7 @@ a:hover {
 .learn-tones li {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px; /* a third of the gap between notes, so each name reads with its own degree */
 }
 
 /* How it's built (P4-T11): a few plain sentences under the notes, at reading size. */

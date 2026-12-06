@@ -286,7 +286,87 @@ export function ChordAlong() {
       <div className="along-lane">
         <canvas ref={canvasRef} aria-hidden="true" />
       </div>
+      <LaneKey />
     </section>
+  )
+}
+
+/** One mark of the lane, drawn as the canvas draws it (16px here, 24 there). */
+function LaneMark({ kind }: { kind: 'good' | 'near' | 'wrong' }) {
+  return (
+    <svg className="lane-key-mark" viewBox="0 0 16 16" aria-hidden="true">
+      {kind === 'good' ? (
+        <>
+          <circle cx="8" cy="8" r="8" fill="var(--bone)" />
+          <path d="M3.5 8.5l3 3 6.5-7" fill="none" stroke="var(--bin)" strokeWidth="2" />
+        </>
+      ) : (
+        <circle
+          cx="8"
+          cy="8"
+          r="7"
+          fill="none"
+          stroke={kind === 'wrong' ? 'var(--line)' : 'var(--bone)'}
+          strokeWidth="2"
+          strokeDasharray={kind === 'wrong' ? '3 3' : undefined}
+        />
+      )}
+    </svg>
+  )
+}
+
+/** A rhythm hit as the strip draws it: a pill with a bone cap, an accent taller and in bone. */
+function LaneHit({ accent }: { accent: boolean }) {
+  const tall = accent ? 14 : 8
+  return (
+    <svg className="lane-key-mark" viewBox="0 0 20 16" aria-hidden="true">
+      <rect
+        x="0"
+        y={16 - tall}
+        width="20"
+        height={tall}
+        rx="3"
+        fill={accent ? 'var(--bone)' : 'var(--bone-muted)'}
+      />
+      <rect x="0" y={16 - tall} width="3" height={tall} fill="var(--bone)" />
+    </svg>
+  )
+}
+
+/**
+ * What the lane's marks and the rhythm strip's pills mean (the P3-T10 audit: a first-timer had to
+ * guess), one line under the lane while either can show: a scored run's marks, a pattern's hits.
+ */
+function LaneKey() {
+  const prog = useGrooveStore((s) => s.prog)
+  const rhythm = useGrooveStore((s) => s.rhythm)
+  if (prog === null && rhythm === null) return null
+  return (
+    <p className="lane-key" data-testid="lane-key">
+      {prog !== null && (
+        <>
+          <span>
+            <LaneMark kind="good" /> Right on the change
+          </span>
+          <span>
+            <LaneMark kind="near" /> Right, but early, late or off the rhythm
+          </span>
+          <span>
+            <LaneMark kind="wrong" /> Not the chord, or missed
+          </span>
+        </>
+      )}
+      {rhythm !== null && (
+        <>
+          <span>
+            <LaneHit accent /> Accent
+          </span>
+          <span>
+            <LaneHit accent={false} /> Hit, as long as it’s held
+          </span>
+        </>
+      )}
+    </p>
   )
 }
 

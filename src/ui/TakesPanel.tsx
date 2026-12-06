@@ -508,10 +508,13 @@ export function TakesPanel() {
           <strong>{goal.name}.</strong> {goal.about} Then it stops and checks the take.
         </p>
       ) : !take ? (
+        // one span, so the framed line stays one flowing sentence (a flex item each otherwise)
         <p className="blurb takes-empty">
-          No takes yet. Press <strong>Record</strong> over the keys, play over the groove, then{' '}
-          <strong>Save take</strong>: it lands here, to replay over its groove or export as a MIDI
-          file.
+          <span>
+            No takes yet. Press <strong>Record</strong> over the keys, play over the groove, then{' '}
+            <strong>Save take</strong>: it lands here, to replay over its groove or export as a MIDI
+            file.
+          </span>
         </p>
       ) : (
         <TakeView list={list} take={take} running={running} recording={recording} />

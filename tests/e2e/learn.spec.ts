@@ -326,3 +326,18 @@ test('the row’s groove is locked while a take records', async ({ page }) => {
   await page.getByRole('button', { name: 'Stop groove' }).click()
   await expect(card(page).getByRole('combobox', { name: 'This groove' })).toBeEnabled()
 })
+
+// A 7-note scale and its octave hold one line at 1280 (the P4-T9 audit), the widest names too:
+// D♭ minor, all flats, with ♭3, ♭6 and ♭7.
+test('the widest scale row holds one line at 1280', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 })
+  const c = card(page)
+  await c.getByLabel('Chord or scale').selectOption({ label: 'Minor' })
+  await c.getByRole('radio', { name: 'D♭', exact: true }).check()
+  const notes = c.locator('.learn-tones > li')
+  await expect(notes).toHaveCount(8)
+  const tops = await notes.evaluateAll((ls) =>
+    ls.map((l) => Math.round(l.getBoundingClientRect().top)),
+  )
+  expect(new Set(tops).size, 'one line').toBe(1)
+})
