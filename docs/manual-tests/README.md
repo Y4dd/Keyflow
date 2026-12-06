@@ -6,4 +6,5 @@ Checks only the user can do: hands, ears, the real YPT-380. Each one that is wai
 - **Queued by** the file's own **Queue** line under its title (`**Queue:** must-pass 1, 2, 3 · taste 4 · blocks none · Chrome · 6 min`), which `npm run status` lists. There is no table to keep by hand.
 - **Run together:** when work stops, the Main Agent gives one run order across the waiting files, so setup happens once.
 - **Results are shorthand** in chat: `P1-T1 pass`, `P1-T1 3 fail: <what happened>`, `P1-T1 taste: <choice>`.
+- **Taste expires:** a script with only taste steps that nobody answered 7 days after it was added (its git add date) ships its default. `npm run status` marks it EXPIRED; the Main Agent deletes the script and records "expired, default kept" in the task's section. A script with a must-pass step never expires.
 - **On a pass** the result goes into the phase file, the task is marked `[done …]`, this file is deleted. **On a failure** the file stays until a re-check after the fix passes.

@@ -19,6 +19,27 @@ Manual checks waiting:
 - P2-T3: must-pass 1, 2 · taste 3 · blocks none · Chrome · 5 min`)
   })
 
+  it('marks a taste-only check at least 7 days old as expired, never a must-pass one', () => {
+    const doc = (file: string, queue: string, added: string) => ({
+      file,
+      text: `# x\n\n**Queue:** ${queue}\n`,
+      added,
+    })
+    const out = summarize(
+      [],
+      [
+        doc('P1-T1.md', 'taste 1 · blocks none · Chrome · 3 min', '2026-11-27'),
+        doc('P1-T2.md', 'taste 1 · blocks none · Chrome · 3 min', '2026-11-29'),
+        doc('P1-T3.md', 'must-pass 1 · taste 2 · blocks none · Chrome · 3 min', '2026-11-01'),
+      ],
+      new Date('2026-12-05'),
+    )
+    expect(out).toContain(
+      'P1-T1: taste 1 · blocks none · Chrome · 3 min — EXPIRED (taste only, 8 days)',
+    )
+    expect(out.match(/EXPIRED/g)).toHaveLength(1)
+  })
+
   it('says when nothing waits', () => {
     expect(summarize([{ file: 'phase-3.md', text: '### P3-T1: Lane' }], [])).toBe(
       'phase-3.md: 1 not started\n\nManual checks waiting: none',

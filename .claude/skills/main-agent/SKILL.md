@@ -17,15 +17,23 @@ You coordinate; task sessions build. You write no product code, and you alone ed
 - **Budget:** read `get_usage` first. Above about 70% of the 5-hour or weekly limit, start one session (Sonnet tasks first) instead of a wave. When the user is leaving, start what fits and say when the limit resets.
 
 ## When a report arrives
-Verify it: the commit is on `origin/main`, CI passed, and the phase marker and any `docs/manual-tests/` file are in. If CI was still running, watch it yourself (one background `gh run watch`). If it failed in code that a different session's commit touched, hand the failure to that session. Then `git pull --rebase`, paste the report's decisions-log lines into `PLAN.md` (there are often none), commit and push, and start what the task unblocks. Tell the user only what the stop rules say to; otherwise report progress in a line.
+Verify it: the commit is on `origin/main`, CI passed, and the phase marker and any `docs/manual-tests/` file are in.  If CI was still running, watch it yourself (one background `gh run watch`). If it failed in code that a different session's commit touched, hand the failure to that session. Then `git pull --rebase`, paste the report's decisions-log lines into `PLAN.md` (there are often none), commit and push, and start what the task unblocks. Once CI is green, remove the worktree of a session that won't get another task (a one-shot session, not a pool worker) with `git worktree remove <path>`, which refuses one with uncommitted changes; keep the branch, so the session can resume. Tell the user only what the stop rules say to; otherwise report progress in a line.
 
 ## Manual checks
 Before the user's daily test slot, or when they ask what to test, give one run order across the waiting files in `docs/manual-tests/` (linked, not copied), oldest must-pass first and sized to about 30 minutes, so setup happens once. Work never waits for the slot. Apply the results as `CLAUDE.md`'s "Manual checks" says; a failure becomes the next task, reproduced as an automated test first.
+
+**Taste expiry:** when `npm run status` marks a script EXPIRED (taste only, unanswered 7 days), delete it, change the task's heading in the phase file to `[done YYYY-MM-DD, taste expired]` and write "expired, default kept" in its section. If the task built a temporary candidate menu, start a side job to strip it. Never expire a script with a must-pass step.
+
+## Nightly `/goal` runs
+When the user leaves for the night, give each worker one `/goal` whose condition is check-free work only (`docs/backlog.md`, the flaky-test list, pure logic, docs: nothing that adds a manual check), a numeric finish line and a turn cap:
+> /goal Work check-free items from docs/backlog.md, one per task-session run, until <N> items are landed on `origin/main`, each with `npm run check` green (or none are left), or <M> turns have passed, whichever comes first. Add no manual-test script. Stop and report if a stop rule from CLAUDE.md applies.
+
+Pick N (usually 3 to 5) and M (usually 60) to fit the budget (`get_usage`). Read the reports in the morning as any others.
 
 ## Closing a phase
 Once every task is built, run the steps below without stopping for the user; the next phase starts within the cap. Keep `PLAN.md`'s Phases table current whenever a phase starts, closes or reopens; `npm run status` doesn't check it.
 1. **Design round:** one Impeccable audit as a task, with at most three fix tasks from it; everything else goes to `docs/backlog.md`.
 2. **Real use:** ask the user once for a backup export under `local/` and read it (`CLAUDE.md`, "Real use"); propose at most three tasks from it. Don't wait for it.
 3. **Archive:** move the decisions log to `docs/decisions/phase-N.md`. Do it sooner if `PLAN.md` nears its 12 KB cap (`check:rules` fails past it).
-4. **Clean up:** remove the worktrees of the phase's finished sessions whose branches are on `origin/main`, with `git worktree remove <path>`, which refuses one with uncommitted changes. Keep the branches, so a session can still resume. Offer the user to archive those sessions.
+4. **Clean up:** worktrees are removed as each one-shot session's report is verified (see "When a report arrives"); remove the pool workers' and any left over. Offer the user to archive the phase's finished sessions.
 5. **Next phase:** read `docs/backlog.md`, add the `Depends on:` and `**Model:**` lines, and start it. Put the phase's open questions to the user once; only the tasks whose delivery hangs on an answer wait for it.

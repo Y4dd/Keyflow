@@ -4,7 +4,7 @@ A browser app that teaches an adult to play **synth solos and chords over groove
 
 ## Before any work
 1. Read [`PLAN.md`](PLAN.md): phase status, the decisions log and open questions. `npm run status` lists each phase's open tasks and the manual checks waiting. Older decisions are still in force: grep [`docs/decisions/`](docs/decisions/) and the phase files (a task's own decisions are in its section's `Built:` line) for the files, task IDs or topics your task touches.
-2. In the current phase file in [`docs/phases/`](docs/phases/), read the intro (goal, scope) and **your task's section**, plus the sections of the tasks it depends on. Take **one task ID** (e.g. `P0-T3`) at a time.
+2. Take **one task ID** (e.g. `P0-T3`) at a time and run `npm run task P0-T3`: it prints the phase intro (goal, scope), **your task's section** and the sections of the tasks it depends on from [`docs/phases/`](docs/phases/). Don't read whole phase files.
 3. Read [`docs/architecture.md`](docs/architecture.md) before writing code, [`docs/learning-design.md`](docs/learning-design.md) before touching drills, grading or feedback (its Instructional-design checklist applies to every learner-facing line), and [`DESIGN.md`](DESIGN.md) only when the task designs UI.
 4. **Phases are open to discussion.** If a task should change, propose it to the user first. Once agreed, update the phase file **and** add a dated line to the decisions log in `PLAN.md` (a task session gives that line in its report instead). Don't silently diverge from the plan.
 5. When a task is finished, mark its heading in the phase file (`[done YYYY-MM-DD]`). A task whose manual check hasn't happened yet is marked `[built YYYY-MM-DD, manual check pending]`, never `[done]`.
@@ -39,7 +39,7 @@ The app logs every attempt (rating, response time, hint level, wrong notes). At 
 Batching means later tasks get built on checks you haven't done yet. These rules keep that safe.
 - **Only hands, ears or the real keyboard.** Anything the simulated MIDI source, an offline render or Playwright can check is automated, never a manual check.
 - **Scripts live in [`docs/manual-tests/`](docs/manual-tests/README.md)**, one file per waiting task (`P1-T1.md`); the folder holds only waiting checks. Under its title each file has a **Queue** line that `npm run status` prints: `**Queue:** must-pass 1, 2, 3 · taste 4 · blocks none · Chrome · 6 min`. **Blocks** lists only task IDs whose code would change with a must-pass result, or "none" (the Main Agent removes a block that isn't real); give both browsers only when audio or MIDI timing changed.
-- **Each script** has at most six steps and one setup line (browser, page, Local Control off), and for every step says what a pass sounds or looks like *and* what a failure looks like. Steps are labelled **must-pass** (works or doesn't: stuck notes, clicks, wrong sound, lag) or **taste** (a preference that becomes a default). Taste never blocks anything.
+- **Each script** has at most six steps and one setup line (browser, page, Local Control off), and for every step says what a pass sounds or looks like *and* what a failure looks like. Steps are labelled **must-pass** (works or doesn't: stuck notes, clicks, wrong sound, lag) or **taste** (a preference that becomes a default). Taste never blocks anything, and **expires:** a script with only taste steps, unanswered 7 days after it was added, ships its default (`npm run status` marks it EXPIRED).
 - **A daily slot:** the user tests once a day, about 20–30 minutes at the stand. Before it, the Main Agent gives one run order across the waiting files (linked, not copied), oldest must-pass first and sized to the slot, so setup happens once.
 - **Results are shorthand:** `P0-T6 pass`, `P0-T6 3 fail: F3 kept sounding`, `P0-T6 taste: split F3, left −1`. A pass marks the task `[done …]`, records the result in the phase file and deletes its script; after a failure the file stays until a re-check passes. A failure becomes the next task: first reproduce it as an automated test (the simulated source, or a fixture recorded with the dev inspector), then fix it. A taste answer becomes the default and is recorded in the task's section.
 
@@ -49,6 +49,7 @@ npm run dev          # Vite dev server
 npm run build        # tsc -b + vite build
 npm run check        # typecheck, lint, format:check, test, check:rules (the pre-push hook runs it)
 npm run status       # each phase's open tasks and the manual checks waiting
+npm run task <ID>    # a task's phase intro, its section and its dependencies' sections
 npm run format       # Prettier write
 npm run test:e2e     # Playwright, Chromium + Firefox, tests/e2e/
 ```
