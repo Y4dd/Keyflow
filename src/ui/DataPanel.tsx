@@ -43,10 +43,17 @@ export function DataPanel() {
         setMessage(data)
         return
       }
-      const what = `${plural(data.items.length, 'practice item')}, ${plural(data.reviewLogs.length, 'logged attempt')} and ${plural(data.takes.length, 'take')}`
+      const counts = [
+        plural(data.items.length, 'practice item'),
+        plural(data.reviewLogs.length, 'logged attempt'),
+        plural(data.takes.length, 'take'),
+        ...(data.songs ? [plural(data.songs.length, 'song')] : []),
+      ]
+      const what = `${counts.slice(0, -1).join(', ')} and ${counts.at(-1)}`
       if (
         !window.confirm(
-          `Replace your settings, takes and practice history in this browser with this backup (${what}, and its settings)? What’s here now is lost unless you export it first. Songs’ keys and charts stay as they are.`,
+          // a file from before backups held songs leaves their keys and charts here as they are
+          `Replace everything Keyflow keeps in this browser with this backup (${what}, and its settings)? What’s here now is lost unless you export it first.${data.songs ? '' : ' Each song’s key and chords stay as they are.'}`,
         )
       )
         return
@@ -64,8 +71,8 @@ export function DataPanel() {
         Your data
       </h2>
       <p className="blurb">
-        Your settings, takes and practice history live only in this browser. Export a copy to keep
-        or move; importing one replaces what’s here. Songs’ keys and charts stay in this browser.
+        Your settings, takes, practice history and each song’s key and chords live only in this
+        browser. Export a copy to keep or move; importing one replaces what’s here.
       </p>
       <div className="actions">
         <button type="button" disabled={busy} onClick={() => void onExport()}>

@@ -165,9 +165,11 @@ test('a miss leads with one action on the keys; the why comes after the answer',
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 720 })
+  // the drill first: on the start screen Enter also starts a session, whose first drill took
+  // this one's place when the session built late. In a drill it only starts sound
+  await drill(page, 'chord:D:maj:root')
   await page.keyboard.press('Enter') // sound on, for the two chords after
   await expect(page.getByTestId('audio-status')).toHaveAttribute('data-status', 'running')
-  await drill(page, 'chord:D:maj:root')
   // the line under the action follows each try, even when the action stays the same
   await play(page, [60, 64, 67])
   await expect(act(page)).toHaveText('Start from D.')
@@ -217,9 +219,11 @@ test('a miss leads with one action on the keys; the why comes after the answer',
 
 // P4-T22: while the why's chords sound, each one's keys are marked, the 3rd in both
 test('the why marks each chord’s keys as it sounds, and Next clears them', async ({ page }) => {
+  // the drill first: on the start screen Enter also starts a session, whose first drill took
+  // this one's place when the session built late. In a drill it only starts sound
+  await drill(page, 'chord:D:maj:root')
   await page.keyboard.press('Enter') // sound on, for the two chords
   await expect(page.getByTestId('audio-status')).toHaveAttribute('data-status', 'running')
-  await drill(page, 'chord:D:maj:root')
   const tag = () => page.evaluate(() => (window as DevWindow).__keyflow!.pianoKey(62)!.tag)
   const bare = await tag()
   // every marking the why shows, in order: the heard one lasts only while its chord sounds

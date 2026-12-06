@@ -130,6 +130,8 @@ test('one tap moves on one drill, with the beat around it', async ({ page }) => 
   await page.clock.install()
   await startAudio(page, 'Sustain')
   await page.evaluate(() => (location.hash = '#/practice'))
+  // Enter starts the session only once the start screen listens for it
+  await expect(page.getByRole('button', { name: 'Start today’s session' })).toBeEnabled()
   await page.keyboard.press('Enter')
   const count = page.getByTestId('session-count')
   await expect(count).toHaveText('Session: 1 of 3')

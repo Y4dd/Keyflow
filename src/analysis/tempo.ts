@@ -114,6 +114,9 @@ export function estimateTempo(env: Float32Array, rate: number): BeatGrid {
   return grid
 }
 
+/** The tempos a song's grid takes: the field's, and what a backup's song may hold. */
+export const BPM_RANGE = [30, 300] as const
+
 /** The tempo the taps give (ms, ascending): the median gap, so one slip doesn't move it; null under four taps. */
 export function tapTempo(taps: readonly number[]): number | null {
   if (taps.length < 4) return null

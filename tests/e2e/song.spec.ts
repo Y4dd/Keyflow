@@ -385,17 +385,26 @@ test('the tempo is heard, typed or tapped, the grid lined up, and a loop snaps t
   await expect(field).toHaveValue('100.0')
   await field.blur()
 
-  // tapped: four taps half a second apart set about 120
   await align.click()
+  // tapped: four taps about half a second apart set the tempo their median gap gives. Timed in the
+  // page as each lands: under load a click arrives 100 ms or more late, so the wait between them
+  // isn't the gap the app hears
   const tap = tempo.getByRole('button', { name: 'Tap' })
+  await tap.evaluate((el) => {
+    const at: number[] = ((window as Window & { __taps?: number[] }).__taps = [])
+    el.addEventListener('pointerdown', () => at.push(performance.now()), { capture: true })
+  })
   for (let i = 0; i < 4; i++) {
     if (i) await page.waitForTimeout(500)
     await tap.click()
   }
   await expect(tempo).not.toContainText('Keep tapping')
+  const taps = await page.evaluate(() => (window as Window & { __taps?: number[] }).__taps!)
+  const gaps = taps.slice(1).map((t, i) => t - taps[i]!)
+  const median = [...gaps].sort((a, b) => a - b)[1]!
+  expect(Math.min(...gaps)).toBeGreaterThanOrEqual(490)
   const tapped = (await info(page))!.grid!.bpm
-  expect(tapped).toBeGreaterThan(105)
-  expect(tapped).toBeLessThan(135)
+  expect(Math.abs(tapped - 60000 / median)).toBeLessThan(0.5)
   await expectViewFitsEverywhere(page, 'with the tempo line')
   await align.click()
   await expectViewFitsEverywhere(page, 'with the grid’s fixes and Back to')

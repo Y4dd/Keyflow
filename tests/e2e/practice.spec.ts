@@ -247,7 +247,11 @@ test('the drill sits centred between the top row and the keys', async ({ page })
 test('Enter and a pedal tap move on only after a right answer, and the beat moves on by itself', async ({
   page,
 }) => {
-  await page.clock.install()
+  // paused before the page loads, so only runFor moves time: an installed clock flows with the
+  // wall clock, and under load the last 100 ms of the beat ran out before the test looked
+  const T = Date.parse('2026-12-01T10:00:00Z')
+  await page.clock.install({ time: T })
+  await page.clock.pauseAt(T + 1000)
   await open(page)
   const count = page.getByTestId('session-count')
   const result = page.getByTestId('drill-result')
@@ -264,6 +268,7 @@ test('Enter and a pedal tap move on only after a right answer, and the beat move
       { kind: 'pedal', down: false },
     ])
 
+  await expect(start(page)).toBeEnabled() // Enter works once the start screen listens
   await page.keyboard.press('Enter') // the start screen's one yellow step
   await expect(count).toHaveText('Session: 1 of 3')
   await page.keyboard.press('Enter') // not yet answered: Enter is no Skip

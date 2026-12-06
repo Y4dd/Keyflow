@@ -118,7 +118,8 @@ test('a session pauses while Practice is hidden and resumes where it was', async
 test('time away isn’t counted, and a beat left mid-way moves on once on return', async ({
   page,
 }) => {
-  await page.clock.install()
+  const start = Date.parse('2026-12-01T10:00:00Z')
+  await page.clock.install({ time: start })
   await page.goto('/#/practice')
   await ready(page)
   const tap = (note: number) =>
@@ -133,6 +134,10 @@ test('time away isn’t counted, and a beat left mid-way moves on once on return
   await page.getByRole('button', { name: 'Start today’s session' }).click()
   await expect(page.getByTestId('drill-prompt')).toHaveText('The note C')
   await go(page, 'Learn')
+  // from here only runFor moves time: an installed clock flows with the wall clock, so a slow view
+  // switch under load let the beat after the answer run out before the test left Practice. Paused
+  // while Practice is hidden, so the jump is time away, as the runFor after it is.
+  await page.clock.pauseAt(start + 60_000)
   await page.clock.runFor(30_000)
   await go(page, 'Practice')
   await tap(60)

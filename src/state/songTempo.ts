@@ -5,12 +5,17 @@
 // again gets its grid back (songMemory.ts).
 
 import { create } from 'zustand'
-import { estimateTempo, onsetEnvelope, tapTempo, type BeatGrid } from '../analysis/tempo.ts'
+import {
+  BPM_RANGE,
+  estimateTempo,
+  onsetEnvelope,
+  tapTempo,
+  type BeatGrid,
+} from '../analysis/tempo.ts'
 import { BEATS_PER_BAR } from '../grooves/groove.ts'
 import { useSongStore } from './song.ts'
 
-/** The tempos the field takes. */
-export const BPM_RANGE = [30, 300] as const
+export { BPM_RANGE }
 /** A gap this long between taps starts a new count. */
 const TAP_RESET_MS = 2000
 /** Taps counted: the latest eight, so a count can drift onto a new tempo. */

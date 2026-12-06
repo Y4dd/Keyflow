@@ -1,11 +1,15 @@
-// All user data as one JSON file (P2-T8): settings, takes, items and review logs. Pure: db.ts
+// All user data as one JSON file (P2-T8): settings, takes, items, review logs and songs' memory
+// (metadata only, never audio). Pure: db.ts
 // reads and replaces the rows. An import is checked whole before anything is written, and one
 // bad row rejects the file, so a damaged backup never replaces good data with part of itself.
 // Exports go through the same checks (a row that wouldn't import is left out), so the app can
 // always import its own export.
 
 import { parseTake, type Take } from '../analysis/take.ts'
+import { BPM_RANGE } from '../analysis/tempo.ts'
 import { parseItem, parseReviewLog, type Item, type ReviewLog } from '../practice/items.ts'
+import type { KeyMode } from '../music/harmony.ts'
+import type { SongMemory } from './db.ts'
 import { parseSettings, toStored } from './settings.ts'
 
 export const BACKUP_APP = 'keyflow'
@@ -17,6 +21,8 @@ export interface BackupData {
   takes: Take[]
   items: Item[]
   reviewLogs: ReviewLog[]
+  /** Songs' memory; null for a file from before backups held it, which leaves the stored songs be. */
+  songs: SongMemory[] | null
 }
 
 export interface Backup extends BackupData {
@@ -32,6 +38,7 @@ export interface Dump {
   takes: unknown[]
   items: unknown[]
   reviewLogs: unknown[]
+  songs: unknown[]
 }
 
 export const NOT_A_BACKUP = 'That file isn’t a Keyflow backup, so nothing was imported.'
@@ -60,6 +67,39 @@ export function toBackup(dump: Dump, version: number, now: Date): Backup {
     takes: keep(dump.takes, parseTake),
     items: keep(dump.items, parseItem),
     reviewLogs: keep(dump.reviewLogs, parseReviewLog),
+    songs: keep(dump.songs, parseSongMemory),
+  }
+}
+
+const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
+
+/** A song's memory as stored or in a file, checked, or null. */
+export function parseSongMemory(raw: unknown): SongMemory | null {
+  if (!isObj(raw) || typeof raw.id !== 'string' || typeof raw.chart !== 'string') return null
+  const { key, grid, loop } = raw
+  const keyOk =
+    key === null ||
+    (isObj(key) &&
+      Number.isInteger(key.tonic) &&
+      (key.tonic as number) >= 0 &&
+      (key.tonic as number) <= 11 &&
+      (key.mode === 'major' || key.mode === 'minor'))
+  const gridOk =
+    grid === null ||
+    (isObj(grid) &&
+      isNum(grid.bpm) &&
+      grid.bpm >= BPM_RANGE[0] &&
+      grid.bpm <= BPM_RANGE[1] &&
+      isNum(grid.offset))
+  const loopOk =
+    loop === null || (isObj(loop) && isNum(loop.start) && isNum(loop.end) && loop.start < loop.end)
+  if (!keyOk || !gridOk || !loopOk) return null
+  return {
+    id: raw.id,
+    key: key === null ? null : { tonic: key.tonic as number, mode: key.mode as KeyMode },
+    grid: grid === null ? null : { bpm: grid.bpm as number, offset: grid.offset as number },
+    loop: loop === null ? null : { start: loop.start as number, end: loop.end as number },
+    chart: raw.chart,
   }
 }
 
@@ -76,22 +116,26 @@ function all<T>(rows: unknown[], parse: (r: unknown) => T | null): T[] | null {
 export function parseBackup(raw: unknown, version: number): BackupData | string {
   if (!isObj(raw) || raw.app !== BACKUP_APP || !Number.isInteger(raw.version)) return NOT_A_BACKUP
   if ((raw.version as number) > version) return NEWER_BACKUP
-  // shortcut: every backup so far is from database version 3 or 4 (export came with 3, and 4 only
-  // added songs, which backups don't hold), so none is converted; convert here once one must be.
-  const { settings, takes, items, reviewLogs } = raw
+  // Versions 3 and 4 hold the same tables; a file without `songs` (any before backups held them)
+  // imports as it is and leaves the stored songs be. Convert here once a version must be.
+  const { settings, takes, items, reviewLogs, songs } = raw
   if (!isObj(settings) || !Array.isArray(takes) || !Array.isArray(items)) return NOT_A_BACKUP
   if (!Array.isArray(reviewLogs)) return NOT_A_BACKUP
+  if (songs !== undefined && !Array.isArray(songs)) return NOT_A_BACKUP
   const data = {
     takes: all(takes, parseTake),
     items: all(items, parseItem),
     reviewLogs: all(reviewLogs, parseReviewLog),
+    songs: songs === undefined ? [] : all(songs, parseSongMemory),
   }
-  if (!data.takes || !data.items || !data.reviewLogs) return DAMAGED_BACKUP
+  if (!data.takes || !data.items || !data.reviewLogs || !data.songs) return DAMAGED_BACKUP
+  if (new Set(data.songs.map((s) => s.id)).size !== data.songs.length) return DAMAGED_BACKUP
   if (new Set(data.items.map((i) => i.id)).size !== data.items.length) return DAMAGED_BACKUP
   return {
     settings: settingsOf(settings),
     takes: data.takes,
     items: data.items,
     reviewLogs: data.reviewLogs,
+    songs: songs === undefined ? null : data.songs,
   }
 }

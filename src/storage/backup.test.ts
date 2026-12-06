@@ -36,45 +36,67 @@ const reviewed = review(
   now,
 )
 const locked = newItem('geo:F#', now) // unlocked: null
+const songRow = {
+  id: 'groove.wav:1234',
+  key: { tonic: 5, mode: 'major' },
+  grid: { bpm: 96, offset: 0.39 },
+  loop: { start: 2, end: 6.5 },
+  chart: '| F | ii7 V7 |',
+} as const
 const dump: Dump = {
   settings: { keyLetters: false, wheels: 0, look: 'nope' }, // an invalid setting falls back to its default
   takes: [{ ...take, id: 4 }],
   items: [reviewed.item, locked],
   reviewLogs: [{ ...reviewed.log, id: 7 }],
+  songs: [songRow, { id: 'bare.wav:9', key: null, grid: null, loop: null, chart: '' }],
 }
 // What the file holds once written and read back: Dates become strings.
-const file = () => JSON.parse(JSON.stringify(toBackup(dump, 3, now))) as Record<string, unknown>
+const file = () => JSON.parse(JSON.stringify(toBackup(dump, 4, now))) as Record<string, unknown>
 
 describe('backup', () => {
   it('an export imports back to the same rows, Dates and all', () => {
-    const backup = toBackup(dump, 3, now)
-    expect(backup).toMatchObject({ app: 'keyflow', version: 3, exportedAt: now.toISOString() })
-    expect(parseBackup(file(), 3)).toEqual({
+    const backup = toBackup(dump, 4, now)
+    expect(backup).toMatchObject({ app: 'keyflow', version: 4, exportedAt: now.toISOString() })
+    expect(parseBackup(file(), 4)).toEqual({
       settings: { keyLetters: false, wheels: 0 },
       takes: [take],
       items: [reviewed.item, locked],
       reviewLogs: [reviewed.log],
+      songs: dump.songs,
     })
   })
 
+  // song memory (metadata only) came into backups after version 4's first exports
+  it.each([3, 4])('a version %i file without songs imports, leaving the stored songs be', (v) => {
+    const old: Record<string, unknown> = { ...file(), version: v }
+    delete old.songs
+    expect(parseBackup(old, 4)).toMatchObject({ items: [reviewed.item, locked], songs: null })
+  })
+
+  it('an export leaves out a song row that wouldn’t import', () => {
+    const bad = { ...songRow, loop: { start: 3, end: 1 } }
+    expect(toBackup({ ...dump, songs: [bad, songRow] }, 4, now).songs).toEqual([songRow])
+  })
+
   it('an export leaves out a stored row that wouldn’t import', () => {
-    const backup = toBackup({ ...dump, items: [...dump.items, { id: 'geo:F#', card: {} }] }, 3, now)
+    const backup = toBackup({ ...dump, items: [...dump.items, { id: 'geo:F#', card: {} }] }, 4, now)
     expect(backup.items).toEqual([reviewed.item, locked])
   })
 
   it('a backup without a Help on the keys level, or a bad one, imports with the default', () => {
     const settings = (s: Record<string, unknown>) =>
-      (parseBackup({ ...file(), settings: s }, 3) as { settings: unknown }).settings
+      (parseBackup({ ...file(), settings: s }, 4) as { settings: unknown }).settings
     expect(settings({ keyLetters: false })).toEqual({ keyLetters: false })
     expect(settings({ keyLetters: false, wheels: 9 })).toEqual({ keyLetters: false })
   })
 
   it('rejects a file from a newer database', () => {
-    expect(parseBackup({ ...file(), version: 4 }, 3)).toBe(NEWER_BACKUP)
+    expect(parseBackup({ ...file(), version: 5 }, 4)).toBe(NEWER_BACKUP)
   })
 
   const item = () => (file().items as Record<string, unknown>[])[0]!
   const log = () => (file().reviewLogs as Record<string, unknown>[])[0]!
+  const song = (patch: object) => ({ ...file(), songs: [{ ...songRow, ...patch }] })
   it.each<[string, () => unknown, string]>([
     ['not an object', () => 'hello', NOT_A_BACKUP],
     ['another app', () => ({ ...file(), app: 'other' }), NOT_A_BACKUP],
@@ -123,10 +145,24 @@ describe('backup', () => {
       DAMAGED_BACKUP,
     ],
     ['no revlog', () => ({ ...file(), reviewLogs: [{ ...log(), revlog: null }] }), DAMAGED_BACKUP],
-  ])('rejects %s', (_, raw, message) => expect(parseBackup(raw(), 3)).toBe(message))
+    ['songs not a list', () => ({ ...file(), songs: {} }), NOT_A_BACKUP],
+    ['a song key out of range', () => song({ key: { tonic: 12, mode: 'major' } }), DAMAGED_BACKUP],
+    ['a song key’s mode', () => song({ key: { tonic: 2, mode: 'dorian' } }), DAMAGED_BACKUP],
+    ['a zero tempo', () => song({ grid: { bpm: 0, offset: 0 } }), DAMAGED_BACKUP],
+    ['a tempo past the field’s', () => song({ grid: { bpm: 1e20, offset: 0 } }), DAMAGED_BACKUP],
+    ['a backwards loop', () => song({ loop: { start: 4, end: 2 } }), DAMAGED_BACKUP],
+    ['a chart not text', () => song({ chart: 5 }), DAMAGED_BACKUP],
+    ['a duplicate song', () => ({ ...file(), songs: [songRow, songRow] }), DAMAGED_BACKUP],
+  ])('rejects %s', (_, raw, message) => {
+    expect(parseBackup(raw(), 4)).toBe(message)
+  })
+
+  it('drops a field a song row doesn’t have, so only its metadata is ever written', () => {
+    expect(parseBackup(song({ audio: 'data…' }), 4)).toMatchObject({ songs: [songRow] })
+  })
 
   it('takes a log that never got the right answer (ms null)', () => {
-    const data = parseBackup({ ...file(), reviewLogs: [{ ...log(), ms: null }] }, 3)
+    const data = parseBackup({ ...file(), reviewLogs: [{ ...log(), ms: null }] }, 4)
     expect(typeof data !== 'string' && data.reviewLogs[0]!.ms).toBeNull()
   })
 })

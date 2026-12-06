@@ -1,8 +1,8 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test, type Page } from '@playwright/test'
 
-// Data export and import (P2-T8): export → wipe → import brings back every table, and a file
-// that can't be imported leaves the data as it was. The checks on each row are unit-tested
+// Data export and import (P2-T8): export → wipe → import brings back every table, songs' memory
+// included, and a file that can't be imported leaves the data as it was. The checks on each row are unit-tested
 // (src/storage/backup.test.ts).
 
 interface Dump {
@@ -10,6 +10,7 @@ interface Dump {
   takes: Record<string, unknown>[]
   items: Record<string, unknown>[]
   reviewLogs: Record<string, unknown>[]
+  songs: Record<string, unknown>[]
 }
 interface DevApi {
   dump(): Promise<Dump>
@@ -37,45 +38,69 @@ const withoutIds = (d: Dump) => ({
 })
 
 const NOW = Date.parse('2026-11-27T10:00:00Z')
+const SONG = {
+  id: 'groove.wav:1234',
+  key: { tonic: 5, mode: 'major' },
+  grid: { bpm: 96, offset: 0.39 },
+  loop: { start: 2, end: 6.5 },
+  chart: '| F | ii7 V7 |',
+}
 
 async function seed(page: Page) {
   await page.getByLabel('Computer-key letters without a keyboard').uncheck()
-  await page.evaluate(async (now) => {
-    const api = (window as DevWindow).__keyflow!
-    await api.flushSettings()
-    await api.items.record('chord:E:min:root', 3, { ms: 2100, hintLevel: 1, wrongNotes: 2 }, now)
-    await api.items.record('geo:F#', 1, { ms: null, hintLevel: 3, wrongNotes: 4 }, now)
-    // a take, written straight to the store as a recording would save it
-    await new Promise<void>((resolve, reject) => {
-      const req = indexedDB.open('keyflow')
-      req.onerror = () => reject(req.error)
-      req.onsuccess = () => {
-        const tx = req.result.transaction('takes', 'readwrite')
-        tx.objectStore('takes').add({
-          format: 1,
-          createdAt: now,
-          grooveId: 'electro-funk-vamp',
-          tonic: 9,
-          bpm: 104,
-          scale: 'minor pentatonic',
-          countIn: true,
-          lengthMs: 2000,
-          events: [
-            { kind: 'noteOn', note: 64, velocity: 0.6, at: 100 },
-            { kind: 'noteOff', note: 64, at: 400 },
-          ],
-          offsetMs: null,
-          offsetLeadMs: null,
-          leadMs: null,
-        })
-        tx.oncomplete = () => {
-          req.result.close()
-          resolve()
+  await page.evaluate(
+    async ([now, song]) => {
+      const api = (window as DevWindow).__keyflow!
+      await api.flushSettings()
+      await api.items.record('chord:E:min:root', 3, { ms: 2100, hintLevel: 1, wrongNotes: 2 }, now)
+      await api.items.record('geo:F#', 1, { ms: null, hintLevel: 3, wrongNotes: 4 }, now)
+      // a take and a song's memory, written straight to their stores as the app would save them
+      await new Promise<void>((resolve, reject) => {
+        const req = indexedDB.open('keyflow')
+        req.onerror = () => reject(req.error)
+        req.onsuccess = () => {
+          const tx = req.result.transaction(['takes', 'songs'], 'readwrite')
+          tx.objectStore('songs').put(song)
+          tx.objectStore('takes').add({
+            format: 1,
+            createdAt: now,
+            grooveId: 'electro-funk-vamp',
+            tonic: 9,
+            bpm: 104,
+            scale: 'minor pentatonic',
+            countIn: true,
+            lengthMs: 2000,
+            events: [
+              { kind: 'noteOn', note: 64, velocity: 0.6, at: 100 },
+              { kind: 'noteOff', note: 64, at: 400 },
+            ],
+            offsetMs: null,
+            offsetLeadMs: null,
+            leadMs: null,
+          })
+          tx.oncomplete = () => {
+            req.result.close()
+            resolve()
+          }
+          tx.onerror = () => reject(tx.error)
         }
-        tx.onerror = () => reject(tx.error)
-      }
-    })
-  }, NOW)
+      })
+    },
+    [NOW, SONG] as const,
+  )
+}
+
+const wipe = async (page: Page) => {
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve, reject) => {
+        const del = indexedDB.deleteDatabase('keyflow') // Dexie closes on versionchange
+        del.onsuccess = () => resolve()
+        del.onerror = () => reject(del.error)
+      }),
+  )
+  await page.reload()
+  await ready(page)
 }
 
 async function exportFile(page: Page): Promise<string> {
@@ -104,20 +129,19 @@ test('export, wipe and import bring every table back', async ({ page }) => {
   expect(before.reviewLogs).toHaveLength(2)
   expect(before.takes).toHaveLength(1)
   expect(before.settings).toMatchObject({ keyLetters: false })
+  expect(before.songs).toEqual([SONG])
+  expect(JSON.parse(json).songs).toEqual([SONG]) // metadata only, as stored
 
   // wipe: a fresh database, as in a new browser
-  await page.evaluate(
-    () =>
-      new Promise<void>((resolve, reject) => {
-        const del = indexedDB.deleteDatabase('keyflow') // Dexie closes on versionchange
-        del.onsuccess = () => resolve()
-        del.onerror = () => reject(del.error)
-      }),
-  )
-  await page.reload()
-  await ready(page)
+  await wipe(page)
   await expect(page.getByLabel('Computer-key letters without a keyboard')).toBeChecked()
-  expect(await dump(page)).toEqual({ settings: {}, takes: [], items: [], reviewLogs: [] })
+  expect(await dump(page)).toEqual({
+    settings: {},
+    takes: [],
+    items: [],
+    reviewLogs: [],
+    songs: [],
+  })
 
   page.once('dialog', (d) => void d.accept())
   const reloaded = page.waitForEvent('load')
@@ -165,4 +189,38 @@ test('a file that can’t be imported leaves the data as it was', async ({ page 
   await importFile(page, JSON.stringify({ ...good, takes: [] }))
   await expect(status).toHaveCount(0)
   expect(await dump(page)).toEqual(before)
+})
+
+// A file from before backups held songs (version 3, or version 4's first exports) still imports,
+// and leaves each song's stored key and chords as they are.
+test('a file without songs keeps the songs here; one with songs replaces them', async ({
+  page,
+}) => {
+  await page.goto('/#/setup')
+  await ready(page)
+  await seed(page)
+  const file = JSON.parse(await exportFile(page)) as Record<string, unknown>
+  const before = await dump(page)
+  for (const version of [3, 4]) {
+    const old: Record<string, unknown> = { ...file, version, takes: [] }
+    delete old.songs
+    page.once('dialog', (d) => {
+      expect(d.message()).toContain('Each song’s key and chords stay as they are.')
+      void d.accept()
+    })
+    const reloaded = page.waitForEvent('load')
+    await importFile(page, JSON.stringify(old))
+    await reloaded
+    await ready(page)
+    const after = await dump(page)
+    expect(after.takes).toEqual([])
+    expect(after.songs).toEqual(before.songs)
+  }
+  // a file with songs replaces the ones here, even with none
+  page.once('dialog', (d) => void d.accept())
+  const reloaded = page.waitForEvent('load')
+  await importFile(page, JSON.stringify({ ...file, songs: [] }))
+  await reloaded
+  await ready(page)
+  expect((await dump(page)).songs).toEqual([])
 })

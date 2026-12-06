@@ -185,8 +185,7 @@ export async function loadRecentRatings(n: number): Promise<Grade[]> {
 
 /**
  * A song's stored memory, or undefined.
- * shortcut: rows aren't checked (only this app writes them); check them like parseTake if
- * anything else ever writes songs.
+ * Rows aren't checked here: the app writes them, and an import checks them (parseSongMemory).
  */
 export async function loadSongMemory(id: string): Promise<SongMemory | undefined> {
   return db.songs.get(id)
@@ -200,31 +199,33 @@ export async function saveSongMemory(row: SongMemory): Promise<void> {
 /** The database version this app declares, which a backup file is checked against (P2-T8). */
 export const DB_VERSION = db.verno
 
-/**
- * Every row of every table, as stored (backup.ts checks them). Takes are all of them.
- * shortcut: songs' memory isn't in a backup (an import leaves it as it is); add it once losing a
- * song's chart with the browser's data matters.
- */
+/** Every row of every table, as stored (backup.ts checks them). Takes are all of them. */
 export async function dumpAll(): Promise<Dump> {
-  return db.transaction('r', [db.settings, db.takes, db.items, db.reviewLogs], async () => ({
-    settings: await loadSettings(),
-    takes: await db.takes.toArray(),
-    items: await db.items.toArray(),
-    reviewLogs: await db.reviewLogs.toArray(),
-  }))
+  return db.transaction(
+    'r',
+    [db.settings, db.takes, db.items, db.reviewLogs, db.songs],
+    async () => ({
+      settings: await loadSettings(),
+      takes: await db.takes.toArray(),
+      items: await db.items.toArray(),
+      reviewLogs: await db.reviewLogs.toArray(),
+      songs: await db.songs.toArray(),
+    }),
+  )
 }
 
 /**
  * Replaces all user data with a checked backup, in one transaction: if any write fails, the
- * transaction aborts and the data is left as it was.
+ * transaction aborts and the data is left as it was. A file without songs leaves them be.
  */
 export async function replaceAll(data: BackupData): Promise<void> {
-  const tables = [db.settings, db.takes, db.items, db.reviewLogs]
+  const tables = [db.settings, db.takes, db.items, db.reviewLogs, db.songs]
   await db.transaction('rw', tables, async () => {
-    for (const table of tables) await table.clear()
+    for (const table of tables) if (table !== db.songs || data.songs) await table.clear()
     await db.settings.bulkAdd(Object.entries(data.settings).map(([key, value]) => ({ key, value })))
     await db.takes.bulkAdd(data.takes as StoredTake[])
     await db.items.bulkAdd(data.items)
     await db.reviewLogs.bulkAdd(data.reviewLogs)
+    if (data.songs) await db.songs.bulkAdd(data.songs)
   })
 }
