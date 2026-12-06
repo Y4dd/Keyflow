@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
 import { expectTextFont, expectViewFitsEverywhere, FIT_SIZES } from './fit.ts'
+import { wavOf } from './wav.ts'
 
 // The Song view (P5-T1): a local file loads by the picker or a drop, decodes for the waveform,
 // and plays through a media element that keeps the pitch when slowed. The fixtures are a 1 s,
@@ -144,6 +145,13 @@ test('a dropped file loads, and a file that isn’t audio says so', async ({ pag
     return dt
   }, bytes)
   await page.dispatchEvent('.topbar', 'dragenter', { dataTransfer: drop })
+  // a real drop comes only after a cancelled dragover; uncancelled, the browser opens the file
+  const cancelled = await page.evaluate((dt) => {
+    const e = new DragEvent('dragover', { dataTransfer: dt, bubbles: true, cancelable: true })
+    document.querySelector('.topbar')!.dispatchEvent(e)
+    return e.defaultPrevented
+  }, drop)
+  expect(cancelled).toBe(true)
   await expect(page.getByTestId('song')).toContainText('Drop it to load it')
   await page.dispatchEvent('.topbar', 'drop', { dataTransfer: drop })
   await expect(page.getByTestId('song')).toHaveAttribute('data-status', 'ready')
@@ -153,26 +161,6 @@ test('a dropped file loads, and a file that isn’t audio says so', async ({ pag
 
 // The key finder (P5-T3): a synthetic Am–Dm–E–Am (two seconds a chord) goes through the real
 // worker and FFT; the user confirms a guess or picks another key. The maths is in key.test.ts.
-/** A mono 16-bit WAV of samples in -1..1. */
-function wavOf(samples: Float32Array, rate: number): Buffer {
-  const n = samples.length
-  const wav = Buffer.alloc(44 + n * 2)
-  wav.write('RIFF', 0)
-  wav.writeUInt32LE(36 + n * 2, 4)
-  wav.write('WAVEfmt ', 8)
-  wav.writeUInt32LE(16, 16)
-  wav.writeUInt16LE(1, 20) // PCM
-  wav.writeUInt16LE(1, 22) // mono
-  wav.writeUInt32LE(rate, 24)
-  wav.writeUInt32LE(rate * 2, 28)
-  wav.writeUInt16LE(2, 32)
-  wav.writeUInt16LE(16, 34)
-  wav.write('data', 36)
-  wav.writeUInt32LE(n * 2, 40)
-  samples.forEach((v, i) => wav.writeInt16LE(Math.round(v * 32767), 44 + i * 2))
-  return wav
-}
-
 function chordsWav(chords: number[][], rate = 22050, seconds = 2): Buffer {
   const samples = new Float32Array(chords.length * seconds * rate)
   for (let i = 0; i < samples.length; i++) {
@@ -211,6 +199,19 @@ test('the key finder offers likely keys, and the user confirms one or picks anot
   await key.getByLabel('Another key').selectOption({ label: 'E♭ major' })
   await expect(key.getByRole('radio', { name: 'E♭ major' })).toBeChecked()
   await expect(chips).toHaveCount(4)
+  // a computer key pressed with the menu focused plays nothing; blurred, W plays C♯4 (W, as no
+  // key's name starts with it, so the menu doesn't jump) (P5-T3's step 2)
+  const held = () => page.evaluate(() => (window as JamWindow).__keyflow!.pianoKey(61)!.lit)
+  const menu = key.getByLabel('Another key')
+  await menu.focus()
+  await page.keyboard.down('KeyW')
+  await page.waitForTimeout(200)
+  expect(await held()).toBe(false)
+  await page.keyboard.up('KeyW')
+  await menu.blur()
+  await page.keyboard.down('KeyW')
+  await expect.poll(held).toBe(true)
+  await page.keyboard.up('KeyW')
   await expectViewFitsEverywhere(page, 'with a key found')
   // a second song starts over: the first one's pick doesn't carry across
   await page.getByTestId('song-file').setInputFiles(`${FIXTURES}/tone.wav`)
@@ -405,6 +406,7 @@ test('the tempo is heard, typed or tapped, the grid lined up, and a loop snaps t
   expect(Math.min(...gaps)).toBeGreaterThanOrEqual(490)
   const tapped = (await info(page))!.grid!.bpm
   expect(Math.abs(tapped - 60000 / median)).toBeLessThan(0.5)
+  await expect(field).toHaveValue(tapped.toFixed(1)) // the field shows it (P5-T4's step 2)
   await expectViewFitsEverywhere(page, 'with the tempo line')
   await align.click()
   await expectViewFitsEverywhere(page, 'with the grid’s fixes and Back to')
@@ -441,6 +443,9 @@ test('a chord chart is read in the confirmed key, bar by bar from the grid', asy
   await expect(field).toBeHidden()
   await pill.click()
   await expect(chart).toContainText('Bar 2: Not a chord or numeral: Hm7.')
+  // five chords in one bar are named too (P5-T5's manual step 2, automated)
+  await field.fill('| C | F | C Dm Em F G |')
+  await expect(chart).toContainText('Bar 3: At most 4 chords a bar.')
 
   // symbols and numerals together; three bars of a five-bar song repeat
   await field.fill('| C Am | F | ii7 V7 |')
@@ -470,7 +475,7 @@ type Tier = 'chord' | 'scale' | 'other' | null
 type Heard = { kind: string; note?: number; time: number }
 type JamWindow = Window & {
   __keyflow?: {
-    pianoKey(note: number): { tier: Tier; lit: boolean } | null
+    pianoKey(note: number): { tier: Tier; lit: boolean; tag: number[] } | null
     inject(events: object[], start?: number): Promise<void>
     subscribe(listener: (e: Heard) => void): () => void
     groove: { runOrigin(): number | null }
@@ -517,6 +522,29 @@ test('the keys follow the song’s chart, and a take over it records, reads the 
     [71, 'other'],
   ] as const)
     await expect.poll(() => tierOf(page, note)).toBe(tier)
+  // The chord changes on bar 2's downbeat (2.8 s; a beat is 0.6 s), the readout agreeing, and
+  // nothing stays drawn from C: E and G wear C's chord-tone tags, then the plain tag of D, a scale
+  // tone under both chords, read from the canvas's pixels: a twentieth of a beat each side, then
+  // while it plays across (P5-T6's manual step 1, automated)
+  const now = page.getByTestId('song-chart-now')
+  const tag = (note: number) =>
+    page.evaluate((n) => (window as JamWindow).__keyflow!.pianoKey(n)!.tag, note)
+  const box = (await wave.boundingBox())!
+  const at = (t: number) => wave.click({ position: { x: (box.width * t) / 8, y: box.height / 2 } })
+  await at(2.77)
+  await expect(now).toHaveText('Bar 1 · C → F')
+  for (const note of [64, 67]) await expect.poll(() => tag(note)).not.toEqual(await tag(62))
+  await at(2.83)
+  await expect(now).toHaveText('Bar 2 · F → C')
+  for (const note of [64, 67]) await expect.poll(() => tag(note)).toEqual(await tag(62))
+  await at(2.6)
+  for (const note of [64, 67]) await expect.poll(() => tag(note)).not.toEqual(await tag(62))
+  await page.getByRole('button', { name: 'Play' }).click()
+  await expect.poll(async () => (await info(page))!.time).toBeGreaterThan(2.9)
+  await page.getByRole('button', { name: 'Pause' }).click()
+  expect((await info(page))!.time).toBeLessThan(5) // still in bar 2 (to 5.2 s)
+  await expect(now).toHaveText('Bar 2 · F → C')
+  for (const note of [64, 67]) await expect.poll(() => tag(note)).toEqual(await tag(62))
   // Help off clears them
   await chart.locator('summary').click()
   await chart.getByRole('combobox', { name: 'Help on the keys' }).selectOption({ label: 'Off' })

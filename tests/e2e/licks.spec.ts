@@ -9,6 +9,7 @@ import { expectViewFitsEverywhere } from './fit.ts'
 interface DevApi {
   inject(events: unknown[], start?: number): Promise<void>
   groove: { runOrigin(): number | null }
+  pianoKey(note: number): { lit: boolean; tier: string | null; tag: number[] } | null
   items: {
     record(id: string, rating: number, attempt: unknown, now?: number): Promise<unknown>
     logs(id: string): Promise<{ rating: number; wrongNotes: number; hintLevel: number }[]>
@@ -111,6 +112,12 @@ test('a lick is heard, played from memory, rated; a miss names its key; a stop r
   expect((await logs(page))[1]).toMatchObject({ rating: 1, wrongNotes: 1 })
   await expect(panel.getByRole('radio', { name: 'At tempo' })).toBeChecked()
   await expect(panel.locator('.lick-note[data-mark="wrong"]')).toHaveCount(1)
+  // the key to play, D5, is marked on the keyboard: its tag isn't the plain one the lick's A4
+  // and C5 show (P6-T4's manual step 3, automated)
+  const key = (note: number) =>
+    page.evaluate((n) => (window as DevWindow).__keyflow!.pianoKey(n)!, note)
+  await expect.poll(async () => (await key(74)).tag).not.toEqual((await key(69)).tag)
+  expect((await key(72)).tag).toEqual((await key(69)).tag) // the lick's other keys aren't
 
   // Stopped early: nothing graded or logged.
   await panel.getByRole('radio', { name: 'From memory' }).check()

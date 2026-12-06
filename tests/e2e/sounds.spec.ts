@@ -45,6 +45,17 @@ test('a saved sound survives a reload and loads back onto the knobs', async ({ p
     lab(page).getByRole('button', { name: 'About Filter env and Filter decay' }),
   ).toHaveAccessibleDescription(/^Filter env opens Cutoff/)
   await lab(page).getByRole('slider', { name: 'Cutoff' }).fill('300')
+  // wobble, grit and sub too: every knob comes back (P6-T2's manual step 2, automated)
+  for (const knob of ['Wobble', 'Drive', 'Sub', 'Filter env'])
+    await lab(page).getByRole('slider', { name: knob }).fill('700')
+  await lab(page).getByLabel('Through drive').check()
+  const knobs = () =>
+    lab(page).evaluate((k) => [
+      ...[...k.querySelectorAll('.knobs output')].map((o) => o.textContent),
+      ...[...k.querySelectorAll('.knobs input:checked')].map((i) => (i as HTMLInputElement).value),
+    ])
+  const all = await knobs()
+  expect(all.length).toBeGreaterThan(15) // every knob read
   const saved = await cutoff(page).textContent()
   await save(page, 'Late Bus')
   await page.reload()
@@ -54,6 +65,7 @@ test('a saved sound survives a reload and loads back onto the knobs', async ({ p
   await expect(load(page)).toHaveValue('')
   await load(page).selectOption({ label: 'Late Bus' })
   await expect(cutoff(page)).toHaveText(saved!)
+  expect(await knobs()).toEqual(all)
   await expect(nameField(page)).toHaveValue('Late Bus')
   // a new name on the same knobs renames it
   await nameField(page).fill('Last Bus')
@@ -134,12 +146,16 @@ test('deleting a sound asks first', async ({ page }) => {
 test('the drawer plays a saved sound and opens the editor on it', async ({ page }) => {
   await openEditor(page)
   await lab(page).getByRole('slider', { name: 'Cutoff' }).fill('200')
+  const resonance = () =>
+    lab(page).locator('.knob', { hasText: 'Resonance' }).locator('output').textContent()
+  const knobsOf: Record<string, string | null> = {}
   // a long name and many sounds still fit
   for (const [i, name] of ['W'.repeat(40), 'Two', 'Three', 'Four', 'Five', 'Six'].entries()) {
     await lab(page)
       .getByRole('slider', { name: 'Resonance' })
       .fill(String(i * 100))
     await save(page, name)
+    knobsOf[name] = await resonance()
   }
   await expectViewFitsEverywhere(page, 'with six sounds')
   // a fresh page in Jam: Lab Synth from the drawer, then a saved sound on it
@@ -155,4 +171,7 @@ test('the drawer plays a saved sound and opens the editor on it', async ({ page 
   await drawer.getByRole('link', { name: 'Shape it in the Sound lab' }).click()
   await expect(lab(page).getByRole('radio', { name: 'Your sound' })).toBeChecked()
   await expect(load(page).locator('option:checked')).toHaveText('Two')
+  // with its knobs, from the drawer's pick after a reload (P6-T2's step 2)
+  expect(await resonance()).toBe(knobsOf['Two'])
+  expect(await resonance()).not.toBe(knobsOf['Six'])
 })

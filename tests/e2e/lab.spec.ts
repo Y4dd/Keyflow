@@ -23,7 +23,7 @@ interface RenderResult {
 type Note = { kind: 'noteOn' | 'noteOff'; note: number }
 interface DevApi {
   inject(events: Note[]): Promise<void>
-  audio: { currentTime(): number | null }
+  audio: { currentTime(): number | null; heldCount(): number }
   render(spec: RenderSpec): Promise<RenderResult>
 }
 type DevWindow = Window & { __keyflow?: DevApi }
@@ -125,6 +125,55 @@ test('a part passes on a note played with its knobs set, not before', async ({ p
   await inject(page, [{ kind: 'noteOff', note: 48 }])
   await tap(page)
   await expect(part(page)).toHaveAttribute('data-part', '1')
+  expect(errors).toEqual([])
+})
+
+// P6-T1's and P6-T2's held-note steps, the half that needs no ears: every knob moved, and a saved
+// sound loaded, under a held note leave it held, raise no error, and letting go frees it. Whether
+// a change clicks is the manual check's (an offline render can't change a knob mid-note).
+test('knobs moved and a sound loaded under a held note keep it held, then letting go frees it', async ({
+  page,
+}) => {
+  const errors: string[] = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  await openLab(page)
+  await step(page, 'Your sound')
+  const held = () => page.evaluate(() => (window as DevWindow).__keyflow!.audio.heldCount())
+  const save = async (name: string) => {
+    await lab(page).getByLabel('Name your sound').fill(name)
+    await lab(page).getByRole('button', { name: 'Save' }).click()
+    await expect(lab(page).getByRole('button', { name: 'Saved' })).toBeDisabled()
+  }
+  await save('Plain')
+  await inject(page, [{ kind: 'noteOn', note: 48 }])
+  await expect.poll(held).toBe(1)
+  for (const wave of ['Sine', 'Square', 'Saw']) await lab(page).getByLabel(wave).check()
+  for (const [label, from, to] of [
+    ['Cutoff', 1000, 0],
+    ['Resonance', 0, 1000],
+    ['Detune', 0, 1000],
+    ['Wobble', 0, 1000],
+    ['Drive', 0, 1000],
+    ['Sub', 0, 1000],
+  ] as const)
+    for (let p = from; p !== to + Math.sign(to - from) * 250; p += Math.sign(to - from) * 250)
+      await slide(page, label, p)
+  for (const voices of ['3', '5', '7', '1'])
+    await lab(page).getByLabel(voices, { exact: true }).check()
+  for (const path of ['Through drive', 'Clean']) await lab(page).getByLabel(path).check()
+  expect(await held()).toBe(1)
+  await inject(page, [{ kind: 'noteOff', note: 48 }])
+  await expect.poll(held).toBe(0)
+
+  // another sound loaded under a held note (P6-T2's step 3)
+  await save('Grit')
+  await inject(page, [{ kind: 'noteOn', note: 40 }])
+  await expect.poll(held).toBe(1)
+  await lab(page).getByLabel('Load').selectOption({ label: 'Plain' })
+  await expect(lab(page).getByLabel('Name your sound')).toHaveValue('Plain')
+  expect(await held()).toBe(1)
+  await inject(page, [{ kind: 'noteOff', note: 40 }])
+  await expect.poll(held).toBe(0)
   expect(errors).toEqual([])
 })
 
