@@ -10,10 +10,13 @@ import { wavOf } from './wav.ts'
 // songs.json there the real-song tests skip, so CI runs only the synthetic song.
 //
 // songs.json: [{ "file": "funk.mp3", "key": "F minor", "bpm": 104,
-//                "chords": "| Fm7 | Bb7 | Ebmaj7 | Cm7 |", "firstBeat": 0.42 }]
+//                "chords": "| Fm7 | Bb7 | Ebmaj7 | Cm7 |", "firstBeat": 0.42,
+//                "variations": [{ "time": "1:05", "chord": "Bb9" }] }]
 // firstBeat (s to the first downbeat) is optional, but without it bars are timed from the app's
 // own grid, so the chart check proves only the bar count: give it before this spec stands in for
 // P5-T4's or P5-T5's step. The chart check is to the bar (a seek mid-bar), not the beat.
+// variations (optional) are the user's notes: a timed one ({ time "m:ss", chord }) is reported
+// beside the chord the chart shows there, never asserted; any other entry (a section) is ignored.
 // Browsers are muted.
 
 interface SongCase {
@@ -22,6 +25,7 @@ interface SongCase {
   bpm: number
   chords: string
   firstBeat?: number
+  variations?: { time?: string; chord?: string }[]
 }
 interface SongInfo {
   duration: number
@@ -128,16 +132,33 @@ async function checkSong(page: Page, c: SongCase, input: Input): Promise<string[
   const start = c.firstBeat === undefined ? grid.offset : c.firstBeat % bar
   const last = Math.floor(((await info(page)).duration - start) / bar) - 1
   const now = page.getByTestId('song-chart-now')
+  const shownChord = async () => (await now.textContent())?.split(' · ')[1]?.split(' → ')[0] ?? ''
   for (const n of [...new Set([0, Math.floor(last / 2), last])]) {
     await seek(page, start + (n + 0.5) * bar)
     await expect.soft(now, `bar ${n + 1}`).toHaveText(new RegExp(`^Bar ${n + 1} · `))
+    notes.push(`bar ${n + 1} reads "${await now.textContent()}"`)
     const chords = typed[n % typed.length]!.split(/\s+/)
     const chord = chords[0]!
     // one chord a bar only (a bar's chords split it, so mid-bar may be the second); not a
     // numeral, % or a held bar
     if (chords.length > 1 || root(chord) === null) continue
-    const shown = (await now.textContent())?.split(' · ')[1]?.split(' → ')[0] ?? ''
+    const shown = await shownChord()
     expect.soft(root(shown), `bar ${n + 1} reads ${chord}`).toBe(root(chord))
+  }
+  // the user's timed notes, reported only: the chart is a loop, a song's variations aren't in it
+  for (const v of c.variations ?? []) {
+    const time = typeof v?.time === 'string' ? /^(\d+):(\d\d)$/.exec(v.time) : null
+    if (!time || !v.chord) continue
+    const t = Number(time[1]) * 60 + Number(time[2])
+    if (!(t < (await info(page)).duration)) continue // not a time in this song
+    await seek(page, t)
+    // the readout follows the seek a frame later: wait for the bar the app's grid puts there
+    const g = (await info(page)).grid!
+    const n = Math.floor((t - g.offset) / ((4 * 60) / g.bpm)) + 1
+    await expect(now)
+      .toHaveText(new RegExp(`^Bar ${n} · `), { timeout: 2000 })
+      .catch(() => {}) // reported either way
+    notes.push(`at ${v.time} noted ${v.chord}, chart shows "${await now.textContent()}"`)
   }
   return notes
 }
