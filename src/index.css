@@ -1887,9 +1887,14 @@ select:disabled,
   width: 16ch;
 }
 
+/* Save as lick's line, in the one suggestion's place (P6-T10); the suggestion keeps its room
+   while the row is open, so the roll being cut doesn't resize. */
 .lick-said {
-  margin: 10px 0 0;
   color: var(--bone);
+}
+
+.take-tip[data-held] {
+  visibility: hidden;
 }
 
 /* The one suggestion, a plain sentence (not a yellow hint: it isn't a setup step), one line at
@@ -1918,7 +1923,8 @@ select:disabled,
   text-wrap: pretty;
 }
 
-.take-body:has(.take-verdict) {
+/* The saved line too: a long name over four grooves wraps, and the stats keep their room. */
+.take-body:has(.take-verdict, .lick-said) {
   grid-template-areas: 'roll stats' 'tip stats';
 }
 

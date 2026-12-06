@@ -116,10 +116,17 @@ On Licks' yellow Listen, Slowly, At tempo and Play from memory, `<kbd>Enter</kbd
 
 **Built:** the in-button key rule is now `button kbd` (no fill, a `currentColor` border, the whole badge at 0.75 opacity), replacing `.drills button kbd, .drill-stage button kbd`, so every button's badge gets it and the bare `kbd` style is left to keys in running text (Setup's key help). Jam's Play keeps only its tighter margin (`.transport-play kbd`, which outranks `button kbd`), so it looks as before. Licks' badge on yellow is now about 7:1. Automated: `licks.spec.ts` composites the badge's text at its opacity over the first opaque fill behind it and polls (the yellow fades in) for at least 4.5:1 in Chromium and Firefox; it fails at 1.23:1 without the change. The drills, Practice, groove, theme and Licks specs pass in Chromium.
 
-### P6-T10: The Takes card fits after Save lick (from the P6-T8 audit)
+### P6-T10: The Takes card fits after Save lick (from the P6-T8 audit) [done 2026-12-05]
 **Depends on:** P6-T8. **Model:** Opus.
 
 After a save, the "Saved …" line grows the Takes card past its 300 px (the last stat runs onto the dock), and the run's suggestion shows beside the save row and the saved line: two lines about different things (checklist rules 7 and 11). While the save row or the saved line shows, it is the one line; the suggestion returns after. The card fits at 1280×720 and 1536×730. Automated: extend the fit check so it catches a card overflowing without scrolling the view, and an e2e for the save states. No manual check.
+
+**Built:**
+- **The saved line takes the suggestion's place** under the roll, not a row above it, so the card's height doesn't change.
+- **While the save row is open,** the suggestion (or an exercise's verdict) is hidden but keeps its room, so the roll being cut doesn't resize.
+- **The saved line ends** when another take shows or Save as lick is pressed again; the suggestion then returns. No timer: the line says where the lick went, so it stays until the learner moves on.
+- **Long lines wrap safely:** a 40-character name over several grooves wraps to two lines. The saved line uses the verdict's layout (under the roll only, the stats running down beside it), so a wrap shrinks the roll instead of pushing the stats out.
+- **The fit check** (`tests/e2e/fit.ts`) now also fails when any card's content runs past its edge (`scrollHeight > clientHeight`). It caught the old 17 px spill, and all 222 Chromium specs pass with it.
 
 ### P6-T11: The editor names only taught knobs (from the P6-T8 audit) [done 2026-12-05]
 **Depends on:** P6-T8. **Model:** Opus.

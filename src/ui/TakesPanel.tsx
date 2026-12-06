@@ -298,22 +298,47 @@ function Stats({
 
 /**
  * The one suggestion, and the line that takes its place while Chord tones on 1 and 3 is pointed at. On
- * an exercise run's take, its verdict and tip are the one suggestion (P4-T2): never red.
+ * an exercise run's take, its verdict and tip are the one suggestion (P4-T2): never red. Save as
+ * lick's line (`said`) is the one line while it shows, and its row while open (`cutting`): the
+ * suggestion returns after (P6-T10).
  */
-function Tip({ take, a, why }: { take: StoredTake; a: Analysis; why: string }) {
+function Tip({
+  take,
+  a,
+  why,
+  said,
+  cutting,
+}: {
+  take: StoredTake
+  a: Analysis
+  why: string
+  said: string | null
+  cutting: boolean
+}) {
   const result = useTakesStore((s) => (s.result?.take === take.id ? s.result : null))
   const name = EXERCISES.find((e) => e.id === result?.exercise)?.name
   return (
     <>
-      {result ? (
-        <p className="take-tip take-verdict" data-testid="exercise-result" data-met={result.met}>
+      {said !== null ? (
+        <p className="take-tip lick-said" role="status">
+          {said}
+        </p>
+      ) : result ? (
+        <p
+          className="take-tip take-verdict"
+          data-testid="exercise-result"
+          data-met={result.met}
+          data-held={cutting || undefined}
+        >
           <strong>
             {name}: {result.met ? 'met' : 'not yet'}.
           </strong>{' '}
           {result.text}
         </p>
       ) : (
-        <p className="take-tip">{suggestionText(a.suggestion, take, a.names)}</p>
+        <p className="take-tip" data-held={cutting || undefined}>
+          {suggestionText(a.suggestion, take, a.names)}
+        </p>
       )}
       {/* Takes the tip's place while Chord tones on 1 and 3 is pointed at, so nothing moves. */}
       <p className="take-tip take-why" id={why}>
@@ -345,6 +370,7 @@ function TakeView({
   const [cut, setCut] = useState<Cut | null>(null)
   const [said, setSaid] = useState<{ take: number; line: string } | null>(null)
   if (cut && cut.take !== take.id) setCut(null)
+  if (said && said.take !== take.id) setSaid(null)
   useEffect(() => {
     state.current.cut = cut
   }, [cut])
@@ -486,11 +512,6 @@ function TakeView({
           </>
         )}
       </div>
-      {said?.take === take.id && (
-        <p className="lick-said" role="status">
-          {said.line}
-        </p>
-      )}
       <div className="take-body">
         <Roll
           take={take}
@@ -499,7 +520,7 @@ function TakeView({
           onPick={cut ? (bar, drag) => setCut((c) => c && pickBar(c, bar, drag, last)) : null}
         />
         <Stats take={take} a={a} state={state} why={why} />
-        <Tip take={take} a={a} why={why} />
+        <Tip take={take} a={a} why={why} said={said?.line ?? null} cutting={cut !== null} />
       </div>
     </div>
   )

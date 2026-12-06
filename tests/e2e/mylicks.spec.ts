@@ -63,6 +63,40 @@ async function seedTake(page: Page) {
   )
 }
 
+test('the save row, then the saved line, is the one line under the roll, and the card fits', async ({
+  page,
+}) => {
+  await page.goto('/#/jam')
+  await page.waitForFunction(() => (window as DevWindow).__keyflow !== undefined)
+  await seedTake(page)
+  await page.reload()
+  const takesCard = page.getByTestId('takes')
+  const tip = takesCard.locator('.take-tip:not(.take-why)')
+  await expect(tip).toBeVisible() // the run's one suggestion
+  const roll = takesCard.locator('.roll-canvas')
+  const before = (await roll.boundingBox())!.height
+
+  await takesCard.getByRole('button', { name: 'Save as lick' }).click()
+  await expect(tip).toBeHidden()
+  expect((await roll.boundingBox())!.height, 'the roll keeps its size').toBe(before)
+  await expectViewFitsEverywhere(page, 'with the save row open')
+  // the longest name, so the saved line wraps
+  const name = 'W'.repeat(40)
+  await takesCard.getByRole('textbox', { name: 'Name' }).fill(name)
+  await takesCard.getByRole('button', { name: 'Save lick' }).click()
+  const said = takesCard.locator('.lick-said')
+  await expect(said).toHaveText(new RegExp(`^Saved “${name}”`))
+  await expect(tip).toHaveCount(1) // the saved line, in the suggestion's place
+  await expectViewFitsEverywhere(page, 'with the saved line')
+
+  // Another take's showing, or the row opened again, ends the saved line; the suggestion returns.
+  await takesCard.getByRole('button', { name: 'Save as lick' }).click()
+  await expect(said).toHaveCount(0)
+  await takesCard.getByRole('button', { name: 'Cancel' }).click()
+  await expect(tip).toBeVisible()
+  await expect(tip).not.toHaveClass(/lick-said/)
+})
+
 test('bars of a take become a lick, learned in another key, kept, then deleted', async ({
   page,
 }) => {

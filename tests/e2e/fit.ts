@@ -18,11 +18,23 @@ export async function expectTextFont(page: Page) {
   expect(faces, 'the bundled text font loads').toBeGreaterThan(0)
 }
 
-/** Fails, naming the overflow, if the view scrolls. */
+/** Fails, naming the overflow, if the view scrolls or a card's content runs past its edge, which
+ *  a card of fixed height does without scrolling the view (P6-T10). */
 export async function expectViewFits(page: Page, what = '') {
   await expectTextFont(page)
   const over = await page.locator('main.view').evaluate((v) => v.scrollHeight - v.clientHeight)
   expect(over, `the view overflows by ${over}px ${what}`).toBeLessThanOrEqual(0)
+  const spills = await page
+    .locator('main.view .card')
+    .evaluateAll((cards) =>
+      cards
+        .map(
+          (c) =>
+            `${c.getAttribute('aria-label') ?? c.className} by ${c.scrollHeight - c.clientHeight}px`,
+        )
+        .filter((_, i) => cards[i]!.scrollHeight > cards[i]!.clientHeight),
+    )
+  expect(spills, `a card overflows ${what}`).toEqual([])
 }
 
 /** expectViewFits at both sizes; ends at 1280×720. */
