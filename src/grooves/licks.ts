@@ -9,11 +9,11 @@ const DRIFT = 'neo-soul-drift'
 const SOUL = 'soul-groove'
 const SLOW = 'slow-jam'
 
-/** A note: step, length (16ths), degree (semitones above the tonic), then its marking. */
-const n = (step: number, length: number, degree: number, mark?: Partial<LickNote>): LickNote => ({
+/** A note: step, length (16ths), semitones above the tonic, then its marking. */
+const n = (step: number, length: number, semis: number, mark?: Partial<LickNote>): LickNote => ({
   step,
   length,
-  degree,
+  semis,
   ...mark,
 })
 const glide = { glide: true } as const
@@ -106,16 +106,6 @@ export const LICKS: readonly Lick[] = [
     notes: [n(0, 2, 7), n(2, 2, 9, glide), n(4, 2, 7), n(8, 2, 4), n(10, 2, 2), n(12, 4, 0, glide)],
   },
   {
-    id: 'six-chord-echo',
-    name: 'Six-chord echo',
-    mode: 'major',
-    scale: 'major pentatonic',
-    over: [{ rn: 'vi7', beats: 4 }],
-    grooves: [SOUL],
-    tags: ['motif'],
-    notes: [n(0, 1, 12), n(1, 1, 9), n(2, 2, 7), n(6, 1, 12), n(7, 1, 9), n(8, 2, 7), n(12, 4, 4)],
-  },
-  {
     id: 'blue-five-fall',
     name: 'Blue-five fall',
     mode: 'minor',
@@ -132,8 +122,18 @@ export const LICKS: readonly Lick[] = [
     scale: 'dorian',
     over: [{ rn: 'i9', beats: 4 }],
     grooves: [DRIFT],
-    tags: ['slide'],
+    tags: ['slide', 'target'],
     notes: [n(0, 2, 7), n(2, 2, 10), n(4, 4, 14, glide), n(10, 1, 12), n(11, 1, 10), n(12, 4, 7)],
+  },
+  {
+    id: 'six-chord-echo',
+    name: 'Six-chord echo',
+    mode: 'major',
+    scale: 'major pentatonic',
+    over: [{ rn: 'vi7', beats: 4 }],
+    grooves: [SOUL],
+    tags: ['motif', 'target'],
+    notes: [n(0, 1, 12), n(1, 1, 9), n(2, 2, 7), n(6, 1, 12), n(7, 1, 9), n(8, 2, 7), n(12, 4, 4)],
   },
   {
     id: 'four-chord-answer',
@@ -219,7 +219,7 @@ export const LICKS: readonly Lick[] = [
       { rn: 'iv9', beats: 4 },
     ],
     grooves: [DRIFT],
-    tags: ['motif'],
+    tags: ['motif', 'target'],
     notes: [
       n(0, 1, 3),
       n(1, 1, 5),

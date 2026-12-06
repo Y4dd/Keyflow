@@ -19,7 +19,7 @@ function hasMotif({ notes }: Lick): boolean {
   const cell = (i: number) =>
     [0, 1]
       .map((k) => [
-        notes[i + k + 1]!.degree - notes[i + k]!.degree,
+        notes[i + k + 1]!.semis - notes[i + k]!.semis,
         notes[i + k + 1]!.step - notes[i + k]!.step,
       ])
       .join()
@@ -51,10 +51,10 @@ describe.each(LICKS.map((l) => [l.name, l] as const))('%s', (_, l) => {
     l.notes.forEach((n, i) => {
       const next = l.notes[i + 1]
       const ok =
-        scale.includes(pc(n.degree)) ||
-        chordTones(l, n.step).includes(pc(n.degree)) ||
-        BLUE[l.mode].includes(pc(n.degree)) ||
-        (next !== undefined && Math.abs(next.degree - n.degree) === 1)
+        scale.includes(pc(n.semis)) ||
+        chordTones(l, n.step).includes(pc(n.semis)) ||
+        BLUE[l.mode].includes(pc(n.semis)) ||
+        (next !== undefined && Math.abs(next.semis - n.semis) === 1)
       expect(ok, `${l.id} note ${i}`).toBe(true)
     })
   })
@@ -65,22 +65,24 @@ describe.each(LICKS.map((l) => [l.name, l] as const))('%s', (_, l) => {
       if (n.glide) {
         const prev = l.notes[i - 1]!
         expect(prev.step + prev.length).toBe(n.step)
-        expect(prev.degree).not.toBe(n.degree)
+        expect(prev.semis).not.toBe(n.semis)
       }
-      if (n.bend !== undefined) expect(n.bend).toBe(scaleStep(n.degree, scale, 1))
+      if (n.bend !== undefined) expect(n.bend).toBe(scaleStep(n.semis, scale, 1))
     })
   })
 
-  it('is true to its tags', () => {
+  it('has every slide, motif and target tag it earns, and only true ones', () => {
     const last = l.notes[l.notes.length - 1]!
     const facts = {
       slide: l.notes.some((n) => n.glide),
-      blue: l.notes.some((n) => BLUE[l.mode].includes(pc(n.degree))),
+      blue: l.notes.some((n) => BLUE[l.mode].includes(pc(n.semis))),
       motif: hasMotif(l),
-      target:
-        last.step % STEPS_PER_BEAT === 0 && chordTones(l, last.step).includes(pc(last.degree)),
+      target: last.step % STEPS_PER_BEAT === 0 && chordTones(l, last.step).includes(pc(last.semis)),
     }
+    // blue is curated: a chromatic step into the next note isn't a blue note
     for (const tag of l.tags) expect(facts[tag], tag).toBe(true)
+    for (const tag of ['slide', 'motif', 'target'] as const)
+      expect(l.tags.includes(tag), tag).toBe(facts[tag])
   })
 
   it('breathes and syncopates: a rest inside it and a note off the beat', () => {
@@ -133,6 +135,18 @@ describe('fitsAt', () => {
     expect(fitsAt(lick('step-into-the-four'), ELECTRO_FUNK_VAMP)).toEqual([4])
     expect(fitsAt(lick('two-five-walk'), SOUL_GROOVE)).toEqual([8])
     expect(fitsAt(lick('pocket-pickup'), NEO_SOUL_DRIFT)).toEqual([0])
+    // any beat inside the vamp's two bars of i7 that keeps the bar-long lick on it
+    expect(fitsAt(lick('pocket-pickup'), ELECTRO_FUNK_VAMP)).toEqual([0, 1, 2, 3, 4])
+  })
+
+  it('turns down a start where a note is held into the next chord', () => {
+    const held: Lick = {
+      ...lick('fourth-curl'),
+      over: [{ rn: 'i7', beats: 4 }],
+      notes: [{ step: 0, length: 16, semis: 0 }],
+    }
+    // the vamp's i7 is beats 0 to 7: a 4-beat note must start by beat 4
+    expect(fitsAt(held, ELECTRO_FUNK_VAMP)).toEqual([0, 1, 2, 3, 4])
   })
 
   it('takes a richer chord with the same tones but not another quality, mode or scale', () => {

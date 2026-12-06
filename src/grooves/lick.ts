@@ -2,9 +2,10 @@
 // it plays in any key, on the grooves' 16th-step grid. Pure. The licks themselves are in licks.ts;
 // P6-T4 drills them as `lick:<id>:<key>` items and P6-T5 saves personal licks in this shape.
 //
-// A note's `degree` is the key pressed. `glide` and `bend` are markings on top of it: glide means
+// A note's `semis` is the key pressed. `glide` and `bend` are markings on top of it: glide means
 // the key before is held into this one (legato, so a mono lead slides), bend means the pitch rises
-// after the press, by one step of the lick's scale, which the app's default bend amount reaches.
+// after the press, by one step of the lick's scale. The app's default bend amount is one step of
+// the bend scale the engine holds, so a drill must send the lick's scale as that scale (P6-T4).
 // shortcut: straight 16ths only, no triplets or grace notes; add a steps-per-beat field when a lick
 // needs them.
 
@@ -19,7 +20,7 @@ export interface LickNote {
   /** In steps. */
   length: number
   /** Semitones above the key's tonic; negative is below it. */
-  degree: number
+  semis: number
   /** Slide into this note from the one before, which is held until it starts. */
   glide?: true
   /** Semitones the pitch rises after the press: one step of the lick's scale. */
@@ -35,8 +36,13 @@ export interface Lick {
   scale: ScaleId
   /** The chords under the lick from its first beat, as numerals of its key. */
   over: ProgressionStep[]
-  /** Ids of the shipped grooves it fits (`fitsAt`). */
+  /** Ids of the shipped grooves it fits, as `fitsAt` finds them: for the shipped licks only; a
+   * personal lick (P6-T5) computes it with `fitsAt` rather than storing it, so it can't go stale. */
   grooves: string[]
+  /**
+   * Complete for slide (a glide), motif (a three-note cell repeated) and target (ending on a chord
+   * tone on a beat); curated for blue, since a chromatic step into the next note is not a blue note.
+   */
   tags: LickTag[]
   /** One line, in time order, no two overlapping. */
   notes: LickNote[]
@@ -47,7 +53,7 @@ export const LICK_BASE = 60
 
 /** The keys to press, as MIDI notes, in a key whose tonic is pitch class `tonic`. */
 export const lickPitches = (lick: Lick, tonic: number): number[] =>
-  lick.notes.map((n) => LICK_BASE + tonic + n.degree)
+  lick.notes.map((n) => LICK_BASE + tonic + n.semis)
 
 /** The lick's chord under a step, from `over`; the last chord holds past its end. */
 export function lickChordAt(lick: Lick, step: number): string {
@@ -63,15 +69,16 @@ export function lickChordAt(lick: Lick, step: number): string {
  * The beats of the groove's loop where the lick can start: its key's mode and its scale are the
  * groove's (the solo scale or one of the alternatives), and under every note the groove's chord
  * has the root and every tone of the chord the lick was written over, so a lick over i7 fits a
- * groove's i9 but not over IV7 a groove's iv9.
+ * groove's i9 but not over IV7 a groove's iv9. A note is checked where it starts and on its last
+ * 16th, so one held into the next chord doesn't fit. Any beat counts, mid-bar starts included.
  */
 export function fitsAt(lick: Lick, groove: Groove): number[] {
   if (lick.mode !== groove.key.mode) return []
   if (lick.scale !== groove.soloScale && !groove.altScales.includes(lick.scale)) return []
   const loopBeats = groove.progression.reduce((sum, c) => sum + c.beats, 0)
-  const holds = (beat: number, n: LickNote) => {
-    const want = chordOf(lickChordAt(lick, n.step), 0)
-    const h = harmonyAt(groove, beat * PPQ + (n.step * PPQ) / STEPS_PER_BEAT)
+  const holds = (beat: number, step: number) => {
+    const want = chordOf(lickChordAt(lick, step), 0)
+    const h = harmonyAt(groove, beat * PPQ + (step * PPQ) / STEPS_PER_BEAT)
     const root = (h.chordRoot - groove.key.tonic + 12) % 12
     return (
       root === want.root &&
@@ -79,6 +86,6 @@ export function fitsAt(lick: Lick, groove: Groove): number[] {
     )
   }
   return Array.from({ length: loopBeats }, (_, b) => b).filter((b) =>
-    lick.notes.every((n) => holds(b, n)),
+    lick.notes.every((n) => holds(b, n.step) && holds(b, n.step + n.length - 1)),
   )
 }
