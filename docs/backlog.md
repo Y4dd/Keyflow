@@ -12,3 +12,5 @@ Ideas and findings that aren't in a phase yet. A phase's design round puts all b
 - **A chord-chart-only song** (Phase 5's open question, 2026-12-04). Practise a song's changes over a groove with no audio loaded. Cheap on P5-T5's chart; it needs the user's yes.
 - **A take's stats beside its one suggestion** (P4-T19 audit, 2026-12-05). The stats are already small and to the side; "Landed on a tag" over "12 of 16 notes on beats 1 and 3" still takes decoding (see the jargon entry).
 - **Two flakes never reproduced** (side job 5d61654, 2026-12-05). A stuck Start and `song.spec` line 575 each failed once under a full two-browser run, then passed ten full suites; their causes are unknown. If either fails again in CI, record the trace and fix by cause.
+- **Wobble Bass keeps its old LFO phase on a sync change mid-groove** (P6-T1, 2026-12-05). P6-T1 restarts Lab Synth's wobble on the next beat; Wobble Bass still doesn't.
+- **Leaving the lab by closing the tab keeps its sound** (P6-T1, 2026-12-05). Closing or reloading while in `#/lab` leaves Lab Synth as the main sound and the split off in saved settings.

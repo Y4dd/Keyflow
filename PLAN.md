@@ -61,7 +61,7 @@ Each phase file stands alone: goal, scope, tasks with IDs and acceptance criteri
 | 3 | Comping mode | Done (2026-12-04); P3-T16, T17 taste checks deferred | [phase-3-comping.md](docs/phases/phase-3-comping.md) |
 | 4 | Solo coaching and ear training | Built (2026-12-05), P4-T15–T22 from the user's checks and the P4-T19 audit; 8 taste checks pending | [phase-4-solo-coaching-ear-training.md](docs/phases/phase-4-solo-coaching-ear-training.md) |
 | 5 | Song import | Built (2026-12-04); 6 manual checks pending | [phase-5-song-import.md](docs/phases/phase-5-song-import.md) |
-| 6 | Sound lab and leads library | In progress (P6-T3 done; P6-T1, T4 building) | [phase-6-sound-lab-leads.md](docs/phases/phase-6-sound-lab-leads.md) |
+| 6 | Sound lab and leads library | In progress (P6-T3 done, P6-T1 built; P6-T2, T4 building) | [phase-6-sound-lab-leads.md](docs/phases/phase-6-sound-lab-leads.md) |
 
 Status values: `Not started`, `In progress (task X)`, `Done`, `Revised (see log)`.
 
@@ -80,6 +80,7 @@ Newest last. Format: `YYYY-MM-DD: decision. Reason.` This log holds only decisio
 Phase 2's entries up to its close are in [`docs/decisions/phase-2.md`](docs/decisions/phase-2.md), Phase 3's in [`docs/decisions/phase-3.md`](docs/decisions/phase-3.md), Phase 4's to its close (2026-12-05) in [`docs/decisions/phase-4.md`](docs/decisions/phase-4.md), and Phase 5's in [`docs/decisions/phase-5.md`](docs/decisions/phase-5.md).
 
 - 2026-12-05: **Phase 6 planned (the user).** No community lick PRs yet: the library ships original licks written for the project. A "match this sound" lab game is in, as P6-T7. Phase 6 starts once P4-T15's must-pass passes (the one-phase-ahead cap); until then idle workers take check-free backlog fixes.
+- 2026-12-05: **Lab Synth is the preset model for Phase 6 (P6-T1).** Every part the sound lab teaches is a `KnobSpec` on a sixth preset, `lab-synth`; its choice knobs are indices, so new choices are appended. P6-T2's editor and P6-T7's grading read these specs. The lab is `#/lab`, opened from the sound drawer, with no top-bar tab. New sound colour: Lab Orchid (`--lab`, #d27cff).
 - 2026-12-05: **Workflow improvements (the user, from a workflow review).** (1) Sessions read only their own task via `npm run task <ID>` (phase intro, the task's section, its Depends-on sections), not whole phase files. (2) Taste expiry: a taste-only check unanswered for 7 days ships its default; the Main Agent deletes the script and records "expired, default kept" in the task's section. (3) Trial: the reviewer runs on Fable for diffs touching audio, storage, timing or grading; the first Fable review is compared with an Opus review of the same diff, then decided. (4) Nightly `/goal` runs on check-free work only: the Main Agent writes the condition (a numeric finish line and a turn cap), the user pastes it into one idle worker before leaving; one supervised trial first. (5) A second project starts with a `kickoff` skill that copies generic versions of the coordinator, task-session and reviewer skills; a shared plugin only after project 2's first phase. Side jobs: a CI queue (no cancelled runs), the workflow scripts and docs, then the kickoff skill.
 
 
