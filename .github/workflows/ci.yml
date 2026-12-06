@@ -12,9 +12,12 @@ on:
 permissions:
   contents: read
 
+# Queue runs instead of cancelling them, so every push gets its own result. `queue: max` holds up to 100
+# pending runs (GitHub docs, "Using concurrency"; it can't be combined with cancel-in-progress: true).
+# shortcut: past 100 pending runs the extras are cancelled; pushes come far slower than runs finish.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  queue: max
 
 jobs:
   check:
@@ -114,6 +117,10 @@ jobs:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # Its own group, so a deploy is never cancelled half-way (GitHub's advice for Pages).
+    concurrency:
+      group: pages
+      cancel-in-progress: false
     permissions:
       pages: write
       id-token: write

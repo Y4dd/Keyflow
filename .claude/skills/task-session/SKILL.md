@@ -27,7 +27,7 @@ Spawn the `reviewer` agent (`subagent_type: "reviewer"`) with the task ID and th
    `git -c credential.helper= -c credential.helper='!gh auth git-credential' push origin HEAD:main`
 
 ## 5. Confirm CI
-Get the run id with `gh run list --commit "$(git rev-parse HEAD)" --json databaseId -q '.[0].databaseId'` (`--commit` needs the full SHA, and the run can take a few seconds to appear), then one background `gh run watch <id> --exit-status`, not a polling loop. If a later push cancelled your run, the later run that contains your commit is your result. A docs-only push starts no run. Fix any failure before reporting. If the failing run includes another session's commit and the failure is in code yours didn't touch, don't fix it: report it.
+Get the run id with `gh run list --commit "$(git rev-parse HEAD)" --json databaseId -q '.[0].databaseId'` (`--commit` needs the full SHA, and the run can take a few seconds to appear), then one background `gh run watch <id> --exit-status`, not a polling loop. A docs-only push starts no run. Fix any failure before reporting. If the failing run includes another session's commit and the failure is in code yours didn't touch, don't fix it: report it.
 
 ## 6. Report
 Only once CI has finished. The first line is `<task ID>: done`, `<task ID>: built, manual check queued` or `<task ID>: blocked: <reason>`. Then give the commit hash, the CI result, the review findings dismissed, any `rules-allow` added, and a **PLAN.md** block with only the decisions-log lines that reach beyond the task (often none), written ready to paste.
