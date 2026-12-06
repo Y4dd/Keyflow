@@ -45,6 +45,14 @@ const SongPanel = lazy<ComponentType>(() =>
   ),
 )
 
+// On demand too: the sound lab (P6-T1), which takes the keys while it shows.
+const LabPanel = lazy<ComponentType>(() =>
+  import('./ui/LabPanel.tsx').then(
+    (m) => ({ default: m.LabPanel }),
+    () => ({ default: () => null }),
+  ),
+)
+
 const VIEWS: { route: Route; label: string }[] = [
   { route: 'jam', label: 'Jam' },
   { route: 'comp', label: 'Comp' },
@@ -194,6 +202,11 @@ export function App() {
         {route === 'song' && (
           <Suspense fallback={null}>
             <SongPanel />
+          </Suspense>
+        )}
+        {route === 'lab' && (
+          <Suspense fallback={null}>
+            <LabPanel />
           </Suspense>
         )}
         {route === 'setup' && <SetupView />}

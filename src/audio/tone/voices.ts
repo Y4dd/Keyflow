@@ -3,7 +3,7 @@
 // rampTo() without a time go through Tone.now(), which adds the look-ahead (CLAUDE.md).
 
 import * as Tone from 'tone'
-import { dbToGain, fmIndex } from '../curves.ts'
+import { dbToGain, driveCurve, fmIndex } from '../curves.ts'
 import type { FmPreset, KnobValues, LeadPreset, WobblePreset } from '../presets/types.ts'
 
 export interface MonoVoice {
@@ -243,6 +243,202 @@ export function createWobbleVoice(p: WobblePreset, knobs: KnobValues): MonoVoice
         sawAmp,
         subAmp,
         output,
+      ]) {
+        node.dispose()
+      }
+    },
+  }
+}
+
+/** Lab Synth's wobble rates (the wobbleRate knob), LFO cycles per beat: 3 is 8th triplets. */
+export const LAB_LFO_PER_BEAT = [1, 2, 3, 4] as const
+/** Lab Synth's unison voice counts (the voices knob). */
+export const LAB_VOICES = [1, 3, 5, 7] as const
+const LAB_WAVES = ['sine', 'sawtooth', 'square'] as const
+/** Detune at 100% spreads the unison voices over this many cents. */
+const LAB_DETUNE_CENTS = 60
+/** Wobble at 100% sweeps the cutoff this many octaves down and back. */
+const LAB_WOBBLE_OCTAVES = 4
+/** The sub's gain at Sub 100%. */
+const LAB_SUB_GAIN = 0.6
+/** One voice's level; n voices each get n^-0.75 of it, between in-phase (n×) and detuned (√n). */
+const LAB_VOICE_GAIN = 0.45
+/** The drive's input is halved and its curve spans ±2, so a resonant peak bends, not clips. */
+const LAB_DRIVE_RANGE = 2
+const LAB_FADE_S = 0.005
+const labQ = (resonance: number) => 0.7 + 6 * resonance
+const labWave = (i: number) => LAB_WAVES[i] ?? 'sawtooth'
+const labVoices = (i: number) => LAB_VOICES[i] ?? 1
+const labDrive = (amount: number) => (x: number) => driveCurve(LAB_DRIVE_RANGE * x, amount)
+
+/**
+ * Lab Synth (P6-T1): unison oscillators → 24 dB low-pass (cutoff × a tempo-synced LFO's factor)
+ * → drive (a soft clip, 4× oversampled) → amp envelope, plus a sine sub an octave down straight
+ * into the envelope, or into the drive when its path knob says so (the lab's step 6 compares).
+ */
+export function createLabVoice(knobs: KnobValues): MonoVoice {
+  const k = (id: string) => knobs[id] ?? 0
+  const pitch = pitchSignal()
+  // Unison: all seven oscillators run from the start in phase, each detuned to its slot, the
+  // unused ones gated to 0. In phase, so at Detune 0 they add up to one louder note (Tone's
+  // FatOscillator spreads their phases, which cancels most harmonics when they aren't detuned).
+  const max = LAB_VOICES[LAB_VOICES.length - 1]
+  const oscs = Array.from({ length: max }, () => new Tone.Oscillator({ type: labWave(k('wave')) }))
+  const gates = oscs.map(() => new Tone.Gain(0))
+  const unison = new Tone.Gain(1)
+  let count = labVoices(k('voices'))
+  let spread = k('detune') * LAB_DETUNE_CENTS
+  function applyUnison(time: number) {
+    const gain = LAB_VOICE_GAIN * count ** -0.75
+    oscs.forEach((osc, i) => {
+      const cents = count > 1 ? -spread / 2 + (i * spread) / (count - 1) : 0
+      osc.detune.setTargetAtTime(i < count ? cents : 0, time, LAB_FADE_S)
+      gates[i]!.gain.setTargetAtTime(i < count ? gain : 0, time, LAB_FADE_S)
+    })
+  }
+  oscs.forEach((osc, i) => {
+    pitch.out.connect(osc.frequency)
+    osc.chain(gates[i]!, unison)
+  })
+  // The LFO overrides the Multiply's factor, so Wobble sets how far down it swings from 1.
+  const cutoff = new Tone.Signal({ value: k('cutoff'), units: 'frequency' })
+  const sweep = new Tone.Multiply(1)
+  const lfo = new Tone.LFO({ type: 'sine', min: 2 ** (-k('wobble') * LAB_WOBBLE_OCTAVES), max: 1 })
+  cutoff.connect(sweep)
+  lfo.connect(sweep.factor)
+  const filter = new Tone.Filter({ type: 'lowpass', rolloff: -24, Q: labQ(k('resonance')) })
+  sweep.connect(filter.frequency)
+  // Always synced: the rate follows the transport's tempo, as Wobble Bass's synced rates do.
+  const transport = lfo.context.transport
+  let perBeat: number = LAB_LFO_PER_BEAT[k('wobbleRate')] ?? 2
+  const applyRate = () => {
+    transport.unsyncSignal(lfo.frequency)
+    transport.syncSignal(lfo.frequency, perBeat / transport.PPQ)
+  }
+  // Built or re-rated while a groove plays, the cycle restarts on the next beat, so it locks to
+  // the drums; a groove starting later restarts it itself (restartLfo).
+  const lockToBeat = () => {
+    if (transport.state !== 'started') return
+    const beat = transport.nextSubdivision('4n')
+    lfo.stop(beat)
+    lfo.start(beat)
+  }
+  applyRate()
+  const drivePre = new Tone.Gain(1 / LAB_DRIVE_RANGE)
+  const shaper = new Tone.WaveShaper(labDrive(k('drive')), 4096)
+  shaper.oversample = '4x'
+  const amp = new Tone.AmplitudeEnvelope({
+    attack: k('attack'),
+    decay: k('decay'),
+    sustain: k('sustain'),
+    release: k('release'),
+  })
+  unison.chain(filter, drivePre, shaper, amp)
+  // The sub's two paths are both always connected and crossfade, so switching never clicks.
+  const octaveDown = new Tone.Multiply(0.5)
+  const sub = new Tone.Oscillator({ type: 'sine' })
+  pitch.out.connect(octaveDown)
+  octaveDown.connect(sub.frequency)
+  const subClean = new Tone.Gain(0)
+  const subDriven = new Tone.Gain(0)
+  sub.connect(subClean)
+  sub.connect(subDriven)
+  subClean.connect(amp)
+  subDriven.connect(drivePre)
+  let subLevel = k('sub')
+  let subThrough = k('subPath') === 1
+  function applySub(time: number) {
+    const level = subLevel * LAB_SUB_GAIN
+    subClean.gain.setTargetAtTime(subThrough ? 0 : level, time, LAB_FADE_S)
+    subDriven.gain.setTargetAtTime(subThrough ? level : 0, time, LAB_FADE_S)
+  }
+  const t = Tone.immediate()
+  applyUnison(t)
+  applySub(t)
+  for (const osc of [...oscs, sub]) osc.start(t)
+  lfo.start(t)
+  lockToBeat()
+  let glide = k('glide')
+
+  return {
+    output: amp,
+    glide: () => glide,
+    setPitch: pitch.set,
+    bend: pitch.bend,
+    attack: (time, gain) => amp.triggerAttack(time, gain),
+    release: (time) => amp.triggerRelease(time),
+    setKnob(id, value) {
+      const now = Tone.immediate()
+      switch (id) {
+        case 'wave':
+          for (const osc of oscs) osc.type = labWave(value)
+          break
+        case 'voices':
+          count = labVoices(value)
+          applyUnison(now)
+          break
+        case 'detune':
+          spread = value * LAB_DETUNE_CENTS
+          applyUnison(now)
+          break
+        case 'cutoff':
+          cutoff.setValueAtTime(value, now)
+          break
+        case 'resonance':
+          filter.Q.setValueAtTime(labQ(value), now)
+          break
+        case 'attack':
+        case 'decay':
+        case 'sustain':
+        case 'release':
+          amp[id] = value
+          break
+        case 'glide':
+          glide = value
+          break
+        case 'wobble':
+          lfo.min = 2 ** (-value * LAB_WOBBLE_OCTAVES)
+          break
+        case 'wobbleRate':
+          perBeat = LAB_LFO_PER_BEAT[value] ?? 2
+          applyRate()
+          lockToBeat()
+          break
+        case 'drive':
+          shaper.setMap(labDrive(value), 4096)
+          break
+        case 'sub':
+          subLevel = value
+          applySub(now)
+          break
+        case 'subPath':
+          subThrough = value === 1
+          applySub(now)
+          break
+      }
+    },
+    restartLfo(time) {
+      lfo.stop(time)
+      lfo.start(time)
+    },
+    dispose() {
+      transport.unsyncSignal(lfo.frequency)
+      pitch.dispose()
+      for (const node of [
+        ...oscs,
+        ...gates,
+        unison,
+        cutoff,
+        sweep,
+        lfo,
+        filter,
+        drivePre,
+        shaper,
+        amp,
+        octaveDown,
+        sub,
+        subClean,
+        subDriven,
       ]) {
         node.dispose()
       }

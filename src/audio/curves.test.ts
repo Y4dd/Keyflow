@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   dbToGain,
+  driveCurve,
   fmIndex,
   knobToPosition,
   midiToHz,
@@ -34,6 +35,20 @@ describe('velocityToGain', () => {
   it('makes the YPT-380 range audible: velocity 20 vs 79 of 127 differs by >= 8 dB on EP', () => {
     const ratioDb = 20 * Math.log10(velocityToGain(79 / 127, 18) / velocityToGain(20 / 127, 18))
     expect(ratioDb).toBeGreaterThanOrEqual(8)
+  })
+})
+
+describe('driveCurve (P6-T1)', () => {
+  it('keeps full scale at full scale and stays odd, at any drive', () => {
+    for (const a of [0, 0.3, 1]) {
+      expect(driveCurve(1, a)).toBeCloseTo(1, 9)
+      expect(driveCurve(-0.4, a)).toBeCloseTo(-driveCurve(0.4, a), 9)
+    }
+  })
+
+  it('is nearly straight at 0 and squares off with more drive', () => {
+    expect(driveCurve(0.1, 0) / 0.1).toBeCloseTo(1.08, 2)
+    expect(driveCurve(0.1, 1)).toBeGreaterThan(0.95)
   })
 })
 

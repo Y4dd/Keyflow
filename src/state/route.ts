@@ -12,7 +12,17 @@ import { drills } from './drills.ts'
 import { session, useSessionStore } from './session.ts'
 import { song } from './song.ts'
 
-export const ROUTES = ['jam', 'comp', 'practice', 'learn', 'song', 'setup', 'welcome'] as const
+// 'lab' (P6-T1) has no top-bar tab: the sound drawer opens it, where sounds are chosen.
+export const ROUTES = [
+  'jam',
+  'comp',
+  'practice',
+  'learn',
+  'song',
+  'lab',
+  'setup',
+  'welcome',
+] as const
 export type Route = (typeof ROUTES)[number]
 
 const parse = (hash: string): Route | null => {

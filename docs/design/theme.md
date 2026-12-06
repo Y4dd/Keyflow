@@ -44,6 +44,7 @@ Restrained ground, committed sticker colours. Every colour has a job.
 | `--keys` | `#7cc4f2` | **EP Keys** |
 | `--round` | `#a28bff` | **Round Bass** (added in P1-T3b) |
 | `--tines` | `#3fcfc0` | **Warm Tines** (added in P1-T3b) |
+| `--lab` | `#d27cff` | **Lab Synth** (added in P6-T1) |
 | `--now` | `#ffd25a` | The next thing to do: the current step, the primary button, hints |
 | `--done` | `#7fd49b` | Done or connected |
 

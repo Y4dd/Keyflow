@@ -14,7 +14,13 @@ import {
   glideTimeFor,
   type MonoAction,
 } from '../voices.ts'
-import { createFmVoice, createLeadVoice, createWobbleVoice, type MonoVoice } from './voices.ts'
+import {
+  createFmVoice,
+  createLabVoice,
+  createLeadVoice,
+  createWobbleVoice,
+  type MonoVoice,
+} from './voices.ts'
 
 export interface Instrument {
   readonly preset: Preset
@@ -60,6 +66,8 @@ export function createInstrument(
       return monoInstrument(preset, createLeadVoice(preset, knobs), output)
     case 'wobble':
       return monoInstrument(preset, createWobbleVoice(preset, knobs), output)
+    case 'lab':
+      return monoInstrument(preset, createLabVoice(knobs), output)
     case 'fm':
       return polyInstrument(preset, knobs, output)
     case 'tines':

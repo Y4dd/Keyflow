@@ -54,6 +54,21 @@ const ART: Record<PresetId, JSX.Element> = {
       <circle cx="30" cy="30" r="10" fill="#1c1512" />
     </>
   ),
+  // Lab Synth (P6-T1): one wave turning from sine to saw to square across the sleeve.
+  'lab-synth': (
+    <>
+      <rect width="140" height="140" fill="#d27cff" />
+      <rect y="84" width="140" height="56" fill="#a755d6" />
+      <path
+        d="M8 70 Q20 40 32 70 T56 70 L80 40 V70 L80 70 L104 40 V70 H112 V40 H124 V70 H132"
+        stroke="#f1e8da"
+        strokeWidth="5"
+        strokeLinejoin="round"
+        fill="none"
+      />
+      <circle cx="112" cy="112" r="10" fill="#1c1512" />
+    </>
+  ),
 }
 
 export function SleeveArt({ presetId }: { presetId: PresetId }) {

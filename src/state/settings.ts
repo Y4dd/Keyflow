@@ -1,5 +1,6 @@
-// Saves settings to IndexedDB and restores them on load. Imported by main.tsx and the dev tools
-// only, so the stores stay free of Dexie. Saving starts only after the saved settings are
+// Saves settings to IndexedDB and restores them on load. Imported by main.tsx, the dev tools and
+// the sound lab's lazy state (src/state/lab.ts, to wait for the saved layout), so the other stores
+// stay free of Dexie. Saving starts only after the saved settings are
 // applied, so defaults never overwrite them; if storage can't be read, the app runs on defaults
 // and saves nothing. Only what differs from the defaults is stored (toStored).
 

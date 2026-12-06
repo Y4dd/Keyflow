@@ -3,13 +3,14 @@ import script from '../../../scripts/encode-piano.sh?raw'
 import { defaultKnobs, getPreset, GRAND_PIANO, layerAt, PRESETS } from './index.ts'
 
 describe('presets', () => {
-  it('are the Phase 0 presets, Round Bass and Warm Tines (P1-T3b), with unique ids', () => {
+  it('are the Phase 0 presets, Round Bass and Warm Tines (P1-T3b), Lab Synth (P6-T1), unique ids', () => {
     expect(PRESETS.map((p) => p.id)).toEqual([
       'funk-lead',
       'wobble-bass',
       'ep-keys',
       'round-bass',
       'warm-tines',
+      'lab-synth',
     ])
     expect(getPreset('ep-keys').name).toBe('EP Keys')
     expect(() => getPreset('nope' as 'ep-keys')).toThrow(/Unknown preset/)
@@ -25,6 +26,7 @@ describe('presets', () => {
     expect(getPreset('wobble-bass').voice).toBe('mono')
     expect(getPreset('round-bass').voice).toBe('mono')
     expect(getPreset('warm-tines').voice).toBe('poly')
+    expect(getPreset('lab-synth').voice).toBe('mono')
   })
 
   it('have knob defaults inside their ranges, with sane envelopes', () => {
@@ -35,9 +37,12 @@ describe('presets', () => {
         expect(k.default, `${p.id}.${id}`).toBeLessThanOrEqual(k.max)
         if (k.curve === 'log') expect(k.min).toBeGreaterThan(0)
       }
-      // Attacks and releases of a few ms or more, so notes start and stop without clicks.
-      expect(p.amp.attack).toBeGreaterThanOrEqual(0.002)
-      expect(p.amp.release).toBeGreaterThanOrEqual(0.05)
+      // Attacks and releases of a few ms or more, so notes start and stop without clicks (Lab
+      // Synth's are knobs: their lowest).
+      const amp =
+        p.kind === 'lab' ? { attack: p.knobs.attack.min, release: p.knobs.release.min } : p.amp
+      expect(amp.attack).toBeGreaterThanOrEqual(0.002)
+      expect(amp.release).toBeGreaterThanOrEqual(p.kind === 'lab' ? 0.02 : 0.05)
       expect(p.levelDb).toBeLessThan(0)
     }
   })

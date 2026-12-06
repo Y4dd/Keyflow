@@ -43,6 +43,9 @@ const check = (
   </svg>
 )
 
+/** The done check, as the setup steps draw it (the sound lab's too). */
+export const CheckMark = () => check
+
 /** One setup step as a sticker pill: a check when done, its number otherwise. */
 export function Step({ id, current }: { id: StepId; current?: boolean }) {
   const state = useSetupSteps()[id]

@@ -10,12 +10,15 @@ import { BEND_KEYS } from '../input/computer/bend.ts'
 import { audio, useAudioStore } from '../state/audio.ts'
 import { laptopBend } from '../state/input.ts'
 import { midi, useMidiStore } from '../state/midi.ts'
+import { useShellStore } from '../state/route.ts'
 import { useSetupSteps } from '../state/setup.ts'
 import { CloseIcon } from './icons.tsx'
 import { StepAction } from './SetupSteps.tsx'
 import { SleeveArt } from './Sleeve.tsx'
 
 const SLIDER_STEPS = 1000
+const LAB: PresetId = 'lab-synth'
+const closeDrawer = () => useShellStore.setState({ drawer: null })
 
 function formatKnob(value: number, spec: KnobSpec): string {
   switch (spec.unit) {
@@ -183,14 +186,17 @@ export function SplitRow() {
   )
 }
 
-function Knobs({ presetId }: { presetId: PresetId }) {
+/** A preset's knobs; `only` picks and orders some of them (the sound lab's steps). */
+export function Knobs({ presetId, only }: { presetId: PresetId; only?: readonly string[] }) {
   const knobs = useAudioStore((s) => s.knobs[presetId])
   const preset = getPreset(presetId)
   // Both zones can show the same preset, so radio names and label ids come from the instance.
   const uid = useId()
   return (
     <div className="knobs">
-      {Object.entries(preset.knobs).map(([id, spec]: [string, KnobSpec]) => {
+      {(only ?? Object.keys(preset.knobs)).map((id) => {
+        const spec: KnobSpec | undefined = (preset.knobs as Record<string, KnobSpec>)[id]
+        if (!spec) return null
         const value = knobs[id] ?? spec.default
         if (spec.choices) {
           return (
@@ -302,8 +308,22 @@ export function ZoneControls({ zone }: { zone: ZoneId }) {
             ))}
           </select>
         </label>
+        {presetId !== LAB && (
+          <a className="lab-link" href="#/lab" onClick={closeDrawer}>
+            Build your own in the Sound lab
+          </a>
+        )}
       </div>
-      <Knobs presetId={presetId} />
+      {presetId === LAB ? (
+        // Its knobs are many and taught a step at a time, so they live in the lab.
+        <p className="lab-link">
+          <a href="#/lab" onClick={closeDrawer}>
+            Shape it in the Sound lab
+          </a>
+        </p>
+      ) : (
+        <Knobs presetId={presetId} />
+      )}
     </fieldset>
   )
 }

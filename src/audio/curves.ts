@@ -42,6 +42,16 @@ export function safetyClip(x: number): number {
   return Math.sign(x) * (SAFETY_KNEE + headroom * Math.tanh((a - SAFETY_KNEE) / headroom))
 }
 
+/**
+ * Lab Synth's drive (P6-T1): a tanh soft clip whose steepness grows with `amount` (0..1). Scaled
+ * so ±1 always maps to ±1: at 0 it is nearly straight (a small signal gains 8%), at 1 it squares
+ * off almost everything, so more drive adds grit without much more level.
+ */
+export function driveCurve(x: number, amount: number): number {
+  const g = 0.5 + 24 * Math.min(1, Math.max(0, amount))
+  return Math.tanh(g * x) / Math.tanh(g)
+}
+
 export type KnobCurve = 'linear' | 'log'
 
 /** A knob value to a slider position in 0..1. Log knobs (cutoff, rate) spread octaves evenly. */

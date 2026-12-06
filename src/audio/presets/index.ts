@@ -3,6 +3,7 @@
 import type {
   FmPreset,
   KnobValues,
+  LabPreset,
   LeadPreset,
   Preset,
   SampledPreset,
@@ -129,12 +130,79 @@ export const WARM_TINES: TinesPreset = {
   },
 }
 
+/**
+ * Lab Synth (P6-T1): the sound lab's synth. Its defaults are the plainest patch (one saw, the
+ * filter open, no wobble, drive or sub), and each lab step starts from them (./lab.ts).
+ */
+export const LAB_SYNTH: LabPreset = {
+  id: 'lab-synth',
+  name: 'Lab Synth',
+  description: 'The sound you shape in the Sound lab, a knob at a time.',
+  kind: 'lab',
+  voice: 'mono',
+  levelDb: -10,
+  velocityRangeDb: 10,
+  knobs: {
+    wave: {
+      label: 'Waveform',
+      min: 0,
+      max: 2,
+      default: 1,
+      curve: 'linear',
+      unit: 'choice',
+      choices: ['Sine', 'Saw', 'Square'],
+    },
+    cutoff: { label: 'Cutoff', min: 80, max: 8000, default: 8000, curve: 'log', unit: 'Hz' },
+    resonance: { label: 'Resonance', min: 0, max: 1, default: 0, curve: 'linear', unit: '%' },
+    // 2 ms at least, so a note never starts with a click
+    attack: { label: 'Attack', min: 0.002, max: 2, default: 0.005, curve: 'log', unit: 's' },
+    decay: { label: 'Decay', min: 0.02, max: 3, default: 0.3, curve: 'log', unit: 's' },
+    sustain: { label: 'Sustain', min: 0, max: 1, default: 0.8, curve: 'linear', unit: '%' },
+    release: { label: 'Release', min: 0.02, max: 4, default: 0.2, curve: 'log', unit: 's' },
+    glide: { label: 'Glide time', min: 0, max: 0.4, default: 0, curve: 'linear', unit: 's' },
+    wobble: { label: 'Wobble', min: 0, max: 1, default: 0, curve: 'linear', unit: '%' },
+    // An index into LAB_LFO_PER_BEAT (src/audio/tone/voices.ts): always synced to the tempo.
+    wobbleRate: {
+      label: 'Wobble rate',
+      min: 0,
+      max: 3,
+      default: 1,
+      curve: 'linear',
+      unit: 'choice',
+      choices: ['Quarters', '8ths', '8th triplets', '16ths'],
+    },
+    drive: { label: 'Drive', min: 0, max: 1, default: 0, curve: 'linear', unit: '%' },
+    sub: { label: 'Sub', min: 0, max: 1, default: 0, curve: 'linear', unit: '%' },
+    subPath: {
+      label: 'Sub path',
+      min: 0,
+      max: 1,
+      default: 0,
+      curve: 'linear',
+      unit: 'choice',
+      choices: ['Clean', 'Through drive'],
+    },
+    // An index into LAB_VOICES (src/audio/tone/voices.ts).
+    voices: {
+      label: 'Unison voices',
+      min: 0,
+      max: 3,
+      default: 0,
+      curve: 'linear',
+      unit: 'choice',
+      choices: ['1', '3', '5', '7'],
+    },
+    detune: { label: 'Detune', min: 0, max: 1, default: 0.3, curve: 'linear', unit: '%' },
+  },
+}
+
 export const PRESETS: readonly Exclude<Preset, SampledPreset>[] = [
   FUNK_LEAD,
   WOBBLE_BASS,
   EP_KEYS,
   ROUND_BASS,
   WARM_TINES,
+  LAB_SYNTH,
 ]
 
 /**

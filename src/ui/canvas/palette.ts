@@ -24,6 +24,7 @@ export const THEME = {
   keys: [124, 196, 242],
   round: [162, 139, 255],
   tines: [63, 207, 192],
+  lab: [210, 124, 255],
   'deg-r': [251, 169, 82],
   'deg-3': [253, 149, 220],
   'deg-5': [115, 237, 250],
@@ -54,6 +55,7 @@ export const SOUND_TOKEN: Record<PresetId, Token> = {
   'ep-keys': 'keys',
   'round-bass': 'round',
   'warm-tines': 'tines',
+  'lab-synth': 'lab',
 }
 
 export const css = ([r, g, b]: Rgb, alpha = 1): string =>

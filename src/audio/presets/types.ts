@@ -107,6 +107,34 @@ export interface SampledPreset extends Omit<PresetBase<never>, 'id'> {
   release: number
 }
 
-export type Preset = LeadPreset | WobblePreset | FmPreset | TinesPreset | SampledPreset
-export type PresetId = 'funk-lead' | 'wobble-bass' | 'ep-keys' | 'round-bass' | 'warm-tines'
+/**
+ * Lab Synth (P6-T1): the sound lab's synth, every part it teaches a knob. Unison oscillators →
+ * low-pass (its cutoff swept by a tempo-synced LFO) → drive → amp envelope, plus a sine sub an
+ * octave down that skips the filter, and skips the drive unless its path knob sends it through.
+ */
+export interface LabPreset extends PresetBase<LabKnob> {
+  kind: 'lab'
+  voice: 'mono'
+}
+
+export type LabKnob =
+  | 'wave'
+  | 'cutoff'
+  | 'resonance'
+  | 'attack'
+  | 'decay'
+  | 'sustain'
+  | 'release'
+  | 'glide'
+  | 'wobble'
+  | 'wobbleRate'
+  | 'drive'
+  | 'sub'
+  | 'subPath'
+  | 'voices'
+  | 'detune'
+
+export type Preset = LeadPreset | WobblePreset | FmPreset | TinesPreset | LabPreset | SampledPreset
+export type PresetId =
+  'funk-lead' | 'wobble-bass' | 'ep-keys' | 'round-bass' | 'warm-tines' | 'lab-synth'
 export type KnobValues = Record<string, number>
