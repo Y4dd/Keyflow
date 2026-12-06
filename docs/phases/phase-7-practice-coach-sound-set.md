@@ -68,11 +68,13 @@ Practice's start screen becomes Today: a choice of minutes (5, 15, 30, 60, remem
 - **Automated:** e2e through the simulated source: a 15-minute day runs Core then Apply and ends; a skip moves on; the minutes are remembered; the screen fits at 1280×720 and 1536×730.
 - **Manual:** a taste step from the stand: the Today screen at a glance, and whether the whys read as reasons.
 
-### P7-T3: Apply with today's material
+### P7-T3: Apply with today's material [done 2026-12-06]
 **Depends on:** P7-T1. **Model:** Opus.
 
 Each Apply block opens its mode already set to today's material and comes back to Today when done: a soloing exercise (P4-T2) in the reviewed scale over a fitting groove; a comp run (P3) over a progression built from the reviewed chords; a lick's learning flow (P6-T4) for an opted-in lick. Attempts record as they do now. The modes read the block's settings; the Today screen (P7-T2) only calls them, so this task touches the modes' entry points, not the screen.
 - **Automated:** e2e for each Apply kind through the simulated source: the mode opens with today's scale, chords or lick set, an attempt is recorded, and finishing returns to the caller. No manual check of its own (P7-T2's covers the flow).
+
+**Built:** `apply.open(opens, onEnd)` in `src/state/apply.ts` takes a block's `opens` (P7-T1), stops a playing groove, sets the groove, key, scale, exercise, progression or lick through the stores' own setters, and goes to the mode's route; `onEnd` hears `'recorded'` (the exercise's, lick's or comp run's store logged an attempt), `'played'` (an unscored block: the groove stopped after playing) or `'left'` (the route changed first), once, and the caller (P7-T2) decides where to go, so the e2e's caller goes back to `#/practice`. The unscored Comp block (`prog: null`, the groove's own chords) records no attempt, as Comp never scored it: it ends `'played'`, and its e2e expects no `prog:` log. The lab block's `step: 'match'` opens `MATCH_STEP`; practice and lab blocks end only by leaving (Today runs Core itself, and the lab is Free play). Jam's panel choice (Takes, Licks, Mix) moved from component state into `useShellStore` so a lick block can open Licks; it still resets to Takes on leaving Jam, in the route's `leave()` rather than on unmount, which dev's StrictMode repeats before a lick block's Licks shows. The dev API gains `apply(opens)`, a promise of the end. `tests/e2e/apply.spec.ts` covers each kind in both browsers.
 
 ### P7-T4: Sound audit and the set's target
 **Depends on:** none. **Model:** Opus.

@@ -1,0 +1,197 @@
+import { expect, test, type Page } from '@playwright/test'
+
+// Apply with today's material (P7-T3): a Today block's `opens` (src/practice/today.ts) opens its
+// mode already set to the block's scale, chords or lick; an attempt records as the mode always
+// records it, and the caller hears how it ended, here by going back to Practice. The plans
+// themselves are unit-tested (src/practice/today.test.ts). Browsers are muted.
+
+type Opens =
+  | {
+      route: 'jam'
+      grooveId: string
+      tonic: number
+      scale: string
+      exercise: string | null
+      lick: string | null
+    }
+  | { route: 'comp'; grooveId: string; tonic: number; prog: string | null }
+  | { route: 'lab'; step: 'match' | null }
+interface DevApi {
+  inject(events: unknown[], start?: number): Promise<void>
+  groove: { runOrigin(): number | null }
+  items: { logs(id: string): Promise<{ rating: number }[]> }
+  apply(opens: Opens): Promise<string>
+}
+type DevWindow = Window & { __keyflow?: DevApi; __ended?: string | null }
+
+const VAMP = 'electro-funk-vamp'
+const logs = (page: Page, id: string) =>
+  page.evaluate((id) => (window as DevWindow).__keyflow!.items.logs(id), id)
+const ended = (page: Page) => page.evaluate(() => (window as DevWindow).__ended ?? null)
+
+/** From Practice, as Today will: opens the block, and goes back to Practice when it ends. */
+async function applyFromPractice(page: Page, opens: Opens) {
+  await page.goto('/#/practice')
+  await page.waitForFunction(() => (window as DevWindow).__keyflow !== undefined)
+  await page.evaluate((opens) => {
+    const w = window as DevWindow
+    w.__ended = null
+    void w.__keyflow!.apply(opens).then((end) => {
+      w.__ended = end
+      location.hash = '#/practice'
+    })
+  }, opens)
+}
+
+async function startSound(page: Page) {
+  await page.locator('.view').click({ position: { x: 5, y: 5 } }) // any press starts sound
+  await expect(page.getByTestId('audio-status')).toHaveAttribute('data-status', 'running')
+}
+
+/** Plays `perBar` notes in each bar after the count-in of a run at `bpm`, from its origin. */
+async function playBars(page: Page, bpm: number, bars: number, notes: number[][]) {
+  const origin = await page
+    .waitForFunction(() => (window as DevWindow).__keyflow!.groove.runOrigin())
+    .then((h) => h.jsonValue())
+  const bar = (4 * 60_000) / bpm
+  const events = Array.from({ length: bars }, (_, b) =>
+    notes[b % notes.length]!.flatMap((note) => [
+      { kind: 'noteOn', note, velocity: 0.6, at: (b + 1) * bar + 20 },
+      { kind: 'noteOff', note, at: (b + 1) * bar + bar / 2 },
+    ]),
+  ).flat()
+  await page.evaluate(
+    ([events, origin]) => void (window as DevWindow).__keyflow!.inject(events, origin),
+    [events, origin!] as const,
+  )
+}
+
+test('a soloing exercise opens in today’s key and scale, records its run, and returns', async ({
+  page,
+}) => {
+  test.setTimeout(90_000)
+  await applyFromPractice(page, {
+    route: 'jam',
+    grooveId: VAMP,
+    tonic: 4,
+    scale: 'minor pentatonic',
+    exercise: 'three',
+    lick: null,
+  })
+  await expect(page).toHaveURL(/#\/jam$/)
+  const groove = page.getByTestId('groove')
+  await expect(groove.getByRole('combobox', { name: /^Key/ })).toHaveValue('4')
+  await expect(
+    groove.getByRole('combobox', { name: 'Scale', includeHidden: true }), // in Groove options
+  ).toHaveValue('minor pentatonic')
+  const picker = page.getByTestId('takes').getByRole('combobox', { name: 'Exercise' })
+  await expect(picker).toHaveValue('three')
+  await expect(page.getByTestId('jam-line')).toHaveText(
+    'Start audio to solo in E minor pentatonic.',
+  )
+  await startSound(page)
+  await expect(page.getByTestId('jam-line')).toHaveText(/^Press Record for Three-note solo/)
+  await groove.getByLabel('Tempo').fill('140')
+  await groove.getByRole('button', { name: 'Record', exact: true }).click()
+  await playBars(page, 140, 8, [[64, 67, 69]]) // E, G, A: three notes
+  await expect(page).toHaveURL(/#\/practice$/, { timeout: 30_000 })
+  expect(await ended(page)).toBe('recorded')
+  expect(await logs(page, 'solo:three')).toHaveLength(1)
+})
+
+test('a comp run opens on today’s progression in its key, records, and returns', async ({
+  page,
+}) => {
+  test.setTimeout(90_000)
+  await applyFromPractice(page, { route: 'comp', grooveId: VAMP, tonic: 4, prog: 'dorian-vamp' })
+  await expect(page).toHaveURL(/#\/comp$/)
+  await expect(page.getByRole('combobox', { name: 'Chords' })).toHaveValue('dorian-vamp')
+  await expect(page.getByTestId('jam-line')).toHaveText(
+    'Start audio to comp Dorian funk vamp in E minor.',
+  )
+  await startSound(page)
+  await page.getByTestId('groove').getByLabel('Tempo').fill('140')
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+  await page.keyboard.press('Enter')
+  // Em7 and A7, a bar each
+  await playBars(page, 140, 8, [
+    [62, 67, 71, 76],
+    [61, 67, 69, 76],
+  ])
+  await expect(page).toHaveURL(/#\/practice$/, { timeout: 30_000 })
+  expect(await ended(page)).toBe('recorded')
+  expect(await logs(page, 'prog:dorian-vamp:E')).toHaveLength(1)
+})
+
+test('with no progression, Comp opens on the groove’s own chords, unscored, and returns', async ({
+  page,
+}) => {
+  await applyFromPractice(page, { route: 'comp', grooveId: VAMP, tonic: 4, prog: null })
+  await expect(page).toHaveURL(/#\/comp$/)
+  await expect(page.getByRole('combobox', { name: 'Chords' })).toHaveValue('')
+  await expect(page.getByTestId('groove').getByRole('combobox', { name: /^Key/ })).toHaveValue('4')
+  await startSound(page)
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+  await page.keyboard.press('Enter')
+  await expect(page.getByTestId('groove').locator('.transport-play')).toHaveAttribute(
+    'data-on',
+    'true',
+  )
+  expect(await ended(page)).toBeNull()
+  await page.keyboard.press('Enter') // stop: played, and nothing to record
+  await expect(page).toHaveURL(/#\/practice$/)
+  expect(await ended(page)).toBe('played')
+  expect(await logs(page, 'prog:dorian-vamp:E')).toHaveLength(0)
+})
+
+test('a lick opens in Licks in today’s key, records its from-memory pass, and returns', async ({
+  page,
+}) => {
+  test.setTimeout(90_000)
+  await applyFromPractice(page, {
+    route: 'jam',
+    grooveId: VAMP,
+    tonic: 4,
+    scale: 'minor pentatonic',
+    exercise: null,
+    lick: 'pocket-pickup',
+  })
+  await expect(page).toHaveURL(/#\/jam$/)
+  const panel = page.getByTestId('licks')
+  await expect(panel.getByRole('combobox', { name: 'Lick' })).toHaveValue('pocket-pickup')
+  await startSound(page)
+  await panel.getByRole('radio', { name: 'From memory' }).check()
+  await panel.getByRole('button', { name: /^Play from memory/ }).click()
+  // Pocket pickup's line in E: B D E, B D E, D B, on its 16th steps at the vamp's 108 BPM
+  const origin = await page
+    .waitForFunction(() => (window as DevWindow).__keyflow!.groove.runOrigin())
+    .then((h) => h.jsonValue())
+  const keys = [71, 74, 76, 71, 74, 76, 74, 71]
+  const steps = [0, 1, 2, 6, 7, 8, 12, 14]
+  const tick = (s: number) =>
+    768 + Math.round(Math.floor(s / 2) * 96 + (s % 2 ? 96 * (0.5 + 0.15 / 6) : 0))
+  const ms = (s: number) => (tick(s) * 60_000) / (108 * 192)
+  const events = keys.flatMap((note, i) => [
+    { kind: 'noteOn', note, velocity: 0.7, at: ms(steps[i]!) + 5 },
+    { kind: 'noteOff', note, at: ms(steps[i]!) + 90 },
+  ])
+  await page.evaluate(
+    ([events, origin]) => void (window as DevWindow).__keyflow!.inject(events, origin),
+    [events, origin!] as const,
+  )
+  await expect(page).toHaveURL(/#\/practice$/, { timeout: 20_000 })
+  expect(await ended(page)).toBe('recorded')
+  expect(await logs(page, 'lick:pocket-pickup:E')).toHaveLength(1)
+})
+
+test('Match a sound opens on its step, and leaving ends a block unrecorded', async ({ page }) => {
+  await applyFromPractice(page, { route: 'lab', step: 'match' })
+  await expect(page).toHaveURL(/#\/lab$/)
+  await expect(
+    page.getByTestId('lab').getByRole('radiogroup', { name: 'Step' }).getByLabel('Match a sound'),
+  ).toBeChecked()
+  await expect(page.getByTestId('match')).toBeVisible()
+  await page.goto('/#/jam')
+  await expect(page).toHaveURL(/#\/practice$/)
+  expect(await ended(page)).toBe('left')
+})

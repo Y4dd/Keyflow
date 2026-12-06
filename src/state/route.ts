@@ -51,6 +51,8 @@ function leave(from: Route | null, to: Route | null) {
   if (from === 'setup') calibration.cancel()
   if (from === 'comp') compRun.leave()
   if (from === 'song') song.pause()
+  // Takes again on the next visit, as before the panel lived in a store
+  if (from === 'jam') useShellStore.setState({ panel: 'takes' })
 }
 
 /**
@@ -101,10 +103,16 @@ export function startRoute() {
 /** What the drawer over the keys holds: a zone's sounds, or the pedal (P2-T38). One at a time. */
 export type Drawer = ZoneId | 'pedal'
 
-export const useShellStore = create<{ drawer: Drawer | null; byKey: boolean }>(() => ({
-  drawer: null,
-  byKey: false,
-}))
+/** Jam's panel. A store, not the view's own state, so a Today block can open Licks (P7-T3). */
+export type JamPanel = 'takes' | 'licks' | 'mix'
+
+export const useShellStore = create<{ drawer: Drawer | null; byKey: boolean; panel: JamPanel }>(
+  () => ({
+    drawer: null,
+    byKey: false,
+    panel: 'takes',
+  }),
+)
 
 /**
  * Opens a drawer over the keys, or closes it if it's already open. `byKey`: opened from the

@@ -1,5 +1,5 @@
-import { lazy, Suspense, useEffect, useState, type ComponentType } from 'react'
-import { useRoute, type Route } from './state/route.ts'
+import { lazy, Suspense, useEffect, type ComponentType } from 'react'
+import { useRoute, useShellStore, type JamPanel, type Route } from './state/route.ts'
 import { useDrillStage } from './state/session.ts'
 import { useTakesStore } from './state/takes.ts'
 import { CalibrationPanel } from './ui/CalibrationPanel.tsx'
@@ -116,12 +116,13 @@ const PANELS = [
 // The chosen panel filling the view, with the Takes · Mix switcher over its top right corner, so
 // it never moves between them (P2-T25); Jam's line is in the top bar.
 function JamView() {
-  const [panel, setPanel] = useState<(typeof PANELS)[number]['id']>('takes')
+  const panel = useShellStore((s) => s.panel)
+  const setPanel = (p: JamPanel) => useShellStore.setState({ panel: p })
   // A recording that ends is saved, so show it.
   useEffect(
     () =>
       useTakesStore.subscribe((s, prev) => {
-        if (prev.recording && !s.recording) setPanel('takes')
+        if (prev.recording && !s.recording) useShellStore.setState({ panel: 'takes' })
       }),
     [],
   )

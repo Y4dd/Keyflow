@@ -8,7 +8,9 @@ import { chord, sequence, type SimEvent } from '../input/sim/script.ts'
 import { audio } from '../state/audio.ts'
 import { calibration } from '../state/calibration.ts'
 import { compRun } from '../state/comprun.ts'
+import { apply, type ApplyEnd } from '../state/apply.ts'
 import { licks } from '../state/licks.ts'
+import type { Opens } from '../practice/today.ts'
 import { useMatchStore } from '../state/match.ts'
 import { takes } from '../state/takes.ts'
 import { drills } from '../state/drills.ts'
@@ -117,6 +119,8 @@ export interface KeyflowDevApi {
   calibrationClicks(): { perf: number[]; context: number[] } | null
   /** Match this sound's round (P6-T7): what it asks and its target, which the page never shows. */
   matchRound(): { asks: readonly string[]; target: Record<string, number> } | null
+  /** Opens a Today block's mode (P7-T3); resolves with how it ended. */
+  apply(opens: Opens): Promise<ApplyEnd>
   /** Every row of every table, as stored (P2-T8). */
   dump(): Promise<Dump>
   /** Writes pending settings to IndexedDB now, so a test can reload (P0-T9). */
@@ -234,6 +238,7 @@ export function installDevTools() {
       const r = useMatchStore.getState().round
       return r && { asks: r.context.asks, target: r.target }
     },
+    apply: (opens) => new Promise((ended) => apply.open(opens, ended)),
     dump: dumpAll,
     flushSettings,
     pianoKey,
