@@ -20,7 +20,7 @@ Sampled recordings of real instruments that aren't public domain or CC0; presets
 
 **Order** (planned 2026-12-05): wave 1 is P7-T1 and P7-T4, both check-free (pure logic; measurement and research), so they run while Phase 5's must-pass checks wait. P7-T2, T3, T5, T6 and T7 add manual checks, so they start once Phase 5's must-pass checks pass (the one-phase-ahead cap). P7-T2 and P7-T3 after P7-T1 (no shared file: the screen and the modes' entry points); P7-T5 and P7-T6 after P7-T4 (kits and instruments); P7-T7 after P7-T6; P7-T8 last. Every learner-facing line follows `learning-design.md`'s Instructional-design checklist.
 
-### P7-T1: Today's plan (pure)
+### P7-T1: Today's plan (pure) [done 2026-12-05]
 **Depends on:** none. **Model:** Opus.
 
 `learning-design.md` defines a day as Core (about 5 min), Apply and Free play, but only Core is built (`planSession`, P2-T6 and P2-T22), plus a Jam offer at a session's end. Add a pure planner, `src/practice/today.ts`: given the minutes chosen (5, 15, 30 or 60), the items, the recent attempts and now, it returns today's blocks in order, each with what it opens and one line on why it's today's.
@@ -30,6 +30,36 @@ Sampled recordings of real instruments that aren't public domain or CC0; presets
 - **Opt-in items stay opt-in:** licks and `sound:<knob>` items never join Core (their logged decisions stand); one may be an Apply block only once you've opted into it.
 - A block's "opens" is plain data (a route plus its settings), so P7-T2 runs it and P7-T3 fills it without sharing a file.
 - **Automated:** unit tests: each budget fits its minutes by the blocks' estimates, the opt-in rule, no repeat pillar, an empty history gets a sensible default, the same inputs give the same plan. No manual check.
+
+**Built:** `planToday({minutes, core, items, logs, now, grooves, licks})` in `src/practice/today.ts` returns `Block[]`, each `{kind: 'core' | 'apply' | 'free', pillar, minutes, title, why, opens}`. **Core** is passed in as `planSession`'s `Plan`, so the caller plans it exactly as Practice's Start does (and `licks` is `allLicks()`, since `src/practice` can't read the store). It is never trimmed: its estimate is 15 s a drill (session.ts's own figure), so a full session of 36 drills is about 9 minutes, and at 5 minutes Core is the whole day even when its estimate runs over. Its why reuses Start's words ("12 due, then 3 new things."). **`opens`** is JSON data, one of:
+- `{route: 'practice'}`, which Start plans again;
+- `{route: 'jam', grooveId, tonic, scale, exercise: ExerciseId | null, lick: string | null}`, for a soloing exercise, a lick in the Licks panel, or a free jam;
+- `{route: 'comp', grooveId, tonic, prog: string | null}`, where `null` is the groove's own chords;
+- `{route: 'lab', step: 'match' | null}`, where P7-T3 maps `'match'` to `MATCH_STEP`.
+
+**Apply** blocks take what Core leaves, 5 to 15 minutes each (`TODAY.apply`). One that can't get 5 is dropped, so with the longest Core a 15-minute day still holds one 6-minute Apply. Free play, on a 60-minute day only, gets at least 10 minutes. The candidates:
+- **Solo:** a soloing exercise in today's key and scale. That comes from the session's last scale that a groove solos in (`jamOf`), else a groove playing its last chord (`chordJam`), else the first groove's own. The exercise is a due one, else the next untried one in the list's order, else the least settled. The block is the offer of the exercise: running it opts in, as Jam's picker does.
+- **Comping:** a due unlocked `prog:` item, else an unlocked one in the key of the session's last `rn:` drill, both scored runs. With no progression unlocked, Comp opens unscored (`prog: null`) on a groove that plays one of today's chords. That keeps a beginner off a progression the curriculum hasn't opened, which `recordAttempt` would unlock, so **this block records no attempt** (P7-T3's check of an attempt applies to the scored kinds).
+- **Leads:** a `lick:` item rated from memory at least once (any rating), whose lick still exists and fits a groove.
+
+A row naming a gone progression, exercise or lick is passed over.
+
+**Ranking:** the Apply pillars (solo, comping, leads) are ranked by their share of Again over the last 14 days, then their share of Hard, then the priorities, and a pillar with fewer than 3 attempts counts as neither. Hard stands in for "slowest answers", because a run's or a lick pass's `ms` isn't an answer time: it is null for exercises and licks, and timing offsets for comp runs. Scale and solo logs count toward solo, chord, rn and prog logs toward comping. A block's why cites the logs ("Your hardest lately, so it comes first.") only when they put it first, ahead of a pillar the priorities put first; otherwise it names the material ("Due again, in a scale from today's session.").
+
+**Free play** suggests Match a sound when an opted-in knob (matched before) is due; the game rates knobs as it always does, and the block grades nothing. Otherwise it suggests a jam in today's key, or the Sound lab after a solo block, so no pillar comes twice in a row. Songs are left out (a shortcut: a song's file stays in its tab, so the plan can't know one is loaded).
+
+**Tests:** `today.test.ts` covers:
+- every budget fitting for Cores of 1 to 36 drills, and each budget's block count;
+- Core whole at 5 minutes;
+- no repeat pillar across budgets, histories and opt-ins;
+- the empty-history default: Three-note solo, then Comp on the electro-funk vamp in D;
+- determinism and the JSON round trip;
+- solo in today's scale, or in the key of today's chord;
+- a due exercise first, and a due progression as a scored run;
+- passing over a gone progression and a gone exercise;
+- a comp line that is true when a chord isn't the groove's home;
+- the opt-in rule for licks and knobs, each against a positive case;
+- the ranking, with old and too-few logs ignored and the log line only on the first block.
 
 ### P7-T2: The Today screen
 **Depends on:** P7-T1. **Model:** Opus. Design with `impeccable`.

@@ -1,0 +1,245 @@
+import type { Grade } from 'ts-fsrs'
+import { describe, expect, it } from 'vitest'
+import { GROOVES } from '../grooves/library.ts'
+import { LICKS } from '../grooves/licks.ts'
+import { drillOf, SCALE_BPM } from './drills.ts'
+import { newItem, review, type Item, type ReviewLog } from './items.ts'
+import { planSession, type Plan } from './session.ts'
+import { MINUTES, planToday, rankPillars, TODAY, type Block, type TodayInput } from './today.ts'
+
+const NOW = new Date('2026-12-05T12:00:00Z')
+const daysAgo = (d: number) => new Date(NOW.getTime() - d * 86_400_000)
+/** An item attempted once, `d` days ago, and due `due` days from now (negative: overdue). */
+const tried = (id: string, due: number): Item => {
+  const it = review(
+    newItem(id, daysAgo(30)),
+    3,
+    { ms: null, hintLevel: 0, wrongNotes: 0 },
+    daysAgo(30),
+  ).item
+  return { ...it, card: { ...it.card, dueAt: daysAgo(-due) } }
+}
+const log = (item: string, rating: Grade, d = 1) =>
+  ({ item, rating, at: daysAgo(d), ms: null, hintLevel: 0, wrongNotes: 0 }) as unknown as ReviewLog
+const scaleDrill = drillOf('scale:E:minPent:asc1', { bpm: SCALE_BPM })
+/** A core session of `n` drills of one scale, as planSession would hand it over. */
+const coreOf = (n: number): Plan => ({
+  kind: 'core',
+  drills: Array.from({ length: n }, () => scaleDrill),
+  due: n,
+  nextDue: null,
+})
+const input = (over: Partial<TodayInput> = {}): TodayInput => ({
+  minutes: 30,
+  core: coreOf(12),
+  items: [],
+  logs: [],
+  now: NOW,
+  grooves: GROOVES,
+  licks: LICKS,
+  ...over,
+})
+const kinds = (blocks: Block[]) => blocks.map((b) => b.kind)
+const total = (blocks: Block[]) => blocks.reduce((s, b) => s + b.minutes, 0)
+
+describe('planToday', () => {
+  it('fits each budget by its blocks’ estimates, up to the longest core session', () => {
+    // planSession's longest: 20 due, 4 new and their ear items, a third of the session
+    for (const minutes of [15, 30, 60] as const)
+      for (const n of [1, 4, 12, 24, 36]) {
+        const blocks = planToday(input({ minutes, core: coreOf(n) }))
+        expect(total(blocks), `${minutes} min, ${n} drills`).toBeLessThanOrEqual(minutes)
+        for (const b of blocks.filter((b) => b.kind === 'apply')) {
+          expect(b.minutes).toBeGreaterThanOrEqual(TODAY.apply.min)
+          expect(b.minutes).toBeLessThanOrEqual(TODAY.apply.max)
+        }
+        if (minutes === 60) expect(blocks.at(-1)!.minutes).toBeGreaterThanOrEqual(TODAY.free)
+      }
+  })
+
+  it('holds Core alone at 5, one Apply at 15, two at 30, two and Free play at 60', () => {
+    expect(kinds(planToday(input({ minutes: 5 })))).toEqual(['core'])
+    expect(kinds(planToday(input({ minutes: 15 })))).toEqual(['core', 'apply'])
+    expect(kinds(planToday(input({ minutes: 30 })))).toEqual(['core', 'apply', 'apply'])
+    expect(kinds(planToday(input({ minutes: 60 })))).toEqual(['core', 'apply', 'apply', 'free'])
+  })
+
+  it('keeps Core as planSession plans it, and 5 minutes is all of it however long', () => {
+    const blocks = planToday(input({ minutes: 5, core: coreOf(36) }))
+    expect(blocks).toHaveLength(1)
+    expect(blocks[0]).toMatchObject({ kind: 'core', minutes: 9, opens: { route: 'practice' } })
+    const more = planToday(input({ core: { ...coreOf(8), kind: 'more' } }))[0]!
+    expect(more.title).toBe('Practice more')
+  })
+
+  it('never puts the same pillar twice in a row', () => {
+    const histories = [
+      [],
+      Array.from({ length: 5 }, () => log('prog:ii-V-I:G', 1)),
+      Array.from({ length: 5 }, () => log('solo:three', 1)),
+      Array.from({ length: 5 }, () => log('lick:pocket-pickup:D', 1)),
+    ]
+    const lick = tried('lick:pocket-pickup:D', -1)
+    for (const minutes of MINUTES)
+      for (const logs of histories)
+        for (const items of [[], [lick], [lick, tried('sound:cutoff', -1)]]) {
+          const pillars = planToday(input({ minutes, logs, items })).map((b) => b.pillar)
+          expect(pillars.filter((p, i) => p === pillars[i - 1])).toEqual([])
+        }
+  })
+
+  it('gives an empty history a solo first, then comping on the first groove', () => {
+    const core = planSession([], [], NOW)
+    const blocks = planToday(input({ minutes: 60, core, items: [] }))
+    expect(blocks.map((b) => b.pillar)).toEqual(['core', 'solo', 'comping', 'solo'])
+    const [, soloBlock, comp, free] = blocks
+    const vamp = GROOVES[0]!
+    expect(soloBlock!.opens).toEqual({
+      route: 'jam',
+      grooveId: vamp.id,
+      tonic: vamp.key.tonic,
+      scale: vamp.soloScale,
+      exercise: 'three',
+      lick: null,
+    })
+    expect(soloBlock!.why).toBe(`New to you, over ${vamp.name}, in its own scale.`)
+    // no progression is open yet, so the groove's own chords, unscored
+    expect(comp!.opens).toEqual({
+      route: 'comp',
+      grooveId: vamp.id,
+      tonic: vamp.key.tonic,
+      prog: null,
+    })
+    // after comping, a free jam
+    expect(free!.opens).toMatchObject({ route: 'jam', exercise: null, lick: null })
+  })
+
+  it('gives the same plan for the same inputs, as plain data', () => {
+    const a = planToday(input({ minutes: 60 }))
+    expect(planToday(input({ minutes: 60 }))).toEqual(a)
+    expect(JSON.parse(JSON.stringify(a))).toEqual(a)
+  })
+
+  it('solos in the scale today’s session drills', () => {
+    const [, s] = planToday(input({ minutes: 15 }))
+    expect(s!.opens).toMatchObject({ route: 'jam', tonic: 4, scale: 'minor pentatonic' })
+    expect(s!.title).toBe('Three-note solo: E minor pentatonic')
+    expect(s!.why).toBe('New to you, in a scale from today’s session.')
+  })
+
+  it('takes a due exercise before a new one', () => {
+    // a stray item no exercise names (an old import) is passed over
+    const items = [tried('solo:three', 5), tried('solo:space', -2), tried('solo:gone', -9)]
+    const [, s] = planToday(input({ minutes: 15, items }))
+    expect(s!.opens).toMatchObject({ exercise: 'space' })
+    expect(s!.why).toMatch(/^Due again,/)
+  })
+
+  it('comps a due progression as a scored run', () => {
+    const prog = { ...tried('prog:ii-V-I:G', -1), unlocked: daysAgo(30) }
+    const comp = planToday(input({ items: [prog] })).find((b) => b.pillar === 'comping')!
+    expect(comp.opens).toMatchObject({ route: 'comp', tonic: 7, prog: 'ii-V-I' })
+    expect(comp.title).toBe('Comp the ii–V–I in G')
+    expect(comp.why).toBe('Due again.')
+    // a row whose progression is gone is passed over, not a broken plan
+    const gone = { ...tried('prog:gone:G', -9), unlocked: daysAgo(30) }
+    const again = planToday(input({ items: [gone, prog] })).find((b) => b.pillar === 'comping')!
+    expect(again.opens).toMatchObject({ prog: 'ii-V-I' })
+    expect(() => planToday(input({ minutes: 5, items: [gone] }))).not.toThrow()
+  })
+
+  it('with no progression open, comps a groove that plays a chord from today, and says only that', () => {
+    // G7 is the vamp's IV, not its home: the line mustn't claim home
+    const core = { ...coreOf(0), drills: [drillOf('chord:E:min:root'), drillOf('chord:G:7:any')] }
+    const comp = planToday(input({ core })).find((b) => b.pillar === 'comping')!
+    expect(comp.opens).toMatchObject({ route: 'comp', prog: null })
+    expect(comp.why).toMatch(/^G7 is in today’s session, and this groove plays it\.$/)
+  })
+
+  it('solos in the key of today’s chords when the session drills no scale', () => {
+    const core = { ...coreOf(0), drills: [drillOf('chord:E:min:root')] }
+    const [, s, comp] = planToday(input({ core }))
+    // E minor is the electro-funk vamp's home chord, moved to E
+    expect(s!.opens).toMatchObject({ route: 'jam', tonic: 4 })
+    expect(comp!.opens).toMatchObject({ tonic: 4 })
+    expect(s!.why).toBe('New to you, over a groove that plays E minor, from today’s session.')
+  })
+})
+
+describe('opt-in items', () => {
+  // the priorities put solo and comping first; the lick's misses lately rank leads first, so
+  // only the opt-in rule can keep a lick out
+  const logs = Array.from({ length: 3 }, () => log('lick:pocket-pickup:D', 1))
+  const pillars = (items: Item[]) =>
+    planToday(input({ minutes: 60, items, logs })).map((b) => b.pillar)
+
+  it('makes a lick an Apply block only once it’s been rated from memory', () => {
+    expect(pillars([])).not.toContain('leads')
+    expect(pillars([newItem('lick:pocket-pickup:D', daysAgo(3))])).not.toContain('leads')
+    expect(pillars([tried('lick:gone-lick:D', -1)])).not.toContain('leads')
+    expect(pillars([tried('lick:pocket-pickup:D', -1)])).toContain('leads')
+    const blocks = planToday(
+      input({ minutes: 30, items: [tried('lick:pocket-pickup:D', -1)], logs }),
+    )
+    const lick = blocks.find((b) => b.pillar === 'leads')
+    expect(lick?.opens).toMatchObject({
+      route: 'jam',
+      lick: 'pocket-pickup',
+      tonic: 2,
+      exercise: null,
+    })
+  })
+
+  it('suggests Match a sound only when a knob you’ve matched is due', () => {
+    const free = (items: Item[]) => planToday(input({ minutes: 60, items })).at(-1)!
+    expect(free([]).opens.route).not.toBe('lab')
+    expect(free([tried('sound:cutoff', 3)]).opens).not.toEqual({ route: 'lab', step: 'match' })
+    // due but never matched: not opted in
+    expect(free([newItem('sound:cutoff', daysAgo(3))]).opens).not.toEqual({
+      route: 'lab',
+      step: 'match',
+    })
+    expect(free([tried('sound:cutoff', -1)])).toMatchObject({
+      kind: 'free',
+      opens: { route: 'lab', step: 'match' },
+      why: '1 knob is due.',
+    })
+  })
+})
+
+describe('rankPillars', () => {
+  it('puts the pillar missed most lately first, and says so', () => {
+    const logs = [
+      ...Array.from({ length: 4 }, () => log('prog:ii-V-I:G', 1)),
+      ...Array.from({ length: 4 }, () => log('solo:three', 3)),
+    ]
+    expect(rankPillars(logs, NOW)).toEqual(['comping', 'solo', 'leads'])
+    const [, first, second] = planToday(input({ logs }))
+    expect(first!.pillar).toBe('comping')
+    expect(first!.why).toBe('Your hardest lately, so it comes first.')
+    expect(second!.why).not.toMatch(/hardest/)
+  })
+
+  it('cites the logs only for the block they put first', () => {
+    // solo missed most, the lick next: the lick jumps comping, but it isn't the hardest
+    const logs = [
+      ...Array.from({ length: 4 }, () => log('solo:three', 1)),
+      log('lick:pocket-pickup:D', 1),
+      log('lick:pocket-pickup:D', 1),
+      log('lick:pocket-pickup:D', 3),
+    ]
+    const items = [tried('lick:pocket-pickup:D', -1)]
+    const [, first, second] = planToday(input({ logs, items }))
+    expect([first!.pillar, second!.pillar]).toEqual(['solo', 'leads'])
+    expect(first!.why).not.toMatch(/hardest/) // solo is first by the priorities too
+    expect(second!.why).not.toMatch(/hardest/)
+  })
+
+  it('counts Hard after Again, and ignores old attempts and too few', () => {
+    const hard = Array.from({ length: 3 }, () => log('lick:pocket-pickup:D', 2))
+    expect(rankPillars(hard, NOW)).toEqual(['leads', 'solo', 'comping'])
+    const old = Array.from({ length: 5 }, () => log('prog:ii-V-I:G', 1, TODAY.days + 1))
+    const few = [log('prog:ii-V-I:G', 1), log('prog:ii-V-I:G', 1)]
+    expect(rankPillars([...old, ...few], NOW)).toEqual(['solo', 'comping', 'leads'])
+  })
+})
