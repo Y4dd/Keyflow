@@ -100,6 +100,11 @@ Listen → play along slowly with the notes shown → play along at full tempo w
 
 A lab game: a target patch plays, you turn the knobs until yours matches, one parameter at a time at first, then two. Graded by how close each parameter lands, as an FSRS item per parameter, so the lab's lessons are practised, not just read. Original target patches only.
 
+### P6-T8: Design round (phase end)
+**Depends on:** P6-T7 (it audits the finished phase). **Model:** Opus.
+
+One Impeccable audit of Phase 6's screens (the lab and its editor, the match game, Licks and Yours, the sound drawer), run `/impeccable doctor` first and fix its setup findings. Also check every new learner-facing line against `learning-design.md`'s Instructional-design checklist. At most three fix tasks, written in the report for the Main Agent to add; everything else goes to `docs/backlog.md`. Writes no product code beyond the doctor's setup fixes.
+
 ---
 
 ## Open questions
