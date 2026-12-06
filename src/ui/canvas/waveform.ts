@@ -19,6 +19,20 @@ export const timeAt = (x: number, duration: number, width: number): number =>
 
 /** Grid marks closer than this, CSS px, are thinned to bars, then every 2nd, 4th… bar. */
 const GRID_GAP = 6
+/** Every this many bars a bar line runs full height; the bars between are edge ticks, so a long song doesn't read as a barcode. */
+const PHRASE_BARS = 4
+
+/**
+ * A grid mark's height at beat `n` (0 is the grid's first beat 1), CSS px, shown every `every`
+ * beats: every 4th bar a line full height, the other bars a 16px tick, a beat an 8px one; 0 when
+ * thinned away. Ticks sit at the top and bottom edges. Thinned past bars, a full line comes every
+ * 4th mark, so a long song's lines stay as far apart as a short one's.
+ */
+export function markHeight(n: number, every: number, height: number): number {
+  if (n % every) return 0
+  if (n % Math.max(BEATS_PER_BAR * PHRASE_BARS, every * PHRASE_BARS) === 0) return height
+  return n % BEATS_PER_BAR === 0 ? 16 : 8
+}
 
 /** Draws `peaks` (min, max pairs from src/analysis/waveform.ts), the beat grid, the loop and the playhead. */
 export function drawWaveform(
@@ -59,22 +73,21 @@ export function drawWaveform(
     // at least a hairline, so silence still shows where the song runs
     ctx.fillRect(x, top, Math.max(1, step - 1), Math.max(1, bottom - top))
   }
-  // the beat grid (P5-T4), over the bars so a loud master can't hide it: a bar line full height, a beat a tick at each edge
+  // the beat grid (P5-T4), over the bars so a loud master can't hide it: every 4th bar a line full
+  // height, the other bars and the beats ticks at each edge
   if (grid && duration > 0) {
     const beatPx = (60 / grid.bpm / duration) * width
     let every = 1
     while (every * beatPx < GRID_GAP) every *= every === 1 ? BEATS_PER_BAR : 2
     for (const t of beatTimes(grid, duration)) {
-      const n = Math.round(beatAt(grid, t))
-      if (n % every) continue
+      const h = markHeight(Math.round(beatAt(grid, t)), every, height)
+      if (!h) continue
       const x = Math.round(xAt(t, duration, width))
-      if (n % BEATS_PER_BAR === 0) {
-        ctx.fillStyle = css(palette['bone-muted'], 0.5)
-        ctx.fillRect(x, 0, 1, height)
-      } else {
-        ctx.fillStyle = css(palette['bone-muted'], 0.6)
-        ctx.fillRect(x, 0, 1, 8)
-        ctx.fillRect(x, height - 8, 1, 8)
+      ctx.fillStyle = css(palette['bone-muted'], h === height ? 0.5 : 0.6)
+      if (h === height) ctx.fillRect(x, 0, 1, height)
+      else {
+        ctx.fillRect(x, 0, 1, h)
+        ctx.fillRect(x, height - h, 1, h)
       }
     }
   }

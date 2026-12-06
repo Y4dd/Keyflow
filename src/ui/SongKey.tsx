@@ -63,8 +63,8 @@ export function SongKey() {
             {confirmed
               ? `Playing in ${label(confirmed)}.`
               : guesses.length > 0
-                ? 'The likeliest first. Pick the one that sounds like home.'
-                : 'Couldn’t hear a key in this one. Choose it yourself.'}
+                ? 'The likeliest first. Pick the one that sounds like home, to record over the song.'
+                : 'Couldn’t hear a key in this one. Choose it yourself, to record over the song.'}
           </p>
         </>
       )}

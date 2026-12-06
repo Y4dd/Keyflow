@@ -15,6 +15,8 @@ export function SongTempo() {
   // once typed in, the field shows what's typed until it loses focus, so a half-typed tempo isn't overwritten
   const [typed, setTyped] = useState<string | null>(null)
   const field = useRef<HTMLInputElement>(null)
+  // the grid's fine corrections, which most songs never need once the tempo is right, stay folded
+  const [aligning, setAligning] = useState(false)
   if (!grid || !guess) return null
   const changed = grid.bpm !== guess.bpm || grid.offset !== guess.offset
 
@@ -40,55 +42,81 @@ export function SongTempo() {
         />
         <span className="muted">BPM</span>
       </label>
-      {/* timed on the press, where the beat is; a key's click (detail 0) counts as one */}
+      {/* at the row's end (CSS order), so it holds still as the row swaps its buttons; first in the
+          DOM, so Tab reaches what it reveals next */}
       <button
         type="button"
-        onPointerDown={() => songTempo.tap()}
-        onClick={(e) => e.detail === 0 && songTempo.tap()}
+        className="song-align"
+        aria-expanded={aligning}
+        onClick={() => {
+          useSongTempoStore.setState({ taps: [] }) // Tap goes, and its "Keep tapping" with it
+          setAligning(!aligning)
+        }}
       >
-        Tap
+        Line up the grid
       </button>
-      {/* the estimate can land an octave off (see tempo.ts): one press puts it right */}
-      <button type="button" onClick={() => songTempo.setBpm(grid.bpm / 2)}>
-        Half
-      </button>
-      <button type="button" onClick={() => songTempo.setBpm(grid.bpm * 2)}>
-        Double
-      </button>
-      <div className="song-nudge" role="group" aria-labelledby="song-grid-label">
-        <span className="chips-label" id="song-grid-label">
-          Grid
-        </span>
-        <button
-          type="button"
-          aria-label="Grid 10 ms earlier"
-          onClick={() => songTempo.nudge(-NUDGE)}
-        >
-          Earlier
-        </button>
-        <button type="button" aria-label="Grid 10 ms later" onClick={() => songTempo.nudge(NUDGE)}>
-          Later
-        </button>
-      </div>
-      <div className="song-nudge" role="group" aria-labelledby="song-beat1-label">
-        <span className="chips-label" id="song-beat1-label">
-          Beat 1
-        </span>
-        <button
-          type="button"
-          aria-label="Beat 1 a beat earlier"
-          onClick={() => songTempo.shiftDownbeat(-1)}
-        >
-          Earlier
-        </button>
-        <button
-          type="button"
-          aria-label="Beat 1 a beat later"
-          onClick={() => songTempo.shiftDownbeat(1)}
-        >
-          Later
-        </button>
-      </div>
+      {/* the row holds the tempo's fixes or, asked for, the grid's: both at once don't fit at 1280 */}
+      {!aligning && (
+        <>
+          {/* timed on the press, where the beat is; a key's click (detail 0) counts as one */}
+          <button
+            type="button"
+            onPointerDown={() => songTempo.tap()}
+            onClick={(e) => e.detail === 0 && songTempo.tap()}
+          >
+            Tap
+          </button>
+          {/* the estimate can land an octave off (see tempo.ts): one press puts it right */}
+          <button type="button" onClick={() => songTempo.setBpm(grid.bpm / 2)}>
+            Half
+          </button>
+          <button type="button" onClick={() => songTempo.setBpm(grid.bpm * 2)}>
+            Double
+          </button>
+        </>
+      )}
+      {aligning && (
+        <>
+          <div className="song-nudge" role="group" aria-labelledby="song-grid-label">
+            <span className="chips-label" id="song-grid-label">
+              Grid
+            </span>
+            <button
+              type="button"
+              aria-label="Grid 10 ms earlier"
+              onClick={() => songTempo.nudge(-NUDGE)}
+            >
+              Earlier
+            </button>
+            <button
+              type="button"
+              aria-label="Grid 10 ms later"
+              onClick={() => songTempo.nudge(NUDGE)}
+            >
+              Later
+            </button>
+          </div>
+          <div className="song-nudge" role="group" aria-labelledby="song-beat1-label">
+            <span className="chips-label" id="song-beat1-label">
+              Beat 1
+            </span>
+            <button
+              type="button"
+              aria-label="Beat 1 a beat earlier"
+              onClick={() => songTempo.shiftDownbeat(-1)}
+            >
+              Earlier
+            </button>
+            <button
+              type="button"
+              aria-label="Beat 1 a beat later"
+              onClick={() => songTempo.shiftDownbeat(1)}
+            >
+              Later
+            </button>
+          </div>
+        </>
+      )}
       {changed && (
         <button
           type="button"

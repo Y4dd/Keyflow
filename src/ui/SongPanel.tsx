@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { loopFrom, setEdge, snap, type Loop } from '../analysis/loop.ts'
 import { beatTimes } from '../analysis/tempo.ts'
-import { useAudioStore } from '../state/audio.ts'
+import { audio, useAudioStore } from '../state/audio.ts'
 import { SPEEDS, song, songTitle, useSongStore } from '../state/song.ts'
 import { useSongKeyStore } from '../state/songKey.ts'
 import { useSongTempoStore } from '../state/songTempo.ts'
@@ -9,6 +9,7 @@ import '../state/songMemory.ts' // a song's key, grid, loop and chart come back 
 import { takes, useTakesStore } from '../state/takes.ts'
 import { drawWaveform, timeAt } from './canvas/waveform.ts'
 import { RecordIcon } from './GroovePanel.tsx'
+import { HelpTip } from './HelpTip.tsx'
 import { SongKey } from './SongKey.tsx'
 import { SongChart, SongChartNow } from './SongChart.tsx'
 import { SongTempo } from './SongTempo.tsx'
@@ -22,6 +23,10 @@ import { SongTempo } from './SongTempo.tsx'
 const DRAG_PX = 4
 /** A loop end within this of a beat (P5-T4's grid) snaps to it, CSS px. */
 const SNAP_PX = 8
+
+/** The waveform's keys, which the screen otherwise shows nowhere (the P5-T7 audit). */
+const WAVE_KEYS =
+  'A click moves the playhead there; with the waveform focused, ← and → step 5 s, Home and End go to the ends, [ and ] set the loop’s ends at the playhead, and Delete clears the loop.'
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
 
@@ -140,31 +145,38 @@ function Waveform() {
 /**
  * Record over the song (P5-T6): one pass from where Play would start to the loop's end (or the
  * song's), saved as a take in Jam's Takes; Save take, Pause, a seek or a speed change ends it.
+ * With sound off, the press turns it on as it records (any press starts sound, so a dimmed Record
+ * was only ever one press short). A key not yet confirmed is said in the key line's words; a ready
+ * song always has a grid (the estimate always gives one).
  */
 function SongRecord() {
   const recording = useTakesStore((s) => s.recording)
   const replaying = useTakesStore((s) => s.replaying !== null)
-  const running = useAudioStore((s) => s.status === 'running')
+  // no sound to turn on: Record would play the song with no synth to hear
+  const soundless = useAudioStore((s) => s.status === 'unsupported' || s.status === 'failed')
   // a groove's take (from Jam) isn't this button's to save: it ends when the groove stops
   const playing = useSongStore((s) => s.playing)
   const key = useSongKeyStore((s) => s.confirmed)
   const grid = useSongTempoStore((s) => s.grid)
-  const why = !running
-    ? 'Turn sound on to record.'
-    : !key
-      ? 'Confirm the key first: the take is read in it.'
-      : !grid
-        ? 'No beat was found in this song, so a take has no bars.'
-        : 'Plays the song to the loop’s end (or the song’s) and saves what you play as a take in Jam’s Takes.'
+  const why = !key
+    ? 'Confirm the key first: the take is read in it.'
+    : 'Plays the song to the loop’s end (or the song’s) and saves what you play as a take in Jam’s Takes.'
   return (
     <button
       type="button"
       className="transport-record"
       data-on={recording}
       data-testid="song-record"
-      disabled={recording ? !playing : !running || !key || !grid || replaying}
+      disabled={recording ? !playing : soundless || !key || !grid || replaying}
       title={recording ? 'Saves the take: see it in Jam’s Takes.' : why}
-      onClick={recording ? song.pause : () => void takes.recordSong()}
+      onClick={
+        recording
+          ? song.pause
+          : () => {
+              void audio.start()
+              void takes.recordSong()
+            }
+      }
     >
       <RecordIcon />
       {recording ? 'Save take' : 'Record'}
@@ -296,8 +308,12 @@ export function SongPanel() {
                 </button>
               </div>
             ) : (
-              <span className="muted" data-testid="song-loop">
-                Drag the waveform to loop
+              // the keys' "?" only here: while a loop shows, the row has no room for it (P5-T8)
+              <span className="tipped">
+                <span className="muted" data-testid="song-loop">
+                  Drag the waveform to loop
+                </span>
+                <HelpTip about="the waveform’s keys" text={WAVE_KEYS} />
               </span>
             )}
             <SongChart />

@@ -352,6 +352,17 @@ test('the tempo is heard, typed or tapped, the grid lined up, and a loop snaps t
   await field.fill('96')
   await field.press('Enter')
   expect((await info(page))!.grid).toEqual({ bpm: 96, offset: heard.offset })
+  // the fine corrections stay folded until asked for (the P5-T7 audit)
+  const align = tempo.getByRole('button', { name: 'Line up the grid' })
+  await expect(align).toHaveAttribute('aria-expanded', 'false')
+  await expect(tempo.getByRole('button', { name: 'Grid 10 ms earlier' })).toHaveCount(0)
+  await align.click()
+  await expect(align).toHaveAttribute('aria-expanded', 'true')
+  await expect(tempo.getByRole('button', { name: 'Double' })).toHaveCount(0) // one set at a time
+  // the toggle sits at the row's end, but Tab goes from it to what it revealed
+  await align.focus()
+  await page.keyboard.press('Tab')
+  await expect(tempo.getByRole('button', { name: 'Grid 10 ms earlier' })).toBeFocused()
   await tempo.getByRole('button', { name: 'Grid 10 ms earlier' }).click()
   expect((await info(page))!.grid!.offset).toBeCloseTo(heard.offset - 0.01, 6)
   await tempo.getByRole('button', { name: 'Beat 1 a beat later' }).click()
@@ -360,11 +371,13 @@ test('the tempo is heard, typed or tapped, the grid lined up, and a loop snaps t
   expect((await info(page))!.grid).toEqual(heard)
   await expect(tempo.getByRole('button', { name: /^Back to/ })).toHaveCount(0)
   // an octave off is one press
+  await align.click()
   await tempo.getByRole('button', { name: 'Double' }).click()
   await expect(field).toHaveValue('200.0')
   await tempo.getByRole('button', { name: 'Half' }).click()
   await expect(field).toHaveValue('100.0')
   // Back to, from the keyboard, leaves focus on the tempo
+  await align.click()
   await tempo.getByRole('button', { name: 'Grid 10 ms later' }).click()
   await tempo.getByRole('button', { name: 'Back to 100.0' }).focus()
   await page.keyboard.press('Enter')
@@ -373,6 +386,7 @@ test('the tempo is heard, typed or tapped, the grid lined up, and a loop snaps t
   await field.blur()
 
   // tapped: four taps half a second apart set about 120
+  await align.click()
   const tap = tempo.getByRole('button', { name: 'Tap' })
   for (let i = 0; i < 4; i++) {
     if (i) await page.waitForTimeout(500)
@@ -383,6 +397,8 @@ test('the tempo is heard, typed or tapped, the grid lined up, and a loop snaps t
   expect(tapped).toBeGreaterThan(105)
   expect(tapped).toBeLessThan(135)
   await expectViewFitsEverywhere(page, 'with the tempo line')
+  await align.click()
+  await expectViewFitsEverywhere(page, 'with the grid’s fixes and Back to')
 })
 
 // The chord chart (P5-T5): typed bar by bar, read in the confirmed key from the grid's first bar
@@ -634,6 +650,56 @@ test('the controls row holds one line while recording a long loop, and Tempo is 
   await expect(record).toHaveText('Record')
 })
 
+// The P5-T7 audit's Record and loop fixes: Record with sound off turns it on as it records, the
+// key line says the take needs the key, and the waveform's keys are told in a "?" that opens
+// upward, clear of the dock.
+test('Record turns sound on, the key line says why it waits, and the waveform keys have a tip', async ({
+  page,
+}) => {
+  await open(page)
+  await page.getByTestId('song-file').setInputFiles({
+    name: 'clicks.wav',
+    mimeType: 'audio/wav',
+    buffer: clicksWav(100, 0.4, 8),
+  })
+  await expect(page.getByTestId('song-tempo').getByRole('spinbutton')).toHaveValue('100.0')
+  const key = page.getByTestId('song-key')
+  await expect(key).toHaveAttribute('data-status', /done|error/)
+  await expect(key).toContainText('to record over the song')
+  const record = page.getByTestId('song-record')
+  await expect(record).toBeDisabled()
+  await key.getByLabel('Another key').selectOption({ label: 'C major' })
+  await expect(key).toContainText('Playing in C major.')
+  const status = page.getByTestId('audio-status')
+  await expect(status).not.toHaveAttribute('data-status', 'running')
+  await expect(record).toBeEnabled()
+  await record.click()
+  await expect(record).toHaveText('Save take')
+  await expect(status).toHaveAttribute('data-status', 'running')
+  await record.click()
+  await expect(record).toHaveText('Record')
+
+  // with the "?" and no loop, the controls row is still one line everywhere
+  for (const size of FIT_SIZES) {
+    await page.setViewportSize(size)
+    const spread = await page.locator('.song-controls').evaluate((row) => {
+      const mids = [...row.children].map((c) => {
+        const b = c.getBoundingClientRect()
+        return b.top + b.height / 2
+      })
+      return Math.round(Math.max(...mids) - Math.min(...mids))
+    })
+    expect(spread, `the row wraps at ${size.width}`).toBeLessThanOrEqual(2)
+  }
+  await page.setViewportSize(FIT_SIZES[0])
+  const tip = page.getByRole('button', { name: 'About the waveform’s keys' })
+  await tip.hover()
+  const sentence = page.getByRole('tooltip').filter({ hasText: 'Delete clears the loop' })
+  await expect(sentence).toBeVisible()
+  const [s, t] = await Promise.all([sentence.boundingBox(), tip.boundingBox()])
+  expect(s!.y + s!.height, 'the sentence opens upward').toBeLessThanOrEqual(t!.y)
+})
+
 // Song memory (the backlog's, from P5-T5): a song's confirmed key, corrected grid, loop and chart
 // are stored under its file's name and length, never its audio, and come back when the same file
 // is loaded after a reload. Another file starts over.
@@ -668,6 +734,7 @@ test('a song’s key, grid, loop and chart come back with its file after a reloa
   await key.getByLabel('Another key').selectOption({ label: 'F major' })
   await tempo.fill('96')
   await tempo.press('Enter')
+  await page.getByTestId('song-tempo').getByRole('button', { name: 'Line up the grid' }).click()
   await page.getByTestId('song-tempo').getByRole('button', { name: 'Grid 10 ms earlier' }).click()
   const wave = page.getByTestId('song-wave')
   await wave.focus()

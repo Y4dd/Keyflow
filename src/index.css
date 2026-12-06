@@ -415,6 +415,18 @@ strong {
   height: 8px;
 }
 
+/* In the Song view's controls row the sentence opens upward, over the card, as the Chords panel
+   does: under it would run into the dock. */
+.song-controls > .tipped .help-tip > [role='tooltip'] {
+  top: auto;
+  bottom: 100%;
+  margin: 0 0 8px;
+}
+
+.song-controls > .tipped .help-tip > [role='tooltip']::before {
+  inset: auto 0 -8px;
+}
+
 /* Escape sets data-hidden until the "?" loses focus */
 .help-tip:not([data-hidden]):hover > [role='tooltip'],
 .help-tip:not([data-hidden]) > button:focus-visible + [role='tooltip'] {
@@ -2692,6 +2704,17 @@ a:hover {
   display: flex;
   align-items: center;
   gap: 8px;
+}
+
+/* Line up the grid, at the row's end; open, its edge goes bone, like a zone pill's. First in the
+   DOM after the field, so Tab reaches what it reveals next. */
+.song-align {
+  order: 1;
+  margin-left: auto;
+}
+
+.song-align[aria-expanded='true'] {
+  border-color: var(--bone);
 }
 
 /* The chord chart (P5-T5): a pill in the controls row whose panel rises over the key and tempo
