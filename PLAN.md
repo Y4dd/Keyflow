@@ -60,7 +60,7 @@ Each phase file stands alone: goal, scope, tasks with IDs and acceptance criteri
 | 2 | Drills and curriculum: spaced review, soloing scales, chords | Done (2026-12-04) | [phase-2-drills-curriculum.md](docs/phases/phase-2-drills-curriculum.md) |
 | 3 | Comping mode | Done (2026-12-04); P3-T16, T17 taste checks deferred | [phase-3-comping.md](docs/phases/phase-3-comping.md) |
 | 4 | Solo coaching and ear training | Built (2026-12-05), P4-T15–T22 from the user's checks and the P4-T19 audit; 8 taste checks pending | [phase-4-solo-coaching-ear-training.md](docs/phases/phase-4-solo-coaching-ear-training.md) |
-| 5 | Song import | Built (2026-12-04); 6 manual checks pending | [phase-5-song-import.md](docs/phases/phase-5-song-import.md) |
+| 5 | Song import | Built (2026-12-04); P5-T3 done, P5-T11 open; 5 manual checks pending | [phase-5-song-import.md](docs/phases/phase-5-song-import.md) |
 | 6 | Sound lab and leads library | Built (2026-12-05), P6-T9–T11 from the P6-T8 audit; 5 manual checks pending | [phase-6-sound-lab-leads.md](docs/phases/phase-6-sound-lab-leads.md) |
 | 7 | Practice coach and sound set | In progress (P7-T1, T3, T4 done; T2, T5–T8 after Phase 5's must-pass checks) | [phase-7-practice-coach-sound-set.md](docs/phases/phase-7-practice-coach-sound-set.md) |
 
@@ -82,6 +82,7 @@ Phase 2's entries up to its close are in [`docs/decisions/phase-2.md`](docs/deci
 
 - 2026-12-05: **Phase 7 planned (the user): a daily practice coach and a coherent sound set.** Today's plan wraps `planSession` (Core unchanged) and adds Apply blocks with today's material and Free play, sized to 5–60 minutes. Licks and `sound:<knob>` items still never join Core; an opted-in one may be an Apply block. The sound overhaul covers keys variety and drum kits, measured first (P7-T4); preset ids, Lab Synth's knob format and the grand piano's samples stay.
 - 2026-12-06: **The sound set's target is code (P7-T4).** `TARGET` and `KNOWN_MISSES` in `src/dev/soundTarget.ts`, measured by `tests/e2e/sound-audit.spec.ts` (Chromium, before the limiter, 1 dB grey zone). P7-T5 and P7-T6 rebuild to it and delete each miss they fix; a new miss over 1 dB fails. Every sound pumps the limiter past 3 dB, so the fix is likely engine gain staging, a must-pass step in whichever task changes it. Samples only from CC0 sets small enough to ship; everything else synthesized, the grand kept.
+- 2026-12-06: **The user's songs check the Song view as code.** `songs-local.spec.ts` runs on `local/songs` (never committed): it passed P5-T3 and P5-T4's tempo step. The key missed E minor on a real song, so P5-T11 weights the estimator. Songs without `firstBeat` can't stand in for the grid or chart steps.
 
 ---
 
