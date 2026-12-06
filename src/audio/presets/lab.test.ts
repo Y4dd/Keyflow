@@ -92,4 +92,16 @@ describe('the sound editor (P6-T2)', () => {
     const shown = LAB_GROUPS.flatMap((g) => g.knobs)
     expect([...shown].sort()).toEqual(Object.keys(LAB_SYNTH.knobs).sort())
   })
+
+  it('names every column and knob before it’s used: in a step, or in its column’s note', () => {
+    const taught = new Set(LAB_STEPS.flatMap((s) => s.knobs))
+    const words = LAB_STEPS.map((s) => `${s.title} ${s.intro}`)
+      .join(' ')
+      .toLowerCase()
+    for (const g of LAB_GROUPS) {
+      expect(words, g.title).toContain(g.title.toLowerCase())
+      for (const k of g.knobs.filter((k) => !taught.has(k)))
+        expect(g.help?.text ?? '', k).toContain(LAB_SYNTH.knobs[k]!.label)
+    }
+  })
 })

@@ -205,11 +205,28 @@ export function labAdvance(step: LabStep, part: number, play: LabPlay): number {
   return step.challenge[part]?.test(play) ? part + 1 : part
 }
 
+export interface LabGroup {
+  /** A word the steps use (checklist rule 10). */
+  title: string
+  knobs: readonly LabKnob[]
+  /** The "?" by its title: names the knobs no step teaches, and what to listen for. */
+  help?: { about: string; text: string }
+}
+
 /** The editor's columns (P6-T2): every Lab Synth knob once, grouped as the steps teach them. */
-export const LAB_GROUPS: readonly { title: string; knobs: readonly LabKnob[] }[] = [
+export const LAB_GROUPS: readonly LabGroup[] = [
   { title: 'Oscillator', knobs: ['wave', 'voices', 'detune', 'glide'] },
-  { title: 'Filter', knobs: ['cutoff', 'resonance', 'filterEnv', 'filterDecay'] },
-  { title: 'Amp', knobs: ['attack', 'decay', 'sustain', 'release'] },
+  {
+    title: 'Filter',
+    knobs: ['cutoff', 'resonance', 'filterEnv', 'filterDecay'],
+    // P6-T11: a "?", not a ninth step (the two knobs only add to Filter and Envelopes) nor a
+    // visible line (it pushed the editor 58px past the card at 1280×720)
+    help: {
+      about: 'Filter env and Filter decay',
+      text: 'Filter env opens Cutoff as each note starts, and Filter decay closes it again: listen for a bright snap at the start of each note that turns darker as it holds.',
+    },
+  },
+  { title: 'Envelopes', knobs: ['attack', 'decay', 'sustain', 'release'] },
   { title: 'Wobble', knobs: ['wobble', 'wobbleRate'] },
   { title: 'Drive and sub', knobs: ['drive', 'sub', 'subPath'] },
 ]

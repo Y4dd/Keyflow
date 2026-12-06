@@ -2706,6 +2706,19 @@ button kbd {
   line-height: 1.2;
 }
 
+/* a title and its "?" (P6-T11): the heading's margins move to the row, so nothing shifts */
+.lab-group-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 1em 0 4px;
+  font-size: 14px;
+}
+
+.lab-group-head h3 {
+  margin: 0;
+}
+
 .lab-editor .knobs {
   grid-template-columns: minmax(0, 1fr) auto;
   grid-auto-flow: dense;
@@ -2737,6 +2750,11 @@ button kbd {
 
 .lab-editor .knob-chips .chip {
   padding: 2px 10px;
+}
+
+/* P6-T11: Filter's "?" beside its title, the heading kept to the knob rows' rhythm */
+.lab-group-head .help-tip {
+  margin: -4px 0;
 }
 
 .lab-group > button {

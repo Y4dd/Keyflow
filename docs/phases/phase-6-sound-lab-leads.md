@@ -121,10 +121,12 @@ On Licks' yellow Listen, Slowly, At tempo and Play from memory, `<kbd>Enter</kbd
 
 After a save, the "Saved …" line grows the Takes card past its 300 px (the last stat runs onto the dock), and the run's suggestion shows beside the save row and the saved line: two lines about different things (checklist rules 7 and 11). While the save row or the saved line shows, it is the one line; the suggestion returns after. The card fits at 1280×720 and 1536×730. Automated: extend the fit check so it catches a card overflowing without scrolling the view, and an e2e for the save states. No manual check.
 
-### P6-T11: The editor names only taught knobs (from the P6-T8 audit)
+### P6-T11: The editor names only taught knobs (from the P6-T8 audit) [done 2026-12-05]
 **Depends on:** P6-T8. **Model:** Opus.
 
 The editor shows Filter env and Filter decay, which no lab step teaches, and heads a column "Amp", a word no step uses (the steps say "Envelopes"). Name each before it's used (checklist rule 10): teach the filter envelope where the learner meets it (a lab step, or a one-line explanation by the knobs that says what to listen for: the funk lead's snap), and use the steps' words for the column heads. The builder picks how and records it; a new lab step follows the step format and gets an automated challenge test. Only a new sound to hear adds a taste step to a manual check.
+
+**Built:** the editor's columns now use the steps' words: "Amp" is "Envelopes" ("Oscillator" is named in the Waveforms step). Filter's title gets a "?" (the Help tips pattern, beside the heading, not in it, so the heading's name stays "Filter") that says "Filter env opens Cutoff as each note starts, and Filter decay closes it again: listen for a bright snap at the start of each note that turns darker as it holds." (plain words: Funk Lead, the sound with that snap, is named nowhere in the lab) It is not a ninth step, because the two knobs only add to the Filter and Envelopes steps and a step would also bring them into the match game. It is not a visible line either: in the 173px column it took four lines and pushed the editor 58px past the card at 1280×720, while the "?" adds no height. Each column may carry a `help` in `LAB_GROUPS`. A unit test holds every column title to a step's words and every untaught knob to its column's help. `sounds.spec.ts` checks the Envelopes column and the tip's description, and the fit checks pass at both sizes. No manual check: there is no new sound or screen.
 
 ---
 

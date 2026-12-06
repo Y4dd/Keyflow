@@ -38,6 +38,12 @@ test('a saved sound survives a reload and loads back onto the knobs', async ({ p
   // every knob shows, the filter envelope's too
   for (const label of ['Waveform', 'Cutoff', 'Filter env', 'Filter decay', 'Wobble', 'Sub path'])
     await expect(lab(page).locator('.knobs').getByText(label, { exact: true })).toBeVisible()
+  // the columns use the steps' words, and Filter's "?" names the two knobs no step teaches (P6-T11)
+  await expect(lab(page).getByRole('heading', { name: 'Envelopes', exact: true })).toBeVisible()
+  await expect(lab(page).getByRole('heading', { name: 'Filter', exact: true })).toBeVisible()
+  await expect(
+    lab(page).getByRole('button', { name: 'About Filter env and Filter decay' }),
+  ).toHaveAccessibleDescription(/^Filter env opens Cutoff/)
   await lab(page).getByRole('slider', { name: 'Cutoff' }).fill('300')
   const saved = await cutoff(page).textContent()
   await save(page, 'Late Bus')

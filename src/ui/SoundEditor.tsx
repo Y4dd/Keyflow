@@ -4,6 +4,7 @@ import { cleanName, NAME_MAX } from '../audio/presets/user.ts'
 import { useAudioStore } from '../state/audio.ts'
 import { LAB } from '../state/lab.ts'
 import { named, sounds, soundOf, useSoundsStore } from '../state/sounds.ts'
+import { HelpTip } from './HelpTip.tsx'
 import { TrashIcon } from './icons.tsx'
 import { Knobs, SavedSounds } from './SoundPanel.tsx'
 
@@ -50,7 +51,10 @@ export function SoundEditor({ groove }: { groove: ReactNode }) {
       <div className="lab-groups">
         {LAB_GROUPS.map((g) => (
           <section key={g.title} className="lab-group" aria-label={g.title}>
-            <h3 className="chips-label">{g.title}</h3>
+            <div className="lab-group-head">
+              <h3 className="chips-label">{g.title}</h3>
+              {g.help && <HelpTip {...g.help} />}
+            </div>
             <Knobs presetId={LAB} only={g.knobs} />
             {g.knobs.includes('wobble') && groove}
           </section>
