@@ -16,9 +16,9 @@ import type { RhythmPattern } from '../analysis/comping.ts'
 import { progItem } from '../music/progressions.ts'
 import { rampStart, runGroove } from '../practice/comprun.ts'
 import { exerciseGroove } from '../practice/exercises.ts'
-import { LICKS } from '../grooves/licks.ts'
 import { lickGroove } from '../practice/licks.ts'
 import type { GrooveSettings } from '../audio/tone/groove.ts'
+import { allLicks } from './mylicks.ts'
 import { audio, useAudioStore } from './audio.ts'
 
 /** The tempo slider's reach either side of the groove's own tempo. */
@@ -119,7 +119,7 @@ function baseGroove(): Groove {
   const at = `${grooveId} ${item} ${rhythm} ${two} ${solo} ${lick}`
   if (based?.at !== at) {
     const own = item ? runGroove(grooveOf(grooveId), item) : grooveOf(grooveId)
-    const licked = lick && LICKS.find((l) => l.id === lick)
+    const licked = lick && allLicks().find((l) => l.id === lick)
     const g = solo ? exerciseGroove(own) : licked ? lickGroove(own, licked) : own
     based = {
       at,

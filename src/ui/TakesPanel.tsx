@@ -1,4 +1,12 @@
-import { useEffect, useId, useMemo, useRef, useState, type RefObject } from 'react'
+import {
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type PointerEvent,
+  type RefObject,
+} from 'react'
 import {
   blueNote,
   evidence,
@@ -22,7 +30,9 @@ import { useAudioStore } from '../state/audio.ts'
 import { grooveOf, useGrooveStore } from '../state/groove.ts'
 import { songTitle } from '../state/song.ts'
 import { canReplay, takes, useTakesStore } from '../state/takes.ts'
-import { drawRoll, noteLabel, type RollFocus } from './canvas/roll.ts'
+import { cantCut, lastBar, pickBar, type Cut } from '../analysis/phrase.ts'
+import { barAtX, drawRoll, noteLabel, type RollFocus } from './canvas/roll.ts'
+import { LickCut } from './LickCut.tsx'
 import { HelpTip } from './HelpTip.tsx'
 import { TrashIcon } from './icons.tsx'
 
@@ -99,16 +109,28 @@ function analyse(take: StoredTake): Analysis {
   }
 }
 
-/** What the roll reads each frame: the stat in focus. */
+/** What the roll reads each frame: the stat in focus, and the bars chosen to save as a lick. */
 interface RollState {
   focus: RollFocus
+  cut: Cut | null
 }
 
 /**
  * The chosen take's piano roll. It reads the focus and its size each frame and redraws only when
  * one changed, so hovering a stat re-renders nothing.
  */
-function Roll({ take, a, state }: { take: StoredTake; a: Analysis; state: RefObject<RollState> }) {
+function Roll({
+  take,
+  a,
+  state,
+  onPick,
+}: {
+  take: StoredTake
+  a: Analysis
+  state: RefObject<RollState>
+  /** While bars are being chosen: a press (drag false) or a drag over bar `bar`. */
+  onPick: ((bar: number, drag: boolean) => void) | null
+}) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
     const canvas = canvasRef.current!
@@ -120,8 +142,8 @@ function Roll({ take, a, state }: { take: StoredTake; a: Analysis; state: RefObj
       frame = requestAnimationFrame(tick)
       const { width, height } = canvas.getBoundingClientRect()
       const dpr = window.devicePixelRatio || 1
-      const { focus } = state.current
-      const key = `${width}x${height}@${dpr} ${focus}`
+      const { focus, cut } = state.current
+      const key = `${width}x${height}@${dpr} ${focus} ${cut?.from}+${cut?.bars}`
       if (key === drawn || width === 0) return
       drawn = key
       canvas.width = Math.round(width * dpr)
@@ -138,6 +160,7 @@ function Roll({ take, a, state }: { take: StoredTake; a: Analysis; state: RefObj
         evidence: a.evidence,
         focus,
         names: a.names,
+        cut,
       })
     }
     tick()
@@ -149,6 +172,10 @@ function Roll({ take, a, state }: { take: StoredTake; a: Analysis; state: RefObj
   const chordTones = marks.filter((m) => m.chordTone).length
   const { lowest, highest } = a.stats
   const name = (n: number) => noteLabel(n, a.names)
+  const pick = (e: PointerEvent<HTMLCanvasElement>, drag: boolean) => {
+    const box = e.currentTarget.getBoundingClientRect()
+    onPick?.(barAtX(take, box.width, e.clientX - box.left), drag)
+  }
   const range =
     lowest === null || highest === null
       ? ''
@@ -161,6 +188,17 @@ function Roll({ take, a, state }: { take: StoredTake; a: Analysis; state: RefObj
         ref={canvasRef}
         className="roll-canvas"
         role="img"
+        data-cutting={onPick !== null || undefined}
+        // the bars to save as a lick, by mouse; the row's From bar and Length do it by keyboard
+        onPointerDown={
+          onPick
+            ? (e) => {
+                e.currentTarget.setPointerCapture(e.pointerId)
+                pick(e, false)
+              }
+            : undefined
+        }
+        onPointerMove={onPick ? (e) => e.buttons === 1 && pick(e, true) : undefined}
         data-in-scale={marks.length - out}
         data-out={out}
         data-strong={strong}
@@ -302,7 +340,16 @@ function TakeView({
   recording: boolean
 }) {
   const a = useMemo(() => analyse(take), [take])
-  const state = useRef<RollState>({ focus: null })
+  const state = useRef<RollState>({ focus: null, cut: null })
+  // Save as lick (P6-T5): the bars chosen, for this take, and the line saying how it went.
+  const [cut, setCut] = useState<Cut | null>(null)
+  const [said, setSaid] = useState<{ take: number; line: string } | null>(null)
+  if (cut && cut.take !== take.id) setCut(null)
+  useEffect(() => {
+    state.current.cut = cut
+  }, [cut])
+  const cantSave = useMemo(() => cantCut(take), [take])
+  const last = useMemo(() => lastBar(take), [take])
   const isReplaying = useTakesStore((s) => s.replaying === take.id)
   const why = useId()
   // The take Delete asked about, by id: a recording landing or another pick drops the question.
@@ -369,6 +416,15 @@ function TakeView({
               Delete take
             </button>
           </div>
+        ) : cut ? (
+          // Save as lick's choice takes the action pills' place, as Delete's question does
+          <LickCut
+            take={take}
+            cut={cut}
+            onChange={setCut}
+            onClose={() => setCut(null)}
+            onSay={(line) => setSaid({ take: take.id, line })}
+          />
         ) : (
           <>
             <button
@@ -396,6 +452,17 @@ function TakeView({
             >
               {isReplaying ? 'Stop replay' : 'Replay'}
             </button>
+            <button
+              type="button"
+              disabled={recording || cantSave !== null}
+              title={cantSave ?? 'Pick bars of this take to learn as a lick, in every key.'}
+              onClick={() => {
+                setSaid(null)
+                setCut({ take: take.id, from: Math.min(1, last), bars: 1 })
+              }}
+            >
+              Save as lick
+            </button>
             <button type="button" onClick={() => download(take)}>
               Export .mid
             </button>
@@ -419,8 +486,18 @@ function TakeView({
           </>
         )}
       </div>
+      {said?.take === take.id && (
+        <p className="lick-said" role="status">
+          {said.line}
+        </p>
+      )}
       <div className="take-body">
-        <Roll take={take} a={a} state={state} />
+        <Roll
+          take={take}
+          a={a}
+          state={state}
+          onPick={cut ? (bar, drag) => setCut((c) => c && pickBar(c, bar, drag, last)) : null}
+        />
         <Stats take={take} a={a} state={state} why={why} />
         <Tip take={take} a={a} why={why} />
       </div>

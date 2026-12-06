@@ -52,6 +52,19 @@ const soundRow = {
   knobs: defaultKnobs(LAB_SYNTH),
   savedAt: new Date('2026-12-05T20:00:00Z'),
 }
+const lickRow = {
+  id: 'mine-mj4x2k0',
+  name: 'Bar two climb',
+  mode: 'minor',
+  scale: 'minor pentatonic',
+  over: [{ rn: 'i7', beats: 4 }],
+  tags: [],
+  notes: [
+    { step: 0, length: 2, semis: 7 },
+    { step: 4, length: 4, semis: 10 },
+  ],
+  createdAt: now.getTime(),
+} as const
 const dump: Dump = {
   settings: { keyLetters: false, wheels: 0, look: 'nope' }, // an invalid setting falls back to its default
   takes: [{ ...take, id: 4 }],
@@ -59,6 +72,7 @@ const dump: Dump = {
   reviewLogs: [{ ...reviewed.log, id: 7 }],
   songs: [songRow, { id: 'bare.wav:9', key: null, grid: null, loop: null, chart: '' }],
   sounds: [soundRow],
+  licks: [lickRow, { ...lickRow, id: 'pocket-pickup' }], // a row that wouldn't import is left out
 }
 // What the file holds once written and read back: Dates become strings.
 const file = () => JSON.parse(JSON.stringify(toBackup(dump, 4, now))) as Record<string, unknown>
@@ -74,13 +88,22 @@ describe('backup', () => {
       reviewLogs: [reviewed.log],
       songs: dump.songs,
       sounds: [soundRow],
+      licks: [lickRow],
     })
+  })
+
+  // your licks came into backups with version 6 (P6-T5)
+  it('a file without licks imports, leaving the stored licks be', () => {
+    const old: Record<string, unknown> = { ...file(), version: 5 }
+    delete old.licks
+    expect(parseBackup(old, 6)).toMatchObject({ sounds: [soundRow], licks: null })
   })
 
   // your sounds came into backups with version 5 (P6-T2)
   it('a file without sounds imports, leaving the stored sounds be', () => {
     const old: Record<string, unknown> = { ...file(), version: 4 }
     delete old.sounds
+    delete old.licks
     expect(parseBackup(old, 5)).toMatchObject({ songs: dump.songs, sounds: null })
   })
 
@@ -93,6 +116,7 @@ describe('backup', () => {
     const old: Record<string, unknown> = { ...file(), version: v }
     delete old.songs
     delete old.sounds
+    delete old.licks
     expect(parseBackup(old, 4)).toMatchObject({ items: [reviewed.item, locked], songs: null })
   })
 
@@ -183,6 +207,16 @@ describe('backup', () => {
       DAMAGED_BACKUP,
     ],
     ['a duplicate sound', () => ({ ...file(), sounds: [soundRow, soundRow] }), DAMAGED_BACKUP],
+    ['licks not a list', () => ({ ...file(), licks: {} }), NOT_A_BACKUP],
+    [
+      'a lick with notes overlapping',
+      () => ({
+        ...file(),
+        licks: [{ ...lickRow, notes: [lickRow.notes[1], lickRow.notes[0]] }],
+      }),
+      DAMAGED_BACKUP,
+    ],
+    ['a duplicate lick', () => ({ ...file(), licks: [lickRow, lickRow] }), DAMAGED_BACKUP],
   ])('rejects %s', (_, raw, message) => {
     expect(parseBackup(raw(), 4)).toBe(message)
   })

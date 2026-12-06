@@ -62,8 +62,8 @@ export const lickBars = (lick: Lick): number =>
 /**
  * The groove a pass plays: its patterns over its own chords from the lick's first bar start, for
  * the lick's bars. The id differs, as the keyboard caches the comping ghost by groove id.
- * shortcut: assumes the lick has a bar start in this groove (licks.test.ts holds it for the
- * listed grooves); a lick from a take (P6-T5) needs a check before it plays.
+ * Assumes the lick has a bar start in this groove: licks.test.ts holds it for the shipped licks'
+ * grooves, and src/state/mylicks.ts lists yours only for grooves where they have one.
  */
 export function lickGroove(groove: Groove, lick: Lick): Groove {
   const start = barStarts(lick, groove)[0] ?? 0

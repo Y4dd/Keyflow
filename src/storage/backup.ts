@@ -1,5 +1,5 @@
 // All user data as one JSON file (P2-T8): settings, takes, items, review logs, songs' memory
-// (metadata only, never audio) and your saved sounds (P6-T2). Pure: db.ts
+// (metadata only, never audio), your saved sounds (P6-T2) and your licks (P6-T5). Pure: db.ts
 // reads and replaces the rows. An import is checked whole before anything is written, and one
 // bad row rejects the file, so a damaged backup never replaces good data with part of itself.
 // Exports go through the same checks (a row that wouldn't import is left out), so the app can
@@ -10,6 +10,7 @@ import { parseUserSound, SOUND_KIND, type UserSound } from '../audio/presets/use
 import { BPM_RANGE } from '../analysis/tempo.ts'
 import { parseItem, parseReviewLog, type Item, type ReviewLog } from '../practice/items.ts'
 import type { KeyMode } from '../music/harmony.ts'
+import { parseMyLick, type MyLick } from '../grooves/mine.ts'
 import type { SongMemory } from './db.ts'
 import { parseSettings, toStored } from './settings.ts'
 
@@ -26,6 +27,8 @@ export interface BackupData {
   songs: SongMemory[] | null
   /** Your saved sounds; null for a file from before backups held them, which leaves them be. */
   sounds: UserSound[] | null
+  /** Your licks; null for a file from before backups held them, which leaves them be. */
+  licks: MyLick[] | null
 }
 
 export interface Backup extends BackupData {
@@ -43,6 +46,7 @@ export interface Dump {
   reviewLogs: unknown[]
   songs: unknown[]
   sounds: unknown[]
+  licks: unknown[]
 }
 
 export const NOT_A_BACKUP = 'That file isn’t a Keyflow backup, so nothing was imported.'
@@ -74,6 +78,7 @@ export function toBackup(dump: Dump, version: number, now: Date): Backup {
     reviewLogs: keep(dump.reviewLogs, parseReviewLog),
     songs: keep(dump.songs, parseSongMemory),
     sounds: keep(dump.sounds, parseUserSound),
+    licks: keep(dump.licks, parseMyLick),
   }
 }
 
@@ -123,22 +128,26 @@ export function parseBackup(raw: unknown, version: number): BackupData | string 
   if (isObj(raw) && raw.app === BACKUP_APP && raw.kind === SOUND_KIND) return A_SOUND
   if (!isObj(raw) || raw.app !== BACKUP_APP || !Number.isInteger(raw.version)) return NOT_A_BACKUP
   if ((raw.version as number) > version) return NEWER_BACKUP
-  // Versions 3 to 5 hold the same tables but songs (4) and sounds (5); a file without `songs` or
-  // `sounds` imports as it is and leaves those stored be. Convert here once a version must be.
-  const { settings, takes, items, reviewLogs, songs, sounds } = raw
+  // Versions 3 to 6 hold the same tables but songs (4), sounds (5) and licks (6); a file without
+  // `songs`, `sounds` or `licks` imports as it is and leaves those stored be. Convert here once a
+  // version must be.
+  const { settings, takes, items, reviewLogs, songs, sounds, licks } = raw
   if (!isObj(settings) || !Array.isArray(takes) || !Array.isArray(items)) return NOT_A_BACKUP
   if (!Array.isArray(reviewLogs)) return NOT_A_BACKUP
   if (songs !== undefined && !Array.isArray(songs)) return NOT_A_BACKUP
   if (sounds !== undefined && !Array.isArray(sounds)) return NOT_A_BACKUP
+  if (licks !== undefined && !Array.isArray(licks)) return NOT_A_BACKUP
   const data = {
     takes: all(takes, parseTake),
     items: all(items, parseItem),
     reviewLogs: all(reviewLogs, parseReviewLog),
     songs: songs === undefined ? [] : all(songs, parseSongMemory),
     sounds: sounds === undefined ? [] : all(sounds, parseUserSound),
+    licks: licks === undefined ? [] : all(licks, parseMyLick),
   }
-  if (!data.takes || !data.items || !data.reviewLogs || !data.songs || !data.sounds)
+  if (!data.takes || !data.items || !data.reviewLogs || !data.songs || !data.sounds || !data.licks)
     return DAMAGED_BACKUP
+  if (new Set(data.licks.map((l) => l.id)).size !== data.licks.length) return DAMAGED_BACKUP
   if (new Set(data.sounds.map((s) => s.id)).size !== data.sounds.length) return DAMAGED_BACKUP
   if (new Set(data.songs.map((s) => s.id)).size !== data.songs.length) return DAMAGED_BACKUP
   if (new Set(data.items.map((i) => i.id)).size !== data.items.length) return DAMAGED_BACKUP
@@ -149,5 +158,6 @@ export function parseBackup(raw: unknown, version: number): BackupData | string 
     reviewLogs: data.reviewLogs,
     songs: songs === undefined ? null : data.songs,
     sounds: sounds === undefined ? null : data.sounds,
+    licks: licks === undefined ? null : data.licks,
   }
 }

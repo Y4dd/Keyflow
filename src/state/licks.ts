@@ -19,7 +19,6 @@ import { heard } from '../analysis/stats.ts'
 import { createTakeRecorder, TAKE_FORMAT, type Take } from '../analysis/take.ts'
 import { contextToPerfMs } from '../audio/latency.ts'
 import type { Lick } from '../grooves/lick.ts'
-import { LICKS } from '../grooves/licks.ts'
 import { inputBus } from '../input/bus.ts'
 import { createSimPlayer, type SimPlayer } from '../input/sim/player.ts'
 import { noteNames } from '../music/spelling.ts'
@@ -46,6 +45,7 @@ import type { Mark } from '../ui/canvas/keys.ts'
 import { audio, useAudioStore } from './audio.ts'
 import { useCalibrationStore } from './calibration.ts'
 import { groove, grooveOf, useGrooveStore } from './groove.ts'
+import { allLicks, myLicks } from './mylicks.ts'
 import { useTakesStore } from './takes.ts'
 
 /** Presses this long after a pass ends still count: the last note's window runs past the bar. */
@@ -92,10 +92,10 @@ export const useLickStore = create<LickState>(() => ({
 const set = useLickStore.setState
 const get = useLickStore.getState
 
-export const lickById = (id: string | null): Lick | undefined => LICKS.find((l) => l.id === id)
+export const lickById = (id: string | null): Lick | undefined => allLicks().find((l) => l.id === id)
 /** The licks that fit a groove, in the library's order (easiest first). */
 export const licksFor = (grooveId: string): Lick[] =>
-  LICKS.filter((l) => l.grooves.includes(grooveId))
+  allLicks().filter((l) => l.grooves.includes(grooveId))
 /** The chosen lick's item in the groove's key. */
 export const chosenItem = (): string | null => {
   const id = get().lick
@@ -354,14 +354,26 @@ export const licks = {
       if (groove.play() === null && !jam) useGrooveStore.setState({ lick: null })
     })
   },
-  /** Opening the panel: the lick shown again (marks, scale), or the groove's first. */
+  /**
+   * Opening the panel: the lick shown again (marks, scale), or the groove's first. Your licks are
+   * read again, so one saved from a take is there (P6-T5).
+   */
   enter(first: string | null) {
     set({ open: true })
+    void myLicks
+      .load()
+      .catch((err: unknown) => console.error('Keyflow: could not read your licks', err))
     const l = lickById(get().lick)
     if (l && l.grooves.includes(useGrooveStore.getState().grooveId)) {
       groove.setScale(l.scale)
-      refresh()
+      if (get().ladder) refresh()
+      else load()
     } else licks.choose(first)
+  },
+  /** A lick just saved from a take (P6-T5): the one the panel opens on. Changes nothing else. */
+  show(id: string) {
+    if (get().open) return licks.choose(id)
+    set({ lick: id, ladder: null, grade: null, line: null, marks: null, firstAsked: false })
   },
   /** Leaving the panel: a pass stops unrated, the keys unmark, the groove gets its tempo back. */
   leave() {

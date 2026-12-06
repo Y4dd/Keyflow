@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { expect, test, type Page } from '@playwright/test'
 
 // Data export and import (P2-T8): export → wipe → import brings back every table, songs' memory
-// and saved sounds (P6-T2) included, and a file that can't be imported leaves the data as it was. The checks on each row are unit-tested
+// saved sounds (P6-T2) and licks (P6-T5) included, and a file that can't be imported leaves the data as it was. The checks on each row are unit-tested
 // (src/storage/backup.test.ts).
 
 interface Dump {
@@ -12,6 +12,7 @@ interface Dump {
   reviewLogs: Record<string, unknown>[]
   songs: Record<string, unknown>[]
   sounds: Record<string, unknown>[]
+  licks: Record<string, unknown>[]
 }
 interface DevApi {
   dump(): Promise<Dump>
@@ -53,11 +54,24 @@ const SOUND = {
   knobs: { cutoff: 900, filterEnv: 0.6, wobble: 0.4, drive: 0.7, sub: 0.5, subPath: 1 },
   savedAt: new Date(NOW),
 }
+const LICK = {
+  id: 'mine-mj4x2k0',
+  name: 'Bar two climb',
+  mode: 'minor',
+  scale: 'minor pentatonic',
+  over: [{ rn: 'i7', beats: 4 }],
+  tags: [],
+  notes: [
+    { step: 0, length: 2, semis: 7 },
+    { step: 4, length: 4, semis: 10 },
+  ],
+  createdAt: NOW,
+}
 
 async function seed(page: Page) {
   await page.getByLabel('Computer-key letters without a keyboard').uncheck()
   await page.evaluate(
-    async ([now, song, sound]) => {
+    async ([now, song, sound, lick]) => {
       const api = (window as DevWindow).__keyflow!
       await api.flushSettings()
       await api.items.record('chord:E:min:root', 3, { ms: 2100, hintLevel: 1, wrongNotes: 2 }, now)
@@ -67,9 +81,10 @@ async function seed(page: Page) {
         const req = indexedDB.open('keyflow')
         req.onerror = () => reject(req.error)
         req.onsuccess = () => {
-          const tx = req.result.transaction(['takes', 'songs', 'sounds'], 'readwrite')
+          const tx = req.result.transaction(['takes', 'songs', 'sounds', 'licks'], 'readwrite')
           tx.objectStore('songs').put(song)
           tx.objectStore('sounds').put(sound)
+          tx.objectStore('licks').put(lick)
           tx.objectStore('takes').add({
             format: 1,
             createdAt: now,
@@ -95,7 +110,7 @@ async function seed(page: Page) {
         }
       })
     },
-    [NOW, SONG, SOUND] as const,
+    [NOW, SONG, SOUND, LICK] as const,
   )
 }
 
@@ -131,7 +146,7 @@ test('export, wipe and import bring every table back', async ({ page }) => {
   await ready(page)
   await seed(page)
   const json = await exportFile(page)
-  expect(JSON.parse(json)).toMatchObject({ app: 'keyflow', version: 5 })
+  expect(JSON.parse(json)).toMatchObject({ app: 'keyflow', version: 6 })
   // after the export: its click starts sound, and the export saves that setting first
   const before = await dump(page)
   expect(before.items).toHaveLength(2)
@@ -141,6 +156,7 @@ test('export, wipe and import bring every table back', async ({ page }) => {
   expect(before.songs).toEqual([SONG])
   expect(JSON.parse(json).songs).toEqual([SONG]) // metadata only, as stored
   expect(before.sounds).toEqual([SOUND])
+  expect(before.licks).toEqual([LICK])
 
   // wipe: a fresh database, as in a new browser
   await wipe(page)
@@ -152,6 +168,7 @@ test('export, wipe and import bring every table back', async ({ page }) => {
     reviewLogs: [],
     songs: [],
     sounds: [],
+    licks: [],
   })
 
   page.once('dialog', (d) => void d.accept())
@@ -219,9 +236,11 @@ test('a file without songs or sounds keeps them here; one with them replaces the
     const old: Record<string, unknown> = { ...file, version, takes: [] }
     delete old.songs
     delete old.sounds
+    delete old.licks
     page.once('dialog', (d) => {
       expect(d.message()).toContain('Each song’s key and chords stay as they are.')
       expect(d.message()).toContain('Your saved sounds stay as they are.')
+      expect(d.message()).toContain('Your licks stay as they are.')
       void d.accept()
     })
     const reloaded = page.waitForEvent('load')
@@ -232,13 +251,15 @@ test('a file without songs or sounds keeps them here; one with them replaces the
     expect(after.takes).toEqual([])
     expect(after.songs).toEqual(before.songs)
     expect(after.sounds).toEqual(before.sounds)
+    expect(after.licks).toEqual(before.licks)
   }
   // a file with them replaces the ones here, even with none
   page.once('dialog', (d) => void d.accept())
   const reloaded = page.waitForEvent('load')
-  await importFile(page, JSON.stringify({ ...file, songs: [], sounds: [] }))
+  await importFile(page, JSON.stringify({ ...file, songs: [], sounds: [], licks: [] }))
   await reloaded
   await ready(page)
   expect((await dump(page)).songs).toEqual([])
   expect((await dump(page)).sounds).toEqual([])
+  expect((await dump(page)).licks).toEqual([])
 })

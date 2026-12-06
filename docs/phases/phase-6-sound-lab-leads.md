@@ -77,10 +77,18 @@ Listen → play along slowly with the notes shown → play along at full tempo w
 - **Sessions:** lick items stay out of Practice (like exercises), and their ratings don't pace the drills' new items (`loadRecentRatings`). P6-T5 should work out a personal lick's grooves with `fitsAt` rather than store them.
 - **Impeccable:** run in this task under the existing system (Operate mode, the Takes card's language); its interview step was skipped, since CLAUDE.md makes a task's design calls the builder's and taste goes to the manual check.
 
-### P6-T5: Save a lick from your own take
+### P6-T5: Save a lick from your own take [built 2026-12-05, manual check pending]
 **Depends on:** P6-T3 and P6-T4 (the lick format and its items). **Model:** Opus.
 
 - Select a phrase in a recorded take's piano roll and save it as a personal lick, which can then be practiced in all keys.
+
+**Built:** **Save as lick** in the take's head (`src/ui/LickCut.tsx`), the cut in pure `src/analysis/phrase.ts`, the stored shape and its check in `src/grooves/mine.ts`, and `src/state/mylicks.ts` putting your licks beside the shipped ones everywhere a lick is looked up (architecture.md, "Your licks"). Manual check: [P6-T5](../manual-tests/P6-T5.md). Decisions:
+- **Choosing the phrase:** whole bars of the take, one or two. A lick starts on a bar line, since P6-T4 plays licks only from bar starts, and two bars is what the Licks grid shows at 1280×720. The choice takes the action pills' place in the take's head, as Delete's question does, so the roll keeps its height: From bar (a select), Length (1 bar · 2 bars), Name, Save lick, Cancel; pressing a bar on the roll chooses it and dragging on takes the next. The bars are framed on the roll in `bone` (no yellow).
+- **The cut:** each note where it was heard (the take's calibration, as its stats), snapped to the groove's swung 16th grid; a first note up to half a 16th early counts. Notes struck together keep the top one (the lead line), and a note held into the next is cut where the next starts. The line moves by octaves to the lead register (its middle near the tonic's octave above, as the shipped licks), kept so all twelve keys stay inside MIDI 36–96. The chords under it are the groove's own numerals from that bar, wrapping its loop; the mode is the groove's and the scale the take's (the groove's solo scale if the take's isn't one of its own). A slide or bend played isn't read (shortcut comment). A take over a song can't be cut: its chart has no numerals to fit licks by.
+- **Storage:** Dexie version 6 adds `licks` (keyed by id) and keeps every row; the upgrade is tested from version 5 (`tests/e2e/items.spec.ts`). A row is a lick without `grooves`, plus its save time; the grooves are worked out on load with `barStarts` (P6-T4's hand-over), so a groove added later lists it. Ids are `mine-` and the save time in base 36, which no shipped lick's id starts with (tested). Names are cleaned and made unique as a saved sound's are. `parseMyLick` checks every stored and imported row: whole bars of readable numerals, one line of notes, in order, inside its bars and the MIDI range.
+- **Backups:** licks go in the backup as sounds do; a file from before version 6 leaves the licks here as they are, and the import's question says so.
+- **In Licks:** your licks follow the shipped ones under **Yours**, with "Yours, from a take." where the tags go (none are worked out for a personal lick). A saved lick is the one Licks opens on. **Delete** asks inline, as a take's does; the lick's `lick:` items and logs stay, never shown again, as a deleted take's ratings do.
+- **Text fields** wear the menus' look (the lab's sound name field too, which had the browser's).
 
 ### P6-T6: Synthesis upgrades (only if needed)
 **Depends on:** P6-T1 (only if a measured problem shows). **Model:** Opus.

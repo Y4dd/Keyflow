@@ -10,6 +10,8 @@
 // its file's name and length, and changes nothing else: no upgrade function, every row kept.
 // Version 5 (P6-T2) adds `sounds`, the sounds you save from the Sound lab (a name and a Lab Synth
 // patch), and likewise keeps every row as it is.
+// Version 6 (P6-T5) adds `licks`, the licks you save from your takes, and likewise keeps every
+// row as it is.
 
 import { Dexie, liveQuery, type EntityTable } from 'dexie'
 import type { Grade } from 'ts-fsrs'
@@ -19,6 +21,7 @@ import { parseTake, type Take } from '../analysis/take.ts'
 import type { Key } from '../music/harmony.ts'
 import type { Item, ReviewLog } from '../practice/items.ts'
 import type { UserSound } from '../audio/presets/user.ts'
+import type { MyLick } from '../grooves/mine.ts'
 import type { BackupData, Dump } from './backup.ts'
 
 interface SettingRow {
@@ -58,6 +61,7 @@ const db = new Dexie('keyflow') as Dexie & {
   reviewLogs: EntityTable<ReviewLog, 'id'>
   songs: EntityTable<SongMemory, 'id'>
   sounds: EntityTable<UserSound, 'id'>
+  licks: EntityTable<MyLick, 'id'>
 }
 db.version(1).stores({ settings: 'key' })
 db.version(2).stores({ settings: 'key', takes: '++id' })
@@ -81,6 +85,15 @@ db.version(5).stores({
   reviewLogs: '++id, item, at',
   songs: 'id',
   sounds: 'id',
+})
+db.version(6).stores({
+  settings: 'key',
+  takes: '++id',
+  items: 'id, card.dueAt',
+  reviewLogs: '++id, item, at',
+  songs: 'id',
+  sounds: 'id',
+  licks: 'id',
 })
 
 /** Every stored setting as one object, unchecked: pass it to parseSettings. */
@@ -225,6 +238,20 @@ export async function deleteSound(id: string): Promise<void> {
   await db.sounds.delete(id)
 }
 
+/** Your licks, oldest first, as stored (the store checks each with parseMyLick). */
+export async function loadLicks(): Promise<unknown[]> {
+  return db.licks.toArray()
+}
+
+export async function saveLick(lick: MyLick): Promise<void> {
+  await db.licks.put(lick)
+}
+
+/** A lick goes; its `lick:` items stay, as a deleted take's ratings do (never shown again). */
+export async function deleteLick(id: string): Promise<void> {
+  await db.licks.delete(id)
+}
+
 /** The database version this app declares, which a backup file is checked against (P2-T8). */
 export const DB_VERSION = db.verno
 
@@ -232,7 +259,7 @@ export const DB_VERSION = db.verno
 export async function dumpAll(): Promise<Dump> {
   return db.transaction(
     'r',
-    [db.settings, db.takes, db.items, db.reviewLogs, db.songs, db.sounds],
+    [db.settings, db.takes, db.items, db.reviewLogs, db.songs, db.sounds, db.licks],
     async () => ({
       settings: await loadSettings(),
       takes: await db.takes.toArray(),
@@ -240,20 +267,22 @@ export async function dumpAll(): Promise<Dump> {
       reviewLogs: await db.reviewLogs.toArray(),
       songs: await db.songs.toArray(),
       sounds: await db.sounds.toArray(),
+      licks: await db.licks.toArray(),
     }),
   )
 }
 
 /**
  * Replaces all user data with a checked backup, in one transaction: if any write fails, the
- * transaction aborts and the data is left as it was. A file without songs, or without sounds,
+ * transaction aborts and the data is left as it was. A file without songs, sounds or licks
  * leaves those be.
  */
 export async function replaceAll(data: BackupData): Promise<void> {
-  const tables = [db.settings, db.takes, db.items, db.reviewLogs, db.songs, db.sounds]
+  const tables = [db.settings, db.takes, db.items, db.reviewLogs, db.songs, db.sounds, db.licks]
   const kept = new Set<string>([
     ...(data.songs ? [] : [db.songs.name]),
     ...(data.sounds ? [] : [db.sounds.name]),
+    ...(data.licks ? [] : [db.licks.name]),
   ])
   await db.transaction('rw', tables, async () => {
     for (const table of tables) if (!kept.has(table.name)) await table.clear()
@@ -263,5 +292,6 @@ export async function replaceAll(data: BackupData): Promise<void> {
     await db.reviewLogs.bulkAdd(data.reviewLogs)
     if (data.songs) await db.songs.bulkAdd(data.songs)
     if (data.sounds) await db.sounds.bulkAdd(data.sounds)
+    if (data.licks) await db.licks.bulkAdd(data.licks)
   })
 }

@@ -1276,9 +1276,10 @@ button:disabled {
   cursor: default;
 }
 
-/* The number field (the Song view's Tempo, P5-T8) wears the menu's look, not the browser's. */
+/* The number field (the Song view's Tempo, P5-T8) and the name fields (a saved sound's, a lick's:
+   P6-T2, P6-T5) wear the menu's look, not the browser's. */
 select,
-input[type='number'] {
+input:is([type='number'], [type='text']) {
   font: inherit;
   padding: 6px 10px;
   border: 1px solid var(--line);
@@ -1866,6 +1867,34 @@ select:disabled,
   inset: 6px;
   width: calc(100% - 12px);
   height: calc(100% - 12px);
+}
+
+/* Save as lick (P6-T5): bars are chosen by pressing or dragging on the roll, too. */
+.roll-canvas[data-cutting] {
+  cursor: pointer;
+}
+
+/* Save as lick's choice in the take's head, in the action pills' place (as Delete's question):
+   From bar, Length, Name, then Save lick and Cancel; the take's select gives way. Its line under
+   the head says how it went (a plain line, not a setup hint). */
+.lick-cut {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 16px;
+}
+
+.lick-cut > button {
+  flex: none;
+}
+
+.lick-cut input[type='text'] {
+  width: 16ch;
+}
+
+.lick-said {
+  margin: 10px 0 0;
+  color: var(--bone);
 }
 
 /* The one suggestion, a plain sentence (not a yellow hint: it isn't a setup step), one line at

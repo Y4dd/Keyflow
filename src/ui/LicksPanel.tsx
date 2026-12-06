@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { harmonyAt, PPQ, BEATS_PER_BAR, STEPS_PER_BEAT, transpose } from '../grooves/groove.ts'
 import type { Lick, LickTag } from '../grooves/lick.ts'
 import { chordSymbol, noteNames } from '../music/spelling.ts'
@@ -13,10 +13,11 @@ import {
 } from '../practice/licks.ts'
 import { grooveOf, useGrooveStore } from '../state/groove.ts'
 import { licks, licksFor, useLickStore } from '../state/licks.ts'
+import { isMine, myLicks, useMyLicks } from '../state/mylicks.ts'
 import { useTakesStore } from '../state/takes.ts'
 import { useAudioStore } from '../state/audio.ts'
 import { HelpTip } from './HelpTip.tsx'
-import { BendIcon, SlideIcon } from './icons.tsx'
+import { BendIcon, SlideIcon, TrashIcon } from './icons.tsx'
 
 // Jam's Licks panel (P6-T4): pick a lick that fits the groove, see its notes on the beat grid,
 // and climb the ladder: Listen, Slowly, At tempo, From memory (rated), Jam. One step's button is
@@ -163,7 +164,10 @@ export function LicksPanel() {
   // yellow once sound runs, as the transport's Play: before that, Start audio is the step
   const running = useAudioStore((s) => s.status === 'running')
   const { lick: id, ladder, passing, line, due, firstAsked } = useLickStore()
+  useMyLicks((s) => s.mine) // your licks, read again on entering (P6-T5)
   const list = licksFor(grooveId)
+  // the lick Delete asked about: another pick drops the question (as a take's)
+  const [asking, setAsking] = useState<string | null>(null)
   const lick = list.find((l) => l.id === id)
   const first = list[0]?.id ?? null
 
@@ -200,12 +204,26 @@ export function LicksPanel() {
                 e.currentTarget.blur() // a focused menu takes the computer keys
               }}
             >
-              {list.map((l) => (
-                <option key={l.id} value={l.id}>
-                  {l.name}
-                  {due.has(lickItem(l.id, tonic)) ? ' (due)' : ''}
-                </option>
-              ))}
+              {list
+                .filter((l) => !isMine(l.id))
+                .map((l) => (
+                  <option key={l.id} value={l.id}>
+                    {l.name}
+                    {due.has(lickItem(l.id, tonic)) ? ' (due)' : ''}
+                  </option>
+                ))}
+              {list.some((l) => isMine(l.id)) && (
+                <optgroup label="Yours">
+                  {list
+                    .filter((l) => isMine(l.id))
+                    .map((l) => (
+                      <option key={l.id} value={l.id}>
+                        {l.name}
+                        {due.has(lickItem(l.id, tonic)) ? ' (due)' : ''}
+                      </option>
+                    ))}
+                </optgroup>
+              )}
             </select>
           </label>
           <HelpTip about="Licks" text={ABOUT} />
@@ -226,7 +244,14 @@ export function LicksPanel() {
         </div>
       </div>
       <p className="lick-about">
-        <span className="lick-tags">{lick.tags.map((t) => TAG_NAMES[t]).join(' · ')}.</span>{' '}
+        {(lick.tags.length > 0 || isMine(lick.id)) && (
+          <span className="lick-tags">
+            {isMine(lick.id)
+              ? 'Yours, from a take'
+              : lick.tags.map((t) => TAG_NAMES[t]).join(' · ')}
+            .
+          </span>
+        )}{' '}
         {fitLine(lick, grooveId, tonic)}
       </p>
       <Grid lick={lick} tonic={tonic} shown={shown} />
@@ -253,6 +278,45 @@ export function LicksPanel() {
               Show the first key
             </button>
           )}
+          {isMine(lick.id) &&
+            (asking === lick.id ? (
+              // inline, as a take's Delete: its ratings stay, the lick goes (P6-T5)
+              <span className="take-confirm" role="group" aria-label="Delete this lick for good?">
+                <span>Delete this lick for good?</span>
+                <button type="button" onClick={() => setAsking(null)}>
+                  Keep
+                </button>
+                <button
+                  type="button"
+                  className="remove"
+                  disabled={passing}
+                  onClick={() => {
+                    setAsking(null)
+                    const next = list.find((l) => l.id !== lick.id)?.id ?? null
+                    void myLicks
+                      .remove(lick.id)
+                      .then(() => licks.choose(next))
+                      .catch((err: unknown) =>
+                        console.error('Keyflow: could not delete the lick', err),
+                      )
+                  }}
+                >
+                  <TrashIcon />
+                  Delete lick
+                </button>
+              </span>
+            ) : (
+              <button
+                type="button"
+                className="remove"
+                aria-label="Delete this lick"
+                disabled={passing}
+                onClick={() => setAsking(lick.id)}
+              >
+                <TrashIcon />
+                Delete
+              </button>
+            ))}
         </div>
         <p className="lick-line" aria-live="polite" data-testid="lick-line">
           {line}

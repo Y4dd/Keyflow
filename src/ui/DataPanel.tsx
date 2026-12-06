@@ -49,12 +49,13 @@ export function DataPanel() {
         plural(data.takes.length, 'take'),
         ...(data.songs ? [plural(data.songs.length, 'song')] : []),
         ...(data.sounds ? [plural(data.sounds.length, 'saved sound')] : []),
+        ...(data.licks ? [plural(data.licks.length, 'lick')] : []),
       ]
       const what = `${counts.slice(0, -1).join(', ')} and ${counts.at(-1)}`
       if (
         !window.confirm(
-          // a file from before backups held songs or sounds leaves those here as they are
-          `Replace everything Keyflow keeps in this browser with this backup (${what}, and its settings)? What’s here now is lost unless you export it first.${data.songs ? '' : ' Each song’s key and chords stay as they are.'}${data.sounds ? '' : ' Your saved sounds stay as they are.'}`,
+          // a file from before backups held songs, sounds or licks leaves those here as they are
+          `Replace everything Keyflow keeps in this browser with this backup (${what}, and its settings)? What’s here now is lost unless you export it first.${data.songs ? '' : ' Each song’s key and chords stay as they are.'}${data.sounds ? '' : ' Your saved sounds stay as they are.'}${data.licks ? '' : ' Your licks stay as they are.'}`,
         )
       )
         return
@@ -72,9 +73,9 @@ export function DataPanel() {
         Your data
       </h2>
       <p className="blurb">
-        Your settings, takes, practice history, each song’s key and chords and your saved sounds
-        live only in this browser. Export a copy to keep or move; importing one replaces what’s
-        here.
+        Your settings, takes, practice history, each song’s key and chords, your saved sounds and
+        your licks live only in this browser. Export a copy to keep or move; importing one replaces
+        what’s here.
       </p>
       <div className="actions">
         <button type="button" disabled={busy} onClick={() => void onExport()}>

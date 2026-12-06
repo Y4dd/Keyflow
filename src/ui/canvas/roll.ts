@@ -130,6 +130,14 @@ export interface RollView {
   focus: RollFocus
   /** Note names by pitch class, spelled by the scale and key (noteNames). */
   names: readonly string[]
+  /** Bars chosen to save as a lick (P6-T5), framed over the notes; 0 is the first after the count-in. */
+  cut?: { from: number; bars: number } | null
+}
+
+/** The bar (0 = the first after the count-in) under `px` across a roll `width` wide. */
+export function barAtX(take: Take, width: number, px: number): number {
+  const ms = ((px - ROLL_GUTTER) / (width - ROLL_GUTTER)) * Math.max(take.lengthMs, 1)
+  return Math.floor(tickAt(take, ms) / BAR_TICKS)
 }
 
 /** Whether a stat counts this note, so it stays lit while that stat is in focus. */
@@ -325,6 +333,20 @@ export function drawRoll(ctx: CanvasRenderingContext2D, v: RollView) {
     ctx.stroke()
   }
   ctx.setLineDash([])
+
+  // The bars chosen to save as a lick: a light bone wash and a solid bone frame (no yellow: the
+  // next step is Save lick's button).
+  if (v.cut) {
+    const left = xOfTick(v.cut.from * BAR_TICKS)
+    const right = Math.min(width, xOfTick((v.cut.from + v.cut.bars) * BAR_TICKS))
+    ctx.fillStyle = BONE
+    ctx.globalAlpha = 0.1
+    ctx.fillRect(left, ROLL_STRIP, right - left, bodyH)
+    ctx.globalAlpha = 1
+    ctx.strokeStyle = BONE
+    ctx.lineWidth = 2
+    ctx.strokeRect(left + 1, ROLL_STRIP + 1, right - left - 2, bodyH - 2)
+  }
 }
 
 /** Draws text if it fits in `room` px. */
