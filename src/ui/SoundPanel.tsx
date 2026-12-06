@@ -12,6 +12,7 @@ import { laptopBend } from '../state/input.ts'
 import { midi, useMidiStore } from '../state/midi.ts'
 import { useShellStore } from '../state/route.ts'
 import { useSetupSteps } from '../state/setup.ts'
+import { HelpTip } from './HelpTip.tsx'
 import { CloseIcon } from './icons.tsx'
 import { StepAction } from './SetupSteps.tsx'
 import { SleeveArt } from './Sleeve.tsx'
@@ -350,6 +351,8 @@ function ChipRow<T>(props: {
   options: { value: T; label: string }[]
   value: T
   onChange: (value: T) => void
+  /** A "?" after the chips, outside the radiogroup and its name. */
+  tip?: string
 }) {
   const id = useId()
   return (
@@ -370,6 +373,7 @@ function ChipRow<T>(props: {
           </label>
         ))}
       </div>
+      {props.tip && <HelpTip about={props.name} text={props.tip} />}
     </div>
   )
 }
@@ -414,6 +418,7 @@ export function PedalControls() {
         <ChipRow
           name="Bend amount"
           options={BEND_AMOUNTS}
+          tip="How far a bend goes. A semitone is the very next key, black or white; Next scale tone goes to the scale’s next note."
           value={bendSemitones}
           onChange={(v) => audio.setExpression({ bendSemitones: v })}
         />
@@ -439,6 +444,10 @@ export function PedalControls() {
             />
             <output>{bendTimeMs} ms</output>
           </label>
+          <HelpTip
+            about="Bend time"
+            text="How long a full bend takes to slide up, and to slide back when you let go."
+          />
         </div>
         <p className="muted small">
           Bends move the main sound. Hold the bend key, or scroll over the on-screen keys for a bend

@@ -86,7 +86,7 @@ const strip = ({ at: _at, time: _time, source: _source, ...rest }: Record<string
 async function recordTake(page: Page, played = PLAYED, takes = 1) {
   const groove = page.getByTestId('groove')
   await options(page)
-  await groove.getByLabel('Count-in').uncheck() // one bar less to wait for
+  await groove.getByLabel('Count-in', { exact: true }).uncheck() // one bar less to wait for
   await groove.getByRole('button', { name: 'Record', exact: true }).click()
   // A take keeps one groove, key and tempo.
   await expect(groove.getByRole('combobox', { name: 'Groove' })).toBeDisabled()
@@ -175,7 +175,7 @@ test('stopping a replay mid-take releases its notes, pedal and bend, and puts Lo
   await startSound(page)
   const groove = page.getByTestId('groove')
   await options(page)
-  await groove.getByLabel('Loop').uncheck()
+  await groove.getByLabel('Loop', { exact: true }).uncheck()
   // A note, the pedal and a full bend (one scale step), all held for 2 s.
   await recordTake(page, [
     { kind: 'noteOn', note: 64, velocity: 0.7, at: 0 },
@@ -192,7 +192,7 @@ test('stopping a replay mid-take releases its notes, pedal and bend, and puts Lo
       return { held: k.audio.heldCount(), expression: k.audio.expression()! }
     })
   await takes.getByRole('button', { name: 'Replay', exact: true }).click()
-  await expect(groove.getByLabel('Loop')).toBeChecked() // so the groove outlasts the take
+  await expect(groove.getByLabel('Loop', { exact: true })).toBeChecked() // so the groove outlasts the take
   await expect
     .poll(dev, { timeout: 5000 })
     .toMatchObject({ expression: { sustain: true, bend: 1 } })
@@ -200,7 +200,7 @@ test('stopping a replay mid-take releases its notes, pedal and bend, and puts Lo
 
   await takes.getByRole('button', { name: 'Stop replay' }).click()
   await expect(groove.getByRole('combobox', { name: 'Groove' })).toBeEnabled()
-  await expect(groove.getByLabel('Loop')).not.toBeChecked()
+  await expect(groove.getByLabel('Loop', { exact: true })).not.toBeChecked()
   expect((await dev()).expression).toMatchObject({ sustain: false, bend: 0 })
   // The groove's notes and yours release one look-ahead out.
   await expect.poll(async () => (await dev()).held).toBe(0)
@@ -210,7 +210,7 @@ test('notes land at their transport positions, in the count-in and after it', as
   await open(page)
   await startSound(page)
   const groove = page.getByTestId('groove')
-  await expect(groove.getByLabel('Count-in')).toBeChecked()
+  await expect(groove.getByLabel('Count-in', { exact: true })).toBeChecked()
   await groove.getByRole('button', { name: 'Record', exact: true }).click()
   /** Once the groove passes `ticks`, presses a key; returns the groove ticks as it does. */
   const pressAfter = async (ticks: number, note: number) => {
@@ -275,11 +275,10 @@ test('the roll marks each note under the category the stats count it in', async 
   await expect(stats).toContainText('In the scale75%')
   const strong = await roll.getAttribute('data-strong')
   const chordTones = await roll.getAttribute('data-chord-tones')
-  // Landed on a tag (P2-T18): a count, or no number below four notes on 1 and 3.
+  // Chord tones on 1 and 3 (P2-T18): a count, or no number below four notes there.
+  await expect(stats.locator('.take-landed dt')).toHaveText('Chord tones on 1 and 3')
   await expect(stats.locator('.take-landed dd')).toHaveText(
-    Number(strong) < 4
-      ? 'Too few notes on 1 and 3 yet'
-      : `${chordTones} of ${strong} notes on beats 1 and 3`,
+    Number(strong) < 4 ? 'Too few notes yet' : `${chordTones} of ${strong} notes`,
   )
   // Pointing at it says what it counts in the tip's place, and redraws the roll with nothing thrown.
   const errors: string[] = []
@@ -290,7 +289,9 @@ test('the roll marks each note under the category the stats count it in', async 
   await stats.locator('.take-landed').focus()
   await expect(why).toBeVisible()
   await expect(tip).toBeHidden()
-  await expect(stats.locator('.take-landed')).toHaveAccessibleDescription(/^Notes on beats 1 and 3/)
+  await expect(stats.locator('.take-landed')).toHaveAccessibleDescription(
+    /^A chord tone is a note of the chord/,
+  )
   await stats.locator('div').filter({ hasText: 'In the scale' }).focus()
   await expect(tip).toBeVisible()
   expect(errors).toEqual([])
@@ -311,7 +312,7 @@ test('any take fits Jam with nothing scrolled, three stats in a column beside th
   page,
 }) => {
   // P2-T25 (P1, P5): the roll squeezes its scale rows to the room the panel leaves, at both sizes
-  // and every keyboard height, with Landed on a tag pointed at (its line swaps in for the tip).
+  // and every keyboard height, with Chord tones on 1 and 3 pointed at (its line swaps in for the tip).
   await open(page)
   await startSound(page)
   for (const [i, played] of [OCTAVE, WIDE].entries()) {
@@ -329,7 +330,7 @@ test('any take fits Jam with nothing scrolled, three stats in a column beside th
     expect(stats.left).toBeGreaterThanOrEqual(roll.right)
     expect(line.top).toBeGreaterThanOrEqual(roll.bottom)
     expect(line.bottom).toBeLessThanOrEqual(dock.top)
-    // One column of three: In the scale, Landed on a tag, Longest rest.
+    // One column of three: In the scale, Chord tones on 1 and 3, Longest rest.
     const lefts = await page
       .getByTestId('take-stats')
       .locator('dt')

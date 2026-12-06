@@ -130,11 +130,11 @@ const stats = (over: Partial<TakeStats>): TakeStats => ({
 })
 
 describe('landed', () => {
-  it('counts the tags landed, and gives no number below four notes on 1 and 3', () => {
-    expect(landed({ notes: 8, chordTones: 6 })).toBe('6 of 8 notes on beats 1 and 3')
-    expect(landed({ notes: 4, chordTones: 0 })).toBe('0 of 4 notes on beats 1 and 3')
-    expect(landed({ notes: 3, chordTones: 3 })).toBe('Too few notes on 1 and 3 yet')
-    expect(landed({ notes: 0, chordTones: 0 })).toBe('Too few notes on 1 and 3 yet')
+  it('counts the chord tones on 1 and 3, and gives no number below four notes there', () => {
+    expect(landed({ notes: 8, chordTones: 6 })).toBe('6 of 8 notes')
+    expect(landed({ notes: 4, chordTones: 0 })).toBe('0 of 4 notes')
+    expect(landed({ notes: 3, chordTones: 3 })).toBe('Too few notes yet')
+    expect(landed({ notes: 0, chordTones: 0 })).toBe('Too few notes yet')
   })
 })
 

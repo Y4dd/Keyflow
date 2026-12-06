@@ -22,6 +22,7 @@ import {
 import { useRoute, useShellStore } from '../state/route.ts'
 import { takes, useTakesStore } from '../state/takes.ts'
 import { EXERCISE, EXERCISES } from '../practice/exercises.ts'
+import { HelpTip } from './HelpTip.tsx'
 import { jamLine } from './jamLine.ts'
 import { DEGREE_SETS, useViewStore, view, type DegreeSet } from '../state/view.ts'
 import type { Degree } from '../music/degrees.ts'
@@ -91,6 +92,17 @@ function useHelp() {
   const look = useViewStore((s) => s.look)
   const value = helpValue(wheels, look)
   return { value, wheels, help: HELP.find((h) => helpValue(h.wheels, h.look) === value)! }
+}
+
+// Loop and Count-in's "?" (side job, the jargon backlog entry): what each does, and while a run
+// holds them, why first.
+const ABOUT = {
+  loop: 'On, the groove repeats until you stop it; off, it plays through once.',
+  countIn: 'A bar of four clicks before the groove starts.',
+}
+const RUN_HOLDS = {
+  prog: 'A scored run plays once, counted in.',
+  solo: 'An exercise plays once, counted in.',
 }
 
 // A focused menu takes the computer keys (type-ahead), so let go after a choice.
@@ -325,6 +337,7 @@ export function GrooveChord() {
  */
 export function Transport() {
   const { grooveId, tonic, bpm, loop, countIn, playing, scale, prog, solo } = useGrooveStore()
+  const held = prog !== null ? RUN_HOLDS.prog : solo && RUN_HOLDS.solo
   const running = useAudioStore((s) => s.status === 'running')
   const g = grooveOf(grooveId)
   const [min, max] = tempoRange(g)
@@ -511,24 +524,30 @@ export function Transport() {
               ))}
             </select>
           </label>
-          <label className="check">
-            <input
-              type="checkbox"
-              checked={loop && prog === null && !solo}
-              disabled={prog !== null || solo} // a run (Comp's, an exercise's) is one pass
-              onChange={(e) => groove.setLoop(e.target.checked)}
-            />
-            Loop
-          </label>
-          <label className="check">
-            <input
-              type="checkbox"
-              checked={countIn || prog !== null || solo}
-              disabled={prog !== null || solo} // a run always counts in
-              onChange={(e) => groove.setCountIn(e.target.checked)}
-            />
-            Count-in
-          </label>
+          <span className="tipped">
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={loop && prog === null && !solo}
+                disabled={prog !== null || solo} // a run (Comp's, an exercise's) is one pass
+                onChange={(e) => groove.setLoop(e.target.checked)}
+              />
+              Loop
+            </label>
+            <HelpTip about="Loop" text={held ? `${held} ${ABOUT.loop}` : ABOUT.loop} />
+          </span>
+          <span className="tipped">
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={countIn || prog !== null || solo}
+                disabled={prog !== null || solo} // a run always counts in
+                onChange={(e) => groove.setCountIn(e.target.checked)}
+              />
+              Count-in
+            </label>
+            <HelpTip about="Count-in" text={held ? `${held} ${ABOUT.countIn}` : ABOUT.countIn} />
+          </span>
         </div>
       </details>
     </div>

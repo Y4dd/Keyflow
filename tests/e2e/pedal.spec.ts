@@ -112,6 +112,21 @@ test('bend and glide-hold modes: the pedal bends or forces glide instead of sust
   expect((await targets(page))?.glideHold).toBe(false)
 })
 
+// The jargon side job: Bend amount and Bend time have a "?", outside their names, so the
+// radiogroup and the slider keep theirs.
+test('Bend amount and Bend time say what they set', async ({ page }) => {
+  await start(page)
+  const drawer = await pedalDrawer(page)
+  await expect(drawer.getByRole('radiogroup', { name: 'Bend amount', exact: true })).toBeVisible()
+  await expect(drawer.getByRole('slider', { name: 'Bend time', exact: true })).toBeVisible()
+  await expect(
+    drawer.getByRole('button', { name: 'About Bend amount' }),
+  ).toHaveAccessibleDescription(/A semitone is the very next key/)
+  await expect(drawer.getByRole('button', { name: 'About Bend time' })).toHaveAccessibleDescription(
+    /^How long a full bend takes to slide up/,
+  )
+})
+
 test('the bend key bends while held, and Space still works on a control reached with Tab', async ({
   page,
 }) => {

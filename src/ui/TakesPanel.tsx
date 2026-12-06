@@ -216,7 +216,7 @@ function Stats({
   take: StoredTake
   a: Analysis
   state: RefObject<RollState>
-  /** The id of the line that says what Landed on a tag counts. */
+  /** The id of the line that says what Chord tones on 1 and 3 counts. */
   why: string
 }) {
   const { stats } = a
@@ -244,7 +244,7 @@ function Stats({
       )}
       {strongBeats && stats.notes > 0 && (
         <div {...point('strong')} className="take-landed" aria-describedby={why}>
-          <dt>Landed on a tag</dt>
+          <dt>Chord tones on 1 and 3</dt>
           <dd>{landed(strongBeats)}</dd>
         </div>
       )}
@@ -259,7 +259,7 @@ function Stats({
 }
 
 /**
- * The one suggestion, and the line that takes its place while Landed on a tag is pointed at. On
+ * The one suggestion, and the line that takes its place while Chord tones on 1 and 3 is pointed at. On
  * an exercise run's take, its verdict and tip are the one suggestion (P4-T2): never red.
  */
 function Tip({ take, a, why }: { take: StoredTake; a: Analysis; why: string }) {
@@ -277,9 +277,9 @@ function Tip({ take, a, why }: { take: StoredTake; a: Analysis; why: string }) {
       ) : (
         <p className="take-tip">{suggestionText(a.suggestion, take, a.names)}</p>
       )}
-      {/* Takes the tip's place while Landed on a tag is pointed at, so nothing moves. */}
+      {/* Takes the tip's place while Chord tones on 1 and 3 is pointed at, so nothing moves. */}
       <p className="take-tip take-why" id={why}>
-        Notes on beats 1 and 3 that were in the chord playing then. Landing there makes a solo
+        A chord tone is a note of the chord playing then. Playing them on 1 and 3 makes a solo
         follow the changes.
       </p>
     </>

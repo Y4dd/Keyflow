@@ -156,7 +156,7 @@ const boxes = (page: Page) =>
  * (Slide into it, not yet, with two-digit counts) holds two lines under the roll at both sizes,
  * clear of the roll and the stats, with the roll at its 96px floor or more and the view unscrolled.
  * Measured on a copy standing in the verdict's place, so React's own line is left alone. Then
- * pointing at Landed on a tag swaps its line in without moving the roll.
+ * pointing at Chord tones on 1 and 3 swaps its line in without moving the roll.
  */
 async function expectVerdictReadable(page: Page) {
   const longest =

@@ -128,7 +128,7 @@ for (const look of LOOKS) {
     await expect(page.getByTestId('audio-status')).toHaveAttribute('data-status', 'running')
     await lookIs(page, look) // after Start audio: the first click anywhere turns sound on
     await options(page)
-    await card(page).getByLabel('Count-in').uncheck()
+    await card(page).getByLabel('Count-in', { exact: true }).uncheck()
     await card(page).getByRole('button', { name: 'Play' }).click()
 
     // B is outside i7 (Dm7) and minor pentatonic, and the third of IV7 (G7), which starts at

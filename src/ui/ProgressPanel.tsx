@@ -10,6 +10,7 @@ import {
   type Level,
 } from '../practice/progress.ts'
 import { watchProgress } from '../storage/db.ts'
+import { HelpTip } from './HelpTip.tsx'
 
 const DAYS = 14
 
@@ -26,6 +27,9 @@ const LEVELS: { level: Level; word: string }[] = [
   { level: 'new', word: 'New' },
   { level: 'locked', word: 'Not open yet' },
 ]
+// UNLOCK: known cold is a stability of a week; a type opens at about half its prerequisite's keys.
+const ABOUT_LEVELS =
+  'A box fills as you remember it longer. Full means known cold: likely still yours in a week, and it helps open the next type.'
 const WORD = Object.fromEntries(LEVELS.map((l) => [l.level, l.word])) as Record<Level, string>
 
 const pretty = (k: string) => k.replace('b', '♭').replace('#', '♯')
@@ -124,6 +128,7 @@ export function ProgressPanel() {
             ))}
           </ul>
         )}
+        {opened && <HelpTip about="the levels" text={ABOUT_LEVELS} />}
       </div>
 
       {loaded && !opened && (

@@ -46,7 +46,7 @@ test('settings survive a reload and reach the sound', async ({ page }) => {
   await (await sound(page, 'Main sound')).getByLabel(/Brightness/).fill('200')
   await (await radios(page, 'Pedal')).getByLabel('Bend', { exact: true }).check()
   await (await radios(page, 'Bend amount')).getByLabel('1 semitone').check()
-  await (await pedalDrawer(page)).getByLabel(/Bend time/).fill('250')
+  await (await pedalDrawer(page)).getByRole('slider', { name: 'Bend time' }).fill('250')
   await (await radios(page, 'Bend key')).getByLabel('Off').check()
   await (await pedalDrawer(page)).getByLabel(/Invert pedal/).check()
   await page.keyboard.press('Escape')
@@ -109,7 +109,9 @@ test('settings survive a reload and reach the sound', async ({ page }) => {
   await expect((await sound(page, 'Main sound')).getByLabel('Split point')).toHaveValue('48')
   await expect((await radios(page, 'Pedal')).getByLabel('Bend', { exact: true })).toBeChecked()
   await expect((await radios(page, 'Bend amount')).getByLabel('1 semitone')).toBeChecked()
-  await expect((await pedalDrawer(page)).getByLabel(/Bend time/)).toHaveValue('250')
+  await expect((await pedalDrawer(page)).getByRole('slider', { name: 'Bend time' })).toHaveValue(
+    '250',
+  )
   await expect((await radios(page, 'Bend key')).getByLabel('Off')).toBeChecked()
   await expect((await pedalDrawer(page)).getByLabel(/Invert pedal/)).toBeChecked()
   await expect((await sound(page, 'Main sound')).getByLabel(/EP Keys/)).toBeChecked()

@@ -428,6 +428,24 @@ strong {
   inset: auto 0 -8px;
 }
 
+/* At a row's right end, the sentence opens leftward, so it stays on the page. */
+.progress-head > .help-tip > [role='tooltip'],
+.pedal-bend .help-tip > [role='tooltip'] {
+  right: -8px;
+  left: auto;
+}
+
+/* Bend time's sits at the pedal drawer's foot, so its sentence opens upward, inside the drawer. */
+.pedal-bend .knobs .help-tip > [role='tooltip'] {
+  top: auto;
+  bottom: 100%;
+  margin: 0 0 8px;
+}
+
+.pedal-bend .knobs .help-tip > [role='tooltip']::before {
+  inset: auto 0 -8px;
+}
+
 /* Escape sets data-hidden until the "?" loses focus */
 .help-tip:not([data-hidden]):hover > [role='tooltip'],
 .help-tip:not([data-hidden]) > button:focus-visible + [role='tooltip'] {
@@ -928,8 +946,9 @@ strong {
   margin: 0;
 }
 
+/* the fourth column is Bend time's "?" */
 .sound-drawer .pedal-card .knobs {
-  grid-template-columns: max-content minmax(0, 1fr) 4.5em;
+  grid-template-columns: max-content minmax(0, 1fr) 4.5em auto;
 }
 
 .chip-row {
@@ -1841,7 +1860,7 @@ select:disabled,
 }
 
 /* The one suggestion, a plain sentence (not a yellow hint: it isn't a setup step), one line at
-   laptop sizes. While Landed on a tag is pointed at, the line saying what it counts takes its
+   laptop sizes. While Chord tones on 1 and 3 is pointed at, the line saying what it counts takes its
    place. */
 .take-tip {
   grid-area: tip;
@@ -1858,7 +1877,7 @@ select:disabled,
 }
 
 /* An exercise's verdict (P4-T13), read from the stand as Comp's result is: at reading size, two
-   lines held, so the line Landed on a tag swaps in doesn't move the roll; under the roll only, as
+   lines held, so the line Chord tones on 1 and 3 swaps in doesn't move the roll; under the roll only, as
    the stats run down beside both. */
 .take-verdict {
   font-size: var(--result-size);

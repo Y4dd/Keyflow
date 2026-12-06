@@ -53,5 +53,9 @@ test('attempts fill the heatmap and the practice days as they are recorded', asy
   await record(page, 'chord:E:min:root', first.card.dueAt.getTime())
   await expect(mark('chord:E:min:root')).toHaveAttribute('data-level', 'cold')
   await expect(progress.locator('.legend')).toContainText('Known cold 1')
+  // the jargon side job: a "?" after the legend says what the fill and known cold mean
+  await expect(
+    progress.getByRole('button', { name: 'About the levels' }),
+  ).toHaveAccessibleDescription(/^A box fills as you remember it longer. Full means known cold/)
   await expect(mark('chord:D:min:root')).toHaveAttribute('data-level', 'locked')
 })

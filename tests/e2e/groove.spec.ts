@@ -83,14 +83,32 @@ test('with Loop off it plays its bars once and stops by itself', async ({ page }
   await open(page)
   await startSound(page)
   await options(page)
-  await card(page).getByLabel('Loop').uncheck()
-  await card(page).getByLabel('Count-in').uncheck()
+  await card(page).getByLabel('Loop', { exact: true }).uncheck()
+  await card(page).getByLabel('Count-in', { exact: true }).uncheck()
   await card(page).getByLabel('Tempo').fill('140') // 4 bars ≈ 6.9 s
   await card(page).getByRole('button', { name: 'Play' }).click()
   expect((await ticks(page))!).toBeGreaterThanOrEqual(0)
   await expect(card(page).getByRole('button', { name: 'Play' })).toBeVisible({ timeout: 12_000 })
   expect(await ticks(page)).toBeNull()
   expect(await held(page)).toBe(0)
+})
+
+// The jargon side job: Loop and Count-in each have a "?", saying first why a scored run holds them.
+test('Loop and Count-in say what they do, and why a scored run holds them', async ({ page }) => {
+  await open(page)
+  await options(page)
+  const loop = card(page).getByRole('button', { name: 'About Loop' })
+  const countIn = card(page).getByRole('button', { name: 'About Count-in' })
+  await expect(loop).toHaveAccessibleDescription(/^On, the groove repeats until you stop it/)
+  await expect(countIn).toHaveAccessibleDescription(
+    'A bar of four clicks before the groove starts.',
+  )
+  await page.goto('/#/comp')
+  await page.getByRole('combobox', { name: 'Chords' }).selectOption({ label: 'Dorian funk vamp' })
+  await options(page)
+  await expect(card(page).getByLabel('Loop', { exact: true })).toBeDisabled()
+  await expect(loop).toHaveAccessibleDescription(/^A scored run plays once, counted in. On,/)
+  await expect(countIn).toHaveAccessibleDescription(/^A scored run plays once, counted in. A bar/)
 })
 
 // P2-T29: Enter takes Jam's yellow step (D1), and while the groove plays the readout names its
@@ -191,7 +209,7 @@ test('every groove in the menu plays at its own key and tempo', async ({ page })
   await open(page)
   await startSound(page)
   await options(page)
-  await card(page).getByLabel('Count-in').uncheck()
+  await card(page).getByLabel('Count-in', { exact: true }).uncheck()
   await card(page).getByRole('button', { name: 'Play' }).click()
   const menu = card(page).getByRole('combobox', { name: 'Groove' })
   for (const [name, key, bpm] of [
