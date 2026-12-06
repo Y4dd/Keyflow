@@ -65,7 +65,8 @@ test('the keys and the lane follow the tokens', async ({ page }) => {
     await expectViewFitsEverywhere(page, `in ${view}`)
   }
   await page.goto('/#/practice')
-  await expect(page.locator('table.heatmap')).toHaveCount(4)
+  // every track open: one shows at a time, with its track chips (the full grid's backlog entry)
+  await expect(page.getByRole('radiogroup', { name: 'Track' }).getByRole('radio')).toHaveCount(4)
   const across = await page
     .locator('.heatmaps-row')
     .evaluate((row) => row.scrollWidth - row.clientWidth)
