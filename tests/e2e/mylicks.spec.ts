@@ -175,6 +175,18 @@ test('bars of a take become a lick, learned in another key, kept, then deleted',
   await page.waitForFunction(() => (window as DevWindow).__keyflow !== undefined)
   await page.getByRole('radio', { name: 'Licks' }).check()
   await picker.selectOption({ label: 'Pickup of mine' })
+  await panel.locator('.lick-about').click() // starts sound: the step is yellow
+  await expect(page.getByTestId('audio-status')).toHaveAttribute('data-status', 'running')
+  const yellow = panel.locator('.lick-actions .primary')
+  await expect(yellow).toHaveCount(1)
+  await panel.getByRole('button', { name: 'Delete this lick' }).click()
+  // the question is the next step: no yellow, and Enter is Keep, not a pass
+  await expect(yellow).toHaveCount(0)
+  await expect(panel.getByRole('button', { name: 'Keep' })).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(panel.getByRole('button', { name: 'Keep' })).toBeHidden()
+  await expect(yellow).toHaveCount(1)
+  await expect(panel.getByRole('button', { name: 'Stop' })).toBeHidden()
   await panel.getByRole('button', { name: 'Delete this lick' }).click()
   await panel.getByRole('button', { name: 'Delete lick' }).click()
   await expect(picker).toHaveValue('pocket-pickup')

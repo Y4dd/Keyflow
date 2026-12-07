@@ -50,6 +50,9 @@ const MARK_WORDS: Record<NoteMark, string> = {
 const ABOUT = `A lick is a short phrase to learn by heart, then drop into your solos. Listen, play along slowly with its keys shown, then at tempo as they fade, then from memory: that pass is rated and the lick comes back when it’s due. A slide holds the key before into the next, so the lead glides; a bend lifts the note one scale step after you press it (the pedal in Bend mode, or the laptop bend key).`
 
 /** The step's button: what it plays. */
+// Stable, so it focuses once, as the question opens, not on every render
+const focusOnMount = (b: HTMLButtonElement | null) => b?.focus()
+
 function actionLabel(stage: Stage, bpm: number): string {
   switch (stage) {
     case 'listen':
@@ -188,6 +191,7 @@ export function LicksPanel() {
     )
 
   const stage = ladder?.stage ?? null
+  const deciding = asking === lick.id
   const shown =
     !ladder || stage === 'listen' || stage === 'jam' ? 'all' : shownKeys(ladder, firstAsked)
   return (
@@ -264,13 +268,14 @@ export function LicksPanel() {
           ) : (
             <button
               type="button"
-              className={running ? 'primary' : undefined}
+              // the delete question, while open, is the next step: no yellow here, and Enter is Keep
+              className={running && !deciding ? 'primary' : undefined}
               disabled={!ladder || recording}
-              aria-keyshortcuts="Enter"
+              aria-keyshortcuts={deciding ? undefined : 'Enter'}
               onClick={licks.play}
             >
               {ladder ? actionLabel(ladder.stage, ladder.bpm) : 'Listen'}
-              <kbd aria-hidden="true">Enter</kbd>
+              {!deciding && <kbd aria-hidden="true">Enter</kbd>}
             </button>
           )}
           {stage === 'memory' && (
@@ -279,11 +284,11 @@ export function LicksPanel() {
             </button>
           )}
           {isMine(lick.id) &&
-            (asking === lick.id ? (
+            (deciding ? (
               // inline, as a take's Delete: its ratings stay, the lick goes (P6-T5)
               <span className="take-confirm" role="group" aria-label="Delete this lick for good?">
                 <span>Delete this lick for good?</span>
-                <button type="button" onClick={() => setAsking(null)}>
+                <button type="button" ref={focusOnMount} onClick={() => setAsking(null)}>
                   Keep
                 </button>
                 <button
