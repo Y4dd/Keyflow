@@ -140,7 +140,8 @@ describe('match this sound (P6-T7)', () => {
   it('never names the answer for a choice of two or three: only that this one isn’t it', () => {
     for (const y of [0, 1, 2])
       for (const t of [0, 1, 2]) if (y !== t) expect(towardWords('wave', y, t)).toMatch(/^Not this/)
-    expect(towardWords('subPath', 0, 1)).toMatch(/^Not this Sub path/)
+    expect(towardWords('wave', 0, 1)).toBe('Not this Waveform: try another.')
+    expect(towardWords('subPath', 0, 1)).toBe('Not this Sub path: try the other.') // one action (rule 2)
   })
 
   it('rates a knob by its first check, a direction capping it at Hard', () => {

@@ -334,8 +334,9 @@ export function check(round: Round, yours: KnobValues): KnobCheck[] {
 export function towardWords(knob: LabKnob, yours: number, target: number): string {
   const game = KNOBS.find((k) => k.knob === knob)!
   // a quality word for a choice of two or three would name the answer (the lab's steps give
-  // each waveform and sub path its own): say only that this one isn't it
-  if (!game.up) return `Not this ${spec(knob).label}: hear the sound again, then try another.`
+  // each waveform and sub path its own): say only that this one isn't it, and one thing to do
+  if (!game.up)
+    return `Not this ${spec(knob).label}: try ${spec(knob).choices!.length === 2 ? 'the other' : 'another'}.`
   return target > yours ? game.up : game.down
 }
 
