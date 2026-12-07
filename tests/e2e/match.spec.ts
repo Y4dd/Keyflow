@@ -3,7 +3,7 @@ import { knobToPosition, positionToKnob } from '../../src/audio/curves.ts'
 import { LAB_SYNTH } from '../../src/audio/presets/index.ts'
 import type { LabKnob } from '../../src/audio/presets/types.ts'
 import { CONTEXTS, KNOBS, makeRound } from '../../src/practice/match.ts'
-import { expectViewFitsEverywhere } from './fit.ts'
+import { expectValuesBesideSliders, expectViewFitsEverywhere } from './fit.ts'
 
 // Match this sound (P6-T7): a round asks a knob, Check says which way to turn it, a match rates
 // its `sound:` item, Show me puts the target on and asks it again, and leaving gives your knobs
@@ -139,6 +139,7 @@ test('two settled knobs come as a pair, and leaving gives your knobs back', asyn
   await expect.poll(async () => (await round(page))?.asks).toEqual(['cutoff', 'resonance'])
   await expect(game(page).getByRole('slider')).toHaveCount(2)
   await expectViewFitsEverywhere(page, 'with two knobs')
+  await expectValuesBesideSliders(page, 'with two knobs')
   // one right, one off: the off one's direction and the right one said
   const r = (await round(page))!
   await game(page).getByRole('button', { name: 'Hear the sound' }).click()

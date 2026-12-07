@@ -45,3 +45,28 @@ export async function expectViewFitsEverywhere(page: Page, what = '') {
   }
   await page.setViewportSize(FIT_SIZES[0])
 }
+
+/** Fails, naming the knob, if a slider's value text sits nearer the next knob's label than its
+ *  own slider in a row of knobs (P6-T8 audit). Measures the text itself, not its grid cell. */
+export async function expectValuesBesideSliders(page: Page, what = '') {
+  const far = await page.locator('main.view .knobs').evaluateAll((rows) =>
+    rows.flatMap((row) => {
+      const knobs = [...row.querySelectorAll('.knob')]
+      return knobs.flatMap((knob, i) => {
+        const slider = knob.querySelector('input[type=range]')
+        const value = knob.querySelector('output')
+        if (!slider || !value?.firstChild) return []
+        const text = document.createRange()
+        text.selectNodeContents(value)
+        const t = text.getBoundingClientRect()
+        const own = t.left - slider.getBoundingClientRect().right
+        const label = knobs[i + 1]?.querySelector('span')?.getBoundingClientRect()
+        // the next knob counts only on this row
+        const next =
+          label && Math.abs(label.top - t.top) < t.height ? label.left - t.right : Infinity
+        return own < next && own < 24 ? [] : [`${knob.textContent} (${own}px off its slider)`]
+      })
+    }),
+  )
+  expect(far, `a value sits far from its slider ${what}`).toEqual([])
+}

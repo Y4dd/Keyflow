@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { expectViewFitsEverywhere } from './fit.ts'
+import { expectValuesBesideSliders, expectViewFitsEverywhere } from './fit.ts'
 import { sound } from './sound.ts'
 
 // The sound lab (P6-T1): opened from the sound drawer, it takes the keys for Lab Synth and gives
@@ -198,7 +198,9 @@ test('the last step ends in Jam with the sound built', async ({ page }) => {
   await expect(page.locator('.zone-button').filter({ hasText: 'Left:' })).toBeVisible()
 })
 
-test('every step fits the view without scrolling', async ({ page }) => {
+test('every step fits the view without scrolling, each value beside its slider', async ({
+  page,
+}) => {
   await openLab(page)
   for (const title of [
     'Waveforms',
@@ -211,6 +213,7 @@ test('every step fits the view without scrolling', async ({ page }) => {
   ]) {
     await step(page, title)
     await expectViewFitsEverywhere(page, `on ${title}`)
+    await expectValuesBesideSliders(page, `on ${title}`)
   }
 })
 
