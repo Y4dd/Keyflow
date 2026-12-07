@@ -1870,7 +1870,8 @@ select:disabled,
 }
 
 /* Save as lick's choice in the take's head, in the action pills' place (as Delete's question):
-   From bar, Length, Name, then Save lick and Cancel; the take's select gives way. Its line under
+   From bar, Length, Name, then Save lick and Cancel; the take's select shows its label whole
+   at 1280 and above, as Name is short enough there (11ch, the P6-T8 audit). Its line under
    the head says how it went (a plain line, not a setup hint). */
 .lick-cut {
   display: flex;
@@ -1883,8 +1884,10 @@ select:disabled,
   flex: none;
 }
 
+/* shortcut: 11ch fits the longest groove name's label at 1280 with about 20px to spare; a longer
+   groove name or take label needs the select's label shortened instead */
 .lick-cut input[type='text'] {
-  width: 16ch;
+  width: 11ch;
 }
 
 /* Save as lick's line, in the one suggestion's place (P6-T10); the suggestion keeps its room

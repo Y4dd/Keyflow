@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { expectViewFitsEverywhere } from './fit.ts'
+import { expectViewFitsEverywhere, FIT_SIZES } from './fit.ts'
 
 // Saving a lick from your own take (P6-T5): bars of a take, chosen on the roll or by the row's
 // controls, become a lick in Licks, learned and rated in any key, kept over a reload, and deleted.
@@ -63,6 +63,22 @@ async function seedTake(page: Page) {
   )
 }
 
+/** How many pixels the take's select is short of showing its chosen label whole: its width beside
+ *  a copy holding only that label at its natural width, in the same place and font. */
+const selectClips = (page: Page) =>
+  page
+    .getByTestId('takes')
+    .locator('.take-pick select')
+    .evaluate((s: HTMLSelectElement) => {
+      const one = s.cloneNode(false) as HTMLSelectElement
+      one.append(new Option(s.selectedOptions[0]!.text))
+      Object.assign(one.style, { position: 'absolute', maxWidth: 'none', visibility: 'hidden' })
+      s.parentElement!.append(one)
+      const short = Math.ceil(one.getBoundingClientRect().width - s.getBoundingClientRect().width)
+      one.remove()
+      return short
+    })
+
 test('the save row, then the saved line, is the one line under the roll, and the card fits', async ({
   page,
 }) => {
@@ -80,6 +96,13 @@ test('the save row, then the saved line, is the one line under the roll, and the
   await expect(tip).toBeHidden()
   expect((await roll.boundingBox())!.height, 'the roll keeps its size').toBe(before)
   await expectViewFitsEverywhere(page, 'with the save row open')
+  for (const size of [...FIT_SIZES].reverse()) {
+    await page.setViewportSize(size)
+    expect(
+      await selectClips(page),
+      `the take's select clips its label at ${size.width}`,
+    ).toBeLessThanOrEqual(0)
+  }
   // the longest name, so the saved line wraps
   const name = 'W'.repeat(40)
   await takesCard.getByRole('textbox', { name: 'Name' }).fill(name)
