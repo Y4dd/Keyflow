@@ -128,6 +128,13 @@ test('a lick is heard, played from memory, rated; a miss names its key; a stop r
   await expect(line).toHaveText(/^Play it from memory/)
   await page.waitForTimeout(500)
   expect(await logs(page)).toHaveLength(2)
+
+  // Clean, with the help the miss brought back: Hard, said in the panel's words, not the rating's
+  await panel.getByRole('button', { name: /^Play from memory/ }).click()
+  await playPass(page)
+  await expect(line).toHaveText(/^Clean, with help, so it comes back sooner./, { timeout: 15_000 })
+  await expect.poll(() => logs(page).then((l) => l.length)).toBe(3)
+  expect((await logs(page))[2]).toMatchObject({ rating: 2, wrongNotes: 0 })
 })
 
 /** The WCAG contrast of a button's `kbd` text, drawn at its opacity, against what's behind it. */

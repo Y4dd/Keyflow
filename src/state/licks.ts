@@ -292,7 +292,7 @@ function finish(p: Pass) {
     rated !== undefined && !good && !said
       ? p.ladder.help >= 3
         ? 'Clean, but you heard it first, so it counts as practice.'
-        : 'Clean, with help, so it counts as Hard.'
+        : 'Clean, with help, so it comes back sooner.' // no rating word on screen (checklist 10)
       : null
   const first = said?.text ?? helped ?? (good ? 'Clean.' : null)
   set({ ladder, passing: false, grade: g.marks, firstAsked: false })
