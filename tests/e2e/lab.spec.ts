@@ -67,6 +67,17 @@ test('the lab takes the keys for Lab Synth over the whole keyboard and gives the
   await expect(page.locator('.zone-button').filter({ hasText: 'Left:' })).toBeVisible()
 })
 
+test('a tab reloaded in the lab still gives the keys back after', async ({ page }) => {
+  await openLab(page)
+  await page.waitForTimeout(600) // past the settings' 300 ms save
+  await page.reload()
+  await page.waitForFunction(() => (window as DevWindow).__keyflow !== undefined)
+  await expect(mainPill(page)).toContainText('Lab Synth')
+  await page.goto('/#/jam')
+  await expect(mainPill(page)).toContainText('Funk Lead')
+  await expect(page.locator('.zone-button').filter({ hasText: 'Left:' })).toBeVisible()
+})
+
 test('a part passes on a note played with its knobs set, not before', async ({ page }) => {
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(e.message))

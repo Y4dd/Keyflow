@@ -12,6 +12,7 @@ import {
   toStored,
   type Settings,
 } from '../storage/settings.ts'
+import type { KeyboardLayout } from '../audio/zones.ts'
 import { audio, useAudioStore } from './audio.ts'
 import { useCalibrationStore } from './calibration.ts'
 import { groove, useGrooveStore } from './groove.ts'
@@ -22,12 +23,23 @@ import { useViewStore, view } from './view.ts'
 // Sliders change knobs many times a second; one write per pause.
 const SAVE_DELAY_MS = 300
 
+/** While the sound lab holds the keys, the layout it will give back is the one saved. */
+let lent: KeyboardLayout | null = null
+/**
+ * The lab's layout from before it took the keys, saved in place of the live one; null as it leaves.
+ * shortcut: a zone or split change made inside the lab isn't saved until it leaves (a reload there
+ * drops it); save it into the lent layout if anyone changes zones mid-lab.
+ */
+export function saveLayoutAs(layout: KeyboardLayout | null) {
+  lent = layout
+}
+
 function collect(): Settings {
   const a = useAudioStore.getState()
   const m = useMidiStore.getState()
   const c = useCalibrationStore.getState()
   return {
-    layout: a.layout,
+    layout: lent ?? a.layout,
     knobs: a.knobs,
     expression: a.expression,
     mixer: a.mixer,

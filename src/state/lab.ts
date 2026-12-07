@@ -9,7 +9,7 @@ import type { KeyboardLayout } from '../audio/zones.ts'
 import { inputBus } from '../input/bus.ts'
 import type { InputEvent } from '../input/types.ts'
 import { audio, useAudioStore } from './audio.ts'
-import { startSettings } from './settings.ts'
+import { saveLayoutAs, startSettings } from './settings.ts'
 
 export const LAB: PresetId = 'lab-synth'
 /** The step after the seven (P6-T2): every knob, and your saved sounds. */
@@ -59,10 +59,8 @@ function handle(e: InputEvent) {
 export const lab = {
   /**
    * The keys play Lab Synth over the whole keyboard (the split off), once saved settings are in,
-   * so what's put back is the saved layout. The first visit opens the step.
-   * shortcut: a tab closed or reloaded in the lab keeps Lab Synth and the split off in saved
-   * settings, and the next visit to the lab then takes that as the layout to put back; save the
-   * layout from before the lab (or restore it on pagehide) if that surprises anyone.
+   * so what's put back is the saved layout, and that layout is what's saved while the lab shows
+   * (a tab closed or reloaded here comes back with it). The first visit opens the step.
    */
   enter() {
     const mine = ++entry
@@ -70,6 +68,7 @@ export const lab = {
     void startSettings().then(() => {
       if (mine !== entry) return
       before = useAudioStore.getState().layout
+      saveLayoutAs(before)
       audio.setSplit(false)
       audio.setZonePreset('main', LAB)
       if (!opened) lab.open(useLabStore.getState().step)
@@ -82,6 +81,7 @@ export const lab = {
     unsubscribe?.()
     unsubscribe = null
     held.clear()
+    saveLayoutAs(null)
     if (before) {
       audio.setSplit(before.split)
       audio.setZonePreset('main', keep ? LAB : before.main.presetId)
