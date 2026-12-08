@@ -64,7 +64,7 @@ Each phase file stands alone: goal, scope, tasks with IDs and acceptance criteri
 | 6 | Sound lab and leads | Checked (2026-12-08) except P6-T7's must-pass; P6-T12 open (where you are in a lick) | [phase-6-sound-lab-leads.md](docs/phases/phase-6-sound-lab-leads.md) |
 | 7 | Practice coach and sound set | Built (2026-12-08): T2, T5–T7, T10, T12 checks queued; the rest done | [phase-7-practice-coach-sound-set.md](docs/phases/phase-7-practice-coach-sound-set.md) |
 | 8 | Harmony for comping | Built (2026-12-08): T6, T7 taste checks queued; the rest done | [phase-8-harmony-for-comping.md](docs/phases/phase-8-harmony-for-comping.md) |
-| 9 | Charts from the song | Built (2026-12-08): T2, T4, T8 taste queued; T5 waits on the Beat This! yes; the rest done | [phase-9-charts-from-the-song.md](docs/phases/phase-9-charts-from-the-song.md) |
+| 9 | Charts from the song | Built (2026-12-08): T2, T4, T8 taste queued; the rest done (T5: Beat This! measured, not adopted) | [phase-9-charts-from-the-song.md](docs/phases/phase-9-charts-from-the-song.md) |
 | 10 | Cool jazz, voicings and grooves | Building (2026-12-08): T1, T2 done; T3–T5 taste and T6 must-pass queued; T7 audit done, fixes T8–T10 open | [phase-10-cool-jazz.md](docs/phases/phase-10-cool-jazz.md) |
 | 11 | Smaller steps: open material only, items to criterion, a comping ladder, say the names | Building (2026-12-08): T1–T3 in parallel | [phase-11-smaller-steps.md](docs/phases/phase-11-smaller-steps.md) |
 
@@ -90,6 +90,7 @@ Phase 2's entries up to its close are in [`docs/decisions/phase-2.md`](docs/deci
 - 2026-12-08: **Sound colours are held apart (backlog fix).** `palette.test` keeps every sound over 17 ΔE76 from the others and the theme tags, with luminance over 0.25 so a slider keeps its dark track. A new sound picks a colour that passes both.
 - 2026-12-08: **Jam follows each chord's scale (P10-T6).** On a groove or chart with `Groove.chordScales`, Jam's keys and bend take the key's own scale when the chord is in the key, else the quality's; `harmonyAt` with no scale returns it. `setScale` (licks, sessions, the menu) picks one scale and turns following off. Takes record `chordScales`.
 - 2026-12-08: **Phase 11, smaller steps (the user, after a first 15-minute day jumped from note drills to comping).** Today's Apply uses only opened material; a new or missed item comes back in its session until played once unaided (only the first try rated); Comp gets a ladder (roots, shells, full voicing with the backing waiting, then in time, the only rated step); new items carry a say-the-names cue (production effect), never graded. Evidence: `docs/design/research-2026-12-08-practice-granularity.md`.
+- 2026-12-08: **Beat This! isn't adopted for the grid (P9-T5).** The user's songs don't drift (steady fits within 0.02 BPM of `tempo.ts`), so a tempo map isn't worth its format change. It may later place bar 1 only, on `tempo.ts`'s grid, if the user's `firstBeat` values show it beats `barPhase` (half a bar off on one song). Its checkpoint and venv stay in `local/beat-this/`, never committed.
 
 ---
 
