@@ -15,6 +15,7 @@ export const CHORD_STYLES = [
   { id: 'arp-updown-16', name: 'Arpeggio up and down, 16ths' },
   { id: 'pad', name: 'Pad' },
   { id: 'broken', name: 'Broken (soul)' },
+  { id: 'jazz', name: 'Jazz comp' }, // P10-T4: jazzHits, on rootless voicings
 ] as const
 
 export type ChordStyleId = (typeof CHORD_STYLES)[number]['id']
@@ -25,6 +26,8 @@ export const LOW_ROOT = -1
 export interface StyleHit extends Hit {
   /** Indexes into the chord's voicing notes, low to high, or LOW_ROOT. */
   notes: number[]
+  /** The next bar's chord, struck ahead of its bar line (the jazz comp's anticipation). */
+  next?: boolean
 }
 
 const ON_BEAT = 0.7
@@ -36,7 +39,7 @@ const OFF_BEAT = 0.55
  * hit ends by the span's end.
  */
 export function styleHits(
-  style: Exclude<ChordStyleId, 'stabs'>,
+  style: Exclude<ChordStyleId, 'stabs' | 'jazz'>,
   start: number,
   length: number,
   size: number,
@@ -60,5 +63,45 @@ export function styleHits(
     for (let s = 0, i = 0; s < length; s += every, i++)
       add(s, every, (start + s) % 4 === 0 ? ON_BEAT : OFF_BEAT, [order[i % order.length]!])
   }
+  return hits
+}
+
+/**
+ * The jazz comp (P10-T4): short, sparse chords on the 8ths, which swing as the groove does. A chord
+ * that starts a bar (`opens`) strikes on 1 and the "and" of 2, a dotted quarter then an 8th; a bar
+ * that goes on with its chord, or whose chord came early, has the "and" of 2 and beat 4. When the
+ * next bar brings a new chord (`anticipates`), the "and" of 4 strikes it, ahead of the bar line,
+ * in place of beat 4. A chord that starts mid-bar strikes once, on its change. Steps are from the
+ * span's start at bar step `start`, as styleHits'; every hit ends by the span's end.
+ */
+export function jazzHits(
+  start: number,
+  length: number,
+  size: number,
+  opens: boolean,
+  anticipates: boolean,
+): StyleHit[] {
+  const all = Array.from({ length: size }, (_, i) => i)
+  const hits: StyleHit[] = []
+  const at = (barStep: number, len: number, velocity: number, next = false) => {
+    const step = barStep - start
+    if (step >= 0 && step < length)
+      hits.push({
+        step,
+        length: Math.min(len, length - step),
+        velocity,
+        notes: all,
+        ...(next && { next }),
+      })
+  }
+  if (start > 0) {
+    if (opens) at(start + (start % 2), 2, 0.55) // on the 8th at or after the change (three to a bar)
+  } else {
+    if (opens) at(0, 3, 0.55)
+    at(6, 2, 0.5)
+    if (!opens && !anticipates) at(12, 2, 0.45)
+  }
+  // only a span of half a bar or more anticipates, so a quick change keeps its own hit
+  if (anticipates && length >= 8) at(14, 2, 0.55, true)
   return hits
 }

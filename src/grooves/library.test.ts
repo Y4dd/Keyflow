@@ -1,14 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { pc } from '../music/harmony.ts'
+import { heardTones, pc } from '../music/harmony.ts'
 import { BEATS_PER_BAR, harmonyAt, STEPS_PER_BEAT, transpose, type Hit } from './groove.ts'
-import { BACKINGS } from './jazzAudition.ts'
-import { barEvents } from './schedule.ts'
+import { GROOVES } from './library.ts'
+import { BAR_TICKS, barEvents } from './schedule.ts'
 
 // The shipped grooves are data, so these are the invariants the player and the ear rely on.
 const KEY_STEPS = { major: [0, 2, 4, 5, 7, 9, 11], minor: [0, 2, 3, 5, 7, 8, 10] }
 
-// P10-T3's audition backing too: the chart plays it
-describe.each(BACKINGS.map((g) => [g.name, g] as const))('%s', (_, g) => {
+describe.each(GROOVES.map((g) => [g.name, g] as const))('%s', (_, g) => {
   const loopSteps = g.bars * BEATS_PER_BAR * STEPS_PER_BEAT
   const events = (groove = g) =>
     Array.from({ length: groove.bars }, (_, bar) => barEvents(groove, bar)).flat()
@@ -49,8 +48,29 @@ describe.each(BACKINGS.map((g) => [g.name, g] as const))('%s', (_, g) => {
     for (const e of events()) {
       if (e.kind !== 'on' || e.part !== 'bass') continue
       const h = harmonyAt(g, e.tick)
+      // a walking or two-feel line (P10-T2) steps in chromatically: its beat 1 is the chord's
+      // (walk.test.ts checks the rest of the line)
+      if (g.bass.line !== undefined) {
+        if (e.tick % BAR_TICKS === 0) expect(heardTones(h)).toContain(pc(e.note))
+        continue
+      }
       const inKey = KEY_STEPS[g.key.mode].includes(pc(e.note - g.key.tonic))
       expect(inKey || h.chordTones.includes(pc(e.note))).toBe(true)
+    }
+  })
+
+  it('keeps the chords on the chord: its tones, or the 9th or 6th a voicing colours it with', () => {
+    const allowed = (h: ReturnType<typeof harmonyAt>) => [
+      ...h.chordTones,
+      ...[2, 9].map((i) => pc(h.chordRoot + i)),
+    ]
+    for (const e of events()) {
+      if (e.kind !== 'on' || e.part !== 'chords') continue
+      const ok = allowed(harmonyAt(g, e.tick))
+      // a jazz comp's last 8th anticipates the next bar's chord (P10-T4)
+      if (e.tick % BAR_TICKS >= (BAR_TICKS * 7) / 8)
+        ok.push(...allowed(harmonyAt(g, e.tick - (e.tick % BAR_TICKS) + BAR_TICKS)))
+      expect(ok, `${g.id} tick ${e.tick}`).toContain(pc(e.note))
     }
   })
 
@@ -72,6 +92,6 @@ describe.each(BACKINGS.map((g) => [g.name, g] as const))('%s', (_, g) => {
 })
 
 it('gives every groove its own id and name', () => {
-  expect(new Set(BACKINGS.map((g) => g.id)).size).toBe(BACKINGS.length)
-  expect(new Set(BACKINGS.map((g) => g.name)).size).toBe(BACKINGS.length)
+  expect(new Set(GROOVES.map((g) => g.id)).size).toBe(GROOVES.length)
+  expect(new Set(GROOVES.map((g) => g.name)).size).toBe(GROOVES.length)
 })

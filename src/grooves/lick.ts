@@ -73,6 +73,9 @@ export function lickChordAt(lick: Lick, step: number): string {
  * 16th, so one held into the next chord doesn't fit. Any beat counts, mid-bar starts included.
  */
 export function fitsAt(lick: Lick, groove: Groove): number[] {
+  // shortcut: licks are written and played on 16th swing (stepAt); swung 8ths (P10-T4's grooves)
+  // get none until licks in the style come, with an 8ths grid for passes
+  if ((groove.swingUnit ?? 16) !== 16) return []
   if (lick.mode !== groove.key.mode) return []
   if (lick.scale !== groove.soloScale && !groove.altScales.includes(lick.scale)) return []
   const loopBeats = groove.progression.reduce((sum, c) => sum + c.beats, 0)

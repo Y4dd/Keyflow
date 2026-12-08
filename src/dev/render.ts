@@ -12,7 +12,7 @@ import { createGroovePlayer, GROOVE_PARTS, type GroovePart } from '../audio/tone
 import type { Instrument } from '../audio/tone/instrument.ts'
 import { createInstrument } from '../audio/tone/instrument.ts'
 import { BEATS_PER_BAR, type Groove, type KitId, type KitSetId } from '../grooves/groove.ts'
-import { BACKINGS } from '../grooves/jazzAudition.ts'
+import { GROOVES } from '../grooves/library.ts'
 import { CHART_ID } from '../grooves/chart.ts'
 import { grooveOf } from '../state/groove.ts'
 import { createMaster } from '../audio/tone/master.ts'
@@ -175,7 +175,7 @@ export async function grooveSamples(
   tries = 3,
 ): Promise<{ samples: Float32Array; rate: number; bar: number }> {
   const base =
-    spec.groove === CHART_ID ? grooveOf(CHART_ID) : BACKINGS.find((g) => g.id === spec.groove)
+    spec.groove === CHART_ID ? grooveOf(CHART_ID) : GROOVES.find((g) => g.id === spec.groove)
   if (!base) throw new Error(`Unknown groove ${spec.groove}`)
   const groove = { ...base, ...spec.with }
   const bar = (BEATS_PER_BAR * 60) / groove.tempo

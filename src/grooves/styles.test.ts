@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { CHORD_STYLES, LOW_ROOT, styleHits, type ChordStyleId } from './styles.ts'
+import { CHORD_STYLES, jazzHits, LOW_ROOT, styleHits, type ChordStyleId } from './styles.ts'
 
 const brief = (
-  style: Exclude<ChordStyleId, 'stabs'>,
+  style: Exclude<ChordStyleId, 'stabs' | 'jazz'>,
   start: number,
   length: number,
   size: number,
@@ -69,7 +69,7 @@ describe('styleHits', () => {
 
   it('ends every hit by its span, with notes the voicing has, in every style', () => {
     for (const { id } of CHORD_STYLES) {
-      if (id === 'stabs') continue
+      if (id === 'stabs' || id === 'jazz') continue
       for (let size = 1; size <= 5; size++)
         for (let length = 1; length <= 16; length++)
           for (const h of styleHits(id, 0, length, size)) {
@@ -78,5 +78,40 @@ describe('styleHits', () => {
             for (const n of h.notes) expect(n === LOW_ROOT || (n >= 0 && n < size)).toBe(true)
           }
     }
+  })
+})
+
+describe('jazzHits (P10-T4)', () => {
+  const said = (start: number, length: number, opens: boolean, anticipates: boolean) =>
+    jazzHits(start, length, 4, opens, anticipates).map(
+      (h) => `${start + h.step}+${h.length}${h.next ? ' next' : ''}`,
+    )
+
+  it('opens a bar on 1 and the "and" of 2, a dotted quarter then an 8th', () => {
+    expect(said(0, 16, true, false)).toEqual(['0+3', '6+2'])
+  })
+  it('strikes the next bar’s chord on the "and" of 4 when it changes there', () => {
+    expect(said(0, 16, true, true)).toEqual(['0+3', '6+2', '14+2 next'])
+    expect(said(0, 16, false, true)).toEqual(['6+2', '14+2 next']) // its chord came early
+  })
+  it('goes on with a held chord on the "and" of 2 and beat 4', () => {
+    expect(said(0, 16, false, false)).toEqual(['6+2', '12+2'])
+  })
+  it('strikes a mid-bar change once, and anticipates only from half a bar', () => {
+    expect(said(8, 8, true, true)).toEqual(['8+2', '14+2 next'])
+    expect(said(12, 4, true, true)).toEqual(['12+2'])
+    expect(said(0, 4, true, false)).toEqual(['0+3'])
+  })
+  it('keeps every hit on an 8th and inside its span, with the whole voicing', () => {
+    for (let start = 0; start < 16; start++)
+      for (let length = 1; start + length <= 16; length++)
+        for (const opens of [true, false])
+          for (const ant of [true, false])
+            for (const h of jazzHits(start, length, 4, opens, ant)) {
+              expect((start + h.step) % 2).toBe(0)
+              expect(h.step + h.length).toBeLessThanOrEqual(length)
+              expect(h.length).toBeGreaterThan(0)
+              expect(h.notes).toEqual([0, 1, 2, 3])
+            }
   })
 })

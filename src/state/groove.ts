@@ -22,7 +22,6 @@ import {
 import type { Wheels } from '../music/highlight.ts'
 import { scalePcs, type HarmonyAt, type ScaleId } from '../music/harmony.ts'
 import { GROOVES } from '../grooves/library.ts'
-import { BACKINGS } from '../grooves/jazzAudition.ts'
 import {
   barsOf,
   CHART_ID,
@@ -132,7 +131,7 @@ const set = useGrooveStore.setState
 const get = useGrooveStore.getState
 
 export const grooveOf = (id: string): Groove =>
-  id === CHART_ID ? jamChart().groove : (BACKINGS.find((g) => g.id === id) ?? first)
+  id === CHART_ID ? jamChart().groove : (GROOVES.find((g) => g.id === id) ?? first)
 
 /**
  * Why Jam's chart can't play, said where "Press Play" would be (P7-T11), or null when it can (or
@@ -275,7 +274,8 @@ export function shownGroove(): Groove {
 /** The chosen rhythm pattern, swung like the groove, or null to comp on the changes. */
 export const shownRhythm = (): RhythmPattern | null => {
   const r = rhythmOf(get().rhythm)
-  return r && rhythmPattern(r, baseGroove().swing)
+  const g = baseGroove()
+  return r && rhythmPattern(r, g.swing, g.swingUnit)
 }
 
 export const shownHarmony = (): HarmonyAt => harmonyAt(shownGroove(), shownTick(), get().scale)

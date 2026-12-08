@@ -26,8 +26,11 @@ export function cantCut(take: Take): string | null {
   // shortcut: a lick is cut on its groove's swing, which a chart take doesn't keep; keep the
   // backing's id in the take if a chart take's licks are wanted
   if (take.chart) return 'A take over your chart can’t be saved as a lick yet.'
-  if (!GROOVES.some((g) => g.id === take.grooveId))
-    return 'Its groove isn’t in the app any more, so it can’t be saved as a lick.'
+  const groove = GROOVES.find((g) => g.id === take.grooveId)
+  if (!groove) return 'Its groove isn’t in the app any more, so it can’t be saved as a lick.'
+  // shortcut: a lick plays on 16th swing (fitsAt); cut swung 8ths when licks in the style come
+  if ((groove.swingUnit ?? 16) !== 16)
+    return 'A take over a swing groove can’t be saved as a lick yet.'
   if (takeBars(take).length === 0) return 'No notes after the count-in to save as a lick.'
   return null
 }

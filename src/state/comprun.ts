@@ -177,9 +177,17 @@ function end() {
   const g = shownGroove()
   const names = noteNames(g.key, r.header.scale)
   const symbols = r.spans.map((s) => chordSymbol(harmonyAt(g, s.start, r.header.scale), names))
-  const { tempo } = grooveOf(r.header.grooveId)
-  const result = runResult(scores, symbols, names, r.hint, r.ramp && r.header.bpm < tempo, bass)
-  const step = r.ramp ? rampStep(tempo, r.header.bpm, result.pass) : null
+  const base = grooveOf(r.header.grooveId)
+  const result = runResult(
+    scores,
+    symbols,
+    names,
+    r.hint,
+    r.ramp && r.header.bpm < base.tempo,
+    bass,
+    base,
+  )
+  const step = r.ramp ? rampStep(base.tempo, r.header.bpm, result.pass) : null
   set({
     running: false,
     marks: scores.map((s, i) => markOf(s, bass?.[i])),

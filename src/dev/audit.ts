@@ -25,7 +25,7 @@ import {
   type KitId,
   type KitSetId,
 } from '../grooves/groove.ts'
-import { BACKINGS } from '../grooves/jazzAudition.ts'
+import { GROOVES } from '../grooves/library.ts'
 import { grooveSamples, presetSamples, type RenderNote } from './render.ts'
 import { noteShape, spectrum, windowStats } from './signal.ts'
 import {
@@ -119,7 +119,7 @@ const OWN_BAND_DB = 20
  * The audit of one sound set (P7-T6's candidates; the current one by default), `presets` a subset
  * to tune a few at a time. The grooves play the set's voicing of their bass and chords too, and
  * kit set `kitSet`'s kits (P7-T5's audition) and jazz set `jazzSet`'s backing (P10-T3's);
- * `presets` empty measures only the kits and grooves. The grooves include P10-T3's audition.
+ * `presets` empty measures only the kits and grooves.
  */
 export async function soundAudit(
   presets: readonly { id: SoundId; role: Role }[] = ROLES,
@@ -160,7 +160,7 @@ async function auditNow(presets: readonly { id: SoundId; role: Role }[], kitSet:
   }
   for (const { id } of KITS)
     for (const voice of KIT) audit.kit.push(await kitVoice(kitSet, id, voice))
-  for (const groove of BACKINGS) {
+  for (const groove of GROOVES) {
     const bars = groove.bars
     const render = (keep: Channel | 'all') =>
       grooveSamples({

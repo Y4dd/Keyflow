@@ -113,6 +113,6 @@ for (const { id } of JAZZ_SETS.filter((j) => j.id !== DEFAULT_JAZZ_SET))
     const jazz = (m: string) =>
       JAZZ_SOUNDS.some((p) => m.startsWith(`${p} `)) ||
       m.startsWith('kit brushes') ||
-      m.startsWith('jazz-audition')
+      ['brushes-ballad ', 'medium-swing ', 'minor-walk '].some((id) => m.startsWith(id))
     expect(targetMisses(audit, GREY_DB).filter(jazz)).toEqual([])
   })

@@ -289,7 +289,15 @@ test('every groove renders clear of the safety clip, with no dropouts', async ({
   // the machine kit's FM hats (P7-T5) about double a groove's render: ~20 s alone, more under load
   test.setTimeout(120_000)
   await open(page)
-  for (const groove of ['electro-funk-vamp', 'soul-groove', 'slow-jam', 'neo-soul-drift']) {
+  for (const groove of [
+    'electro-funk-vamp',
+    'soul-groove',
+    'slow-jam',
+    'neo-soul-drift',
+    'brushes-ballad',
+    'medium-swing',
+    'minor-walk',
+  ]) {
     const { peak, dropouts } = await page.evaluate(
       (spec) => (window as DevWindow).__keyflow!.renderGroove(spec),
       { groove, bars: 4 },

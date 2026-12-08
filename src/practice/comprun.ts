@@ -157,6 +157,8 @@ export function runResult(
   hintLevel: number,
   ramping = false,
   bass?: readonly (BassScore | null)[],
+  /** The groove's swing, so a count names a swung 8th's "and" (P10-T4). */
+  grid: { swing: number; swingUnit?: 8 | 16 } = { swing: 0 },
 ): RunResult {
   const n = scores.length
   const marks = scores.map((s, i) => markOf(s, bass?.[i]))
@@ -293,10 +295,10 @@ export function runResult(
     const ms = Math.round(Math.abs(mean) / 10) * 10
     text =
       near.length * 2 > k
-        ? `Catch the ${what} on ${countName(t)}: you were about ${ms} ms ${mean > 0 ? 'late' : 'early'}.`
+        ? `Catch the ${what} on ${countName(t, grid.swing, grid.swingUnit)}: you were about ${ms} ms ${mean > 0 ? 'late' : 'early'}.`
         : what === 'push'
-          ? `Catch the push on ${countName(t)}: play the next chord there, ahead of the change.`
-          : `Catch the hit on ${countName(t)}: it went by ${k} ${k === 1 ? 'time' : 'times'}.`
+          ? `Catch the push on ${countName(t, grid.swing, grid.swingUnit)}: play the next chord there, ahead of the change.`
+          : `Catch the hit on ${countName(t, grid.swing, grid.swingUnit)}: it went by ${k} ${k === 1 ? 'time' : 'times'}.`
   }
 
   // no rating word on the screen (P3-T16): what help's cap did is that the run comes back sooner

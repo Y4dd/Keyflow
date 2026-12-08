@@ -85,9 +85,16 @@ describe('parseSettings', () => {
     expect(parseSettings(JSON.parse(JSON.stringify(DEFAULT_SETTINGS)))).toEqual(DEFAULT_SETTINGS)
     const two = { ...CHANGED, expression: { ...CHANGED.expression, bendSemitones: 2 } }
     expect(parseSettings(JSON.parse(JSON.stringify(two)))).toEqual(two)
-    // P10-T3's audition backing is a chart's backing too
-    const jazz = { ...CHANGED, jamChart: { ...CHANGED.jamChart, backing: 'jazz-audition-grand' } }
+    // a jazz groove is a chart's backing too (P10-T4)
+    const jazz = { ...CHANGED, jamChart: { ...CHANGED.jamChart, backing: 'brushes-ballad' } }
     expect(parseSettings(JSON.parse(JSON.stringify(jazz)))).toEqual(jazz)
+  })
+
+  it('a chart saved over P10-T3’s audition backing, since removed, gets the default backing', () => {
+    const gone = { ...CHANGED, jamChart: { ...CHANGED.jamChart, backing: 'jazz-audition-grand' } }
+    expect(parseSettings(JSON.parse(JSON.stringify(gone))).jamChart.backing).toBe(
+      DEFAULT_SETTINGS.jamChart.backing,
+    )
   })
 
   it('nothing stored, or not an object: defaults', () => {

@@ -38,6 +38,14 @@ describe('voiceLead', () => {
     const [v] = voiceLead([chordOf('i7', 2).tones], 60)
     expect(Math.min(...v!)).toBeGreaterThanOrEqual(60)
   })
+  it('packs a chord tonal lists past its 7th in pitch order (P10-T4)', () => {
+    const voiced = (...rns: string[]) => voiceLead(rns.map((rn) => chordOf(rn, 0).tones))
+    expect(voiced('Imaj7#11')).toEqual([[59, 64, 66, 67]]) // B E F♯ G, the ♯11 inside
+    expect(voiced('Iadd9')).toEqual([[62, 64, 67, 72]]) // D E G C
+    expect(voiced('ii11')).toEqual([[60, 64, 65, 67, 69]]) // C E F G A
+    expect(voiced('ii7', 'V13')[1]).toEqual([59, 62, 64, 65, 69]) // B D E F A
+  })
+
   it('voices as it did before the jazz voicings (P10-T1), in every key and two registers', () => {
     // fixed loops, so a groove added later doesn't move the checksum
     const fixed = [

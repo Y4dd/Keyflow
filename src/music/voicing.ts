@@ -17,7 +17,11 @@ export const SHELL = { low: 40, span: 24 }
 export const ROOTLESS = { low: 50, span: 22 }
 
 // Every close-position voicing of the pitch classes within [low, high], one per inversion and octave.
-function candidates(pcs: readonly number[], low: number, high: number): number[][] {
+// In pitch order, so a chord tonal lists past its 7th (maj7♯11's ♯11) still packs close (P10-T4).
+function candidates(tones: readonly number[], low: number, high: number): number[][] {
+  const sorted = [...tones].sort((a, b) => a - b)
+  const at = sorted.indexOf(tones[0]!) // from its own first tone: a stack of 3rds keeps its order
+  const pcs = [...sorted.slice(at), ...sorted.slice(0, at)]
   const out: number[][] = []
   for (let r = 0; r < pcs.length; r++) {
     const turn = [...pcs.slice(r), ...pcs.slice(0, r)]

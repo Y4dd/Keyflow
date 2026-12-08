@@ -112,9 +112,10 @@ export const TARGET = {
       'soul-groove': -33.3,
       'slow-jam': -34.5,
       'neo-soul-drift': -34.1,
-      // P10-T3's audition: the brushes set to sit beside the upright and keys as the funk kits do
-      'jazz-audition-ep': -34.6,
-      'jazz-audition-grand': -34.6,
+      // P10-T4's grooves as measured: the ballad's brushes softer at 66 BPM, the swings 0.5–1.5 dB under
+      'brushes-ballad': -38.1,
+      'medium-swing': -35.1,
+      'minor-walk': -36.0,
     } as Record<string, number>,
     spread: 1,
   },

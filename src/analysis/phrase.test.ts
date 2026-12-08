@@ -76,7 +76,8 @@ describe('cutting a lick from a take', () => {
   })
 
   it('fits the groove it came from, at its bar, for every bar of every groove', () => {
-    for (const groove of GROOVES) {
+    // a swing groove's takes aren't cut (P10-T4): licks are on the 16th grid's swing
+    for (const groove of GROOVES.filter((g) => (g.swingUnit ?? 16) === 16)) {
       const loopBars = groove.progression.reduce((s, c) => s + c.beats, 0) / BEATS_PER_BAR
       for (let bar = 0; bar < loopBars; bar++)
         for (const bars of [1, 2]) {
@@ -131,6 +132,7 @@ describe('cutting a lick from a take', () => {
     expect(cutLick(one, 0, 1, 'x', NOW)).toMatch(/fewer than two notes one after another/)
     expect(takeBars(one)).toEqual([0])
     expect(cantCut({ ...one, grooveId: 'gone' })).toMatch(/isn’t in the app/)
+    expect(cantCut({ ...one, grooveId: 'medium-swing' })).toMatch(/swing groove/) // P10-T4
     const song = { ...one, song: {} as NonNullable<Take['song']> }
     expect(cantCut(song)).toMatch(/over a groove/)
   })

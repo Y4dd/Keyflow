@@ -120,7 +120,8 @@ describe('the library', () => {
       ).toBeGreaterThanOrEqual(3)
     expect(count((l) => l.notes.some((n) => n.glide))).toBeGreaterThanOrEqual(3)
     expect(count((l) => l.notes.some((n) => n.bend !== undefined))).toBeGreaterThanOrEqual(3)
-    for (const g of GROOVES)
+    // the swing grooves (P10-T4) have none: licks are on the 16th grid's swing
+    for (const g of GROOVES.filter((g) => (g.swingUnit ?? 16) === 16))
       expect(
         count((l) => l.grooves.includes(g.id)),
         g.id,

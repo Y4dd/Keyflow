@@ -191,5 +191,137 @@ export const NEO_SOUL_DRIFT: Groove = {
   altScales: ['dorian', 'minor blues'],
 }
 
+// Cool jazz (P10-T4): brushes, swung 8ths, a line from the changes (P10-T2) and the jazz backing
+// (P10-T3). Each keeps a plain bass pattern and voicing too: an empty pattern mutes the line, and the
+// voicing is what the other chord styles play.
+
+/** The bass pattern under a line: it isn't played, but empty would mute the part (you play bass). */
+const UNDER_LINE: Groove['bass']['notes'] = [
+  { step: 0, length: 7, velocity: 0.85, degree: 1 },
+  { step: 8, length: 7, velocity: 0.75, degree: 5 },
+]
+
+/** A ballad in F at 66: a I–vi–ii–V turnaround with a ♯11 on I, half notes, brushes swirled. */
+export const BRUSHES_BALLAD: Groove = {
+  id: 'brushes-ballad',
+  name: 'Brushes ballad',
+  tempo: 66,
+  swing: 0.6,
+  swingUnit: 8,
+  kit: 'brushes',
+  parts: 'jazz-grand',
+  key: { tonic: 5, mode: 'major' },
+  bars: 4,
+  progression: [
+    { rn: 'Imaj7#11', beats: 4 },
+    { rn: 'vi7', beats: 4 },
+    { rn: 'ii7', beats: 4 },
+    { rn: 'V7', beats: 4 },
+  ],
+  drums: {
+    kick: [0.4, 0, 0, 0, 0, 0, 0, 0, 0.3, 0, 0, 0, 0, 0, 0, 0],
+    clap: [0.8, 0, 0, 0, 0, 0, 0, 0, 0.8, 0, 0, 0, 0, 0, 0, 0], // the swirl, 1 into 2, 3 into 4
+    snare: [0, 0, 0, 0, 0.7, 0, 0, 0, 0, 0, 0, 0, 0.7, 0, 0, 0], // the slap on 2 and 4
+    openHat: [0.5, 0, 0, 0, 0.4, 0, 0, 0, 0.5, 0, 0, 0, 0.4, 0, 0.3, 0], // the ride, a skip into 1
+  },
+  bass: { steps: 16, register: 36, notes: UNDER_LINE, line: 'two', seed: 3 },
+  chords: {
+    steps: 16,
+    voicing: [1, 3, 4],
+    register: 50,
+    style: 'jazz',
+    hits: [
+      { step: 0, length: 6, velocity: 0.5 },
+      { step: 6, length: 2, velocity: 0.45 },
+    ],
+  },
+  soloScale: 'major pentatonic',
+  altScales: ['major'],
+}
+
+/** Medium swing in B♭ at 132: ii–V–I two bars each, a walking line, the ride's skip. */
+export const MEDIUM_SWING: Groove = {
+  id: 'medium-swing',
+  name: 'Medium swing',
+  tempo: 132,
+  swing: 0.8,
+  swingUnit: 8,
+  kit: 'brushes',
+  parts: 'jazz-ep',
+  key: { tonic: 10, mode: 'major' },
+  bars: 6,
+  progression: [
+    { rn: 'ii7', beats: 8 },
+    { rn: 'V7', beats: 8 },
+    { rn: 'Imaj7', beats: 8 },
+  ],
+  drums: {
+    kick: [0.3, 0, 0, 0, 0.25, 0, 0, 0, 0.3, 0, 0, 0, 0.25, 0, 0, 0], // feathered quarters
+    clap: [0.6, 0, 0, 0, 0, 0, 0, 0, 0.6, 0, 0, 0, 0, 0, 0, 0], // the swirl from 1 and 3
+    snare: [0, 0, 0, 0, 0.6, 0, 0, 0, 0, 0, 0, 0, 0.6, 0, 0, 0],
+    hat: [0, 0, 0, 0, 0.4, 0, 0, 0, 0, 0, 0, 0, 0.4, 0, 0, 0], // a tap on 2 and 4
+    openHat: [0.6, 0, 0, 0, 0.5, 0, 0.35, 0, 0.6, 0, 0, 0, 0.5, 0, 0.35, 0], // ding, ding-a, ding
+  },
+  bass: { steps: 16, register: 36, notes: UNDER_LINE, line: 'walk', seed: 7 },
+  chords: {
+    steps: 16,
+    voicing: [1, 3, 4],
+    register: 50,
+    style: 'jazz',
+    hits: [
+      { step: 0, length: 6, velocity: 0.5 },
+      { step: 6, length: 2, velocity: 0.45 },
+    ],
+  },
+  soloScale: 'major',
+  altScales: ['major pentatonic'],
+}
+
+/** C minor at 116: iiø7–V7♭9–i7, walking, the ride a touch harder. */
+export const MINOR_WALK: Groove = {
+  id: 'minor-walk',
+  name: 'Minor walk',
+  tempo: 116,
+  swing: 0.7,
+  swingUnit: 8,
+  kit: 'brushes',
+  parts: 'jazz-grand',
+  key: { tonic: 0, mode: 'minor' },
+  bars: 4,
+  progression: [
+    { rn: 'iiø7', beats: 4 },
+    { rn: 'V7b9', beats: 4 },
+    { rn: 'i7', beats: 8 },
+  ],
+  drums: {
+    kick: [0.35, 0, 0, 0, 0, 0, 0, 0, 0.3, 0, 0, 0, 0, 0, 0, 0],
+    clap: [0, 0, 0, 0, 0, 0, 0, 0, 0.6, 0, 0, 0, 0, 0, 0, 0],
+    snare: [0, 0, 0, 0, 0.65, 0, 0, 0, 0, 0, 0, 0, 0.65, 0, 0, 0],
+    hat: [0, 0, 0, 0, 0.4, 0, 0, 0, 0, 0, 0, 0, 0.4, 0, 0, 0],
+    openHat: [0.65, 0, 0, 0, 0.55, 0, 0.4, 0, 0.65, 0, 0, 0, 0.55, 0, 0.4, 0],
+  },
+  bass: { steps: 16, register: 36, notes: UNDER_LINE, line: 'walk', seed: 11 },
+  chords: {
+    steps: 16,
+    voicing: [1, 3, 4],
+    register: 50,
+    style: 'jazz',
+    hits: [
+      { step: 0, length: 6, velocity: 0.5 },
+      { step: 6, length: 2, velocity: 0.45 },
+    ],
+  },
+  soloScale: 'minor pentatonic',
+  altScales: ['dorian', 'minor blues'],
+}
+
 /** The first one opens when the app starts. */
-export const GROOVES: readonly Groove[] = [ELECTRO_FUNK_VAMP, SOUL_GROOVE, SLOW_JAM, NEO_SOUL_DRIFT]
+export const GROOVES: readonly Groove[] = [
+  ELECTRO_FUNK_VAMP,
+  SOUL_GROOVE,
+  SLOW_JAM,
+  NEO_SOUL_DRIFT,
+  BRUSHES_BALLAD,
+  MEDIUM_SWING,
+  MINOR_WALK,
+]

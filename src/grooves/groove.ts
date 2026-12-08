@@ -87,11 +87,10 @@ export interface Groove {
   /** 0..1: how late every second 16th (or 8th, with `swingUnit` 8) lands (`stepTick`). */
   swing: number
   /**
-   * Which notes swing (P10-T2): 16ths when unset, as every funk and soul groove, or 8ths.
-   * shortcut: the schedule reads it, and rhythmPattern and countName take it, but their callers
-   * (state/groove.ts, practice/comprun.ts), phrase reading (analysis/phrase.ts) and licks
-   * (practice/licks.ts) still lay 16th swing: pass it there before a groove with 8ths is comped,
-   * read or played licks over (P10-T4).
+   * Which notes swing (P10-T2): 16ths when unset, as every funk and soul groove, or 8ths. The
+   * schedule, Comp's rhythms (shownRhythm) and a comp run's counts (runResult) read it (P10-T4).
+   * shortcut: licks stay on 16th swing, so no lick fits a groove with 8ths and a take over one
+   * isn't cut into a lick (fitsAt, cantCut); give them the unit when licks in the style come.
    */
   swingUnit?: 8 | 16
   key: Key

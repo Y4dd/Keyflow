@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { PPQ, stepTick, type Groove } from './groove.ts'
+import { PPQ, stepIndexAt, stepTick, type Groove } from './groove.ts'
 import { GROOVES } from './library.ts'
 import {
   BAR_TICKS,
@@ -212,7 +212,7 @@ describe('barEvents: chord styles', () => {
   const chords = (g: Groove, bar: number) => brief(barEvents(g, bar).filter((e) => 'part' in e))
 
   it('plays every shipped groove exactly as before with no style or funk stabs', () => {
-    for (const g of GROOVES)
+    for (const g of GROOVES.filter((g) => !g.chords.style))
       for (let bar = 0; bar < g.bars * 2; bar++)
         expect(barEvents({ ...g, chords: { ...g.chords, style: 'stabs' } }, bar)).toEqual(
           barEvents(g, bar),
@@ -454,5 +454,91 @@ describe('barEvents: a slash chord’s bass (P8-T1)', () => {
       [8, 43],
       [12, 36],
     ])
+  })
+})
+
+describe('barEvents: the jazz comp (P10-T4)', () => {
+  const jazzy = GROOVES.filter((g) => g.chords.style === 'jazz')
+  /** Each bar's chord hits: the step they're written on and the notes struck. */
+  const hitsOf = (g: Groove, bar: number) => {
+    const at = new Map<number, number[]>()
+    for (const e of barEvents(g, bar))
+      if (e.kind === 'on' && e.part === 'chords')
+        at.set(e.tick, [...(at.get(e.tick) ?? []), e.note])
+    return [...at].map(([tick, notes]) => ({ tick, notes }))
+  }
+
+  it('ships on three grooves, swung on the 8ths', () => {
+    expect(jazzy.map((g) => g.id)).toEqual(['brushes-ballad', 'medium-swing', 'minor-walk'])
+    for (const g of jazzy) expect(g.swingUnit).toBe(8)
+  })
+
+  it('lands every hit on the swung 8th grid, the off-beats late', () => {
+    for (const g of jazzy)
+      for (let bar = 0; bar < g.bars * 2; bar++)
+        for (const { tick } of hitsOf(g, bar)) {
+          const inBar = tick - bar * BAR_TICKS
+          const step = [0, 2, 4, 6, 8, 10, 12, 14].find((s) => stepTick(s, g.swing, 8) === inBar)
+          expect(step, `${g.id} bar ${bar} tick ${inBar}`).toBeDefined()
+          if (step! % 4 === 2) expect(inBar).toBeGreaterThan(step! * STEP)
+        }
+  })
+
+  it('strikes each chord once on its way in: beat 1 of the song, then the "and" of 4 before', () => {
+    for (const g of jazzy)
+      for (let bar = 0; bar < g.bars * 2; bar++) {
+        const hits = hitsOf(g, bar)
+        const t = (s: number) => bar * BAR_TICKS + stepTick(s, g.swing, 8)
+        // beat 1 only opens the song; every later change came on the last bar's "and" of 4
+        expect(hits.some((h) => h.tick === t(0))).toBe(bar === 0)
+        const changes =
+          stepIndexAt(g, (bar + 1) * BAR_TICKS) !== stepIndexAt(g, (bar + 1) * BAR_TICKS - 1)
+        const early = hits.find((h) => h.tick === t(14))
+        expect(Boolean(early), `${g.id} bar ${bar}`).toBe(changes)
+        // and it's the chord the next bar goes on with
+        if (early) expect(early.notes).toEqual(hitsOf(g, bar + 1)[0]!.notes)
+      }
+  })
+
+  it('gives the same bar whatever was built before it', () => {
+    for (const g of jazzy) {
+      const bars = Array.from({ length: g.bars * 2 }, (_, b) => b)
+      const forward = bars.map((b) => barEvents(g, b))
+      expect(
+        [...bars]
+          .reverse()
+          .map((b) => barEvents(g, b))
+          .reverse(),
+      ).toEqual(forward)
+    }
+  })
+
+  it('strikes beat 1 of a one-chord chart, and a change between 8ths on the next 8th', () => {
+    const one: Groove = { ...jazzy[1]!, progression: [{ rn: 'ii7', beats: 4 }], bars: 1 }
+    expect(hitsOf(one, 0)[0]!.tick).toBe(0)
+    // three chords to a bar, as a chart splits | C F G |: the third starts on the 12th 16th
+    const three: Groove = {
+      ...jazzy[1]!,
+      progression: ['I', 'IV', 'V'].map((rn) => ({ rn, beats: 4 / 3 })),
+      bars: 1,
+    }
+    for (let bar = 0; bar < 2; bar++)
+      for (const { tick } of hitsOf(three, bar)) {
+        const inBar = tick - bar * BAR_TICKS
+        expect([0, 2, 4, 6, 8, 10, 12, 14].map((s) => stepTick(s, three.swing, 8))).toContain(inBar)
+      }
+  })
+
+  it('comps a chart with a sus chord in the groove’s own voicing, without throwing', () => {
+    const g: Groove = {
+      ...jazzy[1]!,
+      progression: [
+        { rn: 'ii7', beats: 4 },
+        { rn: 'Vsus4', beats: 4 },
+        { rn: 'Imaj7', beats: 8 },
+      ],
+      bars: 4,
+    }
+    for (let bar = 0; bar < 8; bar++) expect(hitsOf(g, bar).length).toBeGreaterThan(0)
   })
 })

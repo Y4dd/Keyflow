@@ -196,18 +196,18 @@ test('renders the chart in its style, chord by chord, with the drums and bass on
   expect((await render(page, { groove: 'chart', bars: 1, mixer })).peak).toBeGreaterThan(0.05)
 })
 
-// P10-T3's taste round: the audition backing plays the brushes and the jazz parts, and a new jazz
+// P10-T3's taste round: a jazz groove (P10-T4's Brushes ballad) plays the brushes and the grand, and a new jazz
 // set rebuilds them under the groove (one kit at a time), leaving nothing held; it stays after a
 // reload, and the Mix sliders wear its sounds' colours. Each set's sounds are held to the target
 // by the sound audit.
-test('the jazz audition plays the brushes, and Jazz set switches them while it plays', async ({
+test('a jazz backing plays the brushes, and Jazz set switches them while it plays', async ({
   page,
 }) => {
   test.setTimeout(60_000)
   await open(page)
   await chooseChart(page)
   await panel(page).getByRole('combobox', { name: 'Drums and bass' }).selectOption({
-    label: 'Jazz sounds: grand (audition)',
+    label: 'Brushes ballad',
   })
   // the Mix sliders take the backing's own sounds' colours (One Colour Per Sound)
   await page.getByRole('radio', { name: 'Mix', exact: true }).check()
@@ -235,6 +235,30 @@ test('the jazz audition plays the brushes, and Jazz set switches them while it p
   await page.reload()
   await page.waitForFunction(() => (window as DevWindow).__keyflow !== undefined)
   await expect(await jazzSet()).toHaveValue('studio')
+})
+
+// P10-T4: the jazz comp over a jazz groove's brushes and walking bass; its rhythm is unit-tested
+test('the chart comps in the jazz style over Medium swing, and stops with nothing held', async ({
+  page,
+}) => {
+  test.setTimeout(60_000)
+  await open(page)
+  await chooseChart(page)
+  await field(page).fill('| Dm7 | G7 | Cmaj7 | Cmaj7 |')
+  await panel(page).getByRole('combobox', { name: 'Style' }).selectOption('Jazz comp')
+  await panel(page).getByRole('combobox', { name: 'Drums and bass' }).selectOption({
+    label: 'Medium swing',
+  })
+  await startSound(page)
+  await transport(page).getByRole('button', { name: 'Play' }).click()
+  const chords = () =>
+    page.evaluate(() => (window as DevWindow).__keyflow!.groove.heldCount('chords'))
+  await expect.poll(chords, { timeout: 15_000 }).toBeGreaterThan(0)
+  expect(await page.evaluate(() => (window as DevWindow).__keyflow!.groove.kit())).toMatch(
+    /brushes/,
+  )
+  await transport(page).getByRole('button', { name: 'Stop' }).click()
+  await expect.poll(() => held(page)).toBe(0)
 })
 
 test('the Chart panel fits the view', async ({ page }) => {

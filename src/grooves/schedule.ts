@@ -5,7 +5,8 @@
 // Every pattern loops on its own length and the bar index keeps counting up, so loop
 // boundaries need no special case: a note that crosses one ends in the next bar's events.
 
-import { degreeSemitones, pc } from '../music/harmony.ts'
+import { chordOf, degreeSemitones, pc } from '../music/harmony.ts'
+import { rootless } from '../music/voicing.ts'
 import {
   BEATS_PER_BAR,
   harmonyAt,
@@ -18,7 +19,7 @@ import {
   type Groove,
   type Hit,
 } from './groove.ts'
-import { LOW_ROOT, styleHits } from './styles.ts'
+import { jazzHits, LOW_ROOT, styleHits, type StyleHit } from './styles.ts'
 import { lineNotes } from './walk.ts'
 
 export const BAR_TICKS = BEATS_PER_BAR * PPQ
@@ -67,6 +68,36 @@ export function bassNote(
   register: number,
 ): number {
   return register + pc(root - register) + degreeSemitones(quality, degree) + 12 * octave
+}
+
+/** The rootless voicings the jazz comp plays, by progression and register (barEvents runs a bar at
+ *  a time, on a new groove object each time the view asks). */
+const rootlessCache = new Map<string, number[][] | null>()
+
+/**
+ * The jazz comp's voicing of each progression step (P10-T4): rootless A and B voiced around the
+ * loop from the chords' register, or null for a chord with no 3rd (sus, power), which can't be
+ * voiced so: the groove's own voicing plays then.
+ */
+function rootlessOf(groove: Groove): number[][] | null {
+  const { progression, key, chords } = groove
+  const id = `${key.tonic} ${chords.register} ${progression.map((s) => s.rn).join(' ')}`
+  if (!rootlessCache.has(id)) {
+    if (rootlessCache.size > 64) rootlessCache.clear() // a chart edited all evening
+    let voiced: number[][] | null = null
+    try {
+      voiced = rootless(
+        progression.map((s) => chordOf(s.rn, key.tonic)),
+        chords.register,
+        chords.register + 22,
+      )
+    } catch {
+      // shortcut: one chord without a 3rd drops the whole loop to the groove's voicing; voice
+      // around it when charts with sus chords want the jazz comp
+    }
+    rootlessCache.set(id, voiced)
+  }
+  return rootlessCache.get(id)!
 }
 
 /** The count-in bar's clicks, at negative ticks: the bar before the groove starts. */
@@ -157,11 +188,41 @@ export function barEvents(groove: Groove, bar: number): GrooveEvent[] {
         return [bass.register + pc(h.chordBass - bass.register) + 12 * (n.octave ?? 0)]
       return [bassNote(h.chordRoot, h.chordQuality, n.degree, n.octave ?? 0, bass.register)]
     })
+  const { style } = chords
+  const jazz = style === 'jazz' ? rootlessOf(groove) : null
+  const indexAt = (s: number) => stepIndexAt(groove, s * STEP_TICKS)
   const voiced = (s: number) => {
+    if (jazz) return jazz[indexAt(s)]!
     const h = chordAt(s)
     return voicingNotes(h.chordRoot, h.chordTones, chords.voicing, chords.register)
   }
-  const { style } = chords
+  /** Whether the chord changes at step s (a loop's first chord after its last). */
+  const changes = (s: number) => indexAt(s) !== indexAt(s - 1)
+  /** The jazz comp's hits over a span from step s to spanEnd in bar b (jazzHits' flags). */
+  const jazzSpan = (s: number, spanEnd: number, b: number): StyleHit[] => {
+    const barStart = b * STEPS_PER_BAR
+    const barEnd = barStart + STEPS_PER_BAR
+    // the last bar anticipated this one's chord when its chord's span there was half a bar or more
+    // (the song's first bar had no last bar)
+    const lastSpan = barStart - Math.max(barStart - STEPS_PER_BAR, chordStart(barStart - 1))
+    const anticipated = barStart > 0 && s === barStart && changes(s) && lastSpan >= 8
+    const anticipates = spanEnd === barEnd && changes(barEnd)
+    const size = voiced(s).length
+    return jazzHits(
+      s - barStart,
+      spanEnd - s,
+      size,
+      (changes(s) || s === 0) && !anticipated,
+      anticipates,
+    )
+  }
+  /** The step where the chord sounding at step s began. */
+  function chordStart(s: number): number {
+    const t = s * STEP_TICKS
+    return Math.ceil(
+      (nextChangeAt(groove, t) - groove.progression[indexAt(s)]!.beats * PPQ) / STEP_TICKS,
+    )
+  }
   if (style === undefined || style === 'stabs')
     pitched('chords', chords.steps, chords.hits, (_, s) => voiced(s))
   // No hits is a muted part (you play the chords), whatever the style.
@@ -178,11 +239,16 @@ export function barEvents(groove: Groove, bar: number): GrooveEvent[] {
         )
         const notes = voiced(s)
         const low = notes[0]! - (pc(notes[0]! - chordAt(s).chordRoot) || 12) // the root just below
-        styleHits(style, s - b * STEPS_PER_BAR, spanEnd - s, notes.length).forEach((hit, i) => {
+        const hits =
+          style === 'jazz'
+            ? jazzSpan(s, spanEnd, b)
+            : styleHits(style, s - b * STEPS_PER_BAR, spanEnd - s, notes.length)
+        hits.forEach((hit, i) => {
           const at = s + hit.step
           const stop = at + hit.length
+          const struck = hit.next ? voiced(spanEnd) : notes // an anticipation: the next bar's chord
           hit.notes.forEach((k, n) => {
-            const note = k === LOW_ROOT ? low : notes[k]!
+            const note = k === LOW_ROOT ? low : struck[k]!
             const id = `chords:${at}:${i}:${n}`
             if (inBar(at))
               events.push({

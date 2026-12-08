@@ -106,6 +106,26 @@ const resultOf = (scores: ReturnType<typeof run>, hintLevel = 0) =>
   runResult(scores, SYMBOLS, NAMES, hintLevel)
 
 describe('runResult', () => {
+  it('names a missed hit by the groove’s swing: a swung 8th’s "and" (P10-T4)', () => {
+    // the "and" of 2 on swung 8ths at 0.8 sits nearer the 16th after it than the straight "and"
+    const tick = stepTick(6, 0.8, 8)
+    const scores = run(() => 0).map((s, i) => ({
+      ...s,
+      rhythm: {
+        expected: 2,
+        matched: 1,
+        extra: 0,
+        missed: [{ tick: tick + i * BAR_TICKS, offsetMs: null }],
+      },
+    }))
+    const text = (grid?: { swing: number; swingUnit?: 8 | 16 }) =>
+      runResult(scores, SYMBOLS, NAMES, 0, false, undefined, grid).text
+    expect(text({ swing: 0.8, swingUnit: 8 })).toBe(
+      'Catch the hit on the “and” of 2: it went by 9 times.',
+    )
+    expect(text()).not.toContain('“and” of 2')
+  })
+
   it('rates a clean, smooth run Easy, and asks for less help when help was on', () => {
     const r = resultOf(run(() => 0))
     expect(r.rating).toBe(RATING.easy)
