@@ -13,6 +13,7 @@ interface SongInfo {
   rate: number
   preservesPitch: boolean
   paused: boolean
+  seeking: boolean
   duration: number
   sampleRate: number | null
   loop: { start: number; end: number } | null
@@ -22,6 +23,13 @@ type DevWindow = Window & { __keyflow?: { song(): SongInfo | null } }
 
 const FIXTURES = 'tests/fixtures/audio'
 const info = (page: Page) => page.evaluate(() => (window as DevWindow).__keyflow!.song())
+// The playhead once its seek has finished: Chromium's element can stall for good when it plays
+// after seeks that overlapped (5, 0, then 5 s within a frame, as fast keys under load gave).
+const seekedTo = (page: Page) =>
+  expect.poll(async () => {
+    const s = (await info(page))!
+    return s.seeking ? 'seeking' : s.time
+  })
 
 async function open(page: Page) {
   await page.goto('/#/song')
@@ -271,16 +279,16 @@ test('a drag on the waveform loops that part, and play stays inside it', async (
   // a loop's end at the playhead sends it back to the start, as reaching the end does
   await wave.focus()
   await page.keyboard.press('Home')
-  await expect.poll(async () => (await info(page))!.time).toBe(0)
+  await seekedTo(page).toBe(0)
   await page.keyboard.press('ArrowRight') // 5 s
-  await expect.poll(async () => (await info(page))!.time).toBe(5) // Firefox seeks a moment later
+  await seekedTo(page).toBe(5) // Firefox seeks a moment later
   await page.keyboard.press(']')
   expect((await info(page))!.loop).toEqual({ start: 0, end: 5 })
-  await expect.poll(async () => (await info(page))!.time).toBe(0) // back to its start
+  await seekedTo(page).toBe(0) // back to its start
   await page.keyboard.press('Delete')
   expect((await info(page))!.loop).toBeNull()
   await page.keyboard.press('ArrowRight') // 5 s
-  await expect.poll(async () => (await info(page))!.time).toBe(5)
+  await seekedTo(page).toBe(5)
   await page.keyboard.press('[')
   expect((await info(page))!.loop).toEqual({ start: 5, end: 6 })
   // a loop to the song's end restarts from it, and keeps playing

@@ -86,6 +86,8 @@ export interface KeyflowDevApi {
     rate: number
     preservesPitch: boolean
     paused: boolean
+    /** A seek not yet finished: `time` already reads its target. */
+    seeking: boolean
     duration: number
     sampleRate: number | null
     loop: { start: number; end: number } | null
@@ -210,6 +212,7 @@ export function installDevTools() {
             rate: el.playbackRate,
             preservesPitch: el.preservesPitch,
             paused: el.paused,
+            seeking: el.seeking,
             duration,
             sampleRate: buffer?.sampleRate ?? null,
             loop: useSongStore.getState().loop,
