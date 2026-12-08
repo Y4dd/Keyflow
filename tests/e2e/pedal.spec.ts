@@ -300,3 +300,125 @@ test('ep-keys: a held note bent a step lands on its next scale tone', async ({ p
   expect(Math.abs(cents(before ?? null, hz(65)))).toBeLessThan(10)
   expect(Math.abs(cents(bent ?? null, hz(67)))).toBeLessThan(10)
 })
+
+// P7-T7's bend feels, rendered offline on Velvet Lead: A3 (220 Hz).
+const FEELS = ['smooth', 'vocal', 'snappy'] as const
+const renderLead = (page: Page, spec: object) =>
+  page.evaluate((s) => (window as DevWindow).__keyflow!.render(s), {
+    preset: 'velvet-lead',
+    duration: 0.6,
+    pitchRange: [180, 300],
+    ...spec,
+  })
+
+for (const bendFeel of FEELS)
+  test(`${bendFeel} feel: a bend lands on its target, and a tap shorter than the ramp lands back on the note (P7-T7)`, async ({
+    page,
+  }) => {
+    await page.goto('/#/jam')
+    await page.waitForFunction(() => (window as DevWindow).__keyflow !== undefined)
+    // soft, so no scoop; the windows end before the vibrato fades in (0.2 s after the note at least)
+    const note = { note: 57, velocity: 0.5, on: 0.05, off: 0.5 }
+    const full = await renderLead(page, {
+      bendFeel,
+      notes: [note],
+      bends: [{ at: 0.1, semitones: 2, ramp: 0.1 }],
+      windows: [[0.2, 0.25]],
+    })
+    expect(Math.abs(cents(full.pitches[0]!, 220 * 2 ** (2 / 12)))).toBeLessThan(10)
+    const tap = await renderLead(page, {
+      bendFeel,
+      notes: [note],
+      bends: [
+        { at: 0.1, semitones: 2, ramp: 0.15 },
+        { at: 0.13, semitones: 0, ramp: 0.05 },
+      ],
+      windows: [[0.19, 0.25]],
+    })
+    expect(Math.abs(cents(tap.pitches[0]!, 220))).toBeLessThan(10)
+  })
+
+// The feels' vibrato cents (src/audio/expression.ts BEND_FEELS).
+const VIBRATO_CENTS = { smooth: 18, vocal: 28, snappy: 12 } as const
+
+for (const bendFeel of FEELS)
+  test(`${bendFeel} feel: a short note stays straight, a held one sings at the feel's depth (P7-T7)`, async ({
+    page,
+  }) => {
+    await page.goto('/#/jam')
+    await page.waitForFunction(() => (window as DevWindow).__keyflow !== undefined)
+    const short = await renderLead(page, {
+      bendFeel,
+      notes: [{ note: 57, velocity: 0.5, on: 0.05, off: 0.2 }],
+      windows: [[0.06, 0.2]],
+    })
+    expect(Math.abs(cents(short.pitches[0]!, 220))).toBeLessThan(10)
+    // 30 ms windows across the held note, once the vibrato is in: peak to peak is twice its cents
+    const windows = Array.from({ length: 10 }, (_, i) => [1 + i * 0.03, 1.03 + i * 0.03])
+    const held = await renderLead(page, {
+      bendFeel,
+      duration: 1.5,
+      notes: [{ note: 57, velocity: 0.5, on: 0.05, off: 1.45 }],
+      windows,
+    })
+    const c = held.pitches.map((hz) => cents(hz, 220))
+    const spread = Math.max(...c) - Math.min(...c)
+    expect(spread).toBeGreaterThan(VIBRATO_CENTS[bendFeel])
+    expect(spread).toBeLessThan(3 * VIBRATO_CENTS[bendFeel])
+  })
+
+test('a feel leaves the basses alone: no scoop, an even bend (P7-T7)', async ({ page }) => {
+  await page.goto('/#/jam')
+  await page.waitForFunction(() => (window as DevWindow).__keyflow !== undefined)
+  const r = await renderLead(page, {
+    preset: 'round-bass',
+    bendFeel: 'snappy',
+    notes: [{ note: 57, velocity: 1, on: 0.05, off: 0.5 }],
+    // halfway through an even 2-semitone ramp is 1 semitone; snap would be most of the way
+    bends: [{ at: 0.2, semitones: 2, ramp: 0.2 }],
+    windows: [
+      [0.055, 0.075],
+      [0.29, 0.31],
+    ],
+  })
+  const [start, halfway] = r.pitches.map((hz) => cents(hz, 220))
+  expect(Math.abs(start!)).toBeLessThan(10)
+  expect(Math.abs(halfway! - 100)).toBeLessThan(25)
+})
+
+test('the scoop: a hard note slides up into its pitch, a soft one starts on it (P7-T7)', async ({
+  page,
+}) => {
+  await page.goto('/#/jam')
+  await page.waitForFunction(() => (window as DevWindow).__keyflow !== undefined)
+  const at = async (bendFeel: string, velocity: number) =>
+    (
+      await renderLead(page, {
+        bendFeel,
+        notes: [{ note: 57, velocity, on: 0.05, off: 0.5 }],
+        windows: [
+          [0.055, 0.085],
+          [0.17, 0.24],
+        ],
+      })
+    ).pitches.map((hz) => cents(hz, 220))
+  const [vocalStart, vocalThen] = await at('vocal', 0.95)
+  expect(vocalStart).toBeLessThan(-30)
+  expect(Math.abs(vocalThen!)).toBeLessThan(10)
+  const [softStart] = await at('vocal', 0.5)
+  expect(Math.abs(softStart!)).toBeLessThan(10)
+  const [smoothStart] = await at('smooth', 0.95) // no scoop in this feel
+  expect(Math.abs(smoothStart!)).toBeLessThan(10)
+})
+
+test('the lead feel is picked in the pedal drawer and stays after a reload (P7-T7)', async ({
+  page,
+}) => {
+  await start(page)
+  const feel = () => radios(page, 'Lead feel')
+  await expect((await feel()).getByLabel('Smooth')).toBeChecked() // the default
+  await (await feel()).getByLabel('Vocal').check()
+  await page.reload()
+  await page.waitForFunction(() => (window as DevWindow).__keyflow !== undefined)
+  await expect((await feel()).getByLabel('Vocal')).toBeChecked()
+})

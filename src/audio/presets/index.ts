@@ -23,6 +23,7 @@ export const FUNK_LEAD: LeadPreset = {
   velocityRangeDb: 12,
   saw: { level: 0.5 },
   square: { level: 0.35, detuneCents: 7 },
+  bendFeel: true,
   filter: {
     q: 3,
     envOctaves: 2.5,
@@ -229,7 +230,7 @@ export const VELVET_LEAD: LeadPreset = {
     env: { attack: 0.01, decay: 0.4, sustain: 0.6, release: 0.25 },
   },
   amp: { attack: 0.008, decay: 0.2, sustain: 0.9, release: 0.2 },
-  vibrato: { hz: 5.5, cents: 18, delay: 0.25 },
+  bendFeel: true,
   knobs: {
     cutoff: { label: 'Cutoff', min: 200, max: 6000, default: 3500, curve: 'log', unit: 'Hz' },
     glide: { label: 'Glide time', min: 0, max: 0.3, default: 0.12, curve: 'linear', unit: 's' },
@@ -387,7 +388,6 @@ const SET_VOICINGS: Record<SoundSetId, Partial<Record<Preset['id'], Voicing>>> =
     'velvet-lead': {
       square: { level: 0.55 },
       sine: { level: 0.33 },
-      vibrato: { cents: 22, hz: 5 },
     },
     'round-bass': { filter: { q: 1.2, envOctaves: 1.4 } },
     'rubber-bass': { filter: { q: 5, envOctaves: 2 } },
@@ -407,7 +407,6 @@ const SET_VOICINGS: Record<SoundSetId, Partial<Record<Preset['id'], Voicing>>> =
       levelDb: -3.7,
       square: { level: 0.7 },
       sine: { level: 0.2 },
-      vibrato: { cents: 14, hz: 6 },
     },
     'round-bass': { filter: { q: 2, envOctaves: 2.2 } },
     'rubber-bass': { filter: { q: 6.5, envOctaves: 2.6 } },

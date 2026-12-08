@@ -1,7 +1,7 @@
 import { knobToPosition, positionToKnob } from '../audio/curves.ts'
 import { Fragment, useEffect, useId, useSyncExternalStore, type ChangeEvent } from 'react'
 import { Note } from 'tonal'
-import { MAX_BEND_TIME_MS, type PedalMode } from '../audio/expression.ts'
+import { BEND_FEELS, MAX_BEND_TIME_MS, type PedalMode } from '../audio/expression.ts'
 import { getPreset, PRESETS, SOUND_SETS, type SoundSetId } from '../audio/presets/index.ts'
 import type { KnobSpec, PresetId } from '../audio/presets/types.ts'
 import { GLIDE_HOLD_MIN_S } from '../audio/voices.ts'
@@ -468,6 +468,7 @@ function ChipRow<T>(props: {
  */
 export function PedalControls() {
   const { pedalMode, bendSemitones, bendTimeMs } = useAudioStore((s) => s.expression)
+  const bendFeel = useAudioStore((s) => s.bendFeel)
   const invert = useMidiStore((s) => s.invertPedal)
   const bendKey = useSyncExternalStore(laptopBend.subscribe, laptopBend.getKey)
   const current = PEDAL_MODES.find((m) => m.mode === pedalMode)!
@@ -515,6 +516,13 @@ export function PedalControls() {
           value={bendKey}
           onChange={(code) => laptopBend.setKey(code, performance.now())}
         />
+        <ChipRow
+          name="Lead feel"
+          options={BEND_FEELS.map((f) => ({ value: f.id, label: f.name }))}
+          tip="How a lead moves: how fast a bend goes and comes back, a scoop up into notes you play hard, and vibrato, a slow wobble in pitch, on notes you hold. It changes Funk Lead and Velvet Lead."
+          value={bendFeel}
+          onChange={(id) => audio.setBendFeel(id)}
+        />
         <div className="knobs">
           <label className="knob">
             <span>Bend time</span>
@@ -530,7 +538,7 @@ export function PedalControls() {
           </label>
           <HelpTip
             about="Bend time"
-            text="How long a full bend takes to slide up, and to slide back when you let go."
+            text="How long a full bend takes to slide up, and to slide back when you let go. On Funk Lead and Velvet Lead, the lead feel makes it faster or slower."
           />
         </div>
         <p className="muted small">

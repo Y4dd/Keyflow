@@ -7,7 +7,13 @@
 // that sets the split point).
 
 import { create } from 'zustand'
-import { DEFAULT_EXPRESSION, type ExpressionSettings } from '../audio/expression.ts'
+import {
+  BEND_FEELS,
+  DEFAULT_EXPRESSION,
+  setBendFeel,
+  type BendFeelId,
+  type ExpressionSettings,
+} from '../audio/expression.ts'
 import type { LatencyReadout } from '../audio/latency.ts'
 import {
   defaultKnobs,
@@ -57,6 +63,8 @@ export interface AudioState {
   startedBefore: boolean
   /** P7-T6's taste round: which candidate voicing of the sounds plays. */
   soundSet: SoundSetId
+  /** P7-T7's taste round: which candidate bend feel the leads play with. */
+  bendFeel: BendFeelId
 }
 
 /** What saved settings restore (src/state/settings.ts). */
@@ -82,6 +90,20 @@ function storedSoundSet(): SoundSetId {
   return id
 }
 
+// shortcut: localStorage, as the sound set: a taste round's pick, gone once it ships
+const BEND_FEEL_KEY = 'keyflow-bend-feel'
+function storedBendFeel(): BendFeelId {
+  let id: BendFeelId = BEND_FEELS[0].id
+  try {
+    const s = localStorage.getItem(BEND_FEEL_KEY)
+    if (BEND_FEELS.some((x) => x.id === s)) id = s as BendFeelId
+  } catch {
+    // no storage (tests in node, a locked-down browser)
+  }
+  setBendFeel(id)
+  return id
+}
+
 const hasWebAudio = () =>
   typeof window !== 'undefined' &&
   (typeof window.AudioContext === 'function' ||
@@ -103,6 +125,7 @@ export const useAudioStore = create<AudioState>(() => ({
   latencyHint: null,
   startedBefore: false,
   soundSet: storedSoundSet(),
+  bendFeel: storedBendFeel(),
 }))
 
 let engine: Engine | null = null
@@ -229,6 +252,17 @@ export const audio = {
     }
     set({ soundSet: id })
     engine?.rebuildSounds()
+  },
+
+  /** Read at each bend and note, so it applies from the next one, with no rebuild. */
+  setBendFeel(id: BendFeelId) {
+    setBendFeel(id)
+    try {
+      localStorage.setItem(BEND_FEEL_KEY, id)
+    } catch {
+      // not kept; the feel still changes
+    }
+    set({ bendFeel: id })
   },
 
   setZoneOctave(zone: ZoneId, octave: number) {

@@ -47,8 +47,8 @@ export interface LeadPreset extends PresetBase<'cutoff' | 'glide'> {
   sine?: { level: number }
   filter: { q: number; envOctaves: number; env: Envelope }
   amp: Envelope
-  /** A vibrato on the pitch that fades in after each new note (P7-T6's round lead). */
-  vibrato?: { hz: number; cents: number; delay: number }
+  /** A lead: takes the bend feel's scoop and vibrato (P7-T7, src/audio/expression.ts). */
+  bendFeel?: true
 }
 
 /** Wobble Bass: two detuned saws through an LFO filter and distortion, plus a clean sub. */

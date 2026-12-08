@@ -15,6 +15,7 @@ import * as Tone from 'tone'
 import type { InputEvent } from '../../input/types.ts'
 import {
   bendRampSeconds,
+  currentBendFeel,
   createExpression,
   type ExpressionSettings,
   type ExpressionTargets,
@@ -179,7 +180,9 @@ export function createEngine(options: EngineOptions): Engine {
     if (next.bend !== applied.bend) {
       // shortcut: measured from the last target, not where a cut-short ramp got to, so a quick
       // tap returns over the full distance's time; upgrade if short taps feel sluggish.
-      const ramp = bendRampSeconds(applied.bend, next.bend, expression.settings())
+      const lead = current.main.preset
+      const feel = lead.kind === 'lead' && lead.bendFeel ? currentBendFeel() : undefined
+      const ramp = bendRampSeconds(applied.bend, next.bend, expression.settings(), feel)
       current.main.bend(next.bend, now, ramp)
     }
     applied = next

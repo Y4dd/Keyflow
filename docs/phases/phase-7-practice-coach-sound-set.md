@@ -223,11 +223,37 @@ Rebuild the sounds to P7-T4's target, with more keys variety (the families it na
   - The organ's swirl is a tremolo with no Doppler.
   - The audit tests every set until the pick ships; then go back to one test and delete the other sets' overrides.
 
-### P7-T7: Leads that bend
+### P7-T7: Leads that bend [built 2026-12-08, manual check pending]
 **Depends on:** P7-T6. **Model:** Opus.
 
 The user's inspiration is pitch-bent leads, on a keyboard with no bend wheel. The bend substitutes exist (P0-T7: pedal bend, Glide-hold, laptop bend, to the next scale tone); this task gives the new lead its bend feel: the pedal bend's curve and speed, a scoop into accented notes, and a delayed vibrato on held notes. A taste round: 3–4 feels selectable, one audition step, the pick ships. Pure mapping stays in `src/audio/expression.ts` with unit tests; live notes still go straight to the engine at `Tone.immediate()`.
 - **Manual:** a must-pass step with the real pedal (no lag, no pitch left bent after release) and one taste step.
+
+**Built:** Three feels, **Smooth** (the default), **Vocal** and **Snappy**, picked under **Lead feel** in the pedal drawer. Manual check: [`docs/manual-tests/P7-T7.md`](../manual-tests/P7-T7.md).
+- **What a feel is** (`BEND_FEELS` in `src/audio/expression.ts`, pure and unit-tested):
+  - the bend time's factor away from centre and back (`out`, `back`);
+  - a curve: `even` (as before) or `snap`, fast at first and settling;
+  - a scoop from below into notes played hard (`scoopFor`: from a velocity, deeper the harder);
+  - a delayed vibrato on held notes.
+- **What it reaches:** only presets with `bendFeel: true`, which are Funk Lead and Velvet Lead.
+  - The engine passes the feel to `bendRampSeconds` only when the main sound is one of them.
+  - `pitchSignal` takes the curve only in their voice. The basses share that voice and stay untouched (a render test).
+  - Every other sound bends as before.
+- **Scoop thresholds:** above 0.8, the fixed velocity of the laptop, on-screen and sim notes (a unit test), so those never scoop.
+- **The feel owns the vibrato:** `LeadPreset.vibrato` became the `bendFeel` flag, and P7-T6's sets no longer vary Velvet Lead's vibrato, so the two taste picks don't confound. Funk Lead now has a vibrato too.
+- **Scheduling:** the scoop and vibrato are their own pitch stage (`createFeel` in `voices.ts`), apart from the bend's param, so a pedal bend never cancels them nor they it. Both are scheduled at the note's time and read the feel there, so a change applies from the next note with no rebuild.
+  - The snap curve is `setTargetAtTime`, then `setValueAtTime` at the ramp's end, so it lands exactly on the target.
+- **Storage:** localStorage (`keyflow-bend-feel`), as P7-T6's set: a taste pick, gone once it ships. The stored Bend time is scaled, never overwritten, and an unknown id falls back to Smooth.
+- **Renders:** a render spec can name a feel (`bendFeel`).
+- **Automated (`pedal.spec`, both browsers):**
+  - Per feel: a full bend lands within 10 cents, and a tap shorter than its ramp lands back on the note.
+  - Per feel: a short note stays straight, and a held note's vibrato spreads between 1 and 3 times the feel's cents.
+  - The scoop slides a hard note up (≤ −30 cents at its start) and leaves a soft one on pitch.
+  - Round Bass under Snappy neither scoops nor snaps.
+  - The pick survives a reload.
+- **Shortcuts:**
+  - The picker and the other two feels go once the user picks.
+  - Under "Next scale tone", a legato move's bend snaps while its glide slides evenly, up to about 40 cents apart mid-glide.
 
 ### P7-T9: Chord styles (pure) [done 2026-12-07]
 **Depends on:** none. **Model:** Opus.

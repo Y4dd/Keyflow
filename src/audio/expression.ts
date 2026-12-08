@@ -83,9 +83,91 @@ export function createExpression(initial: ExpressionSettings): Expression {
   }
 }
 
-/** Seconds a bend move takes: a full bend takes the bend time, smaller moves less. */
-export function bendRampSeconds(from: number, to: number, settings: ExpressionSettings): number {
-  return ((Math.abs(to - from) / bendRange(settings)) * settings.bendTimeMs) / 1000
+/**
+ * A lead's bend feel (P7-T7): how the pedal and bend keys move the pitch, a scoop into accented
+ * notes and a vibrato on held ones. Only presets with `bendFeel` take it.
+ */
+export interface BendFeel {
+  id: BendFeelId
+  name: string
+  /** The bend time's factor for a move away from centre, and for one back towards it. */
+  out: number
+  back: number
+  /** even: one speed all the way; snap: fast at first, settling into the target. */
+  curve: 'even' | 'snap'
+  /** From `fromVelocity` up, a note starts below and slides up: `cents` deep at full velocity. */
+  scoop: { fromVelocity: number; cents: number; ms: number } | null
+  /** A vibrato on held notes, fading in `delay` s after each new note. */
+  vibrato: { hz: number; cents: number; delay: number } | null
+}
+
+// shortcut: the P7-T7 taste round's candidates, picked in the pedal drawer; once the user picks,
+// the pick's numbers stay, the others and the picker go.
+export const BEND_FEELS = [
+  {
+    id: 'smooth',
+    name: 'Smooth',
+    out: 1,
+    back: 1.5,
+    curve: 'even',
+    scoop: null,
+    vibrato: { hz: 5.5, cents: 18, delay: 0.25 },
+  },
+  {
+    id: 'vocal',
+    name: 'Vocal',
+    out: 1.5,
+    back: 1,
+    curve: 'snap',
+    scoop: { fromVelocity: 0.88, cents: 100, ms: 90 },
+    vibrato: { hz: 5, cents: 28, delay: 0.2 },
+  },
+  {
+    id: 'snappy',
+    name: 'Snappy',
+    out: 0.5,
+    back: 0.5,
+    curve: 'snap',
+    scoop: { fromVelocity: 0.84, cents: 50, ms: 40 },
+    vibrato: { hz: 6.5, cents: 12, delay: 0.4 },
+  },
+] as const satisfies readonly (Omit<BendFeel, 'id'> & { id: string })[]
+export type BendFeelId = (typeof BEND_FEELS)[number]['id']
+
+/** A feel by id; an unknown one is the first. */
+export const bendFeel = (id: BendFeelId): BendFeel =>
+  BEND_FEELS.find((f) => f.id === id) ?? BEND_FEELS[0]
+
+// The feel in use: read at each bend and note, so a change needs no rebuild.
+let feel: BendFeel = BEND_FEELS[0]
+export const currentBendFeel = () => feel
+export function setBendFeel(id: BendFeelId) {
+  feel = bendFeel(id)
+}
+
+/**
+ * Seconds a bend move takes: a full bend takes the bend time, smaller moves less, scaled by the
+ * feel for a move away from centre or back towards it.
+ */
+export function bendRampSeconds(
+  from: number,
+  to: number,
+  settings: ExpressionSettings,
+  feel?: BendFeel,
+): number {
+  const factor = feel ? (Math.abs(to) > Math.abs(from) ? feel.out : feel.back) : 1
+  return ((Math.abs(to - from) / bendRange(settings)) * settings.bendTimeMs * factor) / 1000
+}
+
+/** A note's scoop under a feel: how far below it starts (semitones) and how long the slide takes. */
+export function scoopFor(
+  feel: BendFeel,
+  velocity: number,
+): { semitones: number; seconds: number } | null {
+  const s = feel.scoop
+  if (!s || velocity < s.fromVelocity) return null
+  const amount = 0.5 + (0.5 * (Math.min(1, velocity) - s.fromVelocity)) / (1 - s.fromVelocity)
+  return { semitones: (s.cents / 100) * amount, seconds: s.ms / 1000 }
 }
 
 export interface SustainLatch {

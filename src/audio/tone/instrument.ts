@@ -4,7 +4,7 @@
 
 import * as Tone from 'tone'
 import { dbToGain, midiToHz, velocityToGain } from '../curves.ts'
-import { createSustainLatch } from '../expression.ts'
+import { createSustainLatch, currentBendFeel, scoopFor } from '../expression.ts'
 import { scaleBend } from '../../music/bend.ts'
 import { layerAt } from '../presets/index.ts'
 import type { KnobValues, Preset } from '../presets/types.ts'
@@ -259,11 +259,17 @@ function monoInstrument(preset: Preset, voice: MonoVoice, output: Tone.Gain): In
     voice.setPitch(midiToHz(action.note), time, glide)
     sounding = action.note
     // A scale step differs per note, so the bend moves with the pitch, still finishing a move.
+    // shortcut: under a snap feel (P7-T7) this bend leads the glide's even slide by up to ~40
+    // cents mid-glide; pair the curves if that slide sounds off at "Next scale tone"
     if (bent.scale)
       voice.bend(bent.semitones(action.note), time, Math.max(glide, bent.rampEnd - time))
     // Legato moves keep the envelopes (and level) of the note they continue.
     if (action.kind === 'attack')
-      voice.attack(time, velocityToGain(velocity, preset.velocityRangeDb))
+      voice.attack(
+        time,
+        velocityToGain(velocity, preset.velocityRangeDb),
+        scoopFor(currentBendFeel(), velocity),
+      )
   }
 
   return {
