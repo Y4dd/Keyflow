@@ -109,6 +109,15 @@ const pretty = (chord: string) =>
     .replace(/#/g, '♯')
     .replace(/b5$/, '♭5')
 
+/** The bars Apply to similar writes, named, so one off the strip isn't a surprise: "5", "5 and 9",
+ *  "5, 9 and 3 more". shortcut: the rest are counted, not named, to keep the edits' row one line
+ *  with two long runners-up beside it; name them all if the row gets room. */
+const barList = (bars: number[]) => {
+  const n = bars.map((b) => b + 1)
+  if (n.length > 2) return `${n.slice(0, 2).join(', ')} and ${n.length - 2} more`
+  return n.join(' and ')
+}
+
 /** A numeral can't be heard before the key is confirmed; a symbol reads the same in any key. */
 const NUMERAL = /^[b#]*[IViv]/
 
@@ -403,9 +412,7 @@ function ChartCells({ open }: { open: boolean }) {
               setOffer(null)
             }}
           >
-            {offer.to.length === 1
-              ? `Apply bar ${offer.bar + 1} to similar bar ${offer.to[0]! + 1}`
-              : `Apply bar ${offer.bar + 1} to the ${offer.to.length} similar bars`}
+            {`Apply bar ${offer.bar + 1} to similar ${offer.to.length === 1 ? 'bar' : 'bars'} ${barList(offer.to)}`}
           </button>
         )}
       </div>

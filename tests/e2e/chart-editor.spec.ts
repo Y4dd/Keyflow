@@ -64,6 +64,11 @@ const cell = (page: Page, bar: number) => page.locator(`.chart-cell[data-bar="${
 test('a song that starts on its downbeat keeps its first bar as bar 1', async ({ page }) => {
   await openChart(page, [...BARS, ...BARS.slice(0, 4)])
   await expect(cell(page, 1).locator('.chart-cell-chord')).toHaveText('C')
+  // its repeats are named, bar 9 off the strip too
+  await page.getByRole('textbox', { name: /^Bar \d+$/ }).press('Enter')
+  await expect(
+    page.getByRole('button', { name: 'Apply bar 1 to similar bars 5 and 9' }),
+  ).toBeVisible()
   type Grid = { __keyflow: { song(): { grid: { offset: number } } } }
   const offset = await page.evaluate(() => (window as unknown as Grid).__keyflow.song().grid.offset)
   expect(Math.abs(offset)).toBeLessThan(0.03)

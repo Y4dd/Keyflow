@@ -11,5 +11,4 @@ Ideas and findings that aren't in a phase yet. A phase's design round puts all b
 - **The live label's numeral is a bare degree** (P8-T8 audit, 2026-12-08). Dm7 held reads "Dm7 · ii" where Learn's title and P8-T5's readouts write ii7. P2-T9 chose the bare degree, so a change is the Main Agent's call.
 - **"IV/5" isn't taught in Learn** (P8-T8 audit, 2026-12-08). The bass as a number counted from the key shows in Used in's titles and Comp's lane; only the song chart's help explains it (checklist rule 10).
 - **A Today block's mode doesn't say it's today's** (P7-T8 audit, 2026-12-08). Jam opens on the block's exercise but not on how many blocks are left. P7-T8's fix task 2 may cover it.
-- **Apply to similar names bars off the strip** (P9-T6 audit, 2026-12-08). "Apply bar 1 to the 2 similar bars" counts a bar the strip doesn't show, so the press changes a bar the learner hasn't seen.
 - **The bar cells are mouse targets only** (P9-T6 audit, 2026-12-08). `tabIndex -1` by P9-T2's choice; the bar's field does everything from the keys, but a screen-reader user hears the strip only by reading the cells.
