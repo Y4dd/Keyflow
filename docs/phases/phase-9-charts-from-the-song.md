@@ -137,7 +137,7 @@ One Impeccable audit of the Song view with the editor. At most three fix tasks; 
 ---
 
 ## Open questions
-- Adopt the chord model? Decided by the user after P9-T3's numbers.
+- ~~Adopt the chord model?~~ Yes (the user, 2026-12-08, after P9-T3).
 
 ## Done when
 A song of the user's gets a usable chart in a few minutes: suggestions they confirm bar by bar, repeats filled in one press, and chords heard before they're accepted, all on the device.

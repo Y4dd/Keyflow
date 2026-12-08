@@ -89,6 +89,7 @@ Phase 2's entries up to its close are in [`docs/decisions/phase-2.md`](docs/deci
 - 2026-12-07: **A numeral's bass is a key degree in digits (P8-T1).** `IV/5` is F/G in C and `I/3` is C/E, as the Nashville numbers write it. A numeral after the slash (`V7/ii`) keeps tonal's meaning, the chord that leads to that degree, so P8-T3's secondary dominants use that form and P8-T4's slash voicings use the digit form.
 - 2026-12-07: **A slash voicing is an item of its own (P8-T4).** `chord:<triad root>:maj:over<n>` (`over2` = F/G); progressions `slash-V` (ii–IV/5–I) and `slash-vamp` (I–♭VII/1) wait for unit `slash-over2`. `scoreComping` takes `leftBass` for two hands, so a slash chord's bass is scored only in the left hand.
 - 2026-12-08: **Phase 9, charts from the song (the user, after a recognition spike).** The bar-cell editor with in-house chord suggestions first; then ChordMini (MIT, ONNX) measured on the user's songs and adopted only with the user's yes; Beat This! for bar 1 later. Weights are served from our own site, never fetched from a third party. Essentia.js (AGPL) and madmom's weights (non-commercial) are ruled out.
+- 2026-12-08: **ChordMini adopted (the user, after P9-T3).** On the user's songs: top-1 62% vs the in-house 58%, top-3 84% vs 75%. P9-T4 loads it on demand as single-thread WASM in a worker, served from our own site; the in-house suggester stays the instant guess and the fallback. Its weights are MIT, but its training audio partly isn't (MAESTRO is non-commercial; DALI comes from YouTube): the user accepted that open question.
 
 ---
 
