@@ -62,7 +62,7 @@ Each phase file stands alone: goal, scope, tasks with IDs and acceptance criteri
 | 4 | Solo coaching and ear training | Built (2026-12-05), P4-T15–T22 from the user's checks and the P4-T19 audit; 8 taste checks pending | [phase-4-solo-coaching-ear-training.md](docs/phases/phase-4-solo-coaching-ear-training.md) |
 | 5 | Song import | Built (2026-12-04); P5-T3, T11 done; 5 manual checks pending | [phase-5-song-import.md](docs/phases/phase-5-song-import.md) |
 | 6 | Sound lab and leads library | Built (2026-12-05), P6-T9–T11 from the P6-T8 audit; 5 manual checks pending | [phase-6-sound-lab-leads.md](docs/phases/phase-6-sound-lab-leads.md) |
-| 7 | Practice coach and sound set | In progress (P7-T1, T3, T4 done; T2, T5–T8 after Phase 5's must-pass checks) | [phase-7-practice-coach-sound-set.md](docs/phases/phase-7-practice-coach-sound-set.md) |
+| 7 | Practice coach and sound set | In progress (P7-T1, T3, T4 done; T9 next; T2, T5–T8, T10 after Phase 5's must-pass checks) | [phase-7-practice-coach-sound-set.md](docs/phases/phase-7-practice-coach-sound-set.md) |
 
 Status values: `Not started`, `In progress (task X)`, `Done`, `Revised (see log)`.
 
@@ -84,6 +84,7 @@ Phase 2's entries up to its close are in [`docs/decisions/phase-2.md`](docs/deci
 - 2026-12-06: **The sound set's target is code (P7-T4).** `TARGET` and `KNOWN_MISSES` in `src/dev/soundTarget.ts`, measured by `tests/e2e/sound-audit.spec.ts` (Chromium, before the limiter, 1 dB grey zone). P7-T5 and P7-T6 rebuild to it and delete each miss they fix; a new miss over 1 dB fails. Every sound pumps the limiter past 3 dB, so the fix is likely engine gain staging, a must-pass step in whichever task changes it. Samples only from CC0 sets small enough to ship; everything else synthesized, the grand kept.
 - 2026-12-06: **The user's songs check the Song view as code.** `songs-local.spec.ts` runs on `local/songs` (never committed): it passed P5-T3 and P5-T4's tempo step. The key missed E minor on a real song, so P5-T11 weights the estimator. Songs without `firstBeat` can't stand in for the grid or chart steps.
 - 2026-12-06: **Song key (P5-T11).** The key finder log-compresses each frame's magnitudes and correlates with Albrecht–Shanahan profiles instead of Krumhansl–Kessler (supersedes that part of P5-T3's 2026-12-04 line in docs/decisions/phase-5.md); a real E minor song's loud A partials had ranked it A major.
+- 2026-12-07: **A typed chart plays itself in Jam (the user).** P7-T9 adds chord styles (arpeggio, funk stabs, pad, broken or soul), all four shipping, and P7-T10 adds "your chart" as Jam's source, with optional drums and bass from a groove. Settings only, no Dexie change. This takes the backlog's "chord-chart-only song".
 
 ---
 

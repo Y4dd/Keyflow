@@ -18,7 +18,7 @@ Sampled recordings of real instruments that aren't public domain or CC0; presets
 
 ## Tasks
 
-**Order** (planned 2026-12-05): wave 1 is P7-T1 and P7-T4, both check-free (pure logic; measurement and research), so they run while Phase 5's must-pass checks wait. P7-T3 adds no manual check of its own, so it follows P7-T1 at once (Main Agent, 2026-12-06). P7-T2, T5, T6 and T7 add manual checks, so they start once Phase 5's must-pass checks pass (the one-phase-ahead cap). P7-T2 and P7-T3 after P7-T1 (no shared file: the screen and the modes' entry points); P7-T5 and P7-T6 after P7-T4 (kits and instruments); P7-T7 after P7-T6; P7-T8 last. Every learner-facing line follows `learning-design.md`'s Instructional-design checklist.
+**Order** (planned 2026-12-05): wave 1 is P7-T1 and P7-T4, both check-free (pure logic; measurement and research), so they run while Phase 5's must-pass checks wait. P7-T3 adds no manual check of its own, so it follows P7-T1 at once (Main Agent, 2026-12-06). P7-T2, T5, T6 and T7 add manual checks, so they start once Phase 5's must-pass checks pass (the one-phase-ahead cap). P7-T2 and P7-T3 after P7-T1 (no shared file: the screen and the modes' entry points); P7-T5 and P7-T6 after P7-T4 (kits and instruments); P7-T7 after P7-T6. P7-T9 is check-free and starts at once (added 2026-12-07, the user); P7-T10 after P7-T9 and P7-T5, since both touch the groove panel, and within the cap. P7-T8 last. Every learner-facing line follows `learning-design.md`'s Instructional-design checklist.
 
 ### P7-T1: Today's plan (pure) [done 2026-12-05]
 **Depends on:** none. **Model:** Opus.
@@ -141,10 +141,26 @@ Rebuild the sounds to P7-T4's target, with more keys variety (the families it na
 The user's inspiration is pitch-bent leads, on a keyboard with no bend wheel. The bend substitutes exist (P0-T7: pedal bend, Glide-hold, laptop bend, to the next scale tone); this task gives the new lead its bend feel: the pedal bend's curve and speed, a scoop into accented notes, and a delayed vibrato on held notes. A taste round: 3–4 feels selectable, one audition step, the pick ships. Pure mapping stays in `src/audio/expression.ts` with unit tests; live notes still go straight to the engine at `Tone.immediate()`.
 - **Manual:** a must-pass step with the real pedal (no lag, no pitch left bent after release) and one taste step.
 
-### P7-T8: Design round (phase end)
-**Depends on:** P7-T2, P7-T3, P7-T5, P7-T7. **Model:** Opus.
+### P7-T9: Chord styles (pure)
+**Depends on:** none. **Model:** Opus.
 
-One Impeccable audit of the phase's screens (Today and its blocks, the groove panel's kits, the sound drawer), after `/impeccable doctor`. Check every new learner-facing line against the Instructional-design checklist. At most three fix tasks, written in the report for the Main Agent to add; everything else goes to `docs/backlog.md`.
+The user wants a typed chart to play by itself in a chosen style (2026-12-07). The groove player already plays a chart's chords on the comping rhythms (`src/grooves/rhythms.ts`, `schedule.ts`'s chords part), but every hit strikes the whole voicing. Add styles as data in `src/grooves/`: each turns a bar's chord (its voicing from `voicingNotes`) into timed note events on the 16th grid, swung by `stepTick`, and the chords part plays the groove's style.
+- **Styles:** arpeggio (up and up-down, in 8ths and 16ths); funk stabs (the existing rhythms, unchanged); pad (one held chord a bar); broken or soul (the root low on 1, then the upper notes). All four ship: they are features, and P7-T10's taste step only picks the default.
+- A groove with no style plays exactly as today.
+- **Automated:** unit tests of each style's events (notes, steps, lengths, a bar's chord change, swing), and `schedule.test.ts` for the chords part. No manual check.
+
+### P7-T10: Jam plays your chart
+**Depends on:** P7-T9, P7-T5 (both touch the groove panel), P5-T5, P5-T6. **Model:** Opus.
+
+Jam gets a source: a built-in groove, or **your chart**. Typing chords (symbols, or numerals in a chosen key), a tempo and a style (P7-T9) makes the chart play by itself. Drums and bass come from a chosen groove's patterns and follow the chart, or are off so only the chords play. Jam's highlighting, soloing and comping read the chart as they read a groove, through `chartOf` (`src/grooves/chart.ts`), as P5-T6's jam over a song does. This takes the backlog's "chord-chart-only song".
+- **Storage:** the chart text, key, tempo and style are kept in settings, with no Dexie change. A library of saved charts is out of scope.
+- **Automated:** typing a chart plays its chords in the chosen style, through the offline render. Bars, changes and highlighting follow the chart (Playwright, simulated source). Drums and bass go on and off.
+- **Manual:** one taste step from the stand. Look at the new source and field, then hear the four styles over one chart and pick the default.
+
+### P7-T8: Design round (phase end)
+**Depends on:** P7-T2, P7-T3, P7-T5, P7-T7, P7-T10. **Model:** Opus.
+
+One Impeccable audit of the phase's screens (Today and its blocks, the groove panel's kits, the sound drawer, Jam's chart source), after `/impeccable doctor`. Check every new learner-facing line against the Instructional-design checklist. At most three fix tasks, written in the report for the Main Agent to add; everything else goes to `docs/backlog.md`.
 
 ---
 
