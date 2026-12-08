@@ -9,3 +9,7 @@ Ideas and findings that aren't in a phase yet. A phase's design round puts all b
 - **Their own V7s calls one chord two numerals** (P8-T8 audit, 2026-12-08). The chip reads "VI7 A7" and the title "the V7 of Dm7"; the why line bridges them, but it's two numerals for one chord on one screen (checklist rule 1).
 - **The live label's numeral is a bare degree** (P8-T8 audit, 2026-12-08). Dm7 held reads "Dm7 · ii" where Learn's title and P8-T5's readouts write ii7. P2-T9 chose the bare degree, so a change is the Main Agent's call.
 - **"IV/5" isn't taught in Learn** (P8-T8 audit, 2026-12-08). The bass as a number counted from the key shows in Used in's titles and Comp's lane; only the song chart's help explains it (checklist rule 10).
+- **Progress's Jazz shapes rows run in curriculum order** (P10-T7 audit, 2026-12-08). A shape's rootless A and B land in different columns (Minor 9th A on the left, B on the right), which is hard to scan for one shape.
+- **Jam's chart chord buttons offer no jazz qualities** (P10-T7 audit, 2026-12-08). 7alt, maj7♯11 and 7♭9 can only be typed.
+- **A shaped Comp run defaults to the funk groove** (P10-T7 audit, 2026-12-08). "ii–V–I in shells" opens over Electro-funk vamp, not a jazz groove.
+- **The Jazz set sits in the Main sound drawer though it voices the backing** (P10-T7 audit, 2026-12-08). It's P10-T3's temporary taste menu, so place it right when the pick lands.

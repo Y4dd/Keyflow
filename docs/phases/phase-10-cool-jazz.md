@@ -177,10 +177,18 @@ Today the scale tier comes from the groove's one `soloScale`. When the changes m
     - Minor pentatonic picked mid-play holds.
   - `topbar-line.spec` measures the new wording.
 
-### P10-T7: Design round (phase end)
+### P10-T7: Design round (phase end) [done 2026-12-08]
 **Depends on:** P10-T3 to P10-T6. **Model:** Opus.
 
 One Impeccable audit of the phase's screens, at most three fix tasks, the rest to `docs/backlog.md`.
+
+**Built:** The audit is [`design/audit-2026-12-08-p10.md`](../design/audit-2026-12-08-p10.md), with its cited shots. It scored 16/20 (Good): on-theme, no red, no notation, nothing under 14px, every state fits at both sizes (Chromium; Firefox at 1280×720), no new detector finding. The keys follow the chords on time on the jazz grooves.
+- **Three fix tasks** were given to the Main Agent, all words that disagree with the keys:
+  - A dominant's rootless A or B accepts and marks its 13th in the 5th's place, but the shape words and Learn's Slots name only the 5th.
+  - Comp's "Chord tones only" line says the guide tones, while a shell or rootless run ghosts the whole shape.
+  - "Each chord’s scale", the jazz grooves' default, is never explained: Scale has no "?" tip.
+- **Four smaller findings** went to `docs/backlog.md`.
+- **Not covered:** no separate-context critique, no touch or screen-reader pass, no real keyboard.
 
 ---
 
