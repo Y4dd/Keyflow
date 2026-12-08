@@ -24,6 +24,8 @@ const TAPS = 8
 export interface SongTempoState {
   /** The estimate, null until the song is read. */
   guess: BeatGrid | null
+  /** The estimate as tempo.ts read it, before bar 1 is placed from the harmony (P9-T5). */
+  heard: BeatGrid | null
   /** The grid in use: the estimate until the user corrects it. Its offset is a downbeat (a nudge brings it into the first bar). */
   grid: BeatGrid | null
   /** Tap tempo's taps, performance ms. */
@@ -32,6 +34,7 @@ export interface SongTempoState {
 
 export const useSongTempoStore = create<SongTempoState>(() => ({
   guess: null,
+  heard: null,
   grid: null,
   taps: [],
 }))
@@ -42,6 +45,15 @@ const get = useSongTempoStore.getState
 const tidy = ({ bpm, offset }: BeatGrid): BeatGrid => {
   const bar = (BEATS_PER_BAR * 60) / bpm
   return { bpm, offset: offset - Math.floor(offset / bar) * bar }
+}
+/** Where the harmony puts bar 1 on a grid, in its beats; none until the chords are read. */
+let phaseOf: ((g: BeatGrid) => number) | null = null
+/** The grid bar 1 was last placed on by Half or Double, still the app's own and not the user's. */
+let placed: BeatGrid | null = null
+/** The heard downbeat at a tempo, bar 1 moved to where the harmony puts it. */
+const place = (bpm: number, heard: BeatGrid): BeatGrid => {
+  const base = { bpm, offset: heard.offset }
+  return tidy({ bpm, offset: base.offset + ((phaseOf?.(base) ?? 0) * 60) / bpm })
 }
 const change = (f: (g: BeatGrid) => BeatGrid) => {
   const { grid } = get()
@@ -58,7 +70,8 @@ export const songTempo = {
       buffer.getChannelData(i),
     )
     const guess = tidy(estimateTempo(onsetEnvelope(channels, buffer.sampleRate), buffer.sampleRate))
-    set({ guess, grid: guess, taps: [] })
+    phaseOf = null
+    set({ guess, heard: guess, grid: guess, taps: [] })
   },
   /**
    * A tempo typed in; the downbeat stays where it is, unwrapped, so changing the tempo and back
@@ -68,6 +81,18 @@ export const songTempo = {
     const { grid } = get()
     if (grid && Number.isFinite(bpm))
       set({ grid: { ...grid, bpm: Math.min(BPM_RANGE[1], Math.max(BPM_RANGE[0], bpm)) } })
+  },
+  /**
+   * Half or Double. While the grid is still the app's own (the estimate, or placed by an earlier
+   * press), bar 1 is placed again at the new tempo from the heard downbeat: kept as it was, a bar
+   * placed at double tempo could land on an off-beat once halved.
+   */
+  scale(factor: number) {
+    const { guess, heard, grid } = get()
+    if (!grid) return
+    const own = heard && (grid === guess || grid === placed)
+    songTempo.setBpm(grid.bpm * factor)
+    if (own) set({ grid: (placed = place(get().grid!.bpm, heard)) })
   },
   /** One tap in time with the song; from the fourth, the taps set the tempo. */
   tap(now = performance.now()) {
@@ -88,6 +113,20 @@ export const songTempo = {
   shiftDownbeat(beats: number) {
     change((g) => ({ ...g, offset: g.offset + (beats * 60) / g.bpm }))
   },
+  /**
+   * Bar 1 from the song's harmony (P9-T5), once the chords are read: `phase` gives a grid's bar 1
+   * in its beats. The estimate moves, and the grid with it only while it is still the app's own,
+   * so a saved grid or the user's correction stays.
+   */
+  placeBarOne(phase: (g: BeatGrid) => number) {
+    const { guess, heard, grid } = get()
+    if (!guess || !heard) return
+    phaseOf = phase
+    const next = place(heard.bpm, heard)
+    if (grid === guess) set({ guess: next, grid: next })
+    else if (grid && grid === placed) set({ guess: next, grid: (placed = place(grid.bpm, heard)) })
+    else set({ guess: next })
+  },
   /** Back to the estimate. */
   reset() {
     set({ grid: get().guess, taps: [] })
@@ -98,5 +137,5 @@ export const songTempo = {
 useSongStore.subscribe((s, prev) => {
   if (s.buffer === prev.buffer) return
   if (s.buffer) songTempo.analyse(s.buffer)
-  else set({ guess: null, grid: null, taps: [] })
+  else set({ guess: null, heard: null, grid: null, taps: [] })
 })

@@ -11,11 +11,13 @@ import { wavOf } from './wav.ts'
 // songs.json there the real-song tests skip, so CI runs only the synthetic song.
 //
 // songs.json: [{ "file": "funk.mp3", "key": "F minor", "bpm": 104,
-//                "chords": "| Fm7 | Bb7 | Ebmaj7 | Cm7 |", "firstBeat": 0.42,
+//                "chords": "| Fm7 | Bb7 | Ebmaj7 | Cm7 |", "firstBeat": 0.42, "lastBeat": 241.9,
 //                "variations": [{ "time": "1:05", "chord": "Bb9" }] }]
 // firstBeat (s to the first downbeat) is optional, but without it bars are timed from the app's
 // own grid, so the chart check proves only the bar count: give it before this spec stands in for
 // P5-T4's or P5-T5's step. The chart check is to the bar (a seek mid-bar), not the beat.
+// lastBeat (s to a downbeat near the end, optional, with firstBeat) reports how far the grid has
+// drifted off the music by then (P9-T5), never asserted.
 // variations (optional) are the user's notes: a timed one ({ time "m:ss", chord }) is reported
 // beside the chord the chart shows there, never asserted; any other entry (a section) is ignored.
 // The chord suggestions (P9-T1) print one accuracy line per song (chordAccuracy.ts has the rule),
@@ -28,9 +30,14 @@ interface SongCase {
   bpm: number
   chords: string
   firstBeat?: number
+  lastBeat?: number
   variations?: { time?: string; chord?: string }[]
   /** A synthetic song's top-1 chord hit rate, asserted. */
   top1?: number
+  /** A synthetic song's bar 1 is found by the app, with no Beat 1 press (P9-T5). */
+  bar1?: boolean
+  /** A synthetic song's beats of clicks before its first chord. */
+  pickup?: number
 }
 interface SongInfo {
   duration: number
@@ -98,6 +105,12 @@ async function checkSong(page: Page, c: SongCase, input: Input): Promise<string[
   if (at >= 0) await key.locator('.chip').nth(at).click()
   else await key.getByLabel('Another key').selectOption({ label: want })
 
+  // the chords read, and with them bar 1 placed (P9-T5): the grid as the user meets it
+  await page.waitForFunction(() => (window as DevWindow).__keyflow!.chords() !== null, null, {
+    timeout: 60_000,
+  })
+  notes.push(`chords heard in ${((Date.now() - started) / 1000).toFixed(1)} s`)
+
   // P5-T4: the tempo within 2%, or half or double, fixed in one press as the user would
   const tempo = page.getByTestId('song-tempo')
   const heard = (await info(page)).grid
@@ -121,6 +134,12 @@ async function checkSong(page: Page, c: SongCase, input: Input): Promise<string[
     notes.push(`grid ${(drift * 1000).toFixed(0)} ms from the first downbeat`)
     expect.soft(Math.abs(drift), 'the grid within 30 ms of firstBeat').toBeLessThan(0.03)
     const presses = ((Math.round(beats) % 4) + 4) % 4 // later moves Beat 1 a beat later
+    if (c.bar1) expect.soft(presses, 'bar 1 found with no Beat 1 press').toBe(0)
+    if (c.lastBeat !== undefined) {
+      const late = (grid.offset - c.lastBeat) / beat
+      const drift = (late - Math.round(late)) * beat
+      notes.push(`grid ${(drift * 1000).toFixed(0)} ms from the downbeat at lastBeat`)
+    }
     if (presses) {
       notes.push(`Beat 1 needed ${presses === 3 ? '1 press later' : `${presses} earlier`}`)
       await tempo.getByRole('button', { name: 'Line up the grid' }).click()
@@ -133,10 +152,6 @@ async function checkSong(page: Page, c: SongCase, input: Input): Promise<string[
   }
 
   // P9-T1: the chord suggestions on the grid in use, scored against the chart
-  await page.waitForFunction(() => (window as DevWindow).__keyflow!.chords() !== null, null, {
-    timeout: 60_000,
-  })
-  notes.push(`chords heard in ${((Date.now() - started) / 1000).toFixed(1)} s`)
   const barLength = (4 * 60) / grid.bpm
   const duration = (await info(page)).duration
   // the same line for the in-house suggestions, then the chord model's (P9-T4)
@@ -214,10 +229,12 @@ async function checkSong(page: Page, c: SongCase, input: Input): Promise<string[
   return notes
 }
 
-// A synthetic song for CI: Am Dm E Am at 100 BPM from 0.4 s, twice, a click on every beat.
-function synthetic(): Buffer {
+// A synthetic song for CI: Am Dm E Am at 100 BPM from 0.4 s, twice, a click on every beat; a
+// pickup's clicks come first and move the chords later.
+function synthetic(pickup = 0): Buffer {
   const rate = 22050
-  const [bpm, first, bars] = [100, 0.4, 8]
+  const [bpm, bars] = [100, 8]
+  const first = 0.4 + (pickup * 60) / bpm
   const bar = (4 * 60) / bpm
   const chords = [
     [57, 60, 64],
@@ -226,14 +243,14 @@ function synthetic(): Buffer {
     [57, 60, 64],
   ]
   const samples = new Float32Array(Math.ceil((first + bars * bar + 1) * rate))
-  for (let i = 0; i < samples.length; i++) {
+  for (let i = Math.round(first * rate); i < samples.length; i++) {
     const t = i / rate
     const notes = chords[Math.max(0, Math.floor((t - first) / bar)) % 4]!
     let v = 0
     for (const m of notes) v += Math.sin((2 * Math.PI * 440 * 2 ** ((m - 69) / 12) * i) / rate)
     samples[i] = (0.25 * v) / notes.length
   }
-  for (let b = 0; first + (b * 60) / bpm < samples.length / rate; b++) {
+  for (let b = -pickup; first + (b * 60) / bpm < samples.length / rate; b++) {
     const at = Math.round((first + (b * 60) / bpm) * rate)
     for (let i = 0; i < 0.02 * rate && at + i < samples.length; i++)
       samples[at + i]! +=
@@ -253,12 +270,22 @@ for (const c of [
     top1: 1,
   },
   { file: 'b.wav', key: 'A minor', bpm: 50, chords: '| E Am | Am Dm |', firstBeat: 5.2 },
+  // P9-T5: two beats of clicks before the first chord; bar 1 is where the chords start
+  {
+    file: 'c.wav',
+    key: 'A minor',
+    bpm: 100,
+    chords: '| Am | Dm | E | Am |',
+    firstBeat: 1.6,
+    bar1: true,
+    pickup: 2,
+  },
 ])
-  test(`the song checks pass on a synthetic song at ${c.bpm} BPM`, async ({ page }, info) => {
+  test(`the song checks pass on synthetic ${c.file} at ${c.bpm} BPM`, async ({ page }, info) => {
     test.setTimeout(90_000)
-    const buffer = synthetic()
+    const buffer = synthetic(c.pickup)
     const notes = await checkSong(page, c, { name: c.file, mimeType: 'audio/wav', buffer })
-    console.log(`[songs] synthetic ${c.bpm}: ${notes.join('; ')}`)
+    console.log(`[songs] synthetic ${c.file}: ${notes.join('; ')}`)
     expect(info.errors).toEqual([]) // the soft checks too
   })
 

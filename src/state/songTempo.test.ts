@@ -8,7 +8,7 @@ const { songTempo, useSongTempoStore } = await import('./songTempo.ts')
 const guess = { bpm: 120, offset: 0.3 }
 beforeEach(() => {
   song.rate = 1
-  useSongTempoStore.setState({ guess, grid: guess, taps: [] })
+  useSongTempoStore.setState({ guess, heard: guess, grid: guess, taps: [] })
 })
 const grid = () => useSongTempoStore.getState().grid!
 
@@ -31,6 +31,38 @@ describe('songTempo', () => {
     songTempo.setBpm(140) // a bar of 1.71 s: 1.8 stays
     songTempo.setBpm(120)
     expect(grid().offset).toBeCloseTo(1.8, 9)
+  })
+
+  it('moves bar 1 by the harmony’s beats, the grid with it only while it is the estimate (P9-T5)', () => {
+    songTempo.placeBarOne(() => 2) // 0.3 + 2 beats of 0.5 s
+    expect(grid()).toEqual({ bpm: 120, offset: 1.3 })
+    expect(useSongTempoStore.getState().guess).toBe(grid())
+    songTempo.nudge(0.01) // the user's correction stays
+    const corrected = grid()
+    songTempo.placeBarOne(() => 1)
+    expect(grid()).toBe(corrected)
+    expect(useSongTempoStore.getState().guess!.offset).toBeCloseTo(0.8, 9)
+  })
+
+  it('places bar 1 again on Half and Double from the heard downbeat, never on an off-beat (P9-T5)', () => {
+    const phase = (g: { bpm: number }) => (g.bpm === 120 ? 1 : 0)
+    songTempo.placeBarOne(phase)
+    expect(grid().offset).toBeCloseTo(0.8, 9) // beat 2 at 120: an off-beat at 60
+    songTempo.scale(1 / 2)
+    expect(grid()).toEqual({ bpm: 60, offset: 0.3 })
+    songTempo.scale(2)
+    expect(grid().offset).toBeCloseTo(0.8, 9)
+    songTempo.nudge(0.01) // the user's grid: Half keeps its downbeat
+    songTempo.scale(1 / 2)
+    expect(grid()).toEqual({ bpm: 60, offset: 0.81 })
+  })
+
+  it('places bar 1 on a grid halved before the chords were read (P9-T5)', () => {
+    songTempo.scale(1 / 2)
+    expect(grid()).toEqual({ bpm: 60, offset: 0.3 })
+    songTempo.placeBarOne((g) => (g.bpm === 60 ? 1 : 0))
+    expect(grid()).toEqual({ bpm: 60, offset: 1.3 })
+    expect(useSongTempoStore.getState().guess).toEqual(guess)
   })
 
   it('starts a new count after a two-second gap', () => {

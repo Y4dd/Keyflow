@@ -4,12 +4,13 @@
 // new FFT. Suggestions only: P9-T2's editor shows them and the user writes the chart.
 
 import { create } from 'zustand'
-import { downmix, suggestChords, type BarSuggestion } from '../analysis/chords.ts'
+import { beatChroma, downmix, suggestChords, type BarSuggestion } from '../analysis/chords.ts'
+import { barPhase } from '../analysis/downbeat.ts'
 import type { ChordsRequest } from './key.worker.ts'
 import { withModel } from './songChordModel.ts'
 import { useSongStore } from './song.ts'
 import { useSongKeyStore } from './songKey.ts'
-import { useSongTempoStore } from './songTempo.ts'
+import { songTempo, useSongTempoStore } from './songTempo.ts'
 
 export interface SongChordsState {
   status: 'idle' | 'working' | 'done' | 'error'
@@ -39,7 +40,12 @@ function analyse(buffer: AudioBuffer) {
   worker = new Worker(new URL('./key.worker.ts', import.meta.url), { type: 'module' })
   const w = worker
   w.onmessage = (e: MessageEvent<Float32Array>) => {
-    if (n === runs) set({ status: 'done', frames: e.data, rate })
+    if (n === runs) {
+      // bar 1 from where the harmony changes (P9-T5), on the estimate's beats
+      const { duration } = useSongStore.getState()
+      songTempo.placeBarOne((g) => barPhase(beatChroma(e.data, rate, g, duration)))
+      set({ status: 'done', frames: e.data, rate })
+    }
     w.terminate()
   }
   w.onerror = () => {

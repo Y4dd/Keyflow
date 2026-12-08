@@ -67,10 +67,10 @@ export function SongTempo() {
             Tap
           </button>
           {/* the estimate can land an octave off (see tempo.ts): one press puts it right */}
-          <button type="button" onClick={() => songTempo.setBpm(grid.bpm / 2)}>
+          <button type="button" onClick={() => songTempo.scale(1 / 2)}>
             Half
           </button>
-          <button type="button" onClick={() => songTempo.setBpm(grid.bpm * 2)}>
+          <button type="button" onClick={() => songTempo.scale(2)}>
             Double
           </button>
         </>

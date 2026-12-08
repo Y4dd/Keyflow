@@ -141,22 +141,17 @@ It loads only when the user asks for suggestions, never in the main bundle. The 
 - **Served from Keyflow's own site, the bytes P9-T3 hash-checked:** `public/models/chordmini-8ab85fc/` (the folder name is the huggingface revision, so a new version gets a new URL) holds `chordnet.onnx` (17,080,550 B, MIT, weights by ptnghia-j/ChordMini, ONNX export by musetric), `cqt-plan.bin` (23,896 B, MIT, musetric) and `LICENSE.md` with both MIT notices and the hashes. They are committed once, marked binary in `.gitattributes`, which grows the repo by about 17 MB. ORT's wasm (`ort-wasm-simd-threaded.wasm`, 14,848,852 B, about 3.9 MB gzipped, MIT) is emitted by Vite from `onnxruntime-web/wasm`, now a dependency (1.31.1, MIT; deps MIT, Apache-2.0, BSD-3-Clause, ISC). The worker keeps the weights and plan in Cache Storage (`keyflow-models`), with a plain fetch where there is none.
 - **Automated:** `song-chord-model.spec.ts` (Chromium and Firefox, a synthetic song). Nothing of the model loads before the ask. The editor's button loads the weights from `/models/`, caches them and turns every cell into the model's guess. Another song loaded after it goes back to the in-house guesses. With the weights' request aborted, the in-house bars stay unchanged and the button offers a retry. The editor's fit check at 1280×720 and 1536×730 passes with the button in its row.
 
-### P9-T5: Bar 1 and drifting tempo
+### P9-T5: Bar 1 and drifting tempo [built 2026-12-08, Beat This! measurement pending the user's OK]
 **Depends on:** P9-T2. **Model:** Opus.
 
 Measure Beat This!'s small model (MIT, about 8 MB, our own export) against `tempo.ts` on the user's songs. Adopt it only if it finds bar 1 and holds the grid on a drifting song where `tempo.ts` doesn't. Otherwise, add downbeat detection in-house. The user can still click bar 1 and nudge it by a beat.
 - **Automated:** the user's songs (`firstBeat`) and synthetic drifting songs.
 - **Manual:** none, unless it changes playback timing.
 
-### P9-T6: Design round (phase end)
-**Depends on:** P9-T2, P9-T4, P9-T5. **Model:** Opus.
-
-One Impeccable audit of the Song view with the editor. At most three fix tasks; everything else goes to `docs/backlog.md`.
-
----
-
-## Open questions
-- ~~Adopt the chord model?~~ Yes (the user, 2026-12-08, after P9-T3).
-
-## Done when
-A song of the user's gets a usable chart in a few minutes: suggestions they confirm bar by bar, repeats filled in one press, and chords heard before they're accepted, all on the device.
+**Built:**
+- **Bar 1 comes from the harmony, in-house, for now.** `analysis/downbeat.ts`'s `barPhase` pools each two beats' chroma (the chord band and the bass) on the estimate's grid, sums the change across each beat mod 4 and puts bar 1 on the beat where chords change most. Harmony only (a `shortcut:` comment): a song that changes chord on 3 as often as on 1 can land half a bar off, which Beat 1 fixes in two presses.
+- **It moves the estimate, never the user's grid.** `songTempo.placeBarOne` runs once the chord worker's frames arrive. It moves the estimate, and the grid only while the grid is still the app's own (the estimate, or one placed by Half or Double), so a saved grid and the user's corrections stay. Half and Double (`songTempo.scale`) place bar 1 again at the new tempo from the downbeat tempo.ts heard (`heard`): a bar placed at double tempo and then halved could otherwise land on an off-beat. Bar 1 moving is grid placement, not playback timing, so there's no manual check.
+- **Scored by `gridFit`.** It gives bar 1 (the beat nearest the first downbeat is a bar line), how far that beat is from it, the largest miss, and the seconds from bar 1 held within 30 ms. The synthetic band in `downbeat.test.ts` (kick, snare, hats, Am Dm F E with the root in the bass, two beats of pickup) finds bar 1 on a steady song. On a 96→106 BPM drift over 48 bars it still finds bar 1, but tempo.ts's single tempo is 93 ms off at bar 1, misses by 285 ms at worst, and holds within 30 ms for 0 of 114 s. `songs-local.spec.ts` adds a synthetic song with a pickup (`bar1: true`, `pickup: 2`) and report-only fields `firstBeat` and `lastBeat` for the user's songs.
+- **No drift handling.** The grid stays one steady `{bpm, offset}`. A tempo map would change the stored format (songMemory, backup) and the timing of every grid reader, so it would be a task change, proposed only if the measurement says drift matters on the user's songs.
+- **Real songs, report-only until `firstBeat` exists.** With detection off → on, the in-house chord lines were: a 22-bar song 100/100 → 100/100 (top-1/top-3 %), a 160-bar song 48/63 → 48/66, and a 104-bar song 65/87 → 67/75. The chord model's were 100/100 → 100/100, 54/85 → 54/79 and 67/84 → 68/85. Without ground truth for bar 1, the 104-bar song's top-3 drop can't be called right or wrong.
+- **Beat This! isn't measured yet.** The small model ("small0", about 8.1 MB, MIT code and weights) takes 22050 Hz mono as a 128-band log mel at 50 frames/s and gives frame-wise beat and downbeat logits. It has no ONNX port, so our export needs torch, torchaudio, einops, rotary-embedding-torch and soxr. The authors note the training audio is copyrighted. The weights and the Python packages are downloads that wait on the user's OK.
