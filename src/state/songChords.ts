@@ -6,6 +6,7 @@
 import { create } from 'zustand'
 import { downmix, suggestChords, type BarSuggestion } from '../analysis/chords.ts'
 import type { ChordsRequest } from './key.worker.ts'
+import { withModel } from './songChordModel.ts'
 import { useSongStore } from './song.ts'
 import { useSongKeyStore } from './songKey.ts'
 import { useSongTempoStore } from './songTempo.ts'
@@ -52,7 +53,10 @@ function analyse(buffer: AudioBuffer) {
 // the last answer, kept while its inputs are the same objects
 let last: { inputs: unknown[]; bars: BarSuggestion[] } | null = null
 
-/** Each bar's suggestions on the grid in use, in the confirmed key; null until the song is read. */
+/**
+ * Each bar's suggestions on the grid in use, in the confirmed key, or the chord model's once the
+ * user has asked for it and it has answered (P9-T4); null until the song is read.
+ */
 export function chordSuggestions(): BarSuggestion[] | null {
   const { frames, rate } = useSongChordsStore.getState()
   const { grid } = useSongTempoStore.getState()
@@ -62,7 +66,7 @@ export function chordSuggestions(): BarSuggestion[] | null {
   const inputs = [frames, grid, confirmed, duration]
   if (!last || inputs.some((x, i) => x !== last!.inputs[i]))
     last = { inputs, bars: suggestChords(frames, rate, grid, duration, confirmed) }
-  return last.bars
+  return withModel(last.bars)
 }
 
 // The chords follow the song, as the key does.

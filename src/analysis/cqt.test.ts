@@ -96,6 +96,13 @@ describe('the chord model input (P9-T3)', () => {
     expect([...smoothTop(logits, 2 * SEQ, 3).subarray(3 * (SEQ - 3), 3 * (SEQ - 2))]).toEqual([
       5, 7, 0,
     ])
+    // probabilities: a softmax of the mean logits over the 7 frames there (9 / 7 for 5, 4 / 7 for 7)
+    const probs = new Float32Array(2 * SEQ * 3)
+    smoothTop(logits, 2 * SEQ, 3, probs)
+    const [p5, p7] = probs.subarray(3 * (SEQ - 3), 3 * (SEQ - 2))
+    const total = Math.exp(9 / 7) + Math.exp(4 / 7) + (LABELS - 2)
+    expect(p5).toBeCloseTo(Math.exp(9 / 7) / total, 5)
+    expect(p7).toBeCloseTo(Math.exp(4 / 7) / total, 5)
   })
 
   it('reads labels as chords', () => {

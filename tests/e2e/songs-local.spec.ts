@@ -40,7 +40,13 @@ interface BarChords {
   start: number
   segments: { beat: number; chords: Candidate[] }[]
 }
-type DevWindow = Window & { __keyflow?: { song(): SongInfo | null; chords(): BarChords[] | null } }
+type DevWindow = Window & {
+  __keyflow?: {
+    song(): SongInfo | null
+    chords(): BarChords[] | null
+    chordModel: { request(): void; status(): string }
+  }
+}
 type Input = string | { name: string; mimeType: string; buffer: Buffer }
 
 const info = (page: Page) => page.evaluate(() => (window as DevWindow).__keyflow!.song()!)
@@ -131,24 +137,35 @@ async function checkSong(page: Page, c: SongCase, input: Input): Promise<string[
     timeout: 60_000,
   })
   notes.push(`chords heard in ${((Date.now() - started) / 1000).toFixed(1)} s`)
-  const suggested = await page.evaluate(() => (window as DevWindow).__keyflow!.chords()!)
   const barLength = (4 * 60) / grid.bpm
-  const suggestAt = (t: number) => {
-    const index = Math.floor((t - grid.offset) / barLength)
-    const b = suggested[index]
-    // the beat from the same base as the bar, so rounding can't put it at -1
-    const beat = Math.max(0, Math.floor((t - grid.offset) / (barLength / 4)) - 4 * index)
-    return b?.segments.findLast((s) => s.beat <= beat)?.chords ?? []
-  }
   const duration = (await info(page)).duration
-  const scored = chordAccuracy(
-    c.chords,
-    { bpm: grid.bpm, start: grid.offset, duration, align: c.firstBeat === undefined },
-    suggestAt,
-  )
-  console.log(`[songs] chords ${c.file}: ${accuracyLine(scored)}`)
-  if (c.top1 !== undefined)
-    expect.soft(scored.top1, `chords: ${accuracyLine(scored)}`).toBeGreaterThanOrEqual(c.top1)
+  // the same line for the in-house suggestions, then the chord model's (P9-T4)
+  for (const who of ['chords', 'model chords']) {
+    if (who === 'model chords') {
+      await page.evaluate(() => (window as DevWindow).__keyflow!.chordModel.request())
+      await expect
+        .poll(() => page.evaluate(() => (window as DevWindow).__keyflow!.chordModel.status()), {
+          timeout: 120_000,
+        })
+        .toBe('done')
+    }
+    const suggested = await page.evaluate(() => (window as DevWindow).__keyflow!.chords()!)
+    const suggestAt = (t: number) => {
+      const index = Math.floor((t - grid.offset) / barLength)
+      const b = suggested[index]
+      // the beat from the same base as the bar, so rounding can't put it at -1
+      const beat = Math.max(0, Math.floor((t - grid.offset) / (barLength / 4)) - 4 * index)
+      return b?.segments.findLast((s) => s.beat <= beat)?.chords ?? []
+    }
+    const scored = chordAccuracy(
+      c.chords,
+      { bpm: grid.bpm, start: grid.offset, duration, align: c.firstBeat === undefined },
+      suggestAt,
+    )
+    console.log(`[songs] ${who} ${c.file}: ${accuracyLine(scored)}`)
+    if (c.top1 !== undefined && who === 'chords')
+      expect.soft(scored.top1, `chords: ${accuracyLine(scored)}`).toBeGreaterThanOrEqual(c.top1)
+  }
 
   // P5-T5: the chart, typed bar by bar, reads the right bar at the first, a middle and the last
   // full bar, timed from the song's own tempo (and first downbeat, if given): a grid that drifts
