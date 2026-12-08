@@ -185,7 +185,9 @@ export function StopGroove() {
 }
 
 // The groove's bass and chords keep their sounds' colours on their sliders (One Colour Per Sound),
-// Round Bass (GROOVE_BASS) and EP Keys, as the transport note names them.
+// Round Bass and EP Keys (GROOVE_PARTS.funk), as the transport note names them.
+// shortcut: the funk parts' colours over P10-T3's jazz audition too; give the jazz sounds tokens
+// when P10-T4's grooves play them.
 const MIX_ROWS: { channel: Channel; label: string; sound?: PresetId }[] = [
   { channel: 'drums', label: 'Drums' },
   { channel: 'bass', label: 'Bass', sound: 'round-bass' },

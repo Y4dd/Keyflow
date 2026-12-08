@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { pc } from '../music/harmony.ts'
 import { BEATS_PER_BAR, harmonyAt, STEPS_PER_BEAT, transpose, type Hit } from './groove.ts'
-import { GROOVES } from './library.ts'
+import { BACKINGS } from './jazzAudition.ts'
 import { barEvents } from './schedule.ts'
 
 // The shipped grooves are data, so these are the invariants the player and the ear rely on.
 const KEY_STEPS = { major: [0, 2, 4, 5, 7, 9, 11], minor: [0, 2, 3, 5, 7, 8, 10] }
 
-describe.each(GROOVES.map((g) => [g.name, g] as const))('%s', (_, g) => {
+// P10-T3's audition backing too: the chart plays it
+describe.each(BACKINGS.map((g) => [g.name, g] as const))('%s', (_, g) => {
   const loopSteps = g.bars * BEATS_PER_BAR * STEPS_PER_BEAT
   const events = (groove = g) =>
     Array.from({ length: groove.bars }, (_, bar) => barEvents(groove, bar)).flat()
@@ -71,6 +72,6 @@ describe.each(GROOVES.map((g) => [g.name, g] as const))('%s', (_, g) => {
 })
 
 it('gives every groove its own id and name', () => {
-  expect(new Set(GROOVES.map((g) => g.id)).size).toBe(GROOVES.length)
-  expect(new Set(GROOVES.map((g) => g.name)).size).toBe(GROOVES.length)
+  expect(new Set(BACKINGS.map((g) => g.id)).size).toBe(BACKINGS.length)
+  expect(new Set(BACKINGS.map((g) => g.name)).size).toBe(BACKINGS.length)
 })

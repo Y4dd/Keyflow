@@ -8,6 +8,7 @@ import type {
   OrganPreset,
   PluckPreset,
   Preset,
+  PresetId,
   SampledPreset,
   TinesPreset,
   WobblePreset,
@@ -297,7 +298,7 @@ export const DRAWBAR_ORGAN: OrganPreset = {
 }
 
 /** The sound picker's order (P7-T6): leads, basses, keys, then Lab Synth. */
-export const PRESETS: readonly Exclude<Preset, SampledPreset>[] = [
+export const PRESETS: readonly Extract<Exclude<Preset, SampledPreset>, { id: PresetId }>[] = [
   FUNK_LEAD,
   VELVET_LEAD,
   WOBBLE_BASS,
@@ -338,6 +339,69 @@ export const GRAND_PIANO: SampledPreset = {
   knobs: {},
 }
 
+/**
+ * The jazz backing's sounds (P10-T3): the grooves' parts play them (GROOVE_PARTS in
+ * src/audio/tone/groove.ts), so they're not in the sound picker. Each is levelled as a sound of
+ * its role too (src/dev/soundTarget.ts), and the groove plays it at its own part level.
+ */
+export const UPRIGHT_BASS: LeadPreset<'upright-bass'> = {
+  id: 'upright-bass',
+  name: 'Upright Bass',
+  description: 'A round, upright-like bass: a soft pluck that fades, with no buzz.',
+  kind: 'lead',
+  voice: 'mono',
+  levelDb: -10,
+  velocityRangeDb: 12,
+  // mostly the sine: a little saw through a closed filter is the string, its quick sweep the pluck
+  saw: { level: 0.5 },
+  square: { level: 0, detuneCents: 0 },
+  sine: { level: 0.8 },
+  filter: {
+    q: 0.7,
+    envOctaves: 2.5,
+    env: { attack: 0.002, decay: 0.12, sustain: 0, release: 0.08 },
+  },
+  amp: { attack: 0.004, decay: 1.1, sustain: 0.2, release: 0.1 },
+  knobs: {
+    cutoff: { label: 'Cutoff', min: 80, max: 2000, default: 650, curve: 'log', unit: 'Hz' },
+    // no glide: a walking line's notes are each plucked
+    glide: { label: 'Glide time', min: 0, max: 0.3, default: 0, curve: 'linear', unit: 's' },
+  },
+}
+
+export const MELLOW_EP: TinesPreset<'mellow-ep'> = {
+  id: 'mellow-ep',
+  name: 'Mellow EP',
+  description: 'A soft, round electric piano for jazz comping: little bark, a slow tremolo.',
+  kind: 'tines',
+  voice: 'poly',
+  levelDb: -12,
+  velocityRangeDb: 16,
+  voices: 10,
+  harmonicity: 1,
+  amp: { attack: 0.003, decay: 4, sustain: 0.2, release: 0.5 },
+  modulation: { attack: 0.002, decay: 0.4, sustain: 0.15, release: 0.4 },
+  body: { hz: 200, db: 4 },
+  tremoloHz: 3.5,
+  knobs: {
+    brightness: { label: 'Brightness', min: 0, max: 1, default: 1, curve: 'linear', unit: '%' },
+    tone: { label: 'Tone', min: 500, max: 8000, default: 4000, curve: 'log', unit: 'Hz' },
+    tremolo: { label: 'Tremolo', min: 0, max: 0.8, default: 0.12, curve: 'linear', unit: '%' },
+  },
+}
+
+/** The grand voiced low for comping: its soft layer at every velocity, so it never gets bright. */
+export const COMP_GRAND: SampledPreset = {
+  ...GRAND_PIANO,
+  id: 'comp-grand',
+  name: 'Comping Grand',
+  description: 'The grand, soft-voiced for comping.',
+  levelDb: 5.6,
+  layers: [GRAND_PIANO.layers[0]!],
+}
+
+const BACKING_PRESETS: readonly Preset[] = [UPRIGHT_BASS, MELLOW_EP, COMP_GRAND]
+
 /** Which of a sampled preset's layers plays a velocity (0..1): the loudest it reaches. */
 export function layerAt(layers: SampledPreset['layers'], velocity: number): number {
   return Math.max(
@@ -348,9 +412,9 @@ export function layerAt(layers: SampledPreset['layers'], velocity: number): numb
 
 /** A preset as the sound set playing voices it (its fields; names and knobs never change). */
 export function getPreset(id: Preset['id']): Preset {
-  const preset = [...PRESETS, GRAND_PIANO].find((p) => p.id === id)
+  const preset = [...PRESETS, GRAND_PIANO, ...BACKING_PRESETS].find((p) => p.id === id)
   if (!preset) throw new Error(`Unknown preset ${id}`)
-  return voiced(preset, SET_VOICINGS[soundSet][id])
+  return voiced(voiced(preset, SET_VOICINGS[soundSet][id]), JAZZ_VOICINGS[jazzSet][id])
 }
 
 /**
@@ -414,6 +478,49 @@ const SET_VOICINGS: Record<SoundSetId, Partial<Record<Preset['id'], Voicing>>> =
     'warm-tines': { levelDb: -10.8, body: { hz: 220, db: 2 }, tremoloHz: 5 },
     'funk-pluck': { width: 0.2, filter: { q: 3.5, octaves: 4.2 } },
     'drawbar-organ': { percussion: { harmonic: 2, level: 0.7, decay: 0.15 }, rotaryHz: 6.5 },
+  },
+}
+
+/**
+ * P10-T3's taste round: three voicings of the jazz backing (the brushes kit, the upright bass
+ * and both comping keys), auditioned from the sound drawer over a ii-V-I. Each meets the target.
+ * shortcut: the round's scaffolding, as SOUND_SETS; the pick folds into the presets above and
+ * BRUSHES' one kit, and this goes.
+ */
+export const JAZZ_SETS = [
+  { id: 'hush', name: 'Hush' },
+  { id: 'club', name: 'Club' },
+  { id: 'studio', name: 'Studio' },
+] as const
+export type JazzSetId = (typeof JAZZ_SETS)[number]['id']
+export const DEFAULT_JAZZ_SET: JazzSetId = 'club'
+let jazzSet: JazzSetId = DEFAULT_JAZZ_SET
+
+/** Which jazz set getPreset (and the brushes kit) voices; the engine rebuilds after a change. */
+export const currentJazzSet = () => jazzSet
+export function setJazzSet(id: JazzSetId) {
+  jazzSet = id
+}
+
+/** Each jazz set's changes from the backing presets above (Club is them as written). */
+const JAZZ_VOICINGS: Record<JazzSetId, Partial<Record<Preset['id'], Voicing>>> = {
+  club: {},
+  // darker and closer: less string, a slower tremolo, the grand dry
+  hush: {
+    'upright-bass': { saw: { level: 0.42 }, filter: { q: 0.6, envOctaves: 2.2 } },
+    'mellow-ep': { modulation: { decay: 0.35, sustain: 0.13 }, tremoloHz: 2.8 },
+    'comp-grand': { room: undefined },
+  },
+  // brighter: more finger on the string, more bell, the grand's hard layer when dug in
+  studio: {
+    'upright-bass': { levelDb: -10.7, saw: { level: 0.6 }, filter: { q: 1, envOctaves: 2.8 } },
+    'mellow-ep': {
+      levelDb: -11,
+      modulation: { decay: 0.45, sustain: 0.18 },
+      body: { hz: 200, db: 2 },
+      tremoloHz: 4.5,
+    },
+    'comp-grand': { levelDb: 3, layers: GRAND_PIANO.layers },
   },
 }
 

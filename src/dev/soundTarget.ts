@@ -23,6 +23,10 @@ export const ROLES: readonly { id: SoundId; role: Role }[] = [
   { id: 'funk-pluck', role: 'keys' },
   { id: 'drawbar-organ', role: 'keys' },
   { id: 'grand-piano', role: 'keys' },
+  // P10-T3's jazz backing: the grooves play them, so each is held to its role as your sounds are
+  { id: 'upright-bass', role: 'bass' },
+  { id: 'mellow-ep', role: 'keys' },
+  { id: 'comp-grand', role: 'keys' },
 ]
 
 export interface Measure {
@@ -108,6 +112,9 @@ export const TARGET = {
       'soul-groove': -33.3,
       'slow-jam': -34.5,
       'neo-soul-drift': -34.1,
+      // P10-T3's audition: the brushes set to sit beside the upright and keys as the funk kits do
+      'jazz-audition-ep': -34.6,
+      'jazz-audition-grand': -34.6,
     } as Record<string, number>,
     spread: 1,
   },

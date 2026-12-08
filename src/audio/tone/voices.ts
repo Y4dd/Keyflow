@@ -122,7 +122,7 @@ function createFeel() {
  * envelope → amp envelope, plus a sine at the played pitch straight into the amp envelope. The
  * leads take the bend feel's scoop and vibrato (`bendFeel`).
  */
-export function createLeadVoice(p: LeadPreset, knobs: KnobValues): MonoVoice {
+export function createLeadVoice(p: LeadPreset<string>, knobs: KnobValues): MonoVoice {
   const pitch = pitchSignal(p.bendFeel)
   const feel = p.bendFeel ? createFeel() : null
   const played = feel ? pitch.out.connect(feel.input) && feel.output : pitch.out

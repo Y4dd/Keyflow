@@ -19,7 +19,7 @@ import {
 } from '../audio/zones.ts'
 import { BEND_KEYS, DEFAULT_BEND_KEY } from '../input/computer/bend.ts'
 import { CHART_TEMPO, CHART_TEXT_MAX, DEFAULT_JAM_CHART, type JamChart } from '../grooves/chart.ts'
-import { GROOVES } from '../grooves/library.ts'
+import { BACKINGS } from '../grooves/jazzAudition.ts'
 import { CHORD_STYLES } from '../grooves/styles.ts'
 import type { Wheels } from '../music/highlight.ts'
 import type { Minutes } from '../practice/today.ts'
@@ -199,7 +199,8 @@ function jamChart(v: unknown): JamChart {
     bpm: num(v.bpm) ? Math.min(CHART_TEMPO[1], Math.max(CHART_TEMPO[0], Math.round(v.bpm))) : d.bpm,
     style: CHORD_STYLES.find((c) => c.id === v.style)?.id ?? d.style,
     // null is a choice (the chords alone); a groove since removed falls back
-    backing: v.backing === null ? null : (GROOVES.find((g) => g.id === v.backing)?.id ?? d.backing),
+    backing:
+      v.backing === null ? null : (BACKINGS.find((g) => g.id === v.backing)?.id ?? d.backing),
   }
 }
 

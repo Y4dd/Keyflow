@@ -38,7 +38,7 @@ import type { LatencyReadout } from '../audio/latency.ts'
 import type { ZoneId } from '../audio/zones.ts'
 import type { Channel } from '../audio/mixer.ts'
 import { ROLES, type SoundAudit, type SoundId } from './soundTarget.ts'
-import type { SoundSetId } from '../audio/presets/index.ts'
+import type { JazzSetId, SoundSetId } from '../audio/presets/index.ts'
 import type { GrooveRenderSpec, RenderResult, RenderSpec } from './render.ts'
 
 export const simPlayer = createSimPlayer(
@@ -111,8 +111,8 @@ export interface KeyflowDevApi {
   groove: {
     /** Groove ticks at the audio clock now (negative in the count-in); null when stopped. */
     ticks(): number | null
-    /** Notes the groove's bass and chords hold; 0 before audio or the first play. */
-    heldCount(): number
+    /** Notes the groove's bass and chords hold (or one part's); 0 before audio or the first play. */
+    heldCount(part?: 'bass' | 'chords'): number
     /**
      * A comping run's (P3-T11), a soloing exercise's (P4-T2) or a lick pass's (P6-T4) transport
      * start, or a song take's first downbeat (P5-T6), performance ms, while one plays, else null.
@@ -140,9 +140,14 @@ export interface KeyflowDevApi {
   }>
   /**
    * The sound audit (P7-T4, src/dev/audit.ts): every built-in sound, the kits and the grooves, for
-   * a sound set (P7-T6's audition) and a kit set (P7-T5's).
+   * a sound set (P7-T6's audition), a kit set (P7-T5's) and a jazz set (P10-T3's).
    */
-  soundAudit(presets?: readonly SoundId[], set?: SoundSetId, kitSet?: KitSetId): Promise<SoundAudit>
+  soundAudit(
+    presets?: readonly SoundId[],
+    set?: SoundSetId,
+    kitSet?: KitSetId,
+    jazzSet?: JazzSetId,
+  ): Promise<SoundAudit>
   /** The running tap test's clicks (performance ms, audio-clock s), or null (P0-T8). */
   calibrationClicks(): { perf: number[]; context: number[] } | null
   /** Match this sound's round (P6-T7): what it asks and its target, which the page never shows. */
@@ -259,7 +264,7 @@ export function installDevTools() {
     },
     groove: {
       ticks: () => audio.engine()?.groove().ticks() ?? null,
-      heldCount: () => audio.engine()?.groove().heldCount() ?? 0,
+      heldCount: (part) => audio.engine()?.groove().heldCount(part) ?? 0,
       runOrigin: () => compRun.origin() ?? takes.origin() ?? licks.origin(),
       chordHits: () => shownGroove().chords.hits.length,
       bassNotes: () => shownGroove().bass.notes.length,
@@ -268,9 +273,9 @@ export function installDevTools() {
     // Imported on demand: importing Tone creates the AudioContext, which must wait for a click.
     render: (spec) => import('./render.ts').then((m) => m.renderPreset(spec)),
     renderGroove: (spec) => import('./render.ts').then((m) => m.renderGroove(spec)),
-    soundAudit: (presets, set, kitSet) =>
+    soundAudit: (presets, set, kitSet, jazzSet) =>
       import('./audit.ts').then((m) =>
-        m.soundAudit(presets && ROLES.filter((r) => presets.includes(r.id)), set, kitSet),
+        m.soundAudit(presets && ROLES.filter((r) => presets.includes(r.id)), set, kitSet, jazzSet),
       ),
     calibrationClicks: () => calibration.clicks(),
     matchRound: () => {

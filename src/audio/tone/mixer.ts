@@ -11,9 +11,17 @@ export const GROOVE_LEVEL_DB = -3
 /**
  * The groove's own bass and chords play at these levels (dB, as a preset's levelDb), not at their
  * presets' (P7-T6): your sounds' levels are set against the groove, so the groove's balance can't
- * follow them. Set to keep each part where it sat beside the drums before P7-T6's re-voicing.
+ * follow them. Set to keep each part where it sat beside the drums before P7-T6's re-voicing; the
+ * jazz backing's (P10-T3) to sit beside the brushes as the funk parts sit beside their kits.
  */
-export const GROOVE_PART_DB = { bass: -9, chords: -5.2 } as const
+export const GROOVE_PART_DB = {
+  'round-bass': -9,
+  'ep-keys': -5.2,
+  'upright-bass': -3,
+  'mellow-ep': -10,
+  'comp-grand': 9,
+} as const
+export type GroovePartPreset = keyof typeof GROOVE_PART_DB
 
 /** Level changes slide this long, so a mute or a dragged slider doesn't click. */
 export const MIX_RAMP_S = 0.02

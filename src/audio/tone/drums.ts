@@ -7,6 +7,7 @@
 
 import * as Tone from 'tone'
 import type { DrumVoice, KitId, KitSetId } from '../../grooves/groove.ts'
+import { currentJazzSet, type JazzSetId } from '../presets/index.ts'
 
 interface Membrane {
   hz: number
@@ -23,6 +24,8 @@ interface Noise {
   q?: number
   decay: number
   db: number
+  /** A brush's swirl swells in over this, s; 1 ms when unset. */
+  attack?: number
   /** A clap's quick bursts before its tail, this many seconds apart (the first at the hit). */
   bursts?: { count: number; gap: number }
 }
@@ -63,7 +66,7 @@ const m = (hz: number, decay: number, pitchDecay: number, octaves: number, db: n
 
 /** Each set's three kits. Levels are set so each voice sits where TARGET.kitUnderKick wants it
  *  and each groove's drums stay at the level they had (src/dev/soundTarget.ts). */
-export const KIT_SPECS: Record<KitSetId, Record<KitId, KitSpec>> = {
+export const KIT_SPECS: Record<KitSetId, Record<Exclude<KitId, 'brushes'>, KitSpec>> = {
   'dry-room': {
     funk: {
       kick: m(52, 0.28, 0.03, 5, -1),
@@ -257,6 +260,90 @@ export const KIT_SPECS: Record<KitSetId, Record<KitId, KitSpec>> = {
 }
 
 /** One kit's voices. */
+/**
+ * P10-T3's brushes kit, one per jazz set (the taste round's candidates): a feathered kick, the
+ * snare a brush slap with a swish (on 2 and 4), the clap a swirl that swells in, the hat a brush tap
+ * and the open hat a soft ride; the rim a cross-stick. A groove's own voice names, so a brushes
+ * groove writes its ride as `openHat` and its swirl as `clap`.
+ * shortcut: the voices are the funk kits' names; add ride and swirl voices if a groove needs both a
+ * ride and an open hat.
+ */
+const BRUSHES: Record<JazzSetId, KitSpec> = {
+  hush: {
+    kick: m(46, 0.3, 0.02, 1.5, -5),
+    snare: {
+      body: m(180, 0.08, 0.01, 1, -13),
+      noise: {
+        type: 'pink',
+        filter: 'bandpass',
+        hz: 1800,
+        q: 0.6,
+        attack: 0.006,
+        decay: 0.24,
+        db: 12,
+      },
+    },
+    clap: { type: 'pink', filter: 'bandpass', hz: 1400, q: 0.5, attack: 0.2, decay: 0.3, db: 6 },
+    hat: { type: 'pink', filter: 'bandpass', hz: 2600, q: 0.8, decay: 0.04, db: 10 },
+    openHat: { metal: true, hz: 320, resonance: 3500, decay: 1, db: -18 },
+    rim: m(480, 0.04, 0.004, 1.5, -6),
+    clip: 1.1,
+  },
+  club: {
+    kick: m(48, 0.3, 0.02, 1.5, -5),
+    snare: {
+      body: m(190, 0.08, 0.01, 1, -12),
+      noise: {
+        type: 'pink',
+        filter: 'bandpass',
+        hz: 2200,
+        q: 0.6,
+        attack: 0.004,
+        decay: 0.22,
+        db: 11,
+      },
+    },
+    clap: { type: 'pink', filter: 'bandpass', hz: 1600, q: 0.5, attack: 0.18, decay: 0.3, db: 5 },
+    hat: { type: 'pink', filter: 'bandpass', hz: 3200, q: 0.8, decay: 0.04, db: 9 },
+    openHat: { metal: true, hz: 340, resonance: 4500, decay: 1.1, db: -18 },
+    rim: m(520, 0.04, 0.004, 1.5, -6),
+    room: 0.15,
+    clip: 1.1,
+  },
+  studio: {
+    kick: m(50, 0.28, 0.02, 2, -5),
+    snare: {
+      body: m(200, 0.08, 0.01, 1.2, -11),
+      noise: {
+        type: 'white',
+        filter: 'bandpass',
+        hz: 3000,
+        q: 0.7,
+        attack: 0.003,
+        decay: 0.2,
+        db: 5.5,
+      },
+    },
+    clap: {
+      type: 'white',
+      filter: 'bandpass',
+      hz: 2400,
+      q: 0.6,
+      attack: 0.15,
+      decay: 0.28,
+      db: -0.5,
+    },
+    hat: { type: 'white', filter: 'bandpass', hz: 4500, q: 0.9, decay: 0.035, db: 2.5 },
+    openHat: { metal: true, hz: 360, resonance: 6000, decay: 1.2, db: -18 },
+    rim: m(560, 0.035, 0.004, 1.5, -6),
+    clip: 1.2,
+  },
+}
+
+/** Kit `id` as kit set `set` voices it; the brushes as the jazz set playing voices them. */
+export const kitSpec = (set: KitSetId, id: KitId): KitSpec =>
+  id === 'brushes' ? BRUSHES[currentJazzSet()] : KIT_SPECS[set][id]
+
 export interface DrumKit {
   hit(voice: DrumVoice, velocity: number, time: number): void
   /** Frees its nodes (a room's worklets run on silence too); what's still ringing stops. */
@@ -297,14 +384,21 @@ export function createDrumKit(destination: Tone.InputNode, spec: KitSpec): DrumK
   }
   const noise = (s: Noise): Play => {
     const f = own(new Tone.Filter({ type: s.filter, frequency: s.hz, Q: s.q ?? 1 })).connect(out)
-    const envelope = (decay: number) => ({ attack: 0.001, decay, sustain: 0, release: 0.01 })
+    const envelope = (decay: number, attack = 0.001) => ({
+      attack,
+      decay,
+      sustain: 0,
+      release: 0.01,
+    })
     const tail = own(
       new Tone.NoiseSynth({
         noise: { type: s.type },
-        envelope: envelope(s.decay),
+        envelope: envelope(s.decay, s.attack),
         volume: s.db,
       }),
     ).connect(f)
+    // a swell's decay starts once it has swelled in
+    const length = (s.attack ?? 0) + s.decay
     const b = s.bursts
     // the bursts' own synth: only the last is released, so no stop cuts a burst after it
     const bursts =
@@ -318,13 +412,13 @@ export function createDrumKit(destination: Tone.InputNode, spec: KitSpec): DrumK
       ).connect(f)
     return (v, t) => {
       if (!bursts || !b) {
-        tail.triggerAttackRelease(s.decay, t, v)
+        tail.triggerAttackRelease(length, t, v)
         return t
       }
       for (let i = 0; i < b.count - 1; i++) bursts.triggerAttack(t + i * b.gap, v)
       const last = t + (b.count - 1) * b.gap
       bursts.triggerAttackRelease(0.008, last, v)
-      tail.triggerAttackRelease(s.decay, last, v)
+      tail.triggerAttackRelease(length, last, v)
       return last
     }
   }

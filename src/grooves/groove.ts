@@ -21,6 +21,7 @@ export const KITS = [
   { id: 'funk', name: 'Tight funk' },
   { id: 'machine', name: 'Electro machine' },
   { id: 'soul', name: 'Live soul' },
+  { id: 'brushes', name: 'Brushes' }, // P10-T3
 ] as const
 export type KitId = (typeof KITS)[number]['id']
 
@@ -35,6 +36,12 @@ export const KIT_SETS = [
 ] as const
 export type KitSetId = (typeof KIT_SETS)[number]['id']
 export const DEFAULT_KIT_SET: KitSetId = 'dry-room'
+
+/**
+ * Which sounds play a groove's bass and chords (P10-T3), resolved in src/audio/tone/groove.ts: funk
+ * is Round Bass and EP Keys; the jazz backing is the upright bass under the mellow EP or the grand.
+ */
+export type PartsId = 'funk' | 'jazz-ep' | 'jazz-grand'
 
 /** A groove's own kit. */
 export const kitOf = (g: { kit?: KitId }): KitId => g.kit ?? 'funk'
@@ -85,6 +92,8 @@ export interface Groove {
   drums: Partial<Record<DrumVoice, number[]>>
   /** The kit it plays by default (P7-T5); tight funk when unset (kitOf). */
   kit?: KitId
+  /** The sounds of its bass and chords (P10-T3); funk when unset. */
+  parts?: PartsId
   /** A looping pattern of chord-relative degrees, so it follows the changes. */
   bass: {
     steps: number

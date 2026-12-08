@@ -17,11 +17,15 @@ import {
 import type { LatencyReadout } from '../audio/latency.ts'
 import {
   defaultKnobs,
+  DEFAULT_JAZZ_SET,
   DEFAULT_SOUND_SET,
   getPreset,
+  JAZZ_SETS,
   PRESETS,
+  setJazzSet,
   setSoundSet,
   SOUND_SETS,
+  type JazzSetId,
   type SoundSetId,
 } from '../audio/presets/index.ts'
 import type { KnobValues, PresetId } from '../audio/presets/types.ts'
@@ -63,6 +67,8 @@ export interface AudioState {
   startedBefore: boolean
   /** P7-T6's taste round: which candidate voicing of the sounds plays. */
   soundSet: SoundSetId
+  /** P10-T3's taste round: which candidate voicing of the jazz backing plays. */
+  jazzSet: JazzSetId
   /** P7-T7's taste round: which candidate bend feel the leads play with. */
   bendFeel: BendFeelId
 }
@@ -87,6 +93,20 @@ function storedSoundSet(): SoundSetId {
     // no storage (tests in node, a locked-down browser)
   }
   setSoundSet(id) // before anything builds a sound
+  return id
+}
+
+// shortcut: localStorage, as the sound set: a taste round's pick, gone once it ships
+const JAZZ_SET_KEY = 'keyflow-jazz-set'
+function storedJazzSet(): JazzSetId {
+  let id: JazzSetId = DEFAULT_JAZZ_SET
+  try {
+    const s = localStorage.getItem(JAZZ_SET_KEY)
+    if (JAZZ_SETS.some((x) => x.id === s)) id = s as JazzSetId
+  } catch {
+    // no storage (tests in node, a locked-down browser)
+  }
+  setJazzSet(id) // before anything builds a sound
   return id
 }
 
@@ -125,6 +145,7 @@ export const useAudioStore = create<AudioState>(() => ({
   latencyHint: null,
   startedBefore: false,
   soundSet: storedSoundSet(),
+  jazzSet: storedJazzSet(),
   bendFeel: storedBendFeel(),
 }))
 
@@ -251,6 +272,19 @@ export const audio = {
       // not kept; the sounds still change
     }
     set({ soundSet: id })
+    engine?.rebuildSounds()
+  },
+
+  /** Plays a jazz set from now on: the sounds and the brushes are rebuilt, as for a sound set. */
+  setJazzSet(id: JazzSetId) {
+    if (id === get().jazzSet) return
+    setJazzSet(id)
+    try {
+      localStorage.setItem(JAZZ_SET_KEY, id)
+    } catch {
+      // not kept; the sounds still change
+    }
+    set({ jazzSet: id })
     engine?.rebuildSounds()
   },
 

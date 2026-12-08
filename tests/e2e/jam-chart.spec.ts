@@ -1,12 +1,17 @@
 import { expect, test, type Page } from '@playwright/test'
 import { expectViewFits, FIT_SIZES } from './fit.ts'
+import { sound } from './sound.ts'
 
 // Jam's own chart (P7-T10): typed or built from the chord buttons, it plays as Jam's groove, in a
 // chord style over a groove's drums and bass or alone, and the keys, the chord readout and the
 // renders follow it. Its event list is unit-tested as data (src/grooves/chart.test.ts). Muted.
 
 interface DevApi {
-  groove: { ticks(): number | null; heldCount(): number }
+  groove: {
+    ticks(): number | null
+    heldCount(part?: 'bass' | 'chords'): number
+    kit(): string | null
+  }
   pianoKey(note: number): { tier: string | null } | null
   flushSettings(): Promise<void>
   inject(events: Record<string, unknown>[]): Promise<void>
@@ -189,6 +194,41 @@ test('renders the chart in its style, chord by chord, with the drums and bass on
   expect((await render(page, { groove: 'chart', bars: 1, mixer })).peak).toBeLessThan(0.001)
   await backing.selectOption({ label: 'Soul groove' })
   expect((await render(page, { groove: 'chart', bars: 1, mixer })).peak).toBeGreaterThan(0.05)
+})
+
+// P10-T3's taste round: the audition backing plays the brushes and the jazz parts, and a new jazz
+// set rebuilds them under the groove (one kit at a time), leaving nothing held; it stays after a
+// reload. Each set's sounds are held to the target by the sound audit.
+test('the jazz audition plays the brushes, and Jazz set switches them while it plays', async ({
+  page,
+}) => {
+  test.setTimeout(60_000)
+  await open(page)
+  await chooseChart(page)
+  await panel(page).getByRole('combobox', { name: 'Drums and bass' }).selectOption({
+    label: 'Jazz sounds: grand (audition)',
+  })
+  const jazzSet = async () =>
+    (await sound(page, 'Main sound')).getByRole('combobox', { name: 'Jazz set' }) // starts sound
+  await expect(await jazzSet()).toHaveValue('club')
+  const kit = () => page.evaluate(() => (window as DevWindow).__keyflow!.groove.kit())
+  await transport(page).getByRole('button', { name: 'Play' }).click()
+  // the grand's chords sound once its files are in (slow on a loaded run)
+  const chords = () =>
+    page.evaluate(() => (window as DevWindow).__keyflow!.groove.heldCount('chords'))
+  await expect.poll(chords, { timeout: 15_000 }).toBeGreaterThan(0)
+  expect(await kit()).toBe('club brushes')
+  await (await jazzSet()).selectOption('studio')
+  expect(await kit()).toBe('studio brushes')
+  // it plays on through the new parts, the new grand's chords too, and stopping leaves nothing held
+  await expect.poll(chords, { timeout: 15_000 }).toBeGreaterThan(0)
+  await transport(page)
+    .getByRole('button', { name: /^(Play|Stop)$/ })
+    .click()
+  await expect.poll(() => held(page)).toBe(0)
+  await page.reload()
+  await page.waitForFunction(() => (window as DevWindow).__keyflow !== undefined)
+  await expect(await jazzSet()).toHaveValue('studio')
 })
 
 test('the Chart panel fits the view', async ({ page }) => {

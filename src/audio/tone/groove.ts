@@ -1,5 +1,5 @@
 // The groove player: the pure schedule (src/grooves/schedule.ts) on Tone's Transport. Drums,
-// bass (Round Bass) and chords (EP Keys) play at the transport callbacks' times, never
+// bass and chords (the groove's parts, GROOVE_PARTS) play at the transport callbacks' times, never
 // through the live input path.
 //
 // Transport ticks start at 0 with the count-in bar, when there is one; groove ticks are
@@ -16,16 +16,25 @@ import {
   type Groove,
   type KitId,
   type KitSetId,
+  type PartsId,
 } from '../../grooves/groove.ts'
 import { BAR_TICKS, barEvents, countInEvents, type GrooveEvent } from '../../grooves/schedule.ts'
-import type { PresetId } from '../presets/types.ts'
-import { createClick, createDrumKit, KIT_SPECS, type DrumKit } from './drums.ts'
+import { currentJazzSet } from '../presets/index.ts'
+import { createClick, createDrumKit, kitSpec, type DrumKit } from './drums.ts'
 import type { Instrument } from './instrument.ts'
+import type { GroovePartPreset } from './mixer.ts'
 
-/** The grooves' bass: clean, so it sits under a lead (P1-T3b). */
-export const GROOVE_BASS: PresetId = 'round-bass'
-/** The grooves' chords. */
-export const GROOVE_CHORDS: PresetId = 'ep-keys'
+export type GroovePart = 'bass' | 'chords'
+
+/**
+ * The sounds each groove's parts play (Groove.parts). Funk's bass is clean, so it sits under a lead
+ * (P1-T3b); the jazz backing's (P10-T3) is the upright bass under either comping keys.
+ */
+export const GROOVE_PARTS: Record<PartsId, Record<GroovePart, GroovePartPreset>> = {
+  funk: { bass: 'round-bass', chords: 'ep-keys' },
+  'jazz-ep': { bass: 'upright-bass', chords: 'mellow-ep' },
+  'jazz-grand': { bass: 'upright-bass', chords: 'comp-grand' },
+}
 
 export interface GrooveSettings {
   groove: Groove
@@ -52,16 +61,20 @@ export interface GroovePlayer {
   stop(): void
   /** Groove ticks at the audio clock now (negative in the count-in); null when stopped. */
   ticks(): number | null
-  heldCount(): number
-  /** Swaps the bass and chords instruments (a new sound set); the caller releases the old ones. */
-  setParts(bass: Instrument, chords: Instrument): void
+  /** Notes held by the parts, or by one part's current sound. */
+  heldCount(part?: GroovePart): number
+  /**
+   * After the caller has released and rebuilt the sounds (a new sound or jazz set): takes the
+   * parts and the kit afresh.
+   */
+  rebuilt(): void
   /** The kit last chosen, `<set> <kit>` (the dev probe's); null before the first play. */
   kit(): string | null
 }
 
 export function createGroovePlayer(options: {
-  bass: Instrument
-  chords: Instrument
+  /** The instrument playing a part's sound: the caller builds it once and keeps it. */
+  part(id: GroovePartPreset, part: GroovePart): Instrument
   /** Where the drums go. */
   destination: Tone.InputNode
   /** Where the count-in click goes; the drums' destination when unset. */
@@ -81,18 +94,25 @@ export function createGroovePlayer(options: {
   const chooseKit = (s: GrooveSettings, g: Groove) => {
     const set = s.kitSet ?? DEFAULT_KIT_SET
     const id = s.kit ?? kitOf(g)
-    const key = `${set} ${id}`
+    const key = `${id === 'brushes' ? currentJazzSet() : set} ${id}`
     if (drums?.key === key) return
-    drums?.kit.dispose()
-    drums = { key, kit: createDrumKit(options.destination, KIT_SPECS[set][id]) }
+    // The replaced kit rings out (a ride, a room's tail) and plays the hits already handed to it;
+    // then it's freed.
+    const old = drums?.kit
+    if (old) setTimeout(() => old.dispose(), 1500)
+    drums = { key, kit: createDrumKit(options.destination, kitSpec(set, id)) }
   }
-  const parts: Record<'bass' | 'chords', Instrument> = {
-    bass: options.bass,
-    chords: options.chords,
+  let parts: Record<GroovePart, Instrument> | null = null
+  // Every part played since the last stop: a groove change can switch sounds mid-note.
+  const used = new Set<Instrument>()
+  const chooseParts = (g: Groove) => {
+    const ids = GROOVE_PARTS[g.parts ?? 'funk']
+    parts = { bass: options.part(ids.bass, 'bass'), chords: options.part(ids.chords, 'chords') }
+    used.add(parts.bass).add(parts.chords)
   }
-  // The pitch each sounding note started at, by event id, so its off ends that pitch even after
-  // a key change.
-  const sounding = new Map<string, number>()
+  // The pitch and instrument each sounding note started at, by event id, so its off ends that
+  // pitch even after a key change, on the part that started it.
+  const sounding = new Map<string, { note: number; part: Instrument }>()
   const ids = new Set<number>()
   let settings: GrooveSettings | null = null
   let groove: Groove | null = null
@@ -118,15 +138,18 @@ export function createGroovePlayer(options: {
       case 'click':
         click(e.accent, time)
         break
-      case 'on':
-        sounding.set(e.id, e.note)
-        parts[e.part].noteOn(e.note, e.velocity, time)
+      case 'on': {
+        const part = parts?.[e.part]
+        if (!part) break
+        sounding.set(e.id, { note: e.note, part })
+        part.noteOn(e.note, e.velocity, time)
         break
+      }
       case 'off': {
-        const note = sounding.get(e.id)
-        if (note === undefined) break
+        const on = sounding.get(e.id)
+        if (on === undefined) break
         sounding.delete(e.id)
-        parts[e.part].noteOff(note, time)
+        on.part.noteOff(on.note, time)
         break
       }
     }
@@ -161,6 +184,7 @@ export function createGroovePlayer(options: {
     settings = next
     groove = transpose(next.groove, next.tonic - next.groove.key.tonic)
     chooseKit(next, next.groove)
+    chooseParts(next.groove)
     transport.bpm.value = next.bpm
   }
 
@@ -170,7 +194,9 @@ export function createGroovePlayer(options: {
     for (const id of ids) transport.clear(id)
     ids.clear()
     transport.stop(time)
-    for (const part of Object.values(parts)) part.releaseAll(time)
+    for (const part of used) part.releaseAll(time)
+    used.clear()
+    if (parts) used.add(parts.bass).add(parts.chords)
     sounding.clear()
     settings = null
     groove = null
@@ -218,13 +244,16 @@ export function createGroovePlayer(options: {
     },
     stop,
     ticks: () => (settings ? transport.getTicksAtTime(Tone.immediate()) - offset : null),
-    heldCount: () => parts.bass.heldCount() + parts.chords.heldCount(),
-    setParts(bass, chords) {
-      // The engine has released the old parts; their offs would reach the new ones, which never
-      // held them.
+    heldCount: (part) =>
+      part ? (parts?.[part].heldCount() ?? 0) : [...used].reduce((n, p) => n + p.heldCount(), 0),
+    rebuilt() {
+      // The caller has released the old parts: their offs have nothing left to end.
       sounding.clear()
-      parts.bass = bass
-      parts.chords = chords
+      used.clear()
+      parts = null
+      if (!settings) return
+      chooseKit(settings, settings.groove)
+      chooseParts(settings.groove)
     },
     kit: () => drums?.key ?? null,
   }

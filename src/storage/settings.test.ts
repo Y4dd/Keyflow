@@ -85,6 +85,9 @@ describe('parseSettings', () => {
     expect(parseSettings(JSON.parse(JSON.stringify(DEFAULT_SETTINGS)))).toEqual(DEFAULT_SETTINGS)
     const two = { ...CHANGED, expression: { ...CHANGED.expression, bendSemitones: 2 } }
     expect(parseSettings(JSON.parse(JSON.stringify(two)))).toEqual(two)
+    // P10-T3's audition backing is a chart's backing too
+    const jazz = { ...CHANGED, jamChart: { ...CHANGED.jamChart, backing: 'jazz-audition-grand' } }
+    expect(parseSettings(JSON.parse(JSON.stringify(jazz)))).toEqual(jazz)
   })
 
   it('nothing stored, or not an object: defaults', () => {

@@ -5,13 +5,14 @@
 import * as Tone from 'tone'
 import { currentBendFeel, setBendFeel, type BendFeelId } from '../audio/expression.ts'
 import { defaultKnobs, getPreset } from '../audio/presets/index.ts'
-import type { KnobValues, Preset, PresetId } from '../audio/presets/types.ts'
+import type { KnobValues, Preset } from '../audio/presets/types.ts'
 import { channelGains, DEFAULT_MIXER, type MixerSettings } from '../audio/mixer.ts'
-import { createMixBuses, GROOVE_PART_DB } from '../audio/tone/mixer.ts'
-import { createGroovePlayer, GROOVE_BASS, GROOVE_CHORDS } from '../audio/tone/groove.ts'
+import { createMixBuses, GROOVE_PART_DB, type GroovePartPreset } from '../audio/tone/mixer.ts'
+import { createGroovePlayer, GROOVE_PARTS, type GroovePart } from '../audio/tone/groove.ts'
+import type { Instrument } from '../audio/tone/instrument.ts'
 import { createInstrument } from '../audio/tone/instrument.ts'
 import { BEATS_PER_BAR, type Groove, type KitId, type KitSetId } from '../grooves/groove.ts'
-import { GROOVES } from '../grooves/library.ts'
+import { BACKINGS } from '../grooves/jazzAudition.ts'
 import { CHART_ID } from '../grooves/chart.ts'
 import { grooveOf } from '../state/groove.ts'
 import { createMaster } from '../audio/tone/master.ts'
@@ -171,25 +172,33 @@ export interface GrooveRenderSpec {
 /** A groove render's samples (the first channel), rate and bar length, s. */
 export async function grooveSamples(
   spec: GrooveRenderSpec,
+  tries = 3,
 ): Promise<{ samples: Float32Array; rate: number; bar: number }> {
   const base =
-    spec.groove === CHART_ID ? grooveOf(CHART_ID) : GROOVES.find((g) => g.id === spec.groove)
+    spec.groove === CHART_ID ? grooveOf(CHART_ID) : BACKINGS.find((g) => g.id === spec.groove)
   if (!base) throw new Error(`Unknown groove ${spec.groove}`)
   const groove = { ...base, ...spec.with }
   const bar = (BEATS_PER_BAR * 60) / groove.tempo
+  let missed = false
   const buffer = await Tone.Offline(
-    () => {
+    async () => {
       const master = createMaster({ limiter: !spec.noLimiter })
       const buses = createMixBuses(master.input, channelGains(spec.mixer ?? DEFAULT_MIXER, true))
-      const build = (id: PresetId, part: 'bass' | 'chords') =>
+      const ids = GROOVE_PARTS[groove.parts ?? 'funk']
+      const build = (id: GroovePartPreset, part: GroovePart) =>
         createInstrument(
-          { ...getPreset(id), levelDb: GROOVE_PART_DB[part] },
+          { ...getPreset(id), levelDb: GROOVE_PART_DB[id] },
           defaultKnobs(getPreset(id)),
           buses.channels[part],
         )
+      const parts: Record<GroovePart, Instrument> = {
+        bass: build(ids.bass, 'bass'),
+        chords: build(ids.chords, 'chords'),
+      }
+      // the comping grand plays once its files are in, as a sampled preset's render (presetSamples)
+      for (const p of Object.values(parts)) missed ||= (await p.loaded) === false
       createGroovePlayer({
-        bass: build(GROOVE_BASS, 'bass'),
-        chords: build(GROOVE_CHORDS, 'chords'),
+        part: (_, part) => parts[part],
         destination: buses.channels.drums,
         click: buses.groove,
         onStart() {},
@@ -209,6 +218,10 @@ export async function grooveSamples(
     spec.bars * bar + 0.2,
     spec.channels ?? 1,
   )
+  if (missed) {
+    if (tries > 1) return grooveSamples(spec, tries - 1)
+    throw new Error(`${spec.groove}: its samples didn't load`)
+  }
   return { samples: buffer.getChannelData(0), rate: buffer.sampleRate, bar }
 }
 

@@ -1,6 +1,6 @@
 import { CHART_ID, CHART_TEXT_MAX, pentatonicOf } from '../grooves/chart.ts'
 import { addBar, tokenOf } from '../grooves/chartEdit.ts'
-import { GROOVES } from '../grooves/library.ts'
+import { BACKINGS } from '../grooves/jazzAudition.ts'
 import { CHORD_STYLES, type ChordStyleId } from '../grooves/styles.ts'
 import { KEY_SEVENTHS, SECONDARY_DOMINANTS } from '../music/harmony.ts'
 import { keyName, noteNames, numeralText, pretty } from '../music/spelling.ts'
@@ -112,7 +112,7 @@ export function JamChart() {
             disabled={locked}
             onChange={(e) => groove.setChartBacking(e.target.value || null)}
           >
-            {GROOVES.map((g) => (
+            {BACKINGS.map((g) => (
               <option key={g.id} value={g.id}>
                 {g.name}
               </option>

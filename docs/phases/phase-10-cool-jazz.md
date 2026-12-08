@@ -73,12 +73,33 @@ The harmony model reads and spells the jazz qualities as symbols and numerals: `
 - **Range:** every note stays from two semitones under the register (an approach into its lowest root) to 19 above (`LINE_BELOW`, `LINE_ABOVE`).
 - **Automated:** `walk.test.ts` walks ii–V–I (one and two bars each), the turnaround (two beats each), minor iiø7–V7–i7, a slash chord, and P10-T1's 6/9, maj7♯11, 11, 7alt and 7♭9 in five keys and three seeds over 16 bars, checking beat 1 a chord tone, a new chord on its root or bass, the step into each change and each bar line, the range, the same line for a seed and a bar built alone; and two-feel's half notes. `schedule.test.ts` checks the line swung on 8ths, its on/off pairing over loops and the mute. `groove.spec.ts` renders a rim on swung 8ths offline at 120 BPM in Chromium and Firefox: the "and" lands two thirds through each beat (16th swing leaves it halfway). The render's first beat has no hit, so it measures from beat 2. The dev render takes a groove patch (`with`) and onset windows for it.
 
-### P10-T3: Brushes, upright bass and comping keys (taste round)
+### P10-T3: Brushes, upright bass and comping keys (taste round) [built 2026-12-08, manual check pending]
 **Depends on:** P7-T5, P7-T6. **Model:** Opus.
 
 Synthesized like P7-T5's kits, levelled to `TARGET` at the -9 dB master. A **brushes kit** (a swirled snare on 2 and 4, taps, a feathered kick, a soft ride), a round **upright-like bass** (a short pluck that fades, no buzz), and soft **comping keys** (a mellow electric piano and the grand, voiced low). Three candidate sets for the taste round, selectable in the drawer; the pick becomes the default and the others go in the same task, as with P7-T6.
 - **Automated:** the sound audit holds every new voice to `TARGET`; renders don't clip; one kit at a time.
 - **Manual:** one taste step: hear the three sets over a ii–V–I and pick.
+
+**Built:** Manual check: [`docs/manual-tests/P10-T3.md`](../manual-tests/P10-T3.md).
+- **New sounds, backing only:** Upright Bass (`upright-bass`, mostly a sine with a little saw through a closed filter; its quick filter sweep is the pluck and the note fades over about a second, no glide), Mellow EP (`mellow-ep`, tines like Warm Tines with a slower tremolo and a lower tone) and Comping Grand (`comp-grand`, the grand's samples on their soft layer at every velocity: the grand "voiced low").
+  - They aren't in the sound picker: the phase calls them backing sounds, and the picker would need sleeves, stickers that pass the palette guards and drawer room. Their ids are outside `PresetId` (the picker's, the settings' and the stickers' key), which is unchanged.
+  - The ear prompts' `grand-piano` isn't touched: its check passed, and a jazz set never voices it.
+- **The brushes kit:** a fourth kit, **Brushes** (`KITS`), so any groove can pick it under Drums. Its voices keep the funk kits' names: the snare is the slap with a swish, the clap a swirl that swells in (`Noise.attack`, new), the hat a tap, the open hat a soft ride (`MetalSynth`), the rim a cross-stick. A `shortcut:` says to add ride and swirl voices if a groove needs both a ride and an open hat.
+  - Its spec comes from the jazz set playing (`kitSpec` in `drums.ts`), not from P7-T5's kit sets, so neither taste round touches the other's. The player's kit key is `<jazz set> brushes`, so a switch builds the new kit.
+  - A replaced kit (any switch, the Drums select's too) now rings out and plays the hits already handed to it, then is freed 1.5 s later; before, it was cut off mid-ride. Only the new kit takes hits.
+- **Groove parts follow the groove:** `Groove.parts` (`funk`, `jazz-ep` or `jazz-grand`) names the sounds of its bass and chords (`GROOVE_PARTS`); unset is funk, so every shipped groove is unchanged. P10-T4's grooves set it.
+  - The engine builds each part's sound once, when a groove first plays it. Each sounding note remembers the instrument that started it, so a groove change mid-note ends it there.
+  - `GROOVE_PART_DB` is now per sound: the jazz parts sit beside the brushes as the funk parts sit beside their kits.
+  - A set switch rebuilds a sampled sound only when its voicing changed: the ear prompts' piano never, the comping grand on a jazz set switch that changes it. A rebuilt grand drops its chords while it loads (a `shortcut:`; the manual script says so). The old sounds are freed after 3 s, past the grand's room tail.
+- **The audition backing:** P10-T4's grooves don't exist yet, so `src/grooves/jazzAudition.ts` holds one plain two-feel pattern: ride on the beats, the swirl from 1 and 3 into the slap on 2 and 4, a feathered kick, root–5th half notes, two sparse chords a bar, low.
+  - Two entries, **Jazz sounds: EP (audition)** and **Jazz sounds: grand (audition)**, so both keys are heard. They're not in `GROOVES` (the picker, Learn), only in Jam's chart's **Drums and bass**, whose default chart is a ii–V–I and a turnaround.
+  - A `shortcut:` says P10-T4 replaces them; a chart saved with one falls back to the default backing once they go (the settings read backings against `BACKINGS`).
+- **Taste round:** **Jazz set** in the sound drawer, under Sound set: **Hush** (darker and dry: less string, a slower tremolo, the grand dry), **Club** (the default: the sounds as written, a small room on the brushes) and **Studio** (brighter: more string, more bell, the grand's hard layer when dug in, white-noise brushes). Stored in localStorage (`keyflow-jazz-set`), as the sound set. Club ships if the step expires.
+- **Levels:** every set's three sounds meet `TARGET` (loudness, presence, attack, release, above every groove, no pumping) and the brushes sit within `kitUnderKick`.
+  - The audition's drums hold `TARGET.drums.at` −34.6 dB in all three sets, near the funk grooves' (−31.5 to −34.6), so its mix (about −27 dB) sits where theirs do. Every other sound holds its `above` window over it, with no preset re-levelled.
+  - The feathered kick is quiet, so `kitUnderKick` hardly limits the brushes; the groove's drums level and the other sounds' windows are the real check.
+- **Audit:** the grooves' loop includes the audition backings. `sound-audit.spec` holds Hush and Studio to the jazz sounds', brushes' and audition's targets in their own tests, as it holds P7-T5's kit sets; they go with the sets not picked.
+- **e2e:** `jam-chart.spec` plays the grand audition, switches Jazz set while it plays (the kit changes, the grand's chords sound again: `groove.heldCount('chords')`), stops with nothing held and finds the set after a reload.
 
 ### P10-T4: Three cool-jazz grooves and a jazz comp style
 **Depends on:** P10-T1, P10-T2, P10-T3. **Model:** Opus.

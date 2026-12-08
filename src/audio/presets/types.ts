@@ -22,8 +22,8 @@ export interface KnobSpec {
   choices?: readonly string[]
 }
 
-interface PresetBase<K extends string> {
-  id: PresetId
+interface PresetBase<K extends string, Id extends string = PresetId> {
+  id: Id
   name: string
   /** One line for the preset picker. */
   description: string
@@ -39,7 +39,10 @@ interface PresetBase<K extends string> {
  * Funk Lead and the clean basses: saw + square through a low-pass filter with its own envelope,
  * plus an optional sine at the played pitch that skips the filter; legato glide.
  */
-export interface LeadPreset extends PresetBase<'cutoff' | 'glide'> {
+export interface LeadPreset<Id extends string = PresetId> extends PresetBase<
+  'cutoff' | 'glide',
+  Id
+> {
   kind: 'lead'
   voice: 'mono'
   saw: { level: number }
@@ -79,7 +82,10 @@ export interface FmPreset extends PresetBase<'brightness'> {
  * Warm Tines: EP Keys' FM voice, then a low-mid boost and a low-pass (the Tone knob) for warmth,
  * and a tremolo (a level swung by an LFO), as on a vintage electric piano.
  */
-export interface TinesPreset extends PresetBase<'brightness' | 'tremolo' | 'tone'> {
+export interface TinesPreset<Id extends string = PresetId> extends PresetBase<
+  'brightness' | 'tremolo' | 'tone',
+  Id
+> {
   kind: 'tines'
   voice: 'poly'
   voices: number
@@ -131,7 +137,7 @@ export interface OrganPreset extends PresetBase<'rotary'> {
  * repitched. Ear prompts only: not in PRESETS (the sound picker), so no knobs and no per-note bend.
  */
 export interface SampledPreset extends Omit<PresetBase<never>, 'id'> {
-  id: 'grand-piano'
+  id: 'grand-piano' | 'comp-grand'
   kind: 'sampled'
   voice: 'poly'
   /** The notes sampled: each layer's folder holds one `<midi>.mp3` per note. */
@@ -175,6 +181,8 @@ export type LabKnob =
 
 export type Preset =
   | LeadPreset
+  | LeadPreset<'upright-bass'>
+  | TinesPreset<'mellow-ep'>
   | WobblePreset
   | FmPreset
   | TinesPreset

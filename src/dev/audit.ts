@@ -6,11 +6,18 @@
 import * as Tone from 'tone'
 import { DEFAULT_MIXER, type Channel, type MixerSettings } from '../audio/mixer.ts'
 
-import { createDrumKit, KIT_SPECS } from '../audio/tone/drums.ts'
+import { createDrumKit, kitSpec } from '../audio/tone/drums.ts'
 import { createMaster, LIMITER } from '../audio/tone/master.ts'
 import { GROOVE_LEVEL_DB } from '../audio/tone/mixer.ts'
 import { dbToGain } from '../audio/curves.ts'
-import { currentSoundSet, setSoundSet, type SoundSetId } from '../audio/presets/index.ts'
+import {
+  currentJazzSet,
+  currentSoundSet,
+  setJazzSet,
+  setSoundSet,
+  type JazzSetId,
+  type SoundSetId,
+} from '../audio/presets/index.ts'
 import {
   DEFAULT_KIT_SET,
   KITS,
@@ -18,7 +25,7 @@ import {
   type KitId,
   type KitSetId,
 } from '../grooves/groove.ts'
-import { GROOVES } from '../grooves/library.ts'
+import { BACKINGS } from '../grooves/jazzAudition.ts'
 import { grooveSamples, presetSamples, type RenderNote } from './render.ts'
 import { noteShape, spectrum, windowStats } from './signal.ts'
 import {
@@ -80,7 +87,7 @@ async function kitVoice(set: KitSetId, kit: KitId, voice: DrumVoice): Promise<Ki
     () => {
       const master = createMaster({ limiter: false })
       const groove = new Tone.Gain(dbToGain(GROOVE_LEVEL_DB)).connect(master.input)
-      createDrumKit(groove, KIT_SPECS[set][kit]).hit(voice, 1, 0.05)
+      createDrumKit(groove, kitSpec(set, kit)).hit(voice, 1, 0.05)
     },
     1,
     2, // the noise is stereo: read one side, as each speaker plays it
@@ -111,19 +118,23 @@ const OWN_BAND_DB = 20
 /**
  * The audit of one sound set (P7-T6's candidates; the current one by default), `presets` a subset
  * to tune a few at a time. The grooves play the set's voicing of their bass and chords too, and
- * kit set `kitSet`'s kits (P7-T5's audition); `presets` empty measures only the kits and grooves.
+ * kit set `kitSet`'s kits (P7-T5's audition) and jazz set `jazzSet`'s backing (P10-T3's);
+ * `presets` empty measures only the kits and grooves. The grooves include P10-T3's audition.
  */
 export async function soundAudit(
   presets: readonly { id: SoundId; role: Role }[] = ROLES,
   set: SoundSetId = currentSoundSet(),
   kitSet: KitSetId = DEFAULT_KIT_SET,
+  jazzSet: JazzSetId = currentJazzSet(),
 ) {
-  const was = currentSoundSet()
+  const was = [currentSoundSet(), currentJazzSet()] as const
   setSoundSet(set)
+  setJazzSet(jazzSet)
   try {
     return await auditNow(presets, kitSet)
   } finally {
-    setSoundSet(was)
+    setSoundSet(was[0])
+    setJazzSet(was[1])
   }
 }
 
@@ -149,7 +160,7 @@ async function auditNow(presets: readonly { id: SoundId; role: Role }[], kitSet:
   }
   for (const { id } of KITS)
     for (const voice of KIT) audit.kit.push(await kitVoice(kitSet, id, voice))
-  for (const groove of GROOVES) {
+  for (const groove of BACKINGS) {
     const bars = groove.bars
     const render = (keep: Channel | 'all') =>
       grooveSamples({
