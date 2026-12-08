@@ -1,0 +1,163 @@
+import { expect, test, type Page } from '@playwright/test'
+import { expectViewFitsEverywhere } from './fit.ts'
+
+// The Today screen (P7-T2): Practice's start screen runs a day of blocks for the minutes chosen,
+// Core here, then each Apply block in its mode, back to Today with its result, the next block the
+// one step. The plans themselves are unit-tested (src/practice/today.test.ts), the modes' entry
+// points in apply.spec.ts. Browsers are muted.
+
+type SimEvent = Record<string, unknown> & { kind: string; at?: number }
+interface DevApi {
+  inject(events: SimEvent[], start?: number): Promise<void>
+  flushSettings(): Promise<void>
+  groove: { runOrigin(): number | null }
+  items: {
+    record(
+      id: string,
+      rating: number,
+      attempt: { ms: number | null; hintLevel: number; wrongNotes: number },
+      now?: number,
+    ): Promise<unknown>
+    logs(id: string): Promise<unknown[]>
+  }
+}
+type DevWindow = Window & { __keyflow?: DevApi }
+
+test.beforeEach(async ({ page }) => {
+  await page.goto('/#/practice')
+  await page.waitForFunction(() => (window as DevWindow).__keyflow !== undefined)
+})
+
+const card = (page: Page) => page.getByTestId('drills')
+const blocks = (page: Page) => page.getByTestId('today-blocks').locator('li')
+const line = (page: Page) => page.getByTestId('today-line')
+const tap = (page: Page, note: number) =>
+  page.evaluate(
+    (note) =>
+      (window as DevWindow).__keyflow!.inject([
+        { kind: 'noteOn', note, velocity: 0.8 },
+        { kind: 'noteOff', note, at: 50 },
+      ]),
+    note,
+  )
+
+/** A new learner's Core: the first three white keys. */
+async function playCore(page: Page) {
+  for (const [id, note] of [
+    ['geo:C', 60],
+    ['geo:D', 62],
+    ['geo:E', 64],
+  ] as const) {
+    await expect(card(page).locator('[data-item]')).toHaveAttribute('data-item', id)
+    await tap(page, note)
+    await expect(page.getByTestId('drill-result')).toContainText('Right')
+  }
+  await expect(page.getByTestId('session-done')).toBeVisible()
+}
+
+async function minutes(page: Page, m: number) {
+  await card(page).getByText(`${m} min`, { exact: true }).click()
+  await expect(card(page).getByRole('radio', { name: `${m} min`, exact: true })).toBeChecked()
+}
+
+test('a 15-minute day runs Core, then its solo block in Jam, and ends; the minutes are kept', async ({
+  page,
+}) => {
+  test.setTimeout(120_000)
+  await expect(card(page).getByRole('radio', { name: '5 min', exact: true })).toBeChecked() // the default
+  await expect(blocks(page)).toHaveCount(1) // 5 minutes: Core is the whole day
+  await minutes(page, 15)
+  await expect(blocks(page)).toHaveCount(2)
+  await expect(blocks(page).nth(1)).toContainText('Three-note solo')
+  await page.evaluate(() => (window as DevWindow).__keyflow!.flushSettings())
+  await page.reload()
+  await expect(card(page).getByRole('radio', { name: '15 min' })).toBeChecked()
+
+  await card(page).getByRole('button', { name: 'Start today’s session' }).click()
+  await playCore(page)
+  // the session's end offers the day's next block as its one step, in place of the jam
+  const next = page.getByRole('button', { name: /^Next: Three-note solo/ })
+  await expect(next).toHaveClass(/primary/)
+  await expect(page.getByRole('button', { name: /^Jam/ })).toHaveCount(0)
+  await next.click()
+
+  await expect(page).toHaveURL(/#\/jam$/)
+  await expect(page.getByTestId('takes').getByRole('combobox', { name: 'Exercise' })).toHaveValue(
+    'three',
+  )
+  await page.locator('.view').click({ position: { x: 5, y: 5 } }) // any press starts sound
+  await expect(page.getByTestId('audio-status')).toHaveAttribute('data-status', 'running')
+  const groove = page.getByTestId('groove')
+  await groove.getByLabel('Tempo').fill('140')
+  await groove.getByRole('button', { name: 'Record', exact: true }).click()
+  const origin = await page
+    .waitForFunction(() => (window as DevWindow).__keyflow!.groove.runOrigin())
+    .then((h) => h.jsonValue())
+  const bar = (4 * 60_000) / 140
+  const events = Array.from({ length: 8 }, (_, b) =>
+    [62, 65, 67].flatMap((note) => [
+      { kind: 'noteOn', note, velocity: 0.6, at: (b + 1) * bar + 20 },
+      { kind: 'noteOff', note, at: (b + 1) * bar + bar / 2 },
+    ]),
+  ).flat()
+  await page.evaluate(
+    ([events, origin]) => void (window as DevWindow).__keyflow!.inject(events, origin),
+    [events, origin!] as const,
+  )
+
+  // the run recorded: back to Today, its result said, the day over
+  await expect(page).toHaveURL(/#\/practice$/, { timeout: 30_000 })
+  await expect(line(page)).toContainText('Three-note solo')
+  await expect(line(page)).toContainText('That’s today.')
+  for (const li of await blocks(page).all()) await expect(li).toHaveAttribute('data-state', 'done')
+  expect(
+    await page.evaluate(() => (window as DevWindow).__keyflow!.items.logs('solo:three')),
+  ).toHaveLength(1)
+})
+
+test('ending Core early leaves it next; a skip moves on, and Enter takes the step', async ({
+  page,
+}) => {
+  await minutes(page, 15)
+  await page.evaluate(() => (document.activeElement as HTMLElement).blur()) // Enter is the step's with nothing focused
+  await page.keyboard.press('Enter')
+  await expect(page.getByTestId('drill-prompt')).toBeVisible()
+  await page.keyboard.press('Escape') // End session
+  await expect(card(page).getByRole('button', { name: 'Next: Today’s session' })).toBeVisible()
+  await expect(card(page).getByRole('radio')).toHaveCount(0) // the day is set: no minutes
+  await card(page).getByRole('button', { name: 'Skip it' }).click()
+  await expect(blocks(page).first()).toHaveAttribute('data-state', 'skipped')
+  await expect(blocks(page).first()).toContainText('skipped')
+  const solo = card(page).getByRole('button', { name: /^Next: Three-note solo/ })
+  await expect(solo).toBeVisible()
+  await card(page).getByRole('button', { name: 'Skip it' }).click()
+  await expect(line(page)).toContainText('That’s today.')
+  // over, the screen offers a new day
+  await expect(card(page).getByRole('button', { name: 'Start today’s session' })).toBeVisible()
+  // a new length shows its own plan, the finished day giving way
+  await minutes(page, 30)
+  await expect(line(page)).not.toContainText('That’s today.')
+  await expect(blocks(page)).toHaveCount(3)
+  for (const li of await blocks(page).all())
+    await expect(li).not.toHaveAttribute('data-state', 'done')
+})
+
+test('the Today screen fits with a full hour, at both sizes', async ({ page }) => {
+  // a week of history, so Progress shows its days and its heatmap beside the longest plan
+  await page.evaluate(async () => {
+    const api = (window as DevWindow).__keyflow!.items
+    const good = { ms: 800, hintLevel: 0, wrongNotes: 0 }
+    for (const [i, n] of ['C', 'D', 'E', 'F', 'G', 'A', 'B'].entries())
+      await api.record(`geo:${n}`, i % 2 ? 1 : 3, good, Date.now() - (i + 1) * 86_400_000)
+  })
+  await page.reload()
+  await minutes(page, 60)
+  await expect(blocks(page)).toHaveCount(4)
+  await expectViewFitsEverywhere(page, 'with an hour planned')
+  // between blocks, with a result line in the step's row
+  await card(page).getByRole('button', { name: 'Start today’s session' }).click()
+  await expect(page.getByTestId('drill-prompt')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await card(page).getByRole('button', { name: 'Skip it' }).click()
+  await expectViewFitsEverywhere(page, 'between blocks')
+})

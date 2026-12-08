@@ -180,6 +180,11 @@ export async function loadReviewLogsFrom(prefix: string): Promise<ReviewLog[]> {
   return db.reviewLogs.where('item').startsWith(prefix).sortBy('at')
 }
 
+/** Every attempt logged since `since`, any item (P7-T2's plan for today). */
+export async function loadReviewLogsSince(since: Date): Promise<ReviewLog[]> {
+  return db.reviewLogs.where('at').aboveOrEqual(since).toArray()
+}
+
 /**
  * Calls `onChange` with every item and the time of each attempt since `since`, now and after
  * any write to either table (Dexie's liveQuery), until the returned function is called.

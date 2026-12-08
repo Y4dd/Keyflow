@@ -54,6 +54,7 @@ function collect(): Settings {
     look: useViewStore.getState().look,
     wheels: useGrooveStore.getState().wheels,
     chordName: useViewStore.getState().chordName,
+    todayMinutes: useViewStore.getState().todayMinutes,
     audioStarted: a.startedBefore || a.status === 'running',
   }
 }
@@ -74,6 +75,7 @@ function apply(s: Settings) {
   view.setLook(s.look)
   groove.setWheels(s.wheels)
   view.setChordName(s.chordName)
+  view.setTodayMinutes(s.todayMinutes)
 }
 
 let timer = 0

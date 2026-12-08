@@ -6,13 +6,11 @@ import { useCalibrationStore } from '../state/calibration.ts'
 import { drills, useDrillStore } from '../state/drills.ts'
 import { useEarStore } from '../state/ear.ts'
 import { useShellStore } from '../state/route.ts'
-import {
-  session,
-  summary,
-  useDrillStage,
-  useSessionStore,
-  type StartPlan,
-} from '../state/session.ts'
+import { session, summary, useDrillStage, useSessionStore } from '../state/session.ts'
+import { today, useTodayStore, type TodayPlan, type TodayState } from '../state/today.ts'
+import { useViewStore, view } from '../state/view.ts'
+import type { Minutes } from '../practice/today.ts'
+import { MINUTES } from '../storage/settings.ts'
 import { BackIcon, CloseIcon, NextIcon } from './icons.tsx'
 
 const check = (
@@ -87,11 +85,15 @@ function onKey(e: KeyboardEvent) {
     act =
       performance.now() - session.endedAt() < END_GRACE_MS
         ? null
-        : s.jam
-          ? session.jam
-          : session.leave
-  else if (s.status === 'off') act = () => void session.start()
-  else if (s.status === 'failed') act = () => location.reload()
+        : today.next()
+          ? today.run
+          : s.jam
+            ? session.jam
+            : session.leave
+  else if (s.status === 'off') {
+    const t = useTodayStore.getState().status
+    act = t === 'planning' ? null : t === 'on' ? today.run : () => void today.start()
+  } else if (s.status === 'failed') act = () => location.reload()
   if (!act) return
   e.preventDefault()
   act()
@@ -104,25 +106,52 @@ const listed = (xs: string[]) =>
 const Key = ({ k }: { k: string }) => <kbd aria-hidden="true">{k}</kbd>
 
 /**
- * What Start would play, for the start row; null until read. Read again each time the row shows,
- * so it follows the session just done; start() builds afresh, so a stale row never plays stale.
- * shortcut: the row can lag a give-up still being saved (Close mid-drill) or the clock ("in 20
- * minutes" stays once it's due); re-read on each save (liveQuery) if the mismatch is ever seen.
+ * What Start would run for the minutes chosen, for the start screen; null until read. Read again
+ * each time the screen shows, so it follows the block just done; Start plans afresh, so a stale
+ * list never runs stale.
+ * shortcut: the list can lag a give-up still being saved (Close mid-drill) or the clock; re-read
+ * on each save (liveQuery) if the mismatch is ever seen.
  */
-function usePlan(showing: boolean) {
-  const [plan, setPlan] = useState<StartPlan | null>(null)
+function usePlan(showing: boolean, minutes: Minutes) {
+  const [plan, setPlan] = useState<TodayPlan | null>(null)
   useEffect(() => {
     if (!showing) return
     let live = true
-    session
-      .plan()
+    today
+      .plan(minutes)
       .then((p) => live && setPlan(p))
       .catch(() => undefined) // a chunk gone after a deploy: Start says so when pressed
     return () => {
       live = false
     }
-  }, [showing])
+  }, [showing, minutes])
   return plan
+}
+
+/** The day's blocks in order, each with its minutes and its one-line why; done ones checked. */
+function Blocks({ day }: { day: Pick<TodayState, 'blocks' | 'ends'> }) {
+  return (
+    <ol className="today-blocks" data-testid="today-blocks">
+      {day.blocks.map((b, i) => {
+        const state = day.ends[i] ?? (i === day.ends.length ? 'next' : 'later')
+        return (
+          <li key={i} data-state={state}>
+            <span className="today-mark" aria-hidden="true">
+              {state === 'done' ? check : i + 1}
+            </span>
+            <span className="today-title">
+              {state === 'done' && <span className="visually-hidden">Done: </span>}
+              {b.title}
+            </span>
+            <span className="today-min">
+              {state === 'skipped' ? 'skipped' : `${b.minutes} min`}
+            </span>
+            <span className="today-why">{b.why}</span>
+          </li>
+        )
+      })}
+    </ol>
+  )
 }
 
 /**
@@ -139,8 +168,11 @@ export function DrillPanel() {
   const calibrated = useCalibrationStore((s) => s.offsetMs != null)
   const { status, at, total, extra, jam, tally, learned } = useSessionStore()
   const stage = useDrillStage()
-  const plan = usePlan(!stage && status === 'off')
-  const more = plan?.kind === 'more'
+  const day = useTodayStore()
+  const minutes = useViewStore((s) => s.todayMinutes)
+  const plan = usePlan(!stage && status === 'off', minutes)
+  const next = day.status === 'on' ? (day.blocks[day.ends.length] ?? null) : null
+  const more = plan?.blocks.length === 1 && plan.blocks[0]!.title === 'Practice more'
   const inSession = status === 'on'
 
   useEffect(() => {
@@ -152,34 +184,81 @@ export function DrillPanel() {
     return (
       <section className="drills" aria-labelledby="drills-tab" data-testid="drills">
         <h2 className="visually-hidden" id="drills-tab">
-          Drills
+          Today
         </h2>
+        {/* Today (P7-T2): the one step, its line and the minutes, then the day's blocks */}
         <div className="drills-row">
-          <button
-            type="button"
-            className={status === 'failed' ? undefined : 'primary'}
-            disabled={status === 'building'}
-            aria-keyshortcuts={status === 'failed' ? undefined : 'Enter'}
-            onClick={() => void session.start()}
-          >
-            {more ? 'Practice more' : 'Start today’s session'}{' '}
-            {status !== 'failed' && <Key k="Enter" />}
-          </button>
-          {more ? (
-            <p className="drills-what">
-              Nothing is due
-              {plan.when && `; the next review is ${plan.when}`}. Practice more goes over the ones
-              you know least, about two minutes. To drill one chord or scale, find it in{' '}
-              <a href="#/learn">Learn</a>.
-            </p>
+          {next ? (
+            <>
+              <button
+                type="button"
+                className={status === 'failed' ? undefined : 'primary'}
+                aria-keyshortcuts={status === 'failed' ? undefined : 'Enter'}
+                onClick={today.run}
+              >
+                Next: {next.title} {status !== 'failed' && <Key k="Enter" />}
+              </button>
+              <button type="button" onClick={today.skip}>
+                Skip it
+              </button>
+            </>
           ) : (
-            <p className="drills-what">
-              About five minutes{plan?.due ? `, ${plan.due} due` : ''}: what’s due, then a few new
-              things. Answer on the keys; a right answer moves on by itself, or press Enter or tap
-              the pedal. To drill one chord or scale, find it in <a href="#/learn">Learn</a>.
-            </p>
+            <button
+              type="button"
+              className={status === 'failed' ? undefined : 'primary'}
+              disabled={status === 'building' || day.status === 'planning'}
+              aria-keyshortcuts={status === 'failed' ? undefined : 'Enter'}
+              onClick={() => void today.start()}
+            >
+              {more ? 'Practice more' : 'Start today’s session'}{' '}
+              {status !== 'failed' && <Key k="Enter" />}
+            </button>
+          )}
+          <p className="drills-what" data-testid="today-line" aria-live="polite">
+            {/* the block just ended says its result first, its mode's own line */}
+            {day.result && (
+              <>
+                <strong>{day.blocks[day.ends.length - 1]!.title}:</strong> {day.result}{' '}
+              </>
+            )}
+            {day.status === 'done' ? (
+              <>That’s today.{day.when && ` The next review is ${day.when}.`}</>
+            ) : day.result || (next && next.kind !== 'core') ? null : (
+              <>
+                Answer on the keys; a right answer moves on by itself, or by Enter or the pedal. To
+                drill one chord or scale, find it in <a href="#/learn">Learn</a>.
+              </>
+            )}
+          </p>
+          {day.status !== 'on' && day.status !== 'planning' && (
+            <div className="chips today-minutes" role="radiogroup" aria-label="Minutes">
+              <span className="chips-label" aria-hidden="true">
+                Today
+              </span>
+              {MINUTES.map((m) => (
+                <label key={m} className="chip">
+                  <input
+                    type="radio"
+                    name="today-minutes"
+                    checked={m === minutes}
+                    onChange={() => {
+                      view.setTodayMinutes(m)
+                      if (day.status === 'done') today.reset() // show what Start will run
+                    }}
+                  />
+                  {m} min
+                </label>
+              ))}
+            </div>
           )}
         </div>
+        <Blocks
+          day={
+            day.status === 'on' || day.status === 'done'
+              ? day
+              : { blocks: plan?.blocks ?? [], ends: [] }
+          }
+        />
         {status === 'failed' && (
           <div className="drills-failed" role="alert" data-testid="session-failed">
             <p>Today’s session didn’t load. Reload the page, then start again.</p>
@@ -264,24 +343,36 @@ export function DrillPanel() {
             </p>
           )}
           <div className="actions">
-            {jam && (
+            {next && (
+              // a day's next block is the one step; what's new keeps its Jam beside it (rule 12)
               <button
                 type="button"
                 className="primary"
                 aria-keyshortcuts="Enter"
+                onClick={today.run}
+              >
+                Next: {next.title} <Key k="Enter" />
+              </button>
+            )}
+            {jam && (!next || learned.length > 0) && (
+              <button
+                type="button"
+                className={next ? undefined : 'primary'}
+                aria-keyshortcuts={next ? undefined : 'Enter'}
                 onClick={session.jam}
               >
                 Jam: {jam.chord ? `play ${jam.chord}` : `${pretty(jam.root)} ${jam.scale}`} over the{' '}
-                {GROOVES.find((g) => g.id === jam.grooveId)?.name.toLowerCase()} <Key k="Enter" />
+                {GROOVES.find((g) => g.id === jam.grooveId)?.name.toLowerCase()}{' '}
+                {!next && <Key k="Enter" />}
               </button>
             )}
             <button
               type="button"
-              className={jam ? undefined : 'primary'}
-              aria-keyshortcuts={jam ? undefined : 'Enter'}
+              className={jam || next ? undefined : 'primary'}
+              aria-keyshortcuts={jam || next ? undefined : 'Enter'}
               onClick={session.leave}
             >
-              Back to progress {!jam && <Key k="Enter" />}
+              Back to progress {!jam && !next && <Key k="Enter" />}
             </button>
           </div>
         </div>

@@ -38,6 +38,7 @@ const CHANGED: Settings = {
   look: 'spotlight',
   wheels: 1,
   chordName: false,
+  todayMinutes: 30,
   audioStarted: true,
 }
 
@@ -110,6 +111,7 @@ describe('parseSettings', () => {
       keyLetters: 'no',
       look: 'tape',
       wheels: 1.5,
+      todayMinutes: 20,
       audioStarted: 'true',
     })
     expect(s.layout).toEqual({
@@ -137,6 +139,7 @@ describe('parseSettings', () => {
       keyLetters: true,
       look: 'tags',
       wheels: 3,
+      todayMinutes: 5,
       audioStarted: false,
     })
   })

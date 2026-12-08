@@ -2074,6 +2074,82 @@ a:hover {
   color: var(--bone-muted);
 }
 
+/* Today (P7-T2): the Drills row (the one yellow step, its line, and the minutes as chips at its
+   right end while no day runs), then the day's blocks as a short numbered list. A block's
+   mark is a sticker: its number dashed while it waits, ringed in bone when it's next, checked once
+   done; a skipped one says so where its minutes were. */
+.today-minutes {
+  flex: none;
+  margin-left: auto;
+}
+
+.today-minutes .chip {
+  padding: 2px 12px;
+}
+
+.today-blocks {
+  display: grid;
+  grid-template-columns: 24px max-content 4.5em minmax(0, 1fr);
+  align-items: center;
+  gap: 4px 12px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.today-blocks > li {
+  display: contents;
+}
+
+.today-mark {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 2px dashed var(--line);
+  border-radius: 50%;
+  font-size: 14px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  color: var(--bone-muted);
+}
+
+.today-mark svg {
+  width: 14px;
+  height: 14px;
+}
+
+[data-state='next'] > .today-mark {
+  border: 2px solid var(--bone);
+  color: var(--bone);
+}
+
+[data-state='done'] > .today-mark {
+  border: none;
+  background: var(--done);
+  color: var(--bin);
+}
+
+.today-title {
+  font-weight: 600;
+}
+
+[data-state='done'] > .today-title,
+[data-state='skipped'] > .today-title {
+  color: var(--bone-muted);
+}
+
+.today-min {
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  color: var(--bone-muted);
+}
+
+.today-why {
+  min-width: 0;
+  color: var(--bone-muted);
+}
+
 .drills-failed {
   display: flex;
   flex-wrap: wrap;

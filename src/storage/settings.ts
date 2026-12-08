@@ -19,6 +19,7 @@ import {
 } from '../audio/zones.ts'
 import { BEND_KEYS, DEFAULT_BEND_KEY } from '../input/computer/bend.ts'
 import type { Wheels } from '../music/highlight.ts'
+import type { Minutes } from '../practice/today.ts'
 import { LOOKS, type Look } from '../ui/canvas/keys.ts'
 
 export interface Settings {
@@ -42,6 +43,8 @@ export interface Settings {
   wheels: Wheels
   /** The readout names what is held (P2-T9). */
   chordName: boolean
+  /** Today's minutes (P7-T2), remembered. */
+  todayMinutes: Minutes
   /** Sound was started on an earlier visit, so the page can say a click brings it back. */
   audioStarted: boolean
 }
@@ -64,10 +67,13 @@ export const DEFAULT_SETTINGS: Settings = {
   look: 'tags',
   wheels: 3,
   chordName: true,
+  todayMinutes: 5,
   audioStarted: false,
 }
 
 const WHEELS: readonly Wheels[] = [0, 1, 2, 3]
+/** Today's lengths: today.ts's MINUTES, not imported, since that loads the session builder. */
+export const MINUTES: readonly Minutes[] = [5, 15, 30, 60]
 
 type Obj = Record<string, unknown>
 const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v)
@@ -208,6 +214,7 @@ export function parseSettings(raw: unknown): Settings {
     look: LOOKS.find((l) => l === v.look) ?? d.look,
     wheels: WHEELS.find((w) => w === v.wheels) ?? d.wheels,
     chordName: bool(v.chordName, d.chordName),
+    todayMinutes: MINUTES.find((m) => m === v.todayMinutes) ?? d.todayMinutes,
     audioStarted: bool(v.audioStarted, d.audioStarted),
   }
 }

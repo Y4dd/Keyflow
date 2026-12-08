@@ -61,12 +61,43 @@ A row naming a gone progression, exercise or lick is passed over.
 - the opt-in rule for licks and knobs, each against a positive case;
 - the ranking, with old and too-few logs ignored and the log line only on the first block.
 
-### P7-T2: The Today screen
+### P7-T2: The Today screen [built 2026-12-08, manual check pending]
 **Depends on:** P7-T1, P7-T3 (runs its blocks with `apply.open`; on `'recorded'` show the attempt's result before offering the next block). **Model:** Opus. Design with `impeccable`.
 
 Practice's start screen becomes Today: a choice of minutes (5, 15, 30, 60, remembered), the plan's blocks as a short list with their one-line whys, and one yellow action that runs them in order. Each block's end offers the next block as its one action; any block can be skipped. The day ends on one line with tomorrow's first due time. Consistency shows gently (days practised this week), never as a broken streak. Today's session, Practice more and Practice by type stay reachable. Canvas and audio rules as everywhere: no per-note React re-renders.
 - **Automated:** e2e through the simulated source: a 15-minute day runs Core then Apply and ends; a skip moves on; the minutes are remembered; the screen fits at 1280×720 and 1536×730.
 - **Manual:** a taste step from the stand: the Today screen at a glance, and whether the whys read as reasons.
+
+**Built:** Practice's start card is Today. **The screen:**
+- **The Drills row:** the one yellow step, its 14px line, and the minutes as chips at its right end ("Today 5 min · 15 · 30 · 60", remembered as the `todayMinutes` setting, no Dexie change).
+- **The default is 5 minutes**, Core alone, so a day starts as today's session did until you pick more.
+- **The block list** sits under the row: title, minutes and why for each block. A block's sticker is dashed while it waits, ringed in bone when it's next, checked once done; a skipped block says "skipped" in place of its minutes.
+- **Why one row:** a separate head row cost the Progress heatmap its 24px cells at 1280×720, so the minutes moved into the step's row.
+- **While a day runs** the chips hide: the day is set, and the room goes to the line.
+
+**The flow:**
+- **The blocks freeze at Start** (`src/state/today.ts`), so the day's own attempts can't reshuffle it.
+- **Core** is today's session. Every other block opens its mode with `apply.open`.
+- **A recorded attempt** ends its block and comes back to Today with the mode's verdict only: the exercise's text, the comp run's count and suggestion, the lick's first line. The mode's own next step (the ramp's tempo, the ladder's step) is left out, so the yellow Next stays the one suggestion. `comprun` and `licks` gained a `verdict` field for this.
+- **An unscored block** (Comp on a groove's own chords, a free jam) counts once it played and stays in its mode, since Comp's own controls stop the groove too. You go back when you like.
+- **Leaving a mode, or ending the session early,** leaves the day at that block. Free play ends by leaving.
+
+**The next step and the day's end:**
+- **The next block is the one step.** At the session's end it is the yellow step; when the session taught something new, its Jam stays beside it, outlined (checklist rule 12). On Today it reads "Next: <block>" with Enter, beside "Skip it".
+- **The day ends on one line:** the last block's verdict, then "That’s today. The next review is tomorrow." (`dueWhen`). The "next review" part is left out while reviews are still due, after a skipped Core.
+- **After the day,** a new length shows its own plan, and Start plans a new day.
+- **Consistency** shows in Progress's practice-days row on the same card ("Practised on 7 of the last 14 days"). A second line for the week said the same thing twice, so this task adds none; that differs from the brief's "days practised this week", and the report flags it.
+- **Kept from before:** Start keeps its name ("Practice more" when that is the whole plan), and Practice by type stays as Learn's Drill this, linked from the line.
+
+**Tests:** `tests/e2e/today.spec.ts` covers:
+- a 15-minute day: Core, then Three-note solo recorded in Jam through the simulated source, back with its verdict, and ended;
+- the minutes kept over a reload;
+- End session leaving Core next;
+- skips, and Enter taking the step;
+- a new length after the day;
+- the fit at both sizes with an hour planned and between blocks.
+
+`session.spec` and `practice.spec` follow the day's end and the Core-next step.
 
 ### P7-T3: Apply with today's material [done 2026-12-06]
 **Depends on:** P7-T1. **Model:** Opus.

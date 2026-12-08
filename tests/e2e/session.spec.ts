@@ -155,7 +155,8 @@ test('two sessions in a row: once nothing is due, the second is Practice more', 
   await expect(page.getByTestId('session-done')).toContainText('That’s today’s session.')
   await page.getByRole('button', { name: 'Back to progress' }).click()
 
-  await expect(card(page)).toContainText('Nothing is due')
+  // the day (P7-T2) ends on its line, and nothing due makes the next Start Practice more
+  await expect(card(page)).toContainText('That’s today. The next review is')
   await card(page).getByRole('button', { name: 'Practice more' }).click()
   await expect(page.getByTestId('session-count')).toHaveText(/^Session: 1 of [1-9]/)
   await expect(item(page)).toHaveAttribute('data-item', /^geo:/)

@@ -305,7 +305,8 @@ test('Enter and a pedal tap move on only after a right answer, and the beat move
   await expect(count).toHaveText(/^Session: 1 of/)
   await page.keyboard.press('Escape')
   await expect(page.getByTestId('drill-prompt')).toHaveCount(0)
-  await expect(start(page)).toBeVisible()
+  // ended early, today's session stays the day's next step (P7-T2)
+  await expect(page.getByRole('button', { name: 'Next: Today’s session' })).toBeVisible()
 })
 
 test('a chord’s hint marks sit above the split, so one sound plays the whole chord', async ({

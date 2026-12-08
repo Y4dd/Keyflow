@@ -55,7 +55,14 @@ export interface CompRunState {
   marks: (Mark | null)[]
   /** The finished run's rating, its count of the marks, one suggestion (the ramp's line after it)
    *  and each miss in words (P3-T16). */
-  result: { rating: Grade; count: string; text: string; misses: string[] } | null
+  result: {
+    rating: Grade
+    count: string
+    text: string
+    /** The suggestion alone, without the ramp's line (Today says it, P7-T2). */
+    verdict: string
+    misses: string[]
+  } | null
   /** Runs logged this visit: bumped once each attempt is saved, so a due list can re-read. */
   saved: number
 }
@@ -180,6 +187,7 @@ function end() {
       rating: result.rating,
       count: result.count,
       text: [result.text, step?.text].filter(Boolean).join(' '),
+      verdict: result.text,
       misses: result.misses,
     },
   })

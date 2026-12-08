@@ -61,6 +61,8 @@ export interface LickState {
   passing: boolean
   /** The one line after a pass, or the step's own. */
   line: string | null
+  /** The last pass's verdict alone, without the next step (Today says it, P7-T2). */
+  verdict: string | null
   /** The last graded pass's marks, per lick note. */
   grade: NoteMark[] | null
   /** Keys marked on the canvas keyboard: the lick's (all or the first) or a miss's key. */
@@ -81,6 +83,7 @@ export const useLickStore = create<LickState>(() => ({
   known: false,
   passing: false,
   line: null,
+  verdict: null,
   grade: null,
   marks: null,
   firstAsked: false,
@@ -298,6 +301,7 @@ function finish(p: Pass) {
   set({ ladder, passing: false, grade: g.marks, firstAsked: false })
   set({
     line: [first, next].filter(Boolean).join(' '),
+    verdict: first,
     // a miss marks the key to play until the next pass
     marks: said?.keys.length
       ? new Map(said.keys.map((k) => [k.note, { label: k.label }]))
