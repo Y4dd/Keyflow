@@ -190,6 +190,8 @@ export const song = {
     }
   },
   pause: endPass,
+  // shortcut: seeks that overlap (three within a frame) can leave Chromium's element stuck in waiting
+  // as it plays (seen in e2e under load); wait for seeked before the next seek if a user hits it
   seek(time: number) {
     if (pass) endPass()
     if (media) media.currentTime = time

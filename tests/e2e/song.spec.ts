@@ -573,6 +573,7 @@ test('the keys follow the song’s chart, and a take over it records, reads the 
   // F on bar 2's downbeat, B off the beat after it, C on bar 3's (the chart's C again), timed from
   // the take's own first downbeat
   await page.keyboard.press('Home')
+  await seekedTo(page).toBe(0)
   await record.click()
   await expect(record).toHaveText('Save take')
   await page.evaluate(async () => {
