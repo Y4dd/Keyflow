@@ -14,6 +14,12 @@
 // A run stopped before its end (Stop, Enter, leaving Comp, sound stopping) is not rated or
 // logged: stopping is how you start again.
 // shortcut: a run isn't kept as a take; save it to the takes table if replaying runs is wanted.
+//
+// Comp's ladder (P11-T3): a run is In time, the step above. Roots, Shells and Voicing play the
+// same run, but the backing waits on a chord's last beat until its keys are down (the player's
+// holdAt), and the end says how many chords came with no wait and offers the next step after a
+// pass without one. Practice: nothing is recorded, rated or ramped. A progression opens at In
+// time once it's been rated in any key, else at Roots.
 
 import type { Grade } from 'ts-fsrs'
 import {
@@ -29,15 +35,29 @@ import { createTakeRecorder, TAKE_FORMAT, tickAt, type Take } from '../analysis/
 import { contextToPerfMs } from '../audio/latency.ts'
 import { harmonyAt, PPQ } from '../grooves/groove.ts'
 import { BAR_TICKS } from '../grooves/schedule.ts'
+import { createHeldNotes } from '../analysis/recognize.ts'
 import { inputBus } from '../input/bus.ts'
+import { loadItems } from '../storage/db.ts'
 import { chordSymbol, noteNames } from '../music/spelling.ts'
-import { markOf, rampStep, runResult, runSpans, type Mark } from '../practice/comprun.ts'
+import {
+  firstStep,
+  holdTick,
+  ladderResult,
+  markOf,
+  rampStep,
+  runResult,
+  runSpans,
+  stepPlayed,
+  type CompStep,
+  type Mark,
+} from '../practice/comprun.ts'
 import { create } from 'zustand'
 import { audio, useAudioStore } from './audio.ts'
 import { useCalibrationStore } from './calibration.ts'
 import {
   groove,
   grooveOf,
+  playTick,
   runItem,
   shownGroove,
   shownRhythm,
@@ -53,10 +73,12 @@ export interface CompRunState {
   running: boolean
   /** Each span of the run: its mark once final, else null. Empty with no run shown. */
   marks: (Mark | null)[]
-  /** The finished run's rating, its count of the marks, one suggestion (the ramp's line after it)
-   *  and each miss in words (P3-T16). */
+  /** A waiting step's backing is waiting on a chord now (P11-T3). */
+  waiting: boolean
+  /** The finished run's rating (none for a waiting step), its count of the marks, one suggestion
+   *  (the ramp's line after it) and each miss in words (P3-T16). */
   result: {
-    rating: Grade
+    rating: Grade | null
     count: string
     text: string
     /** The suggestion alone, without the ramp's line (Today says it, P7-T2). */
@@ -69,6 +91,7 @@ export interface CompRunState {
 
 export const useCompRunStore = create<CompRunState>(() => ({
   running: false,
+  waiting: false,
   marks: [],
   result: null,
   saved: 0,
@@ -90,6 +113,102 @@ let run: {
   timer: number
   unsubscribe: () => void
 } | null = null
+
+// A waiting step's pass (P11-T3): the next span to play, and whether the backing waited on each.
+let ladder: {
+  /** The transport's start, performance ms (e2e times its input from it). */
+  origin: number
+  step: CompStep
+  spans: ChordSpan[]
+  split: number | null
+  next: number
+  waits: boolean[]
+} | null = null
+
+// The keys down, tracked from load so a key already down when a pass starts counts.
+const held = createHeldNotes(() => useAudioStore.getState().expression.pedalMode)
+inputBus.subscribe((e) => {
+  held.apply(e)
+  if (ladder && e.kind === 'noteOn') played(ladder)
+})
+
+/**
+ * A key went down: the next chord counts once its keys are down, from half a beat before its
+ * change (when the keys show it), and a backing waiting on it goes on. Keys still down half a
+ * beat before the backing would wait count too (holdAt's check).
+ */
+function played(l: NonNullable<typeof ladder>) {
+  const s = l.spans[l.next]
+  const tick = playTick()
+  if (!s || tick === null || tick + PPQ / 2 < s.start) return
+  if (!stepPlayed(l.step, s, held.notes(), l.split)) return
+  l.next++
+  if (useCompRunStore.getState().waiting) set({ waiting: false })
+  audio.engine()?.groove().resume()
+}
+
+function beginLadder(step: CompStep) {
+  const engine = audio.engine()
+  const start = groove.startedAt()
+  if (!engine || start === null) return
+  const spans = runSpans(shownGroove())
+  const l = {
+    origin: contextToPerfMs(engine.clock(), start),
+    step,
+    spans,
+    split: twoHanded() ? useAudioStore.getState().layout.splitNote : null,
+    next: 0,
+    waits: spans.map(() => false),
+  }
+  ladder = l
+  engine.groove().holdAt(spans.map(holdTick), (i) => {
+    if (ladder !== l || l.next > i) return false
+    // keys held down through the chord play it too: a press a little early, or a bass held on
+    if (stepPlayed(l.step, l.spans[i]!, held.notes(), l.split)) {
+      l.next++
+      return false
+    }
+    l.waits[i] = true
+    set({ waiting: true })
+    return true
+  })
+  set({ running: true, waiting: false, marks: [], result: null })
+}
+
+function endLadder(l: NonNullable<typeof ladder>) {
+  ladder = null
+  if (!groove.endedByItself()) {
+    set({ running: false, waiting: false })
+    return
+  }
+  const g = shownGroove()
+  const { scale, ramp } = useGrooveStore.getState()
+  const names = noteNames(g.key, scale)
+  const symbols = l.spans.map((s) => chordSymbol(harmonyAt(g, s.start, scale), names))
+  const r = ladderResult(l.step, l.waits, l.spans, symbols, names, g.shape)
+  // the next step offered, before the result: a new step clears the last one's
+  if (r.next === 'time' && !ramp) groove.setRamp(true)
+  if (r.next) groove.setStep(r.next)
+  set({
+    running: false,
+    waiting: false,
+    result: { rating: null, count: r.count, text: r.text, verdict: r.text, misses: [] },
+  })
+}
+
+// Which step a progression opens at, read from storage; a step chosen meanwhile wins (`asked`).
+let asked = 0
+function openLadder(prog: string) {
+  const ask = ++asked
+  groove.setStep('roots')
+  loadItems()
+    .then((items) => {
+      const known = items.some((i) => i.id.startsWith(`prog:${prog}:`) && i.card.reps > 0)
+      const g = useGrooveStore.getState()
+      if (ask === asked && g.prog === prog && !g.playing) groove.setStep(firstStep(known))
+    })
+    .catch(() => {}) // storage unavailable: it stays at Roots
+}
 
 const takeOf = (r: NonNullable<typeof run>, part: { events: Take['events']; lengthMs: number }) =>
   ({ ...r.header, createdAt: Date.now(), ...part }) satisfies Take
@@ -219,13 +338,24 @@ export const compRun = {
     if (useGrooveStore.getState().rhythm !== null) groove.setRhythm(null)
     if (useGrooveStore.getState().twoHand) groove.setTwoHand(false)
   },
+  /** A step chosen (Comp's chips): it wins over the one a progression opens at. */
+  choose(step: CompStep) {
+    asked++
+    groove.setStep(step)
+  },
   /** The run's transport start, performance ms, while one plays (e2e times its input from it). */
-  origin: () => run?.origin ?? null,
+  origin: () => run?.origin ?? ladder?.origin ?? null,
 }
 
 useGrooveStore.subscribe((s, prev) => {
-  if (s.playing && !prev.playing && s.prog !== null) begin()
-  else if (!s.playing && prev.playing) end()
+  if (s.prog !== prev.prog && s.prog !== null) openLadder(s.prog)
+  if (s.playing && !prev.playing && s.prog !== null) {
+    if (s.step === 'time') begin()
+    else beginLadder(s.step)
+  } else if (!s.playing && prev.playing) {
+    if (ladder) endLadder(ladder)
+    else end()
+  }
   // a new choice clears the last run's marks and result
   else if (
     !s.playing &&
@@ -233,6 +363,7 @@ useGrooveStore.subscribe((s, prev) => {
       s.rhythm !== prev.rhythm ||
       s.twoHand !== prev.twoHand ||
       s.tonic !== prev.tonic ||
+      s.step !== prev.step ||
       s.grooveId !== prev.grooveId)
   )
     set({ marks: [], result: null })

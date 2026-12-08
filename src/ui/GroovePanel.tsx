@@ -37,6 +37,7 @@ import { takes, useTakesStore } from '../state/takes.ts'
 import { today } from '../state/today.ts'
 import { useDayStep } from './useDayStep.ts'
 import { EXERCISE, EXERCISES } from '../practice/exercises.ts'
+import { STEP_NAMES } from '../practice/comprun.ts'
 import { HelpTip } from './HelpTip.tsx'
 import { useLocked } from './useLocked.ts'
 import { jamLine } from './jamLine.ts'
@@ -265,7 +266,7 @@ export function Mix() {
 
 /** Jam's top line: what is playing, or the one next step. */
 export function GrooveNote() {
-  const { grooveId, tonic, playing, prog } = useGrooveStore()
+  const { grooveId, tonic, playing, prog, step } = useGrooveStore()
   const running = useAudioStore((s) => s.status === 'running')
   const recording = useTakesStore((s) => s.recording)
   const replaying = useTakesStore((s) => s.replaying !== null)
@@ -285,6 +286,7 @@ export function GrooveNote() {
     mode,
     scale: jamScale() ?? 'each chord',
     run: PROGRESSIONS.find((p) => p.id === prog)?.title,
+    step: step === 'time' ? undefined : STEP_NAMES[step],
     exercise: exercise?.name,
     soloRun,
     running,

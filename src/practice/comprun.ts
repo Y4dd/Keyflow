@@ -11,7 +11,12 @@
 
 import type { Grade } from 'ts-fsrs'
 import {
+  bassOf,
+  checkVoicing,
   COMPING,
+  requiredTones,
+  shapeNeeds,
+  shapeOk,
   spansOf,
   type BassScore,
   type ChordSpan,
@@ -390,5 +395,152 @@ export function runResult(
       hintLevel,
       wrongNotes: n - whole,
     },
+  }
+}
+
+/**
+ * Comp's ladder (P11-T3): the steps between a drilled chord and the run in time, like the lick
+ * ladder's (P6-T4). The first three are practice: the backing waits on a chord's last beat until
+ * it's played (src/audio/tone/groove.ts holds the transport), and nothing is rated. In time is
+ * the scored run above, on the tempo ramp.
+ */
+export const COMP_STEPS = ['roots', 'shells', 'voicing', 'time'] as const
+export type CompStep = (typeof COMP_STEPS)[number]
+
+/** Each step's chip. */
+export const STEP_NAMES: Record<CompStep, string> = {
+  roots: 'Roots',
+  shells: 'Shells',
+  voicing: 'Full voicing',
+  time: 'In time',
+}
+
+/** The steps a progression offers: a shell-shaped one's voicing is its shell, so no Shells step. */
+export const stepsFor = (shape: Groove['shape']): CompStep[] =>
+  COMP_STEPS.filter((s) => !(shape === 'shell' && s === 'shells'))
+
+/** Where a progression's ladder opens: a known one (rated in any key) at In time. */
+export const firstStep = (known: boolean): CompStep => (known ? 'time' : 'roots')
+
+/** The step a clean pass of `step` offers, or null after In time. */
+export function nextStep(step: CompStep, shape: Groove['shape']): CompStep | null {
+  const steps = stepsFor(shape)
+  return steps[steps.indexOf(step) + 1] ?? null
+}
+
+/** Where the backing waits on a span not yet played: its last beat, so the change comes a beat
+ *  after it's played, and the keys (half a beat ahead) still show the chord waited on. */
+export const holdTick = (s: ChordSpan): number => s.end - PPQ
+
+/** A chord's 7th (pitch classes, root first): a ♭7 or major 7th, or a diminished 7th's ♭♭7. */
+function seventhOf(tones: readonly number[]): number | undefined {
+  const iv = (t: number) => (t - tones[0]! + 12) % 12
+  const has = (i: number) => tones.find((t) => iv(t) === i)
+  return has(10) ?? has(11) ?? (has(6) === undefined ? undefined : has(9))
+}
+
+/**
+ * The jazz shape the keys show a run in at `step` (P11-T3): Shells shows shells where every chord
+ * has a 7th; a triad's shell is its bass and triad, which the run's own voicing already shows.
+ */
+export const stepShape = (
+  g: Pick<Groove, 'progression' | 'key' | 'shape'>,
+  step: CompStep,
+): Groove['shape'] =>
+  step === 'shells' &&
+  g.progression.every((s) => seventhOf(chordOf(s.rn, g.key.tonic).tones) !== undefined)
+    ? 'shell'
+    : g.shape
+
+/**
+ * A span's shell as pitch classes: its bass (a slash chord's own, else the root), 3rd and 7th
+ * (a diminished 7th's ♭♭7); a chord with no 7th, its bass and triad.
+ */
+export function shellOf(s: ChordSpan): number[] {
+  const root = s.tones[0]!
+  const iv = (t: number) => (t - root + 12) % 12
+  const has = (...ivs: number[]) => s.tones.find((t) => ivs.includes(iv(t)))
+  const seventh = seventhOf(s.tones)
+  const shell =
+    seventh === undefined
+      ? [bassOf(s), ...s.tones.slice(0, 3)]
+      : [bassOf(s), (has(3, 4) ?? has(2, 5))!, seventh]
+  return [...new Set(shell)]
+}
+
+/**
+ * Whether the keys down (`held`, MIDI notes) play span `s` at `step`. Roots: its bass anywhere,
+ * below the split with two hands (`split`). Shells: every tone of its shell, the bass below the
+ * split with two. Voicing (and In time): what a run scores right (analysis/comping.ts), the
+ * chord's needed tones and a jazz shape's own, the root in the left hand with two.
+ */
+export function stepPlayed(
+  step: CompStep,
+  s: ChordSpan,
+  held: readonly number[],
+  split: number | null,
+): boolean {
+  const left = split === null ? held : held.filter((n) => n < split)
+  const right = split === null ? held : held.filter((n) => n >= split)
+  const has = (notes: readonly number[], t: number) => notes.some((n) => n % 12 === t)
+  const bassOk = has(left, bassOf(s))
+  if (step === 'roots') return bassOk
+  if (step === 'shells') return bassOk && shellOf(s).every((t) => has(held, t))
+  const two = split !== null
+  const ok = checkVoicing(
+    right,
+    s.tones,
+    two ? undefined : s.bass,
+    s.shape && shapeNeeds(s.shape, two),
+  ).ok
+  return ok && (!s.shape || shapeOk(right, s.shape, two)) && (!two || bassOk)
+}
+
+const STEP_NEXT: Record<CompStep, string> = {
+  roots: '',
+  shells: 'shells, the root with its 3rd and 7th',
+  voicing: 'the full voicing',
+  time: 'in time, on the tempo ramp',
+}
+
+/**
+ * A waiting step's end: the chords played before the backing had to wait, counted, and one
+ * suggestion: with no wait, the next step (which the ladder moves to); else the chord it waited
+ * on most and what to play there. `waits`: whether it waited on each span.
+ */
+export function ladderResult(
+  step: CompStep,
+  waits: readonly boolean[],
+  spans: readonly ChordSpan[],
+  symbols: readonly string[],
+  names: readonly string[],
+  shape: Groove['shape'],
+): { count: string; text: string; next: CompStep | null } {
+  const n = spans.length
+  const waited = waits.filter(Boolean).length
+  if (waited === 0) {
+    const next = nextStep(step, shape)
+    return {
+      count: `All ${n} chords, no waiting.`,
+      text: next ? `Next step: ${STEP_NEXT[next]}.` : '',
+      next,
+    }
+  }
+  // the chord waited on most, by symbol: the first of a tie
+  const by = new Map<string, number>()
+  waits.forEach((w, i) => w && by.set(symbols[i]!, (by.get(symbols[i]!) ?? 0) + 1))
+  const most = [...by].reduce((a, b) => (b[1] > a[1] ? b : a))[0]
+  const s = spans[symbols.indexOf(most)]!
+  const say = (pcs: readonly number[]) => list(pcs.map((p) => names[p]!))
+  const what =
+    step === 'roots'
+      ? `play its root, ${names[bassOf(s)]}, on the change`
+      : step === 'shells'
+        ? `play its shell, ${say(shellOf(s))}, on the change`
+        : `play it with ${say(s.shape ? shapeNeeds(s.shape) : requiredTones(s.tones))} on the change`
+  return {
+    count: `${n - waited} of ${n} chords with no wait.`,
+    text: `The backing waited most on ${most}: ${what}.`,
+    next: null,
   }
 }

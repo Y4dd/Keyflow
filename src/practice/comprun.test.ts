@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { COMPING, rightHand, scoreBass, scoreComping, spansOf } from '../analysis/comping.ts'
+import {
+  COMPING,
+  rightHand,
+  type ChordSpan,
+  scoreBass,
+  scoreComping,
+  spansOf,
+} from '../analysis/comping.ts'
 import { TAKE_FORMAT, type Take, type TakeEvent } from '../analysis/take.ts'
 import { BEATS_PER_BAR, harmonyAt, PPQ, stepTick, type Groove } from '../grooves/groove.ts'
 import { laneOnsets } from '../grooves/lane.ts'
@@ -10,7 +17,17 @@ import { ELECTRO_FUNK_VAMP, GROOVES, SOUL_GROOVE } from '../grooves/library.ts'
 import { PROGRESSIONS, progItem, progItemsOf } from '../music/progressions.ts'
 import { chordSymbol, noteNames } from '../music/spelling.ts'
 import {
+  COMP_STEPS,
+  firstStep,
+  holdTick,
+  ladderResult,
   markOf,
+  nextStep,
+  shellOf,
+  stepPlayed,
+  stepShape,
+  stepsFor,
+  type CompStep,
   rampStart,
   rampStep,
   RUN,
@@ -898,5 +915,125 @@ describe('runs in shells and rootless', () => {
         minor.spans,
       )[1]!.chord?.ok,
     ).toBe(true)
+  })
+})
+
+// P11-T3: Comp's ladder, the waiting steps between a drilled chord and the run in time.
+describe('the comping ladder', () => {
+  // ii–V–I in C: Dm7, G7, Cmaj7
+  const [dm7, g7, cmaj7] = SPANS as [ChordSpan, ChordSpan, ChordSpan]
+
+  it('steps from roots to in time, a shell-shaped progression without its shells step', () => {
+    expect(firstStep(false)).toBe('roots')
+    expect(firstStep(true)).toBe('time')
+    expect(nextStep('roots', undefined)).toBe('shells')
+    expect(nextStep('shells', undefined)).toBe('voicing')
+    expect(nextStep('voicing', undefined)).toBe('time')
+    expect(nextStep('time', undefined)).toBe(null)
+    expect(stepsFor('shell')).toEqual(['roots', 'voicing', 'time'])
+    expect(nextStep('roots', 'shell')).toBe('voicing')
+    expect(stepsFor('rootless')).toEqual(COMP_STEPS)
+  })
+
+  it('takes a shell as the bass, 3rd and 7th, or the bass and triad with no 7th', () => {
+    expect(shellOf(g7)).toEqual([7, 11, 5])
+    expect(shellOf(cmaj7)).toEqual([0, 4, 11])
+    const triads = runSpans(runGroove(SOUL_GROOVE, 'prog:slash-V:C'))
+    // F/G: G under F A C
+    expect(shellOf(triads[1]!)).toEqual([7, 5, 9, 0])
+    const dim = runSpans(runGroove(SOUL_GROOVE, 'prog:passing-dim:C'))
+    // C♯°7: its 7th is the ♭♭7, B♭
+    expect(shellOf(dim[1]!)).toEqual([1, 4, 10])
+  })
+
+  it('has every item’s shells within its chord’s tones and bass', () => {
+    for (const p of PROGRESSIONS)
+      for (const item of progItemsOf(p))
+        for (const s of runSpans(runGroove(SOUL_GROOVE, item)))
+          for (const t of shellOf(s)) expect([...s.tones, s.bass]).toContain(t)
+  })
+
+  it('hears a root anywhere with one hand, and below the split with two', () => {
+    expect(stepPlayed('roots', g7, [55], null)).toBe(true)
+    expect(stepPlayed('roots', g7, [43, 62, 65], null)).toBe(true)
+    expect(stepPlayed('roots', g7, [50], null)).toBe(false)
+    expect(stepPlayed('roots', g7, [43], 54)).toBe(true)
+    expect(stepPlayed('roots', g7, [67], 54)).toBe(false)
+  })
+
+  it('wants every tone of the shell, the root under the split with two hands', () => {
+    expect(stepPlayed('shells', g7, [43, 53, 59], null)).toBe(true)
+    expect(stepPlayed('shells', g7, [43, 59], null)).toBe(false)
+    expect(stepPlayed('shells', g7, [43, 59, 65], 54)).toBe(true)
+    expect(stepPlayed('shells', g7, [55, 59, 65], 54)).toBe(false)
+  })
+
+  it('wants the voicing a run scores: guide tones, a slash chord’s bass lowest, a shape', () => {
+    expect(stepPlayed('voicing', dm7, [62, 65, 69, 72], null)).toBe(true)
+    expect(stepPlayed('voicing', dm7, [65, 72], null)).toBe(true) // guide tones, as scored
+    expect(stepPlayed('voicing', dm7, [62, 69], null)).toBe(false)
+    expect(stepPlayed('voicing', dm7, [50, 65, 72], 54)).toBe(true)
+    expect(stepPlayed('voicing', dm7, [65, 72], 54)).toBe(false) // two hands want the root
+    const slash = runSpans(runGroove(SOUL_GROOVE, 'prog:slash-V:C'))[1]!
+    expect(stepPlayed('voicing', slash, [55, 65, 69, 72], null)).toBe(true)
+    expect(stepPlayed('voicing', slash, [65, 69, 72, 79], null)).toBe(false)
+    const shell = runSpans(runGroove(SOUL_GROOVE, 'prog:ii-V-I-shells:C'))[1]!
+    expect(stepPlayed('voicing', shell, [43, 53, 59], null)).toBe(true)
+    expect(stepPlayed('voicing', shell, [43, 53, 59, 62], null)).toBe(false) // not the shape
+  })
+
+  it('shows shells on the keys at Shells, but a triad progression’s own voicing', () => {
+    expect(stepShape(GROOVE, 'shells')).toBe('shell')
+    expect(stepShape(GROOVE, 'voicing')).toBe(undefined)
+    const rootless = runGroove(SOUL_GROOVE, 'prog:ii-V-I-rootless:C')
+    expect(stepShape(rootless, 'shells')).toBe('shell')
+    expect(stepShape(rootless, 'time')).toBe('rootless')
+    expect(stepShape(runGroove(SOUL_GROOVE, 'prog:slash-V:C'), 'shells')).toBe(undefined)
+  })
+
+  it('waits on each chord’s last beat', () => {
+    expect(SPANS.map(holdTick).slice(0, 2)).toEqual([3 * PPQ, 7 * PPQ])
+  })
+
+  it('offers the next step after a clean pass', () => {
+    const r = ladderResult(
+      'roots',
+      SPANS.map(() => false),
+      SPANS,
+      SYMBOLS,
+      NAMES,
+      undefined,
+    )
+    expect(r).toEqual({
+      count: 'All 9 chords, no waiting.',
+      text: 'Next step: shells, the root with its 3rd and 7th.',
+      next: 'shells',
+    })
+    expect(
+      ladderResult(
+        'voicing',
+        SPANS.map(() => false),
+        SPANS,
+        SYMBOLS,
+        NAMES,
+        undefined,
+      ).text,
+    ).toBe('Next step: in time, on the tempo ramp.')
+  })
+
+  it('names the chord it waited on most, and what to play there', () => {
+    const waits = SPANS.map((_, i) => i % 3 === 1 || i === 0)
+    const at = (step: CompStep) => ladderResult(step, waits, SPANS, SYMBOLS, NAMES, undefined)
+    expect(at('roots')).toEqual({
+      count: '5 of 9 chords with no wait.',
+      text: 'The backing waited most on G7: play its root, G, on the change.',
+      next: null,
+    })
+    expect(at('shells').text).toBe(
+      'The backing waited most on G7: play its shell, G, B and F, on the change.',
+    )
+    expect(at('voicing').text).toBe(
+      'The backing waited most on G7: play it with B and F on the change.',
+    )
   })
 })

@@ -9,7 +9,7 @@ import { ChordType } from 'tonal'
 import { degreesOf, type Degree } from '../music/degrees.ts'
 import type { Wheels } from '../music/highlight.ts'
 import { ghostNotes, VOICING } from '../music/voicing.ts'
-import { runVoicings } from '../practice/comprun.ts'
+import { runVoicings, stepShape } from '../practice/comprun.ts'
 import { noteNames } from '../music/spelling.ts'
 import { useAudioStore } from '../state/audio.ts'
 import { useDrillStore } from '../state/drills.ts'
@@ -78,7 +78,8 @@ export function OnscreenPiano({
     let names: string[] = []
     let namesFor = '' // the key and scale \`names\` was spelled for: it changes only with them
     let voicings: number[][] = []
-    let voicedFor = '' // the groove, key and register `voicings` were led for
+    let voicedFor = '' // the groove, key, register and ladder step `voicings` were led for
+    let shape: Groove['shape'] // the shape `voicings` are in
     let degrees = new Map<number, Degree>()
     let degreesFor = '' // the chord `degrees` was found for: it changes only with the chord
     // Comp's suggested voicing (P3-T1): the chord's voice-led voicing, in the main zone, faded by
@@ -98,19 +99,31 @@ export function OnscreenPiano({
         Math.max(VOICING.low, layout.split ? layout.splitNote : 0),
         HIGH_NOTE - VOICING.span,
       )
-      if (voicedFor !== `${g.id} ${g.key.tonic} ${low}`) {
+      // Comp's ladder (P11-T3): a run's Shells step shows shells, its Roots step the root alone
+      const { prog, step: rung } = useGrooveStore.getState()
+      const ladder = prog === null ? 'time' : rung
+      if (voicedFor !== `${g.id} ${g.key.tonic} ${low} ${ladder}`) {
         // a run in a jazz shape (P10-T5) shows that shape, as it's scored
-        voicings = runVoicings(g, low)
-        voicedFor = `${g.id} ${g.key.tonic} ${low}`
+        shape = stepShape(g, ladder)
+        voicings = runVoicings({ ...g, shape }, low)
+        voicedFor = `${g.id} ${g.key.tonic} ${low} ${ladder}`
       }
       // a shell's root is the left hand's with two (shown as the bass). A jazz shape is graded
       // whole, so help's guide tones (1) show all of it: its 3rd and 7th alone would be wrong
-      const voicing =
-        g.shape === 'shell' && twoHanded() ? voicings[step]!.slice(1) : voicings[step]!
-      const notes = g.shape && wheels === 1 ? [...voicing] : ghostNotes(voicing, tones, wheels)
+      const voicing = shape === 'shell' && twoHanded() ? voicings[step]!.slice(1) : voicings[step]!
+      const notes =
+        ladder === 'roots'
+          ? []
+          : shape && wheels === 1
+            ? [...voicing]
+            : ghostNotes(voicing, tones, wheels)
       const under = twoHanded() ? layout.splitNote : low
       const bass = under - 1 - ((under - 1 - (slash ?? tones[0]!) + 120) % 12)
-      if (wheels > 0 && (twoHanded() || slash !== undefined) && bass >= LOW_NOTE)
+      if (
+        wheels > 0 &&
+        (twoHanded() || slash !== undefined || ladder === 'roots') &&
+        bass >= LOW_NOTE
+      )
         notes.unshift(bass)
       return new Map(
         notes.map((n) => [

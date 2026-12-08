@@ -6,9 +6,9 @@ import { laneAt, laneBlocks, laneEnd, laneOnsets } from '../grooves/lane.ts'
 import { RHYTHMS, rhythmOf } from '../grooves/rhythms.ts'
 import { nextProgKey, PROGRESSIONS, progOf } from '../music/progressions.ts'
 import { chordSymbol, keyName, noteNames, numeralText } from '../music/spelling.ts'
-import { RUN } from '../practice/comprun.ts'
+import { RUN, STEP_NAMES, stepsFor } from '../practice/comprun.ts'
 import { useAudioStore } from '../state/audio.ts'
-import { useCompRunStore, type CompRunState } from '../state/comprun.ts'
+import { compRun, useCompRunStore, type CompRunState } from '../state/comprun.ts'
 import {
   groove,
   looping,
@@ -111,13 +111,13 @@ export function ChordAlong() {
       if (run.at !== loopKey()) run = loopOf()
       const tick = playTick() ?? 0
       const lane = laneAt(run.spans, tick, looping())
-      const { marks } = useCompRunStore.getState()
+      const { marks, waiting } = useCompRunStore.getState()
       // a finished run, stopped: the whole run in view, marked
       const whole = !s.playing && marks.length === run.spans.length
 
       const now = lane.now === null ? '' : run.symbols[lane.now]!
       const next = lane.next === null ? '' : run.symbols[lane.next]!
-      const changed = `${now} ${next} ${lane.beats}`
+      const changed = `${now} ${next} ${lane.beats} ${waiting}`
       if (changed !== text) {
         text = changed
         write(nowRef.current, lane.now === null ? 'Count-in' : now)
@@ -127,7 +127,11 @@ export function ChordAlong() {
         write(nextRnRef.current, lane.next === null ? '' : run.numerals[lane.next]!)
         write(
           beatsRef.current,
-          lane.next === null ? '' : `in ${lane.beats} ${lane.beats === 1 ? 'beat' : 'beats'}`,
+          lane.next === null
+            ? ''
+            : waiting // a waiting step's backing holds on the chord now (P11-T3)
+              ? `once you play ${now}${s.step === 'roots' ? '’s root' : s.step === 'shells' ? '’s shell' : ''}`
+              : `in ${lane.beats} ${lane.beats === 1 ? 'beat' : 'beats'}`,
         )
       }
 
@@ -284,6 +288,7 @@ export function ChordAlong() {
   return (
     <section className="chord-along" aria-label="Chord along" data-testid="chord-along">
       <RunRow />
+      <StepRow />
       <div className="along-head">
         {/* hidden, not unmounted: the lane's frames write to them */}
         <p className="along-now" aria-live="polite" aria-atomic="true" hidden={!!result}>
@@ -353,7 +358,8 @@ function LaneHit({ accent }: { accent: boolean }) {
  * guess), one line under the lane while either can show: a scored run's marks, a pattern's hits.
  */
 function LaneKey() {
-  const prog = useGrooveStore((s) => s.prog)
+  // a waiting step of the ladder has no marks (P11-T3)
+  const prog = useGrooveStore((s) => (s.step === 'time' ? s.prog : null))
   const rhythm = useGrooveStore((s) => s.rhythm)
   if (prog === null && rhythm === null) return null
   return (
@@ -426,6 +432,8 @@ const ABOUT = {
   twoHands:
     'Your left hand plays each chord’s root on the change, below the split; your right hand plays the chord.',
   ramp: `Starts a progression at ${percent(RUN.ramp.start)} of the groove’s tempo and goes ${percent(RUN.ramp.step)} faster after each run that passes.`,
+  steps:
+    'Learn a progression in steps: each chord’s root, then its shell (root, 3rd and 7th), then its full voicing, with the backing waiting on each chord until you play it. In time is the scored run.',
   locked: 'Stop the run to change this.',
   noProg: 'Choose a progression in Chords to use this.',
 }
@@ -448,7 +456,8 @@ function RunRow() {
   const split = useAudioStore((s) => s.layout.split)
   const locked = useGrooveStore((s) => s.playing && s.prog !== null)
   const saved = useCompRunStore((s) => s.saved)
-  const done = useCompRunStore((s) => !s.running && s.result !== null)
+  // a scored run's: a waiting step's pass offers the next step instead (P11-T3)
+  const done = useCompRunStore((s) => !s.running && s.result?.rating != null)
   const tonic = useGrooveStore((s) => s.tonic)
   const stop = locked && ABOUT.locked
   // after a run, the same progression in the next key (the backlog's power user): one press, no menus
@@ -576,6 +585,40 @@ function RunRow() {
           Again in {keyName({ tonic: next, mode })} {mode}
         </button>
       )}
+    </div>
+  )
+}
+
+/**
+ * Comp's ladder (P11-T3): a progression's steps as chips, like the lick panel's, on a row of their
+ * own under the run row (which has no room left at 1280), shown with a progression chosen. A clean
+ * pass of a waiting step moves the chip on; any step can be chosen while no run plays.
+ */
+function StepRow() {
+  const prog = useGrooveStore((s) => s.prog)
+  const step = useGrooveStore((s) => s.step)
+  const locked = useGrooveStore((s) => s.playing && s.prog !== null)
+  if (prog === null) return null
+  return (
+    <div className="along-steps">
+      <span className="chips-label" id="comp-steps">
+        Steps
+      </span>
+      <div className="chips" role="radiogroup" aria-labelledby="comp-steps">
+        {stepsFor(PROGRESSIONS.find((p) => p.id === prog)?.voicing).map((s) => (
+          <label key={s} className="chip">
+            <input
+              type="radio"
+              name="comp-step"
+              checked={step === s}
+              disabled={locked}
+              onChange={() => compRun.choose(s)}
+            />
+            {STEP_NAMES[s]}
+          </label>
+        ))}
+      </div>
+      <HelpTip about="Steps" text={why(locked && ABOUT.locked, ABOUT.steps)} />
     </div>
   )
 }

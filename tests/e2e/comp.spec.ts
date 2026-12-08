@@ -19,6 +19,8 @@ async function open(page: Page) {
 }
 
 const card = (page: Page) => page.getByTestId('groove')
+/** A scored run is the ladder's In time step (P11-T3): a fresh database opens it at Roots. */
+const inTime = (page: Page) => page.getByRole('radio', { name: 'In time', exact: true }).check()
 const ghost = (page: Page) => page.locator('canvas.piano-canvas')
 const options = (page: Page) =>
   page.locator('.groove-options').evaluate((d) => ((d as HTMLDetailsElement).open = true))
@@ -210,6 +212,7 @@ test('a scored run marks each chord as it goes, then rates it and gives one sugg
   await help(page, 'Off') // the voicing on the keys would cap the rating at Hard
   await card(page).getByLabel('Tempo').fill('140')
   await page.getByRole('combobox', { name: 'Chords' }).selectOption({ label: 'Dorian funk vamp' })
+  await inTime(page)
   await expect(page.getByTestId('jam-line')).toHaveText(
     'Press Play, then comp Dorian funk vamp in D minor.',
   )
@@ -305,6 +308,7 @@ test('a run over a slash chord wants its bass lowest, and says so', async ({ pag
   await help(page, 'Off')
   await card(page).getByLabel('Tempo').fill('140')
   await page.getByRole('combobox', { name: 'Chords' }).selectOption({ label: 'I–♭VII/1 vamp' })
+  await inTime(page)
   await expect(page.getByTestId('along-now')).toHaveText(/^Dmaj7/)
   const result = page.getByTestId('along-result')
   const logs = () =>
@@ -335,6 +339,7 @@ test('a run in shells takes shells and names the shape when a chord isn’t one'
   await help(page, 'Off')
   await card(page).getByLabel('Tempo').fill('140')
   await page.getByRole('combobox', { name: 'Chords' }).selectOption({ label: 'ii–V–I in shells' })
+  await inTime(page)
   await expect(page.getByTestId('along-now')).toHaveText(/^Em7/)
   const result = page.getByTestId('along-result')
   // Em7 E G D, A7 A G C♯ (root, 7th, 3rd), Dmaj7 D F♯ C♯: three passes, nine bars
@@ -359,6 +364,7 @@ test('a run in shells takes shells and names the shape when a chord isn’t one'
 test('a rootless run ghosts the whole shape at Chord tones only', async ({ page }) => {
   await open(page)
   await page.getByRole('combobox', { name: 'Chords' }).selectOption({ label: 'ii–V–I rootless' })
+  await inTime(page)
   await expect(page.getByTestId('along-now')).toHaveText(/^Em9/)
   await help(page, 'Chord tones only')
   const notes = async () =>
@@ -379,6 +385,7 @@ test('a run to a rhythm pattern shows its hits on the lane and scores them', asy
   await help(page, 'Off')
   await card(page).getByLabel('Tempo').fill('140')
   await page.getByRole('combobox', { name: 'Chords' }).selectOption({ label: 'Dorian funk vamp' })
+  await inTime(page)
   const lane = page.locator('.along-lane canvas')
   const stabs = () => page.evaluate(() => (window as RunWindow).__keyflow!.groove.chordHits())
   expect(await stabs()).toBeGreaterThan(0)
@@ -422,6 +429,7 @@ test('the tempo ramp starts a progression slow and speeds up after a clean run',
   const tempo = card(page).locator('.tempo output')
   await expect(ramp).toBeDisabled() // only a progression's runs ramp
   await page.getByRole('combobox', { name: 'Chords' }).selectOption({ label: 'Dorian funk vamp' })
+  await inTime(page)
   await ramp.check()
   await expect(tempo).toHaveText('76 BPM')
 
@@ -440,6 +448,7 @@ test('the tempo ramp starts a progression slow and speeds up after a clean run',
 
   // Another progression starts the ramp again; another groove starts at its own 70% (84 → 59).
   await page.getByRole('combobox', { name: 'Chords' }).selectOption({ label: 'ii–V–I' })
+  await inTime(page)
   await expect(tempo).toHaveText('76 BPM')
   await card(page).getByRole('combobox', { name: 'Groove' }).selectOption({ label: 'Soul groove' })
   await expect(tempo).toHaveText('59 BPM')
@@ -466,6 +475,7 @@ test('two hands mute the backing bass, show the root and score it', async ({ pag
   await expect(page.getByTestId('audio-status')).toHaveAttribute('data-status', 'running')
   await card(page).getByLabel('Tempo').fill('140')
   await page.getByRole('combobox', { name: 'Chords' }).selectOption({ label: 'Dorian funk vamp' })
+  await inTime(page)
   const hands = page.getByRole('checkbox', { name: 'Two hands' })
   const bassNotes = () => page.evaluate(() => (window as RunWindow).__keyflow!.groove.bassNotes())
   expect(await bassNotes()).toBeGreaterThan(0)
@@ -546,6 +556,7 @@ test('the lane’s key shows its marks with a run and its hits with a rhythm', a
   const key = page.getByTestId('lane-key')
   await expect(key).toHaveCount(0) // the groove's own chords on the changes: nothing to explain
   await page.getByRole('combobox', { name: 'Chords' }).selectOption({ label: 'Dorian funk vamp' })
+  await inTime(page)
   await expect(key).toHaveText(
     /Right on the change.*Right, but early, late or off the rhythm.*Not the chord, or missed/,
   )
@@ -556,4 +567,109 @@ test('the lane’s key shows its marks with a run and its hits with a rhythm', a
   await expectViewFitsEverywhere(page, 'with the lane’s key')
   await page.getByRole('combobox', { name: 'Chords' }).selectOption({ label: 'The groove’s own' })
   await expect(key).not.toContainText('Right on the change')
+})
+
+// P11-T3: Comp's ladder. A new progression opens at Roots, where the backing waits on each chord's
+// last beat until its root is played; a pass with no wait offers the next step; only In time is
+// recorded, and a progression rated once opens at In time.
+test('the ladder waits on each chord until it’s played, then offers the next step', async ({
+  page,
+}) => {
+  test.setTimeout(120_000)
+  type Ladder = Window & {
+    __keyflow?: { groove: { ticks(): number | null; heldCount(): number } }
+  }
+  // frozen within a float's error of the hold's tick
+  const ticks = () =>
+    page.evaluate(() => Math.round((window as Ladder).__keyflow!.groove.ticks() ?? NaN))
+  const press = (notes: number[]) =>
+    page.evaluate(
+      (notes) =>
+        void (window as RunWindow).__keyflow!.inject(
+          notes.flatMap((note) => [
+            { kind: 'noteOn', note, velocity: 0.6, at: 0 },
+            { kind: 'noteOff', note, at: 300 },
+          ]),
+        ),
+      notes,
+    )
+  const step = (name: string) => page.getByRole('radio', { name, exact: true })
+  const logs = () =>
+    page.evaluate(() => (window as RunWindow).__keyflow!.items.logs('prog:dorian-vamp:D'))
+  const result = page.getByTestId('along-result')
+  const playing = card(page).locator('.transport-play')
+  await open(page)
+  await page.keyboard.press('Enter') // starts sound
+  await expect(page.getByTestId('audio-status')).toHaveAttribute('data-status', 'running')
+  await card(page).getByLabel('Tempo').fill('140')
+  await expect(page.getByRole('radiogroup', { name: 'Steps' })).toHaveCount(0)
+  await page.getByRole('combobox', { name: 'Chords' }).selectOption({ label: 'Dorian funk vamp' })
+  await expect(step('Roots')).toBeChecked()
+  await expect(page.getByRole('radiogroup', { name: 'Steps' }).locator('label')).toHaveText([
+    'Roots',
+    'Shells',
+    'Full voicing',
+    'In time',
+  ])
+  await expect(page.getByTestId('lane-key')).toHaveCount(0) // no marks to explain
+
+  // Nothing played: the backing stops on Dm7's last beat, and stays there.
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+  await page.keyboard.press('Enter')
+  await expect(page.getByTestId('jam-line')).toHaveText('Roots: comp Dorian funk vamp in D minor.')
+  await expect.poll(ticks, { timeout: 10_000 }).toBe(3 * 192)
+  await expect(page.getByTestId('along-beats')).toHaveText('once you play Dm7’s root')
+  await page.waitForTimeout(1000)
+  expect(await ticks()).toBe(3 * 192)
+  await press([65]) // F, not the root
+  await page.waitForTimeout(500)
+  expect(await ticks()).toBe(3 * 192)
+  // its root goes on: G7 comes a beat later
+  await press([50])
+  await expect.poll(ticks, { timeout: 5000 }).toBeGreaterThan(4 * 192)
+  await expect(page.getByTestId('along-now')).toHaveText('G7')
+  // stopped while it waits on G7: unrated, and no backing note left sounding
+  await expect.poll(ticks, { timeout: 10_000 }).toBe(7 * 192)
+  await page.keyboard.press('Enter')
+  await expect(playing).toHaveAttribute('data-on', 'false')
+  await expect
+    .poll(() => page.evaluate(() => (window as Ladder).__keyflow!.groove.heldCount()))
+    .toBe(0)
+  await expect(result).toHaveText('')
+
+  // A pass with every root on its change: no wait, so it offers Shells. Nothing is recorded.
+  await playRun(page, 140, 0, [0], false, (i) => [i % 2 ? 43 : 50])
+  await expect(result).toHaveText(
+    'All 8 chords, no waiting. Next step: shells, the root with its 3rd and 7th.',
+    { timeout: 20_000 },
+  )
+  await expect(step('Shells')).toBeChecked()
+  expect(await logs()).toHaveLength(0)
+
+  // Shells: the root alone isn't enough; the root, 3rd and 7th go on.
+  await page.keyboard.press('Enter')
+  await expect(page.getByTestId('jam-line')).toHaveText('Shells: comp Dorian funk vamp in D minor.')
+  await expect.poll(ticks, { timeout: 10_000 }).toBe(3 * 192)
+  await expect(page.getByTestId('along-beats')).toHaveText('once you play Dm7’s shell')
+  await press([50])
+  await page.waitForTimeout(500)
+  expect(await ticks()).toBe(3 * 192)
+  await press([50, 53, 60])
+  await expect.poll(ticks, { timeout: 5000 }).toBeGreaterThan(4 * 192)
+  await page.keyboard.press('Enter')
+  await expect(playing).toHaveAttribute('data-on', 'false')
+
+  // In time is the scored run: it alone is recorded.
+  await help(page, 'Off')
+  await step('In time').check()
+  await expect(page.getByTestId('lane-key')).toBeVisible()
+  await playRun(page, 140, 0)
+  await expect(result).toHaveText(/^All 8 changes clean\./, { timeout: 20_000 })
+  await expect.poll(async () => (await logs()).length).toBe(1)
+
+  // Rated once, the progression opens at In time; a new one at Roots.
+  await page.getByRole('combobox', { name: 'Chords' }).selectOption({ label: 'Minor i–iv' })
+  await expect(step('Roots')).toBeChecked()
+  await page.getByRole('combobox', { name: 'Chords' }).selectOption({ label: 'Dorian funk vamp' })
+  await expect(step('In time')).toBeChecked()
 })

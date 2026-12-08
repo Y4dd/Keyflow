@@ -35,7 +35,7 @@ import {
 import { rhythmOf, rhythmPattern } from '../grooves/rhythms.ts'
 import type { RhythmPattern } from '../analysis/comping.ts'
 import { progItem } from '../music/progressions.ts'
-import { rampStart, runGroove } from '../practice/comprun.ts'
+import { rampStart, runGroove, type CompStep } from '../practice/comprun.ts'
 import { exerciseGroove } from '../practice/exercises.ts'
 import { lickGroove } from '../practice/licks.ts'
 import type { GrooveSettings } from '../audio/tone/groove.ts'
@@ -79,6 +79,11 @@ export interface GrooveState {
    * shortcut: the ramp's place isn't saved; save it per item once coming back to one matters.
    */
   ramp: boolean
+  /**
+   * Comp's ladder step (P11-T3), with a progression chosen: In time is the scored run; Roots,
+   * Shells and Voicing wait on each chord until it's played (src/state/comprun.ts), unrated.
+   */
+  step: CompStep
   /**
    * Comp's two hands (P3-T7): with the split on, the left zone is the bass and the right the
    * voicings. The backing's bass drops out, a run scores the root under each change, and only
@@ -126,6 +131,7 @@ export const useGrooveStore = create<GrooveState>(() => ({
   prog: null,
   rhythm: null,
   ramp: false,
+  step: 'roots',
   twoHand: false,
   solo: false,
   lick: null,
@@ -381,6 +387,8 @@ export const groove = {
     set({ ramp })
     groove.setBpm(ramp ? rampStart(tempo) : tempo)
   },
+  /** Comp's ladder step: applies from the next Play. */
+  setStep: (step: CompStep) => set({ step }),
   /** Comp's rhythm pattern (null: on the changes). A playing groove stops, as for setProg. */
   setRhythm(rhythm: string | null) {
     if (get().playing) groove.stop()

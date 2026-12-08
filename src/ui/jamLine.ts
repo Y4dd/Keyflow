@@ -22,6 +22,7 @@ export interface LineState {
   /** The solo scale, or each chord's own on a groove that follows its chords (P10-T6). */
   scale: ScaleId | 'each chord'
   run?: string // Comp: the scored progression's title
+  step?: string // Comp: a waiting step of its ladder (P11-T3), by name; none for In time
   exercise?: string // Jam: the exercise chosen
   soloRun: boolean // an exercise run is recording
   running: boolean // sound is on
@@ -54,7 +55,7 @@ export function jamLine(s: LineState): string {
     return s.route === 'jam'
       ? `${s.groove}: ${solo}.`
       : s.run
-        ? `Scored run: ${solo}.`
+        ? `${s.step ?? 'Scored run'}: ${solo}.`
         : `${s.groove} in ${s.root} ${s.mode}: ${solo}.`
   return `Press Play, then ${solo}.`
 }

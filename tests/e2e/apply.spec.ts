@@ -109,6 +109,8 @@ test('a comp run opens on today’s progression in its key, records, and returns
   await expect(page.getByTestId('jam-line')).toHaveText(
     'Start audio to comp Dorian funk vamp in E minor.',
   )
+  // a new progression opens at Roots (P11-T3); only In time records
+  await page.getByRole('radio', { name: 'In time', exact: true }).check()
   await startSound(page)
   await page.getByTestId('groove').getByLabel('Tempo').fill('140')
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())

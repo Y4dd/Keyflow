@@ -22,6 +22,10 @@ describe('jamLine', () => {
     expect(jamLine({ ...base, route: 'comp', run: 'Minor i–iv' })).toBe(
       'Scored run: comp Minor i–iv in F♯ minor.',
     )
+    // a waiting step of Comp's ladder isn't scored (P11-T3)
+    expect(jamLine({ ...base, route: 'comp', run: 'Minor i–iv', step: 'Shells' })).toBe(
+      'Shells: comp Minor i–iv in F♯ minor.',
+    )
   })
 
   it('names what keeps Play from starting in place of Play (P7-T11)', () => {

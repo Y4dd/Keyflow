@@ -65,6 +65,14 @@ export interface GroovePlayer {
   rebuilt(): void
   /** The kit last chosen, `<set> <kit>` (the dev probe's); null before the first play. */
   kit(): string | null
+  /**
+   * Comp's ladder (P11-T3), after `play`: at each groove tick of `ticks` the backing waits, its
+   * transport paused there, if `wait(i)` says so half a beat before; `resume` goes on. Notes
+   * sounding then ring on through the wait (their offs come after it); the drums stop.
+   */
+  holdAt(ticks: readonly number[], wait: (index: number) => boolean): void
+  /** Goes on from a wait, or cancels one about to start; nothing otherwise. */
+  resume(): void
 }
 
 export function createGroovePlayer(options: {
@@ -116,6 +124,8 @@ export function createGroovePlayer(options: {
   let offset = 0
   let nextBar = 0
   let ended: (() => void) | null = null
+  // the audio time a hold pauses the transport at (P11-T3), until resumed
+  let pausedAt: number | null = null
 
   function fire(e: GrooveEvent, time: number) {
     // A throw here would make the Transport drop the rest of its tick window, note-offs
@@ -203,6 +213,7 @@ export function createGroovePlayer(options: {
     sounding.clear()
     settings = null
     groove = null
+    pausedAt = null
   }
 
   function end(time: number) {
@@ -259,5 +270,26 @@ export function createGroovePlayer(options: {
       chooseParts(settings.groove)
     },
     kit: () => drums?.key ?? null,
+    holdAt(ticks, wait) {
+      // Decided half a beat ahead, so the pause is in the transport's timeline before its clock
+      // reaches it: one set inside the clock's current window would repeat that tick's events.
+      const lead = PPQ / 2
+      ticks.forEach((tick, i) =>
+        once(
+          (time) => {
+            if (!wait(i)) return
+            pausedAt = time + (60 / transport.bpm.value) * (lead / PPQ)
+            transport.pause(pausedAt)
+          },
+          tick - lead + offset,
+        ),
+      )
+    },
+    resume() {
+      if (pausedAt === null) return
+      // never before the pause itself: a start that early would leave the pause after it
+      transport.start(Math.max(Tone.immediate() + context.lookAhead, pausedAt + 0.001))
+      pausedAt = null
+    },
   }
 }
