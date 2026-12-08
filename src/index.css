@@ -594,6 +594,33 @@ strong {
   text-overflow: ellipsis;
 }
 
+/* Once an unscored Today block counted (P7-T12): the day's place, muted, then its next block as
+   the one yellow step; a long title gives way before the place or the key. */
+.day-note {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+
+.day-note-at {
+  flex: none;
+  font-size: 14px;
+  color: var(--bone-muted);
+}
+
+.day-note button {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.day-note-next {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 /* One line over the keys, always the same height so nothing moves while you play: sound, what is
    played, held notes and pedal, then the zones' sounds at the right. */
 .readout {

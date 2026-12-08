@@ -5,6 +5,7 @@ import { useTakesStore } from './state/takes.ts'
 import { CalibrationPanel } from './ui/CalibrationPanel.tsx'
 import { ChordAlong } from './ui/ChordAlong.tsx'
 import { DataPanel } from './ui/DataPanel.tsx'
+import { DayNote } from './ui/DayNote.tsx'
 import { Dock } from './ui/Dock.tsx'
 import { DrillPanel } from './ui/DrillPanel.tsx'
 import { GrooveNote, Mix, StopGroove } from './ui/GroovePanel.tsx'
@@ -91,7 +92,13 @@ function TopBar({ route, inert }: { route: Route | null; inert: boolean }) {
         </ul>
       </nav>
       {/* A view's one line (Jam's, P2-T25); empty, it keeps the right end right. */}
-      <div className="topbar-line">{(route === 'jam' || route === 'comp') && <GrooveNote />}</div>
+      <div className="topbar-line">
+        {(route === 'jam' || route === 'comp') && (
+          <DayNote route={route}>
+            <GrooveNote />
+          </DayNote>
+        )}
+      </div>
       <div className="topbar-end">
         <StopGroove />
         <SetupSticker here={route === 'setup'} />

@@ -341,12 +341,21 @@ With Your chart chosen and a bar that doesn't read (or an empty field), Play is 
 - **Play's yellow:** Play loses its yellow while blocked, since fixing the chart is the step. This settles the backlog's "A disabled Play keeps its yellow".
 - **Automated:** `jamLine.test.ts` covers the order. `jam-chart.spec.ts` covers bar 2 and then `| Hm7 |` naming their bar, an empty field asking for a chord, Play not yellow, and a good chart bringing "Press Play" and the yellow back.
 
-### P7-T12: an unscored Today block's end offers the next block (P7-T8 fix 2)
+### P7-T12: an unscored Today block's end offers the next block (P7-T8 fix 2) [built 2026-12-08, manual check pending]
 **Depends on:** P7-T2. **Model:** Opus.
 
 P7-T2's brief says each block's end offers the next block as its one action. Recorded blocks do; unscored ones don't. Once a Comp block on the groove's own chords, a free Jam block, Match a sound or the Sound lab counts, the mode stays put with nothing saying the day goes on (only `DrillPanel` reads `useTodayStore`). Once an unscored block counts, the mode's line (or the top bar) offers "Next: <block>" as its one yellow action, which returns to Today's next step, and says it's part of today ("Block 2 of 4"). This overrules P7-T2's "stay in the mode" (decisions log, 2026-12-08). Verify each mode from source and the running app before fixing.
 - **Automated:** a 60-minute day skipped to its Comp block: play the groove, stop it, see "Next: …", press it, land on the next block in Today. One case per other unscored mode that the fix reaches.
 - **Manual:** one must-pass step only if the flow changes visibly; otherwise none.
+
+**Built:** Once an unscored block counts, the mode's top line becomes the day's note (`src/ui/DayNote.tsx`): "Block 3 of 4 done", then a yellow "Next: <block>" carrying Enter.
+- **Where it reaches:** Comp on a groove's own chords (an Apply block) and the free Jam. Match a sound and the Sound lab are Free play, which is always the day's last block (pinned in `today.test.ts`) and ends by leaving, so there is no moment in the mode to offer anything. The free Jam is last too, so in Jam the note says "Block 4 of 4 done: that’s today." and Play stays the step; Comp says the same when it is a 15- or 30-minute day's last block.
+- **Next opens the block itself** (`today.run`), as the session's end does, not Today's screen first: one press, one meaning for "Next: <block>". The Main Agent can overrule this.
+- **When it shows:** only in the mode the block counted in, while the groove is stopped, nothing records or replays, and sound is on (`today.says`). It is cleared by leaving the view, the next block, a new day and Skip. Otherwise the mode's own line, untouched (`jamLine.ts` isn't edited, since P7-T11 rewords it).
+- **One yellow:** while Next shows, Play loses its yellow and its Enter, Enter takes Next, and a Play just pressed to stop gives up its focus so Enter doesn't restart the groove. The Licks panel's yellow isn't demoted: Jam never offers a Next (above).
+- **Fit:** the longest reachable title, "Play two, rest two: Bb minor pentatonic", ellipsises inside the button, keeping the place and the Enter key in the 451px line at 1280.
+- **Manual:** one taste step, not a must-pass. Playwright checks that the flow works, so only the look from the stand is left.
+- **Tests:** `tests/e2e/today.spec.ts`. A 60-minute day skipped to Comp: play and stop, see the note and one yellow, measure the longest title, take Enter after pressing Play. Then the free Jam ends the day in its mode, and leaving brings Jam's own line back.
 
 ### P7-T13: Jam's chord row uses Learn's term (P7-T8 fix 3)
 **Depends on:** P7-T10, P7-T11 (both edit `src/ui/JamChart.tsx`). **Model:** Sonnet.

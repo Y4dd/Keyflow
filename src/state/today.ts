@@ -2,18 +2,22 @@
 // the minutes chosen, one at a time. The blocks are frozen at Start, so the day's own attempts
 // can't reshuffle it. Core is today's session (src/state/session.ts); each Apply or Free play
 // block opens its mode through apply.open (P7-T3). A recorded attempt ends its block and brings
-// the day back to Practice, which says the mode's verdict; an unscored block ends once it played,
-// and you go back when you like. Leaving a mode first leaves the day at that block, except Free
+// the day back to Practice, which says the mode's verdict; an unscored block (Comp on a groove's
+// own chords, a free jam) ends once it played and stays in its mode, whose top line then offers
+// the day's next block until you leave (P7-T12). Free play is always last, so the lab and Match
+// end by leaving, with nothing left to offer. Leaving a mode first leaves the day at that block, except Free
 // play, which ends by leaving. Ending the session early leaves Core next, too.
 // shortcut: a day left open past midnight stays until a reload or the next Start; date it if
 // that ever confuses.
 
 import { create } from 'zustand'
 import { GROOVES } from '../grooves/library.ts'
-import type { Block, Minutes } from '../practice/today.ts'
+import type { Block, Minutes, Opens } from '../practice/today.ts'
 import { loadItems, loadReviewLogsSince } from '../storage/db.ts'
 import { apply, type ApplyEnd } from './apply.ts'
+import { useAudioStore } from './audio.ts'
 import { useCompRunStore } from './comprun.ts'
+import { useGrooveStore } from './groove.ts'
 import { useLickStore } from './licks.ts'
 import { allLicks } from './mylicks.ts'
 import { session, useSessionStore } from './session.ts'
@@ -37,6 +41,8 @@ export interface TodayState {
   result: string | null
   /** Once the day ends, when the next review comes ("tomorrow"), or null. */
   when: string | null
+  /** The mode an unscored block just counted in, while you're still there (P7-T12), or null. */
+  stay: Opens['route'] | null
 }
 
 export const useTodayStore = create<TodayState>(() => ({
@@ -45,6 +51,7 @@ export const useTodayStore = create<TodayState>(() => ({
   ends: [],
   result: null,
   when: null,
+  stay: null,
 }))
 
 const set = useTodayStore.setState
@@ -85,7 +92,7 @@ function finish(end: 'done' | 'skipped', result: string | null = null) {
   if (s.status !== 'on') return
   const ends = [...s.ends, end]
   const over = ends.length >= s.blocks.length
-  set({ ends, result, status: over ? 'done' : 'on' })
+  set({ ends, result, status: over ? 'done' : 'on', stay: null })
   if (over)
     session
       .plan()
@@ -100,8 +107,22 @@ function onEnd(b: Block, end: ApplyEnd) {
     toPractice()
   }
   // an unscored block counts once it played, but stays: Comp's own controls stop the groove too
-  else if (end === 'played' || b.kind === 'free') finish('done')
+  else if (end === 'played') {
+    finish('done')
+    stayIn(b.opens.route)
+  } else if (b.kind === 'free') finish('done') // Free play ends by leaving
   // left: the day waits at this block
+}
+
+/** The mode's top line offers the day's next step until the view is left. */
+function stayIn(route: Opens['route']) {
+  set({ stay: route })
+  const off = () => {
+    if (location.hash === `#/${route}`) return
+    window.removeEventListener('hashchange', off)
+    if (get().stay === route) set({ stay: null })
+  }
+  window.addEventListener('hashchange', off)
 }
 
 // Core ends when today's session does (its end screen then offers the next block)
@@ -117,7 +138,7 @@ export const today = {
   /** Plans the day for the remembered minutes and runs its first block. */
   async start() {
     if (get().status === 'planning') return
-    set({ status: 'planning', blocks: [], ends: [], result: null, when: null })
+    set({ status: 'planning', blocks: [], ends: [], result: null, when: null, stay: null })
     try {
       const { blocks } = await plan(useViewStore.getState().todayMinutes)
       set({ status: blocks.length ? 'on' : 'done', blocks })
@@ -134,15 +155,27 @@ export const today = {
     const { status, blocks, ends } = get()
     const b = blocks[ends.length]
     if (status !== 'on' || !b) return
-    set({ result: null })
+    set({ result: null, stay: null })
     if (b.kind === 'core') return void session.start()
     if (useSessionStore.getState().status !== 'off') session.leave() // from the session's end
     apply.open(b.opens, (end) => onEnd(b, end))
   },
   /** Back to no day: a finished day's list gives way to the plan for the minutes chosen. */
-  reset: () => set({ status: 'off', blocks: [], ends: [], result: null, when: null }),
+  reset: () => set({ status: 'off', blocks: [], ends: [], result: null, when: null, stay: null }),
   /** Moves past the next block without running it. */
   skip: () => finish('skipped'),
+  /**
+   * Whether `route`'s top line says the day (P7-T12): an unscored block counted there, the
+   * groove is stopped and sound is on (else the mode's own line says to start it).
+   */
+  says: (route: string): boolean =>
+    get().stay === route &&
+    !useGrooveStore.getState().playing &&
+    !useTakesStore.getState().recording &&
+    useTakesStore.getState().replaying === null &&
+    useAudioStore.getState().status === 'running',
+  /** The next block that top line offers as its step, while the day goes on. */
+  offer: (route: string): Block | null => (today.says(route) ? today.next() : null),
   /** The next block, while a day runs. */
   next: (): Block | null => {
     const { status, blocks, ends } = get()

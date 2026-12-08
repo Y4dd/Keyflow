@@ -32,6 +32,8 @@ import {
 import { licks, useLickStore } from '../state/licks.ts'
 import { useRoute, useShellStore } from '../state/route.ts'
 import { takes, useTakesStore } from '../state/takes.ts'
+import { today } from '../state/today.ts'
+import { useDayStep } from './useDayStep.ts'
 import { EXERCISE, EXERCISES } from '../practice/exercises.ts'
 import { HelpTip } from './HelpTip.tsx'
 import { useLocked } from './useLocked.ts'
@@ -370,6 +372,13 @@ export function Transport() {
   const recording = useTakesStore((s) => s.recording)
   const replaying = useTakesStore((s) => s.replaying !== null)
   const licksOpen = useLickStore((s) => s.open)
+  // the day's next block is the step once an unscored block counted here (P7-T12)
+  const dayStep = useDayStep(route ?? '')
+  useEffect(() => {
+    // a Play just pressed to stop keeps focus, and would take Enter from the day's step
+    const f = document.activeElement
+    if (dayStep && f instanceof HTMLElement && f.matches('.transport-play')) f.blur()
+  }, [dayStep])
   const lickPass = useLickStore((s) => s.passing)
   const locked = useLocked()
   const mode = shownGroove().key.mode
@@ -405,6 +414,8 @@ export function Transport() {
       if (useAudioStore.getState().status !== 'running') return
       e.preventDefault()
       if (useGrooveStore.getState().playing) groove.stop()
+      else if (today.offer(location.hash.slice(2)))
+        today.run() // the day's next block, the top line's step (P7-T12)
       else if (useLickStore.getState().open)
         licks.play() // the Licks panel's step (P6-T4)
       else groove.play()
@@ -431,17 +442,19 @@ export function Transport() {
         // the Licks panel's step is the yellow one while it shows (P6-T4)
         // nor while the chart can't play: fixing it is the step, which the top line names (P7-T11)
         className={
-          running && !playing && !licksOpen && !unread ? 'transport-play primary' : 'transport-play'
+          running && !playing && !licksOpen && !unread && !dayStep
+            ? 'transport-play primary'
+            : 'transport-play'
         }
         data-on={playing}
-        aria-keyshortcuts="Enter"
+        aria-keyshortcuts={dayStep ? undefined : 'Enter'}
         disabled={!running || (unread && !playing)}
         title={blocked ?? undefined}
         onClick={playing ? groove.stop : groove.play}
       >
         <TransportIcon playing={playing} />
         {playing ? 'Stop' : 'Play'}
-        <kbd aria-hidden="true">Enter</kbd>
+        {!dayStep && <kbd aria-hidden="true">Enter</kbd>}
       </button>
       <button
         type="button"

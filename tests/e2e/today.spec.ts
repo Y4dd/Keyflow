@@ -161,3 +161,72 @@ test('the Today screen fits with a full hour, at both sizes', async ({ page }) =
   await card(page).getByRole('button', { name: 'Skip it' }).click()
   await expectViewFitsEverywhere(page, 'between blocks')
 })
+
+test('an unscored block offers the next one in its mode, and the day can end there (P7-T12)', async ({
+  page,
+}) => {
+  test.setTimeout(90_000)
+  await minutes(page, 60) // a new learner's hour: Core, Three-note solo, Comp on its own chords, a jam
+  await expect(blocks(page).nth(2)).toContainText(/^.*Comp /)
+  await card(page).getByRole('button', { name: 'Start today’s session' }).click()
+  await expect(page.getByTestId('drill-prompt')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await card(page).getByRole('button', { name: 'Skip it' }).click() // Core
+  await card(page).getByRole('button', { name: 'Skip it' }).click() // the solo block
+  await card(page)
+    .getByRole('button', { name: /^Next: Comp / })
+    .click()
+  await expect(page).toHaveURL(/#\/comp$/)
+  await page.locator('.view').click({ position: { x: 5, y: 5 } }) // any press starts sound
+  await expect(page.getByTestId('audio-status')).toHaveAttribute('data-status', 'running')
+
+  const play = page.getByTestId('groove').getByRole('button', { name: /^(Play|Stop)/ })
+  const note = page.getByTestId('day-note')
+  await expect(note).toHaveCount(0) // nothing counted yet: the mode's own line
+  await play.click()
+  await expect(play).toHaveAttribute('data-on', 'true')
+  await expect(note).toHaveCount(0) // playing: what plays
+  await play.click()
+
+  // counted: the day's place, and its next block the one yellow step
+  await expect(note).toContainText('Block 3 of 4 done')
+  const next = note.getByRole('button', { name: /^Next: Jam: / })
+  await expect(next).toHaveClass(/primary/)
+  await expect(play).not.toHaveClass(/primary/)
+  await expect(page.locator('button.primary')).toHaveCount(1)
+  // the longest title a next block can have still leaves the place readable, in one line
+  const fits = await page.evaluate(() => {
+    const line = document.querySelector('.topbar-line')!
+    const at = document.querySelector('.day-note-at')!
+    const span = document.querySelector('.day-note-next')!
+    span.textContent = 'Next: Play two, rest two: Bb minor pentatonic'
+    const r = line.getBoundingClientRect()
+    const a = at.getBoundingClientRect()
+    const b = span.closest('button')!.getBoundingClientRect()
+    const k = span.nextElementSibling!.getBoundingClientRect() // its Enter
+    return (
+      a.left >= r.left &&
+      b.right <= r.right + 0.5 &&
+      k.right <= b.right &&
+      line.scrollHeight <= line.clientHeight + 1
+    )
+  })
+  expect(fits).toBe(true)
+
+  await page.keyboard.press('Enter') // takes the step, as at the session's end, though Play was pressed last
+  await expect(page).toHaveURL(/#\/jam$/)
+  await expect(note).toHaveCount(0)
+  await play.click()
+  await expect(play).toHaveAttribute('data-on', 'true')
+  await play.click()
+  // the last block counted in Jam: the day ends there, with no step of its own
+  await expect(note).toHaveText('Block 4 of 4 done: that’s today.')
+  await expect(play).toHaveClass(/primary/)
+
+  // leaving gives the mode its own line back
+  await page.goto('/#/practice')
+  await expect(line(page)).toContainText('That’s today.')
+  await page.goto('/#/jam')
+  await expect(page.getByTestId('jam-line')).toBeVisible()
+  await expect(note).toHaveCount(0)
+})
