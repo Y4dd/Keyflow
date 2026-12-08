@@ -12,6 +12,7 @@ export const ELECTRO_FUNK_VAMP: Groove = {
   name: 'Electro-funk vamp',
   tempo: 108,
   swing: 0.15,
+  kit: 'machine',
   key: { tonic: 2, mode: 'minor' },
   bars: 4,
   progression: [
@@ -55,6 +56,7 @@ export const SOUL_GROOVE: Groove = {
   name: 'Soul groove',
   tempo: 84,
   swing: 0.3,
+  kit: 'funk',
   key: { tonic: 3, mode: 'major' },
   bars: 4,
   progression: [
@@ -100,6 +102,7 @@ export const SLOW_JAM: Groove = {
   name: 'Slow jam',
   tempo: 70,
   swing: 0.3,
+  kit: 'machine',
   key: { tonic: 1, mode: 'major' },
   bars: 4,
   progression: [
@@ -145,6 +148,7 @@ export const NEO_SOUL_DRIFT: Groove = {
   name: 'Neo-soul drift',
   tempo: 80,
   swing: 0.5,
+  kit: 'soul',
   key: { tonic: 5, mode: 'minor' },
   bars: 4,
   progression: [

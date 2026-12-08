@@ -8,10 +8,18 @@
 // key change made in the first half of a bar reaches the next one.
 
 import * as Tone from 'tone'
-import { PPQ, transpose, type Groove } from '../../grooves/groove.ts'
+import {
+  DEFAULT_KIT_SET,
+  kitOf,
+  PPQ,
+  transpose,
+  type Groove,
+  type KitId,
+  type KitSetId,
+} from '../../grooves/groove.ts'
 import { BAR_TICKS, barEvents, countInEvents, type GrooveEvent } from '../../grooves/schedule.ts'
 import type { PresetId } from '../presets/types.ts'
-import { createDrumKit } from './drums.ts'
+import { createClick, createDrumKit, KIT_SPECS, type DrumKit } from './drums.ts'
 import type { Instrument } from './instrument.ts'
 
 /** The grooves' bass: clean, so it sits under a lead (P1-T3b). */
@@ -27,6 +35,10 @@ export interface GrooveSettings {
   /** Plays on until stopped; off, it ends after the groove's bars. */
   loop: boolean
   countIn: boolean
+  /** The drum kit (P7-T5); the groove's own when unset. */
+  kit?: KitId
+  /** shortcut: P7-T5's audition of kit sets; goes with the sets not picked. */
+  kitSet?: KitSetId
 }
 
 export interface GroovePlayer {
@@ -43,6 +55,8 @@ export interface GroovePlayer {
   heldCount(): number
   /** Swaps the bass and chords instruments (a new sound set); the caller releases the old ones. */
   setParts(bass: Instrument, chords: Instrument): void
+  /** The kit last chosen, `<set> <kit>` (the dev probe's); null before the first play. */
+  kit(): string | null
 }
 
 export function createGroovePlayer(options: {
@@ -60,7 +74,18 @@ export function createGroovePlayer(options: {
   if (transport.PPQ !== PPQ) throw new Error(`Transport PPQ is ${transport.PPQ}, not ${PPQ}`)
   transport.swing = 0 // swing is in the schedule (stepTick)
   const context = Tone.getContext()
-  const drums = createDrumKit(options.destination, options.click)
+  const click = createClick(options.click ?? options.destination)
+  // One kit at a time, built when it's first chosen: the one it replaces is freed (a room's
+  // worklets would run on silence), and its ringing hits stop with it.
+  let drums: { key: string; kit: DrumKit } | null = null
+  const chooseKit = (s: GrooveSettings, g: Groove) => {
+    const set = s.kitSet ?? DEFAULT_KIT_SET
+    const id = s.kit ?? kitOf(g)
+    const key = `${set} ${id}`
+    if (drums?.key === key) return
+    drums?.kit.dispose()
+    drums = { key, kit: createDrumKit(options.destination, KIT_SPECS[set][id]) }
+  }
   const parts: Record<'bass' | 'chords', Instrument> = {
     bass: options.bass,
     chords: options.chords,
@@ -88,10 +113,10 @@ export function createGroovePlayer(options: {
   function send(e: GrooveEvent, time: number) {
     switch (e.kind) {
       case 'drum':
-        drums.hit(e.voice, e.velocity, time)
+        drums?.kit.hit(e.voice, e.velocity, time)
         break
       case 'click':
-        drums.click(e.accent, time)
+        click(e.accent, time)
         break
       case 'on':
         sounding.set(e.id, e.note)
@@ -135,6 +160,7 @@ export function createGroovePlayer(options: {
   function apply(next: GrooveSettings) {
     settings = next
     groove = transpose(next.groove, next.tonic - next.groove.key.tonic)
+    chooseKit(next, next.groove)
     transport.bpm.value = next.bpm
   }
 
@@ -200,5 +226,6 @@ export function createGroovePlayer(options: {
       parts.bass = bass
       parts.chords = chords
     },
+    kit: () => drums?.key ?? null,
   }
 }

@@ -6,9 +6,12 @@ import { expect, test } from '@playwright/test'
 import { SAFETY_KNEE } from '../../src/audio/curves.ts'
 import { SOUND_SETS, type SoundSetId } from '../../src/audio/presets/index.ts'
 import { GREY_DB, KNOWN_MISSES, targetMisses, type SoundAudit } from '../../src/dev/soundTarget.ts'
+import { DEFAULT_KIT_SET, KIT_SETS, type KitSetId } from '../../src/grooves/groove.ts'
 
 interface DevWindow {
-  __keyflow?: { soundAudit(presets?: undefined, set?: SoundSetId): Promise<SoundAudit> }
+  __keyflow?: {
+    soundAudit(presets?: string[], set?: SoundSetId, kitSet?: KitSetId): Promise<SoundAudit>
+  }
 }
 
 // shortcut: one test per P7-T6 candidate set (any may ship), run in parallel: one test held all
@@ -21,7 +24,7 @@ for (const { id } of SOUND_SETS)
     // shortcut: Chromium only, as the match renders: one engine's numbers are the record; add
     // Firefox if a target ever depends on the engine
     test.skip(browserName !== 'chromium', 'renders once')
-    test.setTimeout(300_000)
+    test.setTimeout(600_000)
     await page.goto('/')
     await page.waitForFunction(() => (window as DevWindow).__keyflow !== undefined)
     const audit = await page.evaluate(
@@ -57,3 +60,23 @@ function expectTarget(audit: SoundAudit, set: string) {
     `${set}: fixed, delete from KNOWN_MISSES`,
   ).toEqual([])
 }
+
+// P7-T5's audition: every candidate kit set meets the kits' targets, keeps each groove's drums at
+// their level and each mix's tilt in range, so the pick is about character, not level.
+// shortcut: goes with the kit sets not picked. Its sounds over the grooves (level, pumping) aren't
+// run for these sets: the picked set's are, by the tests above, once it's the default.
+for (const { id } of KIT_SETS.filter((k) => k.id !== DEFAULT_KIT_SET))
+  test(`the ${id} kit set measures up to the kits' targets`, async ({ page, browserName }) => {
+    test.skip(browserName !== 'chromium', 'renders once')
+    test.setTimeout(600_000)
+    await page.goto('/')
+    await page.waitForFunction(() => (window as DevWindow).__keyflow !== undefined)
+    const audit = await page.evaluate(
+      (kitSet) => (window as DevWindow).__keyflow!.soundAudit([], undefined, kitSet),
+      id,
+    )
+    for (const g of audit.grooves) expect(g.mix.peak, g.id).toBeLessThan(SAFETY_KNEE)
+    const kits = (m: string) =>
+      m.startsWith('kit ') || m.endsWith('drums level') || m.endsWith(' tilt')
+    expect(targetMisses(audit, GREY_DB).filter(kits)).toEqual([])
+  })

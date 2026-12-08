@@ -15,6 +15,29 @@ export const STEPS_PER_BEAT = 4
 
 export type DrumVoice = 'kick' | 'snare' | 'clap' | 'hat' | 'openHat' | 'rim'
 
+/** The drum kits (P7-T5), synthesized in src/audio/tone/drums.ts, in the order the picker offers them. */
+export const KITS = [
+  { id: 'funk', name: 'Tight funk' },
+  { id: 'machine', name: 'Electro machine' },
+  { id: 'soul', name: 'Live soul' },
+] as const
+export type KitId = (typeof KITS)[number]['id']
+
+/**
+ * P7-T5's taste round: three candidate kit sets, each voicing all three kits.
+ * shortcut: the audition's sets; the picked one stays as the kits and the rest are removed.
+ */
+export const KIT_SETS = [
+  { id: 'dry-room', name: 'Dry Room' },
+  { id: 'night-machine', name: 'Night Machine' },
+  { id: 'warm-tape', name: 'Warm Tape' },
+] as const
+export type KitSetId = (typeof KIT_SETS)[number]['id']
+export const DEFAULT_KIT_SET: KitSetId = 'dry-room'
+
+/** A groove's own kit. */
+export const kitOf = (g: { kit?: KitId }): KitId => g.kit ?? 'funk'
+
 /** One chord of the progression: a Roman numeral relative to the key, for some beats. */
 export interface ProgressionStep {
   rn: string
@@ -51,6 +74,8 @@ export interface Groove {
   progression: ProgressionStep[]
   /** Velocity (0..1, 0 = rest) per 16th step, per voice; each pattern loops on its length. */
   drums: Partial<Record<DrumVoice, number[]>>
+  /** The kit it plays by default (P7-T5); tight funk when unset (kitOf). */
+  kit?: KitId
   /** A looping pattern of chord-relative degrees, so it follows the changes. */
   bass: {
     steps: number

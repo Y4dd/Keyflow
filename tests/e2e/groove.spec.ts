@@ -6,9 +6,13 @@ import { expectTextFont, expectViewFits, FIT_SIZES } from './fit.ts'
 // note is left sounding by Stop, a key change or the end of a pass. Browsers are muted.
 
 interface DevApi {
-  groove: { ticks(): number | null; heldCount(): number }
+  groove: { ticks(): number | null; heldCount(): number; kit(): string | null }
   render(spec: unknown): Promise<{ windows: { rmsDb: number; hf: number }[] }>
-  renderGroove(spec: { groove: string; bars: number }): Promise<{ peak: number; dropouts: number }>
+  renderGroove(spec: {
+    groove: string
+    bars: number
+    kit?: string
+  }): Promise<{ peak: number; dropouts: number }>
 }
 type DevWindow = Window & { __keyflow?: DevApi }
 
@@ -280,7 +284,8 @@ test('every groove in the menu plays at its own key and tempo', async ({ page })
 // And no dropouts: Firefox's limiter kept cutting 6 ms of silence into every groove (heard as
 // ticks in time) until its input channel count was fixed (src/audio/tone/master.ts).
 test('every groove renders clear of the safety clip, with no dropouts', async ({ page }) => {
-  test.setTimeout(60_000)
+  // the machine kit's FM hats (P7-T5) about double a groove's render: ~20 s alone, more under load
+  test.setTimeout(120_000)
   await open(page)
   for (const groove of ['electro-funk-vamp', 'soul-groove', 'slow-jam', 'neo-soul-drift']) {
     const { peak, dropouts } = await page.evaluate(
@@ -292,6 +297,46 @@ test('every groove renders clear of the safety clip, with no dropouts', async ({
     expect(peak, groove).toBeLessThan(0.9)
     expect(dropouts, groove).toBe(0)
   }
+})
+
+// P7-T5: each kit plays a groove clear of the safety clip; Groove options picks the kit while it
+// plays, and picking another groove goes back to that groove's own.
+test('every kit renders clear of the clip, and Drums picks one while it plays', async ({
+  page,
+}) => {
+  test.setTimeout(60_000)
+  await open(page)
+  for (const kit of ['funk', 'machine', 'soul']) {
+    const { peak, dropouts } = await page.evaluate(
+      (spec) => (window as DevWindow).__keyflow!.renderGroove(spec),
+      { groove: 'electro-funk-vamp', bars: 2, kit },
+    )
+    expect(peak, kit).toBeGreaterThan(0.1)
+    expect(peak, kit).toBeLessThan(0.9)
+    expect(dropouts, kit).toBe(0)
+  }
+  await startSound(page)
+  await options(page)
+  const drums = card(page).getByRole('combobox', { name: 'Drums' })
+  await expect(drums).toHaveValue('')
+  await expect(drums.locator('option').first()).toHaveText('Groove’s own (Electro machine)')
+  const kit = () => page.evaluate(() => (window as DevWindow).__keyflow!.groove.kit())
+  await card(page).getByRole('button', { name: 'Play' }).click()
+  await expect.poll(() => ticks(page), { timeout: 5000 }).toBeGreaterThan(0)
+  expect(await kit()).toBe('dry-room machine')
+  await options(page) // the press on Play closed them
+  await drums.selectOption({ label: 'Live soul' })
+  // it switches while playing, and plays on
+  expect(await kit()).toBe('dry-room soul')
+  const at = (await ticks(page))!
+  await expect.poll(() => ticks(page), { timeout: 5000 }).toBeGreaterThan(at + BAR / 4)
+  await card(page).getByRole('combobox', { name: 'Groove' }).selectOption({ label: 'Soul groove' })
+  await options(page)
+  await expect(drums).toHaveValue('')
+  await expect(drums.locator('option').first()).toHaveText('Groove’s own (Tight funk)')
+  await expect.poll(kit).toBe('dry-room funk')
+  await card(page).getByRole('button', { name: 'Stop' }).click()
+  await expect.poll(() => held(page)).toBe(0)
 })
 
 // P2-T17: the transport keeps one row at 1280 px, idle, playing and recording, and Takes or Mix

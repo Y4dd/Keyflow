@@ -5,7 +5,16 @@ import { audio, useAudioStore } from '../state/audio.ts'
 import { GROOVES } from '../grooves/library.ts'
 import type { ScaleId } from '../music/harmony.ts'
 import type { Wheels } from '../music/highlight.ts'
-import { harmonyAt, nextChangeAt, stepIndexAt } from '../grooves/groove.ts'
+import {
+  harmonyAt,
+  KIT_SETS,
+  KITS,
+  kitOf,
+  nextChangeAt,
+  stepIndexAt,
+  type KitId,
+  type KitSetId,
+} from '../grooves/groove.ts'
 import { isTextEntry } from '../input/computer/keyboard.ts'
 import { PROGRESSIONS } from '../music/progressions.ts'
 import { chordSymbol, keyName, noteNames, numeralText } from '../music/spelling.ts'
@@ -340,10 +349,11 @@ export function GrooveChord() {
 
 /**
  * Jam's transport, one row over the keys: play and record, groove, key and tempo, then the
- * set-once Groove options (scale, help on the keys, loop, count-in), which rise over the view.
+ * set-once Groove options (scale, drums, help on the keys, loop, count-in), which rise over the view.
  */
 export function Transport() {
-  const { grooveId, tonic, bpm, loop, countIn, playing, scale, prog, solo } = useGrooveStore()
+  const { grooveId, tonic, bpm, loop, countIn, playing, scale, prog, solo, kit, kitSet } =
+    useGrooveStore()
   const held = prog !== null ? RUN_HOLDS.prog : solo && RUN_HOLDS.solo
   const running = useAudioStore((s) => s.status === 'running')
   const g = grooveOf(grooveId)
@@ -501,6 +511,40 @@ export function Transport() {
               {scalesOf(g).map((id) => (
                 <option key={id} value={id}>
                   {SCALE_NAMES[id]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="field">
+            Drums
+            <select
+              value={kit ?? ''}
+              onChange={(e) => {
+                groove.setKit((e.target.value || null) as KitId | null)
+                blur(e)
+              }}
+            >
+              <option value="">Groove’s own ({KITS.find((k) => k.id === kitOf(g))!.name})</option>
+              {KITS.map((k) => (
+                <option key={k.id} value={k.id}>
+                  {k.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          {/* shortcut: P7-T5's audition, removed with the kit sets not picked */}
+          <label className="field">
+            Kit set
+            <select
+              value={kitSet}
+              onChange={(e) => {
+                groove.setKitSet(e.target.value as KitSetId)
+                blur(e)
+              }}
+            >
+              {KIT_SETS.map((k) => (
+                <option key={k.id} value={k.id}>
+                  {k.name}
                 </option>
               ))}
             </select>

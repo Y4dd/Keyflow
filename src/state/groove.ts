@@ -7,7 +7,15 @@
 // matters (a "last jam" setting).
 
 import { create } from 'zustand'
-import { harmonyAt, previewTick, transpose, type Groove } from '../grooves/groove.ts'
+import {
+  DEFAULT_KIT_SET,
+  harmonyAt,
+  previewTick,
+  transpose,
+  type Groove,
+  type KitId,
+  type KitSetId,
+} from '../grooves/groove.ts'
 import type { Wheels } from '../music/highlight.ts'
 import { scalePcs, type HarmonyAt, type ScaleId } from '../music/harmony.ts'
 import { GROOVES } from '../grooves/library.ts'
@@ -68,6 +76,13 @@ export interface GrooveState {
    * its chords under the lick (lickGroove) once, Loop off, count-in on.
    */
   lick: string | null
+  /**
+   * The drum kit (P7-T5), or null for the groove's own. Picking a groove goes back to its own.
+   * shortcut: not saved, like the groove; save it once a kit picked for every groove matters.
+   */
+  kit: KitId | null
+  /** shortcut: P7-T5's audition of kit sets; goes with the sets not picked. */
+  kitSet: KitSetId
 }
 
 const first = GROOVES[0]!
@@ -89,6 +104,8 @@ export const useGrooveStore = create<GrooveState>(() => ({
   twoHand: false,
   solo: false,
   lick: null,
+  kit: null,
+  kitSet: DEFAULT_KIT_SET,
 }))
 
 const set = useGrooveStore.setState
@@ -148,6 +165,8 @@ function settings(): GrooveSettings {
     bpm: s.bpm,
     loop: looping(),
     countIn: s.countIn || s.prog !== null || s.solo || s.lick !== null,
+    kit: s.kit ?? undefined,
+    kitSet: s.kitSet,
   }
 }
 
@@ -230,7 +249,7 @@ export const groove = {
     const g = grooveOf(id)
     const bpm = get().ramp ? rampStart(g.tempo) : g.tempo
     // Its own scale too: another groove's alternative may clash with its chords (P1-T3).
-    set({ grooveId: g.id, tonic: g.key.tonic, bpm, scale: g.soloScale })
+    set({ grooveId: g.id, tonic: g.key.tonic, bpm, scale: g.soloScale, kit: null })
     if (get().playing) groove.play()
     else audio.engine()?.setTempo(bpm)
   },
@@ -278,6 +297,9 @@ export const groove = {
     if (!twoHand) splitForTwoHand = false
     set({ twoHand })
   },
+  /** The drum kit, null for the groove's own; a playing groove switches at its next hit. */
+  setKit: (kit: KitId | null) => change({ kit }),
+  setKitSet: (kitSet: KitSetId) => change({ kitSet }),
   /** Applies from the next play. */
   setCountIn: (countIn: boolean) => set({ countIn }),
 }

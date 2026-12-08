@@ -18,6 +18,7 @@ function onTarget(): SoundAudit {
       shape: { attack: 0.005, heldDropDb: 3, release: TARGET.releaseRange[role][0] + 0.01 },
     })),
     kit: (['kick', 'snare', 'clap', 'hat', 'openHat', 'rim'] as const).map((voice) => ({
+      kit: 'funk' as const,
       voice,
       rmsDb: -20,
       peak: 0.3,
@@ -56,9 +57,24 @@ describe('the sound set’s target (P7-T4)', () => {
     expect(targetMisses(a)).toEqual([
       'funk-lead loudness',
       'g tilt',
-      'kit snare',
+      'kit funk snare',
       'wobble-bass pumps the limiter',
     ])
+  })
+
+  it('holds each groove’s drums at their level, each kit’s voices against its own kick (P7-T5)', () => {
+    const a = onTarget()
+    const drums = {
+      rmsDb: TARGET.drums.at['soul-groove']! + 0.5,
+      peak: 0.3,
+      centroidHz: 500,
+      bandsDb: [],
+    }
+    a.grooves[0] = { ...a.grooves[0]!, id: 'soul-groove', stems: { ...a.grooves[0]!.stems, drums } }
+    a.kit.push(...a.kit.map((k) => ({ ...k, kit: 'soul' as const, rmsDb: k.rmsDb - 30 })))
+    expect(targetMisses(a)).toEqual([])
+    a.grooves[0].stems.drums.rmsDb += TARGET.drums.spread
+    expect(targetMisses(a)).toEqual(['soul-groove drums level'])
   })
 
   it('widens or narrows the level limits by its slack, never the times', () => {

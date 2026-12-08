@@ -3,7 +3,7 @@
 
 import type { Channel } from '../audio/mixer.ts'
 import type { Preset } from '../audio/presets/types.ts'
-import type { DrumVoice } from '../grooves/groove.ts'
+import type { DrumVoice, KitId } from '../grooves/groove.ts'
 import type { NoteShape } from './signal.ts'
 
 export type SoundId = Preset['id']
@@ -41,6 +41,7 @@ export interface PresetAudit extends Measure {
 }
 
 export interface KitVoiceAudit extends Measure {
+  kit: KitId
   voice: DrumVoice
   /** From 20 ms after the hit until 30 dB under its level there, s. */
   decay: number | null
@@ -96,6 +97,19 @@ export const TARGET = {
   tiltDb: 18,
   /** Each kit voice's RMS at most this far under the kick's, at full velocity. */
   kitUnderKick: { snare: 6, clap: 8, rim: 15, hat: 20, openHat: 18 },
+  /**
+   * P7-T5: each groove's drums stem (with its own kit) stays at the level P7-T4 measured, RMS dBFS
+   * within `spread`, so the kits change the drums' sound and not the mix every sound is set to.
+   */
+  drums: {
+    at: {
+      'electro-funk-vamp': -25.5,
+      'soul-groove': -27.3,
+      'slow-jam': -28.5,
+      'neo-soul-drift': -28.1,
+    } as Record<string, number>,
+    spread: 1,
+  },
 } as const
 
 const BAND = { k1: 4, k2: 5, k4: 6, hz125: 1 } // OCTAVES indices: 1 kHz, 2 kHz, 4 kHz, 125 Hz
@@ -132,15 +146,20 @@ export function targetMisses(audit: SoundAudit, slack = 0): string[] {
     miss((p.shape.attack ?? Infinity) <= TARGET.attackMax[p.role], `${p.id} attack`)
     miss(inRange(p.shape.release, TARGET.releaseRange[p.role]), `${p.id} release`)
   }
-  for (const g of audit.grooves)
+  for (const g of audit.grooves) {
+    const at = TARGET.drums.at[g.id]
+    if (at !== undefined)
+      miss(Math.abs(g.stems.drums.rmsDb - at) <= TARGET.drums.spread + slack, `${g.id} drums level`)
     miss(
       g.mix.bandsDb[BAND.hz125]! - g.mix.bandsDb[BAND.k4]! <= TARGET.tiltDb + slack,
       `${g.id} tilt`,
     )
-  const kick = audit.kit.find((k) => k.voice === 'kick')
-  for (const k of audit.kit)
+  }
+  for (const k of audit.kit) {
+    const kick = audit.kit.find((x) => x.kit === k.kit && x.voice === 'kick')
     if (k.voice !== 'kick' && kick)
-      miss(kick.rmsDb - k.rmsDb <= TARGET.kitUnderKick[k.voice] + slack, `kit ${k.voice}`)
+      miss(kick.rmsDb - k.rmsDb <= TARGET.kitUnderKick[k.voice] + slack, `kit ${k.kit} ${k.voice}`)
+  }
   return misses.sort()
 }
 
@@ -151,14 +170,4 @@ export function targetMisses(audit: SoundAudit, slack = 0): string[] {
  * nobody listed fails the test until it's deleted here. P7-T6 fixed every sound's (in each of its
  * candidate sets); the kit's and the grooves' tilt are P7-T5's.
  */
-export const KNOWN_MISSES: readonly string[] = [
-  'electro-funk-vamp tilt',
-  'kit clap',
-  'kit hat',
-  'kit openHat',
-  'kit rim',
-  'kit snare',
-  'neo-soul-drift tilt',
-  'slow-jam tilt',
-  'soul-groove tilt',
-]
+export const KNOWN_MISSES: readonly string[] = []

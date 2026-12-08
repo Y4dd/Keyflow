@@ -147,12 +147,38 @@ Measure and describe the sounds as a set before rebuilding them. Writes no prese
   - **For P7-T6:** three sound sets (Warm, Bite, Between) over 5 keys (new: a clav-like pluck and a drawbar organ), 3 leads (new: a round sine lead) and 3 basses (new: a rubbery mono bass), ids kept.
 - No sound changed. No manual check.
 
-### P7-T5: Drum kits that fit the grooves
+### P7-T5: Drum kits that fit the grooves [built 2026-12-08, manual check pending]
 **Depends on:** P7-T4. **Model:** Opus.
 
 Two or three kits from P7-T4's target, each groove playing its own by default and any kit selectable. A taste round: 3–4 candidate kit sets selectable in the groove panel, one audition step, the pick ships and the rest are removed in this task. Groove timing doesn't change; drums stay on their own bus at their level.
 - **Automated:** offline renders hold P7-T4's loudness and no-clip targets; the groove e2e specs pass in both browsers.
 - **Manual:** one taste step (the kits over each groove). A must-pass step only if timing or the audio engine changed.
+
+**Built:**
+- **Three kits:** tight funk, electro machine and live soul (`KITS` in `grooves/groove.ts`), all synthesized in `audio/tone/drums.ts` as data (`KIT_SPECS`).
+  - **Defaults:** `Groove.kit` gives each groove its own, as P7-T4 set: the vamp and the slow jam play the machine, the soul groove tight funk, neo-soul drift live soul.
+  - **New voices:** a burst clap (3–4 noise bursts a few ms apart, then its tail), metallic FM hats (`MetalSynth`), a snare's crack as band-passed noise at 2–4 kHz, and, in two of the candidate sets, a small Freeverb room.
+  - **Timing:** each voice's first sound is at its scheduled time, so groove timing is unchanged. The engine and mixer aren't touched.
+- **The choice:** Groove options → **Drums**, "Groove's own (…)" or any kit; it switches at the next hit while playing.
+  - Picking another groove goes back to that groove's own kit.
+  - Not saved, like the groove itself (a `shortcut:`).
+  - The player holds one kit at a time: it builds the chosen one and disposes the one it replaces, because a room's worklets run even on silence. The count-in click is apart from the kits (`createClick`).
+  - A hit starts no earlier than now, as Tone would move a late one, so a late clap's bursts can't land on one time and throw.
+- **Levels:**
+  - Each kit's snare, clap, hats and rim now sit within `TARGET.kitUnderKick` of its own kick, about 4–7 dB under for snare and clap (the old kit: 10 and 31).
+  - Each groove's drums stem holds the RMS P7-T4 measured, now `TARGET.drums` (±1 dB). Every sound's level over the grooves and its pumping stays what P7-T6 tunes against.
+  - A louder snare at the same RMS would raise the mix's peak, since it's mostly transient. So each kit ends in a tanh soft clip (unity for quiet hits). It holds the mix peaks at the old kit's (0.49–0.73 against 0.60–0.72).
+- **Taste round:** three candidate sets, each voicing all three kits, picked under Groove options → **Kit set**:
+  - **Dry Room:** dry, noise hats but the machine's.
+  - **Night Machine:** metallic hats everywhere, a longer sweep kick, a room on soul.
+  - **Warm Tape:** a harder clip for saturation, a room on every kit.
+  - **No samples:** P7-T4's two sample-based candidates (Found Kit, Played Kit) weren't built, because downloading a CC0 set needs the user's own approval.
+  - **Default:** Dry Room, which ships if the taste step expires.
+- **Audit:**
+  - `soundAudit` measures every kit of a set, and the target checks each voice against its own kit's kick (`kit <kit> <voice>`) and each groove's drums level.
+  - The five kit misses and all four groove tilts are fixed and deleted from `KNOWN_MISSES`: the brighter snare and hats lift each mix's 4 kHz band.
+  - `sound-audit.spec` also holds the other two candidate sets to the kit, drums and tilt targets. Their sounds over the grooves (level, pumping) run only for the default set.
+  - The audit doc's tables still record P7-T4's kit.
 
 ### P7-T6: Keys, leads and basses as one set [built 2026-12-08, manual check pending]
 **Depends on:** P7-T4. **Model:** Opus.

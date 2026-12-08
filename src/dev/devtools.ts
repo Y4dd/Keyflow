@@ -20,6 +20,7 @@ import { dumpAll, loadItem, loadReviewLogs } from '../storage/db.ts'
 import type { Dump } from '../storage/backup.ts'
 import type { Grade } from 'ts-fsrs'
 import { shownGroove, shownHarmony, useGrooveStore } from '../state/groove.ts'
+import type { KitSetId } from '../grooves/groove.ts'
 import { flushSettings } from '../state/settings.ts'
 import { tierOf, type Tier } from '../music/highlight.ts'
 import { ZONE_STRIP } from '../ui/canvas/keyboard.ts'
@@ -118,13 +119,18 @@ export interface KeyflowDevApi {
     chordHits(): number
     /** The bass notes a bar of the groove plays: none with two hands (P3-T7). */
     bassNotes(): number
+    /** The kit the player last chose, `<set> <kit>` (P7-T5); null before the first play. */
+    kit(): string | null
   }
   /** Renders a preset offline and measures it (src/dev/render.ts). Loads Tone.js. */
   render(spec: RenderSpec): Promise<RenderResult>
   /** Renders a groove offline; its peak, each bar's, and its dropouts (src/dev/render.ts). */
   renderGroove(spec: GrooveRenderSpec): Promise<{ peak: number; bars: number[]; dropouts: number }>
-  /** The sound audit (P7-T4, src/dev/audit.ts): every built-in sound, the kit and the grooves. */
-  soundAudit(presets?: readonly SoundId[], set?: SoundSetId): Promise<SoundAudit>
+  /**
+   * The sound audit (P7-T4, src/dev/audit.ts): every built-in sound, the kits and the grooves, for
+   * a sound set (P7-T6's audition) and a kit set (P7-T5's).
+   */
+  soundAudit(presets?: readonly SoundId[], set?: SoundSetId, kitSet?: KitSetId): Promise<SoundAudit>
   /** The running tap test's clicks (performance ms, audio-clock s), or null (P0-T8). */
   calibrationClicks(): { perf: number[]; context: number[] } | null
   /** Match this sound's round (P6-T7): what it asks and its target, which the page never shows. */
@@ -241,13 +247,14 @@ export function installDevTools() {
       runOrigin: () => compRun.origin() ?? takes.origin() ?? licks.origin(),
       chordHits: () => shownGroove().chords.hits.length,
       bassNotes: () => shownGroove().bass.notes.length,
+      kit: () => audio.engine()?.groove().kit() ?? null,
     },
     // Imported on demand: importing Tone creates the AudioContext, which must wait for a click.
     render: (spec) => import('./render.ts').then((m) => m.renderPreset(spec)),
     renderGroove: (spec) => import('./render.ts').then((m) => m.renderGroove(spec)),
-    soundAudit: (presets, set) =>
+    soundAudit: (presets, set, kitSet) =>
       import('./audit.ts').then((m) =>
-        m.soundAudit(presets && ROLES.filter((r) => presets.includes(r.id)), set),
+        m.soundAudit(presets && ROLES.filter((r) => presets.includes(r.id)), set, kitSet),
       ),
     calibrationClicks: () => calibration.clicks(),
     matchRound: () => {

@@ -9,7 +9,7 @@ import { channelGains, DEFAULT_MIXER, type MixerSettings } from '../audio/mixer.
 import { createMixBuses, GROOVE_PART_DB } from '../audio/tone/mixer.ts'
 import { createGroovePlayer, GROOVE_BASS, GROOVE_CHORDS } from '../audio/tone/groove.ts'
 import { createInstrument } from '../audio/tone/instrument.ts'
-import { BEATS_PER_BAR } from '../grooves/groove.ts'
+import { BEATS_PER_BAR, type KitId, type KitSetId } from '../grooves/groove.ts'
 import { GROOVES } from '../grooves/library.ts'
 import { createMaster } from '../audio/tone/master.ts'
 import { dropouts, onsetTime, pitchHz, windowStats, type WindowStats } from './signal.ts'
@@ -146,6 +146,10 @@ export interface GrooveRenderSpec {
    * reads the left: the drums' noise is stereo, and averaging its two sides reads it ~3 dB low.
    */
   channels?: number
+  /** The drum kit (P7-T5); the groove's own when unset. */
+  kit?: KitId
+  /** shortcut: P7-T5's audition of kit sets; goes with the sets not picked. */
+  kitSet?: KitSetId
 }
 
 /** A groove render's samples (the first channel), rate and bar length, s. */
@@ -178,6 +182,8 @@ export async function grooveSamples(
           bpm: groove.tempo,
           loop: true,
           countIn: spec.countIn ?? false,
+          kit: spec.kit,
+          kitSet: spec.kitSet,
         },
         () => {},
       )

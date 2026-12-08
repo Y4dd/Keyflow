@@ -6,12 +6,18 @@
 import * as Tone from 'tone'
 import { DEFAULT_MIXER, type Channel, type MixerSettings } from '../audio/mixer.ts'
 
-import { createDrumKit } from '../audio/tone/drums.ts'
+import { createDrumKit, KIT_SPECS } from '../audio/tone/drums.ts'
 import { createMaster, LIMITER } from '../audio/tone/master.ts'
 import { GROOVE_LEVEL_DB } from '../audio/tone/mixer.ts'
 import { dbToGain } from '../audio/curves.ts'
 import { currentSoundSet, setSoundSet, type SoundSetId } from '../audio/presets/index.ts'
-import type { DrumVoice } from '../grooves/groove.ts'
+import {
+  DEFAULT_KIT_SET,
+  KITS,
+  type DrumVoice,
+  type KitId,
+  type KitSetId,
+} from '../grooves/groove.ts'
 import { GROOVES } from '../grooves/library.ts'
 import { grooveSamples, presetSamples, type RenderNote } from './render.ts'
 import { noteShape, spectrum, windowStats } from './signal.ts'
@@ -69,12 +75,12 @@ async function presetIn(id: SoundId, role: Role, tonic: number, minor: boolean, 
 
 const KIT: readonly DrumVoice[] = ['kick', 'snare', 'clap', 'hat', 'openHat', 'rim']
 
-async function kitVoice(voice: DrumVoice): Promise<KitVoiceAudit> {
+async function kitVoice(set: KitSetId, kit: KitId, voice: DrumVoice): Promise<KitVoiceAudit> {
   const buffer = await Tone.Offline(
     () => {
       const master = createMaster({ limiter: false })
       const groove = new Tone.Gain(dbToGain(GROOVE_LEVEL_DB)).connect(master.input)
-      createDrumKit(groove).hit(voice, 1, 0.05)
+      createDrumKit(groove, KIT_SPECS[set][kit]).hit(voice, 1, 0.05)
     },
     1,
     2, // the noise is stereo: read one side, as each speaker plays it
@@ -82,6 +88,7 @@ async function kitVoice(voice: DrumVoice): Promise<KitVoiceAudit> {
   const samples = buffer.getChannelData(0)
   const rate = buffer.sampleRate
   return {
+    kit,
     voice,
     ...measure(samples, rate, 0, 0.55),
     decay: noteShape(samples, rate, 0.05, 0.07, 1).release,
@@ -103,22 +110,24 @@ const OWN_BAND_DB = 20
 
 /**
  * The audit of one sound set (P7-T6's candidates; the current one by default), `presets` a subset
- * to tune a few at a time. The grooves play the set's voicing of their bass and chords too.
+ * to tune a few at a time. The grooves play the set's voicing of their bass and chords too, and
+ * kit set `kitSet`'s kits (P7-T5's audition); `presets` empty measures only the kits and grooves.
  */
 export async function soundAudit(
   presets: readonly { id: SoundId; role: Role }[] = ROLES,
   set: SoundSetId = currentSoundSet(),
+  kitSet: KitSetId = DEFAULT_KIT_SET,
 ) {
   const was = currentSoundSet()
   setSoundSet(set)
   try {
-    return await auditNow(presets)
+    return await auditNow(presets, kitSet)
   } finally {
     setSoundSet(was)
   }
 }
 
-async function auditNow(presets: readonly { id: SoundId; role: Role }[]) {
+async function auditNow(presets: readonly { id: SoundId; role: Role }[], kitSet: KitSetId) {
   const audit: SoundAudit = { presets: [], kit: [], grooves: [], over: [] }
   for (const { id, role } of presets) {
     const alone = await presetIn(id, role, 0, true, 120)
@@ -138,7 +147,8 @@ async function auditNow(presets: readonly { id: SoundId; role: Role }[]) {
       shape: noteShape(one.samples, one.rate, 0.1, 1.1, 3),
     })
   }
-  for (const voice of KIT) audit.kit.push(await kitVoice(voice))
+  for (const { id } of KITS)
+    for (const voice of KIT) audit.kit.push(await kitVoice(kitSet, id, voice))
   for (const groove of GROOVES) {
     const bars = groove.bars
     const render = (keep: Channel | 'all') =>
@@ -148,6 +158,7 @@ async function auditNow(presets: readonly { id: SoundId; role: Role }[]) {
         mixer: muteAllBut(keep),
         noLimiter: true,
         channels: 2,
+        kitSet,
       })
     const mix = await render('all')
     const end = mix.bar * bars
