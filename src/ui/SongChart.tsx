@@ -17,6 +17,7 @@ import { library, useLibraryStore } from '../state/library.ts'
 import { song, useSongStore } from '../state/song.ts'
 import { chartLens, chartTick, songChart, useSongChartStore } from '../state/songChart.ts'
 import { chordSuggestions, useSongChordsStore } from '../state/songChords.ts'
+import { songChordModel, useSongChordModelStore } from '../state/songChordModel.ts'
 import { useSongKeyStore } from '../state/songKey.ts'
 import { useSongTempoStore } from '../state/songTempo.ts'
 import { useTakesStore } from '../state/takes.ts'
@@ -119,6 +120,7 @@ function ChartCells({ open }: { open: boolean }) {
   const duration = useSongStore((s) => s.duration)
   const status = useSongChordsStore((s) => s.status)
   useSongChordsStore((s) => s.frames) // suggestions read again when the song's are in
+  const model = useSongChordModelStore((s) => s.status) // and when the chord model's are (P9-T4)
   const recording = useTakesStore((s) => s.recording)
   const hearing = useLibraryStore((s) => s.hearing)
   const [selected, select] = useState(0)
@@ -380,6 +382,27 @@ function ChartCells({ open }: { open: boolean }) {
             {offer.to.length === 1
               ? `Apply bar ${offer.bar + 1} to similar bar ${offer.to[0]! + 1}`
               : `Apply bar ${offer.bar + 1} to the ${offer.to.length} similar bars`}
+          </button>
+        )}
+        {/* the chord model (P9-T4): asked for, never loaded unasked; gone once it has answered */}
+        {suggestions && model !== 'done' && (
+          <button
+            type="button"
+            className="chart-model"
+            disabled={model === 'loading'}
+            aria-busy={model === 'loading'}
+            title={
+              model === 'error'
+                ? 'The chord model didn’t load (offline?), so these guesses stay. Press to try again.'
+                : 'Listens to the whole song with a chord model: a 32 MB download the first time, then about 10 seconds a song. Its guesses replace these.'
+            }
+            onClick={songChordModel.request}
+          >
+            {model === 'loading'
+              ? 'Listening…'
+              : model === 'error'
+                ? 'Sharper guesses: try again'
+                : 'Sharper guesses'}
           </button>
         )}
       </div>

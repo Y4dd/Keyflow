@@ -3415,6 +3415,11 @@ button kbd {
   margin-left: auto;
 }
 
+/* the chord model's ask sits at the row's end, apart from the bar's own edits */
+.chart-model {
+  margin-left: auto;
+}
+
 .song-chart textarea {
   flex: 1 1 0;
   min-width: 14em;

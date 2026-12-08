@@ -12,7 +12,7 @@ interface Bar {
 type DevWindow = Window & {
   __keyflow?: {
     chords(): Bar[] | null
-    chordModel: { request(): void; status(): string }
+    chordModel: { status(): string }
   }
 }
 
@@ -55,7 +55,9 @@ async function loadSong(page: Page) {
 
 const MODEL = /\/models\/chordmini-8ab85fc\/chordnet\.onnx$/
 
-test('the chord model loads only when asked, from our own site, and answers', async ({ page }) => {
+test('the editor asks for the chord model, loaded then from our own site, and shows its guesses', async ({
+  page,
+}) => {
   test.setTimeout(120_000)
   const fetched: string[] = []
   page.on('request', (r) => fetched.push(new URL(r.url()).pathname))
@@ -63,9 +65,25 @@ test('the chord model loads only when asked, from our own site, and answers', as
   // nothing of the model before the ask: not its worker, ORT's wasm or the weights
   expect(fetched.filter((p) => /songChordModel|\.wasm$|\.onnx$/.test(p))).toEqual([])
   expect(await dev(page)).toBe('idle')
+  const inHouse = await page.evaluate(() =>
+    JSON.stringify((window as DevWindow).__keyflow!.chords()),
+  )
 
-  await page.evaluate(() => (window as DevWindow).__keyflow!.chordModel.request())
+  // the ask, in the Chords editor
+  await page.getByTestId('song-chart').locator('summary').click()
+  const ask = page.getByRole('button', { name: 'Sharper guesses' })
+  await ask.click()
+  await expect(page.getByRole('button', { name: 'Listening…' })).toBeDisabled()
   await expect.poll(() => dev(page), { timeout: 90_000 }).toBe('done')
+  await expect(ask).toBeHidden()
+  // the cells now show the model's bars: a guess in every bar
+  expect(
+    await page.evaluate(() => JSON.stringify((window as DevWindow).__keyflow!.chords())),
+  ).not.toBe(inHouse)
+  for (const label of await page
+    .locator('.chart-cell')
+    .evaluateAll((cells) => cells.map((c) => c.getAttribute('aria-label'))))
+    expect(label).toMatch(/, a guess$/)
   // the weights from this site, kept for next time
   const cached = await page.evaluate(async () =>
     (await (await caches.open('keyflow-models')).keys()).map((r) => new URL(r.url).pathname),
@@ -81,8 +99,10 @@ test('without the model, the in-house suggestions stand', async ({ page }) => {
   const before = await page.evaluate(() =>
     JSON.stringify((window as DevWindow).__keyflow!.chords()),
   )
-  await page.evaluate(() => (window as DevWindow).__keyflow!.chordModel.request())
+  await page.getByTestId('song-chart').locator('summary').click()
+  await page.getByRole('button', { name: 'Sharper guesses' }).click()
   await expect.poll(() => dev(page), { timeout: 30_000 }).toBe('error')
+  await expect(page.getByRole('button', { name: 'Sharper guesses: try again' })).toBeEnabled()
   expect(await page.evaluate(() => JSON.stringify((window as DevWindow).__keyflow!.chords()))).toBe(
     before,
   )
