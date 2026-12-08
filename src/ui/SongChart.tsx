@@ -304,6 +304,27 @@ function ChartCells({ open }: { open: boolean }) {
         >
           ›
         </button>
+        {/* the chord model (P9-T4): asked for, never loaded unasked; gone once it has answered */}
+        {suggestions && model !== 'done' && (
+          <button
+            type="button"
+            className="chart-model"
+            disabled={model === 'loading'}
+            aria-busy={model === 'loading'}
+            title={
+              model === 'error'
+                ? 'The chord model couldn’t run, so these guesses stay. Press to try again.'
+                : 'Listens to the whole song with a chord model: a 32 MB download the first time, then about 10 seconds a song. Its guesses replace these.'
+            }
+            onClick={songChordModel.request}
+          >
+            {model === 'loading'
+              ? 'Listening…'
+              : model === 'error'
+                ? 'Sharper guesses: try again'
+                : 'Sharper guesses'}
+          </button>
+        )}
       </div>
       <div className="chart-edit">
         <label htmlFor="chart-bar-input">Bar {bar + 1}</label>
@@ -382,27 +403,6 @@ function ChartCells({ open }: { open: boolean }) {
             {offer.to.length === 1
               ? `Apply bar ${offer.bar + 1} to similar bar ${offer.to[0]! + 1}`
               : `Apply bar ${offer.bar + 1} to the ${offer.to.length} similar bars`}
-          </button>
-        )}
-        {/* the chord model (P9-T4): asked for, never loaded unasked; gone once it has answered */}
-        {suggestions && model !== 'done' && (
-          <button
-            type="button"
-            className="chart-model"
-            disabled={model === 'loading'}
-            aria-busy={model === 'loading'}
-            title={
-              model === 'error'
-                ? 'The chord model couldn’t run, so these guesses stay. Press to try again.'
-                : 'Listens to the whole song with a chord model: a 32 MB download the first time, then about 10 seconds a song. Its guesses replace these.'
-            }
-            onClick={songChordModel.request}
-          >
-            {model === 'loading'
-              ? 'Listening…'
-              : model === 'error'
-                ? 'Sharper guesses: try again'
-                : 'Sharper guesses'}
           </button>
         )}
       </div>

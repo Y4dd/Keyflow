@@ -3415,9 +3415,10 @@ button kbd {
   margin-left: auto;
 }
 
-/* the chord model's ask sits at the row's end, apart from the bar's own edits */
+/* the chord model's ask ends the cells' row, whose cells give it the room; one line always */
 .chart-model {
-  margin-left: auto;
+  flex: none;
+  white-space: nowrap;
 }
 
 .song-chart textarea {
