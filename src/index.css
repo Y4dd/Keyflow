@@ -581,10 +581,10 @@ strong {
   right: calc(var(--gutter) + 20px);
 }
 
-/* The row the chips stand over leaves them room: the Exercise row, first in the card (P4-T2), and
-   the Lick row (P6-T4). */
-.view[data-view='jam'] :is(.exercise-row, .lick-head) {
-  padding-right: 290px;
+/* The row the chips stand over leaves them room: the Exercise row, first in the card (P4-T2), the
+   Lick row (P6-T4) and the chart's field (P7-T10). */
+.view[data-view='jam'] :is(.exercise-row, .lick-head, .jam-chart > .chart-text) {
+  padding-right: 370px;
 }
 
 /* One line, so Play and Stop never move anything. */
@@ -3540,6 +3540,53 @@ button kbd {
 .chart-rn {
   font-weight: 600;
   color: var(--bone-muted);
+}
+
+/* Your chart (P7-T10): Jam's fourth panel. The field and its line, a row of buttons adding a bar
+   of each of the key's chords and one of its secondary dominants, then the style and the backing. */
+
+.jam-chart {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.jam-chart textarea {
+  flex: 1 1 0;
+  min-width: 14em;
+  font: inherit;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--card-raised);
+  color: var(--bone);
+  resize: none;
+}
+
+.jam-chart-line {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 40px;
+  margin: 0;
+}
+
+.jam-chart-add {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  align-items: center;
+  gap: 8px 16px;
+  color: var(--bone-muted);
+}
+
+.chart-add {
+  padding: 4px 14px;
+}
+
+.jam-chart-play {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 32px;
 }
 
 /* Licks (P6-T4): Jam's third panel. The lick's row, a line of what it is and where it fits, the

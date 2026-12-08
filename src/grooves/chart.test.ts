@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { harmonyAt, nextChangeAt, PPQ } from './groove.ts'
+import { GROOVES } from './library.ts'
+import { BAR_TICKS, barEvents } from './schedule.ts'
 import { chordOf, type Key } from '../music/harmony.ts'
-import { barsOf, chartOf, numeralOf } from './chart.ts'
+import { barsOf, CHART_ID, chartGroove, chartOf, numeralOf } from './chart.ts'
 
 const C: Key = { tonic: 0, mode: 'major' }
 const A_MINOR: Key = { tonic: 9, mode: 'minor' }
@@ -179,5 +181,48 @@ describe('chartOf', () => {
 
   it('has no timeline for an empty chart', () => {
     expect(chartOf([], C).chart).toBeNull()
+  })
+})
+
+describe('chartGroove (P7-T10)', () => {
+  const soul = GROOVES.find((g) => g.id === 'soul-groove')!
+  const { chart } = chartOf(barsOf('| Dm7 | G7 | Cmaj7 A7 |'), { tonic: 0, mode: 'major' })
+
+  it('plays the chart in its style over the backing groove’s drums and bass', () => {
+    const g = chartGroove(chart!, soul, { style: 'pad', backing: true, bpm: 88 })
+    expect([g.id, g.tempo, g.bars, g.swing, g.drums]).toEqual([
+      CHART_ID,
+      88,
+      3,
+      soul.swing,
+      soul.drums,
+    ])
+    const ons = (bar: number, part: string) =>
+      barEvents(g, bar).filter((e) => e.kind === 'on' && e.part === part)
+    // a pad: one held voicing a chord, D's chord in bar 1, then C's and A's halves in bar 3
+    expect(new Set(ons(0, 'chords').map((e) => e.tick))).toEqual(new Set([0]))
+    expect(new Set(ons(2, 'chords').map((e) => e.tick))).toEqual(
+      new Set([2 * BAR_TICKS, 2 * BAR_TICKS + 2 * PPQ]),
+    )
+    expect(ons(0, 'bass').length).toBeGreaterThan(0)
+    expect(barEvents(g, 0).some((e) => e.kind === 'drum')).toBe(true)
+    // the bass follows the chart: its first note in bar 2 is on G
+    const g7 = ons(1, 'bass')[0]!
+    expect(g7.kind === 'on' && g7.note % 12).toBe(7)
+  })
+
+  it('plays only the chords with the backing off', () => {
+    const g = chartGroove(chart!, soul, { style: 'arp-up-16', backing: false, bpm: 88 })
+    const events = barEvents(g, 0)
+    expect(events.some((e) => e.kind === 'drum' || (e.kind === 'on' && e.part === 'bass'))).toBe(
+      false,
+    )
+    expect(events.filter((e) => e.kind === 'on' && e.part === 'chords')).toHaveLength(16)
+  })
+
+  it('offers the key’s pentatonic first, then its mode’s scales', () => {
+    const minor = chartOf(['Cm7'], { tonic: 0, mode: 'minor' }).chart!
+    const g = chartGroove(minor, soul, { style: 'stabs', backing: true, bpm: 90 })
+    expect([g.soloScale, ...g.altScales]).toEqual(['minor pentatonic', 'minor blues', 'dorian'])
   })
 })

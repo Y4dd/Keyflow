@@ -12,6 +12,8 @@ import { createGroovePlayer, GROOVE_BASS, GROOVE_CHORDS } from '../audio/tone/gr
 import { createInstrument } from '../audio/tone/instrument.ts'
 import { BEATS_PER_BAR, type KitId, type KitSetId } from '../grooves/groove.ts'
 import { GROOVES } from '../grooves/library.ts'
+import { CHART_ID } from '../grooves/chart.ts'
+import { grooveOf } from '../state/groove.ts'
 import { createMaster } from '../audio/tone/master.ts'
 import { dropouts, onsetTime, pitchHz, windowStats, type WindowStats } from './signal.ts'
 
@@ -138,7 +140,7 @@ export async function renderPreset(spec: RenderSpec): Promise<RenderResult> {
 }
 
 export interface GrooveRenderSpec {
-  /** A groove id from src/grooves/library.ts, at its own key and tempo. */
+  /** A groove id from src/grooves/library.ts, at its own key and tempo; or Jam's chart as set now. */
   groove: string
   /** One window per bar, in order. */
   bars: number
@@ -157,13 +159,17 @@ export interface GrooveRenderSpec {
   kit?: KitId
   /** shortcut: P7-T5's audition of kit sets; goes with the sets not picked. */
   kitSet?: KitSetId
+  /** [from, to] in seconds: each window's pitch (pitchHz), searching `pitchRange`. */
+  pitchWindows?: [number, number][]
+  pitchRange?: [minHz: number, maxHz: number]
 }
 
 /** A groove render's samples (the first channel), rate and bar length, s. */
 export async function grooveSamples(
   spec: GrooveRenderSpec,
 ): Promise<{ samples: Float32Array; rate: number; bar: number }> {
-  const groove = GROOVES.find((g) => g.id === spec.groove)
+  const groove =
+    spec.groove === CHART_ID ? grooveOf(CHART_ID) : GROOVES.find((g) => g.id === spec.groove)
   if (!groove) throw new Error(`Unknown groove ${spec.groove}`)
   const bar = (BEATS_PER_BAR * 60) / groove.tempo
   const buffer = await Tone.Offline(
@@ -204,11 +210,19 @@ export async function grooveSamples(
 /** Renders a groove offline through the engine's mixer buses and master; peak per bar, and its dropouts. */
 export async function renderGroove(
   spec: GrooveRenderSpec,
-): Promise<{ peak: number; bars: number[]; dropouts: number }> {
+): Promise<{ peak: number; bars: number[]; dropouts: number; pitches: (number | null)[] }> {
   const { samples, rate, bar } = await grooveSamples(spec)
   const bars = Array.from(
     { length: spec.bars },
     (_, i) => windowStats(samples, rate, i * bar, (i + 1) * bar).peak,
   )
-  return { peak: Math.max(...bars), bars, dropouts: dropouts(samples, rate) }
+  const range = spec.pitchRange ?? [40, 1000]
+  return {
+    peak: Math.max(...bars),
+    bars,
+    dropouts: dropouts(samples, rate),
+    pitches: (spec.pitchWindows ?? []).map(([from, to]) =>
+      pitchHz(samples, rate, from, to, ...range),
+    ),
+  }
 }

@@ -18,6 +18,9 @@ import {
   type ZoneSound,
 } from '../audio/zones.ts'
 import { BEND_KEYS, DEFAULT_BEND_KEY } from '../input/computer/bend.ts'
+import { CHART_TEMPO, CHART_TEXT_MAX, DEFAULT_JAM_CHART, type JamChart } from '../grooves/chart.ts'
+import { GROOVES } from '../grooves/library.ts'
+import { CHORD_STYLES } from '../grooves/styles.ts'
 import type { Wheels } from '../music/highlight.ts'
 import type { Minutes } from '../practice/today.ts'
 import { LOOKS, type Look } from '../ui/canvas/keys.ts'
@@ -47,6 +50,8 @@ export interface Settings {
   todayMinutes: Minutes
   /** Sound was started on an earlier visit, so the page can say a click brings it back. */
   audioStarted: boolean
+  /** Jam's own chart (P7-T10): its text, key, tempo, style and backing. */
+  jamChart: JamChart
 }
 
 const DEFAULT_KNOBS = Object.fromEntries(PRESETS.map((p) => [p.id, defaultKnobs(p)])) as Record<
@@ -69,6 +74,7 @@ export const DEFAULT_SETTINGS: Settings = {
   chordName: true,
   todayMinutes: 5,
   audioStarted: false,
+  jamChart: DEFAULT_JAM_CHART,
 }
 
 const WHEELS: readonly Wheels[] = [0, 1, 2, 3]
@@ -180,6 +186,23 @@ function calibration(v: unknown): Settings['calibration'] {
   }
 }
 
+function jamChart(v: unknown): JamChart {
+  const d = DEFAULT_JAM_CHART
+  if (!isObj(v)) return d
+  return {
+    text: typeof v.text === 'string' && v.text.length <= CHART_TEXT_MAX ? v.text : d.text,
+    tonic:
+      Number.isInteger(v.tonic) && (v.tonic as number) >= 0 && (v.tonic as number) < 12
+        ? (v.tonic as number)
+        : d.tonic,
+    mode: v.mode === 'major' || v.mode === 'minor' ? v.mode : d.mode,
+    bpm: num(v.bpm) ? Math.min(CHART_TEMPO[1], Math.max(CHART_TEMPO[0], Math.round(v.bpm))) : d.bpm,
+    style: CHORD_STYLES.find((c) => c.id === v.style)?.id ?? d.style,
+    // null is a choice (the chords alone); a groove since removed falls back
+    backing: v.backing === null ? null : (GROOVES.find((g) => g.id === v.backing)?.id ?? d.backing),
+  }
+}
+
 /**
  * Loaded settings, under any change made while they loaded: a setting that changed since
  * startup (`atStart` → `now`) keeps its new value, so a slow first IndexedDB open can't undo a
@@ -216,5 +239,6 @@ export function parseSettings(raw: unknown): Settings {
     chordName: bool(v.chordName, d.chordName),
     todayMinutes: MINUTES.find((m) => m === v.todayMinutes) ?? d.todayMinutes,
     audioStarted: bool(v.audioStarted, d.audioStarted),
+    jamChart: jamChart(v.jamChart),
   }
 }

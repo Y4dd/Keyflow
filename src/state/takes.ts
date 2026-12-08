@@ -40,7 +40,7 @@ import {
   type Take,
 } from '../analysis/take.ts'
 import { contextToPerfMs } from '../audio/latency.ts'
-import { pentatonicOf } from '../grooves/chart.ts'
+import { CHART_ID, pentatonicOf } from '../grooves/chart.ts'
 import { BEATS_PER_BAR, PPQ, transpose } from '../grooves/groove.ts'
 import { GROOVES } from '../grooves/library.ts'
 import { inputBus } from '../input/bus.ts'
@@ -128,9 +128,16 @@ const isLoaded = (ref: SongRef) => {
   return s.status === 'ready' && s.name === ref.name && Math.abs(s.duration - ref.duration) < 0.01
 }
 
-/** A take can replay only over a groove the app still has, or its song loaded in the Song view. */
+/**
+ * A take can replay only over a groove the app still has, its song loaded in the Song view, or its
+ * chart (P7-T10) as Jam's chart reads now.
+ */
 export const canReplay = (take: Take) =>
-  take.song ? isLoaded(take.song) : GROOVES.some((g) => g.id === take.grooveId)
+  take.song
+    ? isLoaded(take.song)
+    : take.chart
+      ? take.chart.text === useGrooveStore.getState().chart.text
+      : GROOVES.some((g) => g.id === take.grooveId)
 
 /**
  * Starts the groove from the top: the transport start in performance ms, with the clock
@@ -271,6 +278,7 @@ export const takes = {
         offsetMs: c.offsetMs,
         offsetLeadMs: c.outputTimestampLeadMs,
         leadMs: started.lead,
+        ...(g.grooveId === CHART_ID && { chart: { text: g.chart.text, mode: g.chart.mode } }),
       },
       unsubscribe: inputBus.subscribe(recorder.add),
       run: exercise && {
@@ -344,7 +352,17 @@ export const takes = {
     replayOver = 'groove'
     const { grooveId, tonic, bpm, scale, countIn } = take
     loopBefore = useGrooveStore.getState().loop
-    useGrooveStore.setState({ grooveId, tonic, bpm, scale, countIn, loop: true })
+    const { chart } = useGrooveStore.getState()
+    useGrooveStore.setState({
+      grooveId,
+      tonic,
+      bpm,
+      scale,
+      countIn,
+      loop: true,
+      // its chart's key (the same text: canReplay), so the chart reads as it was played
+      ...(take.chart && { chart: { ...chart, tonic, mode: take.chart.mode } }),
+    })
     const started = playFromTop()
     if (!started) {
       restoreLoop()

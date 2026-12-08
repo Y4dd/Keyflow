@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createHeldNotes } from '../analysis/recognize.ts'
 import { inputBus } from '../input/bus.ts'
+import { CHART_ID } from '../grooves/chart.ts'
 import { GROOVES } from '../grooves/library.ts'
 import type { Progression } from '../music/progressions.ts'
 import { pretty } from '../music/spelling.ts'
@@ -138,11 +139,15 @@ export function LearnPanel() {
       sound(null)
     }
   }, [showList])
-  // as Today's Comp block: a groove of the progression's mode, the current one if it is
+  // as Today's Comp block: a groove of the progression's mode, the current one if it is (not Jam's
+  // chart, P7-T10: the run's key would become the chart's)
   const comp = (g: Progression) =>
     apply.open({
       route: 'comp',
-      grooveId: grooveMode === g.mode ? grooveId : GROOVES.find((x) => x.key.mode === g.mode)!.id,
+      grooveId:
+        grooveMode === g.mode && grooveId !== CHART_ID
+          ? grooveId
+          : GROOVES.find((x) => x.key.mode === g.mode)!.id,
       tonic: ROOTS.indexOf(idRoot(key.tonic)),
       prog: g.id,
     })
@@ -320,6 +325,7 @@ export function LearnPanel() {
                   {x.name}
                 </option>
               ))}
+              <option value={CHART_ID}>Your chart</option>
             </select>
           </label>
           {/* the key beside the picker, so a groove's four chords fit one line under it; outside

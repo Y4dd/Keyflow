@@ -4,6 +4,7 @@ import { CURRICULUM } from './curriculum.ts'
 import { PROGRESSIONS } from '../music/progressions.ts'
 import { CHORDS, drillOf, SCALES } from './drills.ts'
 import { ELECTRO_FUNK_VAMP, GROOVES, NEO_SOUL_DRIFT, SOUL_GROOVE } from '../grooves/library.ts'
+import { barsOf, chartOf } from '../grooves/chart.ts'
 import {
   grooveChords,
   keyOf,
@@ -426,6 +427,21 @@ describe('the key’s spelling', () => {
 })
 
 describe('the groove’s own chords (P3-T9)', () => {
+  it('leaves off a chart’s chords the library doesn’t hold, so each one shown opens (P7-T10)', () => {
+    const key = { tonic: 0, mode: 'major' } as const
+    const { chart } = chartOf(
+      barsOf('| Dm7 | G13 | C6 | Eb7 | G7#9 | Cadd9 | C/E | F#dim7 | A7 |'),
+      key,
+    )
+    const row = grooveChords(
+      key,
+      chart!.progression.map((p) => p.rn),
+    )
+    expect(row.chords.map((c) => c.symbol)).toEqual(['Dm7', 'E♭7', 'A7'])
+    for (const c of row.chords)
+      expect(() => libraryEntry(c.pick, { tonic: 'C', mode: 'major' })).not.toThrow()
+  })
+
   const rns = (g: { progression: { rn: string }[] }) => g.progression.map((p) => p.rn)
 
   it('lists each chord once, by numeral in the groove’s key, as a pick at its root', () => {

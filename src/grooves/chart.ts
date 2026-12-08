@@ -9,6 +9,7 @@
 import { Chord, Note, RomanNumeral } from 'tonal'
 import { chordOf, pc, raisedDim, type Key, type ScaleId } from '../music/harmony.ts'
 import { BEATS_PER_BAR, type Groove, type ProgressionStep } from './groove.ts'
+import type { ChordStyleId } from './styles.ts'
 
 /** What harmonyAt reads from a groove: a chart is a groove without its backing. */
 export type Chart = Pick<Groove, 'key' | 'progression' | 'soloScale' | 'bars'>
@@ -156,5 +157,68 @@ export function chartOf(
         }
       : null,
     problems,
+  }
+}
+
+/** Jam's own chart (P7-T10): the groove id it plays under, in Jam's Groove menu. */
+export const CHART_ID = 'chart'
+
+/** The tempo range a chart offers (whole BPM): no groove's tempo to centre on. */
+export const CHART_TEMPO: readonly [number, number] = [60, 140]
+
+/** The longest chart text kept: far past any song's chart, short of a paste gone wrong. */
+export const CHART_TEXT_MAX = 4000
+
+/** Jam's chart as kept in the settings (P7-T10): the text as typed and how it plays. */
+export interface JamChart {
+  text: string
+  /** Key tonic, pitch class. */
+  tonic: number
+  mode: Key['mode']
+  bpm: number
+  style: ChordStyleId
+  /** The groove whose drums, bass and chord voicing play under it; null for the chords alone. */
+  backing: string | null
+}
+
+export const DEFAULT_JAM_CHART: JamChart = {
+  text: '| Dm7 | G7 | Cmaj7 | A7 |',
+  tonic: 0,
+  mode: 'major',
+  bpm: 96,
+  // shortcut: P7-T10's taste step picks the default style; until then the soul one
+  style: 'broken',
+  backing: 'soul-groove',
+}
+
+/** The scales a chart's solo-scale picker offers past its pentatonic. */
+const ALT_SCALES: Record<Key['mode'], ScaleId[]> = {
+  major: ['major', 'mixolydian'],
+  minor: ['minor blues', 'dorian'],
+}
+
+/**
+ * A chart as a groove: its chords on `pattern`'s drums, bass and chord voicing (a groove), which
+ * follow the chart as they follow a groove's own chords; with `backing` off the drums and bass are
+ * silent and only the chords play, in `style`.
+ */
+export function chartGroove(
+  chart: Chart,
+  pattern: Groove,
+  opts: { style: ChordStyleId; backing: boolean; bpm: number },
+): Groove {
+  return {
+    ...pattern,
+    id: CHART_ID,
+    name: 'Your chart',
+    tempo: opts.bpm,
+    key: chart.key,
+    bars: chart.bars,
+    progression: chart.progression,
+    soloScale: chart.soloScale,
+    altScales: ALT_SCALES[chart.key.mode],
+    drums: opts.backing ? pattern.drums : {},
+    bass: opts.backing ? pattern.bass : { ...pattern.bass, notes: [] },
+    chords: { ...pattern.chords, style: opts.style },
   }
 }

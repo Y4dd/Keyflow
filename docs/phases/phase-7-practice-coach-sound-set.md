@@ -265,7 +265,7 @@ The user wants a typed chart to play by itself in a chosen style (2026-12-07). T
 
 **Built:** `src/grooves/styles.ts` holds `CHORD_STYLES` (seven ids for P7-T10's picker: `stabs`, `arp-up-8`, `arp-up-16`, `arp-updown-8`, `arp-updown-16`, `pad`, `broken`) and a pure `styleHits(style, start, length, size)`. `Groove.chords.style` is optional; none or `stabs` plays the groove's own `hits` through the old path (a test holds every shipped groove to identical events). The other styles work on **spans**: one chord inside one bar, cut at the bar line or a chord change (rounded up to the next 16th, since a chart can split a bar in thirds), so a pad or a held root never sounds over the next chord and an arpeggio starts again on each chord; every note ends by its span, so a bar's events need only its own spans and the last bar's. **Pad:** the whole voicing held for the span (0.55). **Arpeggios:** the voicing's notes in turn, one per 8th or 16th, 0.7 on a beat and 0.55 off it; up and down does not repeat the top or bottom note (0 1 2 1; a 4-note voicing has a 6-note cycle, cut by the span). **Broken (soul):** the chord root just below the voicing's lowest note on 1 and 3 (0.75, held a half bar), the voicing on the "and" of each (0.6); the shipped voicings start on a 3rd, so this root is a new pitch below them. Empty `hits` mutes the part in every style, so the comping mute in `state/groove.ts` (`hits: []`) holds. **For P7-T10:** the player builds each bar half a bar ahead and the next bar sends this bar's offs, so changing the style or the mute while playing would leave a pad or broken chord hanging until Stop; release the chords part on such a change (today only key, tempo and loop change live).
 
-### P7-T10: Jam plays your chart
+### P7-T10: Jam plays your chart [built 2026-12-08, manual check pending]
 **Depends on:** P7-T9, P7-T5 (both touch the groove panel), P5-T5, P5-T6. **Model:** Opus.
 
 Jam gets a source: a built-in groove, or **your chart**. Typing chords (symbols, or numerals in a chosen key), a tempo and a style (P7-T9) makes the chart play by itself. Drums and bass come from a chosen groove's patterns and follow the chart, or are off so only the chords play. Jam's highlighting, soloing and comping read the chart as they read a groove, through `chartOf` (`src/grooves/chart.ts`), as P5-T6's jam over a song does. This takes the backlog's "chord-chart-only song".
@@ -273,6 +273,45 @@ Jam gets a source: a built-in groove, or **your chart**. Typing chords (symbols,
 - **Storage:** the chart text, key, tempo and style are kept in settings, with no Dexie change. A library of saved charts is out of scope.
 - **Automated:** typing a chart plays its chords in the chosen style, through the offline render. Bars, changes and highlighting follow the chart (Playwright, simulated source). Drums and bass go on and off.
 - **Manual:** one taste step from the stand. Look at the new source and field, then hear the four styles over one chart and pick the default.
+
+**Built:**
+- **The chart is a groove:** `chartGroove` (`grooves/chart.ts`, pure) turns `chartOf`'s timeline into a `Groove` with the id `CHART_ID`. The keys, the chord readout, Comp, exercises and takes read it through `grooveOf` as they read any groove, so nothing downstream changed.
+  - **Backing:** the chosen groove's drums, bass, swing and chord voicing (its bass degrees follow the chart). With the backing off, there are no drums and no bass notes, and only the chords play in the style.
+  - **Its own tempo range:** 60–140 BPM, since a chart has no groove tempo to take ±30% of.
+- **Reading:** the chart is read in its own key, never transposed after. A typed Fm7 stays Fm7 when the key changes, and numerals move with it, as in P5-T5's Song chart.
+  - The Key menu offers all 24 keys under the chart, and the tonic chosen there is the chart's.
+  - A chart that doesn't read can't play (Play is disabled), and the keys show its key's I chord.
+- **Live changes:** the key and tempo change live, as for a groove.
+  - A style, backing or mode change restarts from the count-in. This is P7-T9's rule: the bar already scheduled holds the old style's notes, whose offs a bar of the new one wouldn't send.
+  - Typing in the chart while it plays stops it, since restarting on every key typed would be worse.
+  - Every edit is locked while a take, a replay, a comp run or a lick pass runs, as the Groove menu is.
+- **UI:**
+  - **Source:** "Your chart" is the last entry under Groove, and choosing it in Jam opens the editor.
+  - **The Chart panel:** Jam's fourth panel (Takes · Licks · Chart · Mix) holds the two-row field, its one line, the chord buttons, then Style (P7-T9's seven ids) and "Drums and bass" (a groove, or "Off: the chords alone"). The line gives the first bar that doesn't read and why, or how many bars in which key.
+  - **Chord buttons:** two rows, the key's diatonic 7ths, then its secondary dominants (P8-T3's list). Each adds a bar of one chord, written as the symbol the field would take (`tokenOf`, a unit test over all 24 keys reads every one back).
+  - **Shared lists:** the numeral lists moved from `practice/library.ts` to `music/harmony.ts` (`KEY_SEVENTHS`, `SECONDARY_DOMINANTS`), so Jam doesn't load the drill library.
+  - **Default chart:** | Dm7 | G7 | Cmaj7 | A7 | in C major at 96 BPM over the soul groove, so Play works at once.
+- **Storage:**
+  - The text, key, mode, tempo, style and backing are a `jamChart` setting, with each field validated and the text capped at 4000 characters. No Dexie change.
+  - **Takes:** a take over the chart keeps `chart: {text, mode}`, which `parseTake` validates (no `TAKE_FORMAT` change). Its chords are read from that, and it replays only while the chart's text is the same, as a song take needs its song.
+- **Default style:** Broken (soul), until the taste step picks one (a `shortcut:`).
+- **Review fixes:**
+  - **Learn:** its "This groove" row is built from the chart too. It now leaves off chords the library doesn't hold (C6, G13, add9, a slash chord), because opening one threw and blanked the app. The row also spells an off-key flat or raised degree with its own accidental (♭III7 in C is E♭7, not D♯7). Learn's groove menu offers Your chart, and its Comp link never keeps the chart (the run's key would re-key it).
+  - **Lines:** "then again from the top" shows only with Loop on. Play's tip tells an empty chart from a bad bar. A chart take's "Save as a lick" says it can't yet (a `shortcut:`: a lick is cut on the groove's swing).
+  - **Limits:** the field stops at the 4000 characters the setting keeps, and a chart's tempo ramp starts no lower than 60.
+- **Dismissed:** a chart picked in the first seconds of a slow settings load keeps the default chart's tempo; that window is too small to guard.
+- **Automated:**
+  - Unit tests: `chart.test.ts` (the groove over a backing and without one), `chartEdit.test.ts` (the buttons over 24 keys, adding a bar), `take.test.ts` (a chart take's chords and its storage round trip), `settings.test.ts` (the setting's parse), `library.test.ts` (Learn's row over a chart's unusual chords).
+  - `jam-chart.spec.ts`:
+    - a bad bar named and Play disabled;
+    - a button adding a bar;
+    - the keys and the readout following the chart while it plays;
+    - the chart kept over a reload;
+    - a style and backing change while a pad plays, which restarts and leaves at most an arpeggio's note or two held (it fails with the restart removed);
+    - offline renders: the root alone on 1 in Broken and the 3rd first in an arpeggio, bar by bar, with the drums and bass heard with the backing on and silent with it off;
+    - a take over the chart scored against it (simulated notes), and its Replay disabled once the chart changes;
+    - the panel fitting at both sizes.
+- **Manual:** [`P7-T10.md`](../manual-tests/P7-T10.md), one taste step.
 
 ### P7-T8: Design round (phase end)
 **Depends on:** P7-T2, P7-T3, P7-T5, P7-T7, P7-T10. **Model:** Opus.

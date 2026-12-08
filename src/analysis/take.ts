@@ -59,6 +59,11 @@ export interface Take {
   leadMs: number | null
   /** Played over a song (P5-T6), not a groove: then `grooveId` is SONG_TAKE. */
   song?: SongRef
+  /**
+   * Played over Jam's own chart (P7-T10): then `grooveId` is CHART_ID. The chart as typed and its
+   * key's mode; the tonic is the take's.
+   */
+  chart?: { text: string; mode: KeyMode }
 }
 
 /** A song take's `grooveId`: no groove has it. */
@@ -206,6 +211,8 @@ export function parseTake(raw: unknown): Take | null {
     return null
   const song = parseSong(t.song)
   if (song === null) return null
+  const chart = t.chart === undefined ? undefined : parseChart(t.chart)
+  if (chart === null) return null
   return {
     format: TAKE_FORMAT,
     createdAt: t.createdAt,
@@ -221,7 +228,17 @@ export function parseTake(raw: unknown): Take | null {
     offsetLeadMs: (t.offsetLeadMs ?? null) as number | null,
     leadMs: t.leadMs as number | null,
     ...(song && { song }),
+    ...(chart && { chart }),
   }
+}
+
+/** A take's chart (P7-T10), checked: null if it can't be read. */
+function parseChart(raw: unknown): Take['chart'] | null {
+  if (typeof raw !== 'object' || raw === null) return null
+  const c = raw as Record<string, unknown>
+  return typeof c.text === 'string' && (c.mode === 'major' || c.mode === 'minor')
+    ? { text: c.text, mode: c.mode }
+    : null
 }
 
 /** A take's song, checked: undefined for a groove take, null if it's there but can't be read. */
@@ -304,6 +321,8 @@ export function timelineOf(take: Take): Chart | null {
     return song.chart
       ? chartOf(barsOf(song.chart), { tonic: take.tonic, mode: song.mode }).chart
       : null
+  if (take.chart)
+    return chartOf(barsOf(take.chart.text), { tonic: take.tonic, mode: take.chart.mode }).chart
   const g = GROOVES.find((x) => x.id === take.grooveId)
   return g ? transpose(g, take.tonic - g.key.tonic) : null
 }

@@ -23,6 +23,9 @@ const STEPS_PER_BAR = BEATS_PER_BAR * STEPS_PER_BEAT
 /** Why a take can't give a lick at all, or null when it can. */
 export function cantCut(take: Take): string | null {
   if (take.song) return 'Only a take over a groove can be saved as a lick.'
+  // shortcut: a lick is cut on its groove's swing, which a chart take doesn't keep; keep the
+  // backing's id in the take if a chart take's licks are wanted
+  if (take.chart) return 'A take over your chart can’t be saved as a lick yet.'
   if (!GROOVES.some((g) => g.id === take.grooveId))
     return 'Its groove isn’t in the app any more, so it can’t be saved as a lick.'
   if (takeBars(take).length === 0) return 'No notes after the count-in to save as a lick.'

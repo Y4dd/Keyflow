@@ -40,6 +40,14 @@ const CHANGED: Settings = {
   chordName: false,
   todayMinutes: 30,
   audioStarted: true,
+  jamChart: {
+    text: '| Cm7 | F7 |',
+    tonic: 3,
+    mode: 'minor',
+    bpm: 84,
+    style: 'arp-up-8',
+    backing: null,
+  },
 }
 
 describe('toStored', () => {
@@ -113,6 +121,7 @@ describe('parseSettings', () => {
       wheels: 1.5,
       todayMinutes: 20,
       audioStarted: 'true',
+      jamChart: { text: 5, tonic: 12, mode: 'dorian', bpm: 400, style: 'polka', backing: 'gone' },
     })
     expect(s.layout).toEqual({
       split: true,
@@ -142,6 +151,7 @@ describe('parseSettings', () => {
       todayMinutes: 5,
       audioStarted: false,
     })
+    expect(s.jamChart).toEqual({ ...DEFAULT_SETTINGS.jamChart, bpm: 140 })
   })
 
   it.each([

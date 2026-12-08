@@ -8,6 +8,7 @@ import { DataPanel } from './ui/DataPanel.tsx'
 import { Dock } from './ui/Dock.tsx'
 import { DrillPanel } from './ui/DrillPanel.tsx'
 import { GrooveNote, Mix, StopGroove } from './ui/GroovePanel.tsx'
+import { JamChart } from './ui/JamChart.tsx'
 import { KeysHelp } from './ui/KeysHelp.tsx'
 import { LicksPanel } from './ui/LicksPanel.tsx'
 import { MidiPanel } from './ui/MidiPanel.tsx'
@@ -110,6 +111,7 @@ function TopBar({ route, inert }: { route: Route | null; inert: boolean }) {
 const PANELS = [
   { id: 'takes', label: 'Takes' },
   { id: 'licks', label: 'Licks' },
+  { id: 'chart', label: 'Chart' },
   { id: 'mix', label: 'Mix' },
 ] as const
 
@@ -141,7 +143,15 @@ function JamView() {
           </label>
         ))}
       </div>
-      {panel === 'takes' ? <TakesPanel /> : panel === 'licks' ? <LicksPanel /> : <Mix />}
+      {panel === 'takes' ? (
+        <TakesPanel />
+      ) : panel === 'licks' ? (
+        <LicksPanel />
+      ) : panel === 'chart' ? (
+        <JamChart />
+      ) : (
+        <Mix />
+      )}
     </>
   )
 }

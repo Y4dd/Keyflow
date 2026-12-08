@@ -5,6 +5,9 @@
 // The training-wheels level (Help on the keys) is saved with the settings (P2-T37).
 // shortcut: the groove, key, tempo and scale aren't saved; save them once coming back to them
 // matters (a "last jam" setting).
+// Jam's own chart (P7-T10) is a groove too, `CHART_ID`: its text, key, tempo, style and backing are
+// kept in the settings, and `grooveOf` builds it as a groove, so everything that reads a groove
+// (the keys, the chord readout, Comp, takes) reads the chart.
 
 import { create } from 'zustand'
 import {
@@ -19,6 +22,16 @@ import {
 import type { Wheels } from '../music/highlight.ts'
 import { scalePcs, type HarmonyAt, type ScaleId } from '../music/harmony.ts'
 import { GROOVES } from '../grooves/library.ts'
+import {
+  barsOf,
+  CHART_ID,
+  CHART_TEMPO,
+  chartGroove,
+  chartOf,
+  DEFAULT_JAM_CHART,
+  type Chart,
+  type JamChart,
+} from '../grooves/chart.ts'
 import { rhythmOf, rhythmPattern } from '../grooves/rhythms.ts'
 import type { RhythmPattern } from '../analysis/comping.ts'
 import { progItem } from '../music/progressions.ts'
@@ -83,6 +96,11 @@ export interface GrooveState {
   kit: KitId | null
   /** shortcut: P7-T5's audition of kit sets; goes with the sets not picked. */
   kitSet: KitSetId
+  /**
+   * Jam's own chart (P7-T10), played with `grooveId` CHART_ID. Its tonic follows the key while it
+   * plays; its tempo, the tempo slider's.
+   */
+  chart: JamChart
 }
 
 const first = GROOVES[0]!
@@ -106,12 +124,41 @@ export const useGrooveStore = create<GrooveState>(() => ({
   lick: null,
   kit: null,
   kitSet: DEFAULT_KIT_SET,
+  chart: DEFAULT_JAM_CHART,
 }))
 
 const set = useGrooveStore.setState
 const get = useGrooveStore.getState
 
-export const grooveOf = (id: string): Groove => GROOVES.find((g) => g.id === id) ?? first
+export const grooveOf = (id: string): Groove =>
+  id === CHART_ID ? jamChart().groove : (GROOVES.find((g) => g.id === id) ?? first)
+
+/** Jam's chart read: its timeline, or null with each bar's problem; and as a groove. */
+export interface ReadJamChart {
+  chart: Chart | null
+  problems: (string | null)[]
+  groove: Groove
+}
+
+let read: { chart: JamChart; result: ReadJamChart } | null = null
+/** Jam's chart, read again only when it changes (the keys read it every frame). */
+export function jamChart(): ReadJamChart {
+  const c = get().chart
+  if (read?.chart !== c) {
+    const key = { tonic: c.tonic, mode: c.mode }
+    const { chart, problems } = chartOf(barsOf(c.text), key)
+    // a chart that doesn't read yet shows its key's own chord, and doesn't play
+    const shown = chart ?? chartOf([c.mode === 'major' ? 'I' : 'i'], key).chart!
+    const pattern = grooveOf(c.backing ?? first.id)
+    const groove = chartGroove(shown, pattern, {
+      style: c.style,
+      backing: c.backing !== null,
+      bpm: c.bpm,
+    })
+    read = { chart: c, result: { chart, problems, groove } }
+  }
+  return read.result
+}
 
 /** The `prog:` item Comp's run plays, or null with no progression chosen. */
 export const runItem = (): string | null => {
@@ -128,18 +175,19 @@ export const looping = (): boolean =>
 
 // The groove the player plays, untransposed: the chosen one, or the run's (in its own key),
 // built again only when the choice changes, since the keyboard reads it every frame.
-let based: { at: string; groove: Groove } | null = null
+let based: { at: string; chart: JamChart; groove: Groove } | null = null
 function baseGroove(): Groove {
   const { grooveId, rhythm, solo, lick } = get()
   const item = runItem()
   const two = twoHanded()
   const at = `${grooveId} ${item} ${rhythm} ${two} ${solo} ${lick}`
-  if (based?.at !== at) {
+  if (based?.at !== at || (grooveId === CHART_ID && based.chart !== get().chart)) {
     const own = item ? runGroove(grooveOf(grooveId), item) : grooveOf(grooveId)
     const licked = lick && allLicks().find((l) => l.id === lick)
     const g = solo ? exerciseGroove(own) : licked ? lickGroove(own, licked) : own
     based = {
       at,
+      chart: get().chart,
       groove: {
         ...g,
         // you are the chord part to a pattern, and the bass with two hands
@@ -151,11 +199,20 @@ function baseGroove(): Groove {
   return based.groove
 }
 
-/** The BPM range the tempo control offers for a groove: its tempo ±30%, whole BPM. */
-export const tempoRange = (groove: Groove): [number, number] => [
-  Math.round(groove.tempo * (1 - TEMPO_RANGE)),
-  Math.round(groove.tempo * (1 + TEMPO_RANGE)),
-]
+/** The BPM range the tempo control offers for a groove: its tempo ±30%, whole BPM; a chart's own. */
+export const tempoRange = (groove: Groove): [number, number] =>
+  groove.id === CHART_ID
+    ? [...CHART_TEMPO]
+    : [Math.round(groove.tempo * (1 - TEMPO_RANGE)), Math.round(groove.tempo * (1 + TEMPO_RANGE))]
+
+/** Jam's chart as the player plays it after a change that would strand its notes: from the top. */
+const restartChart = () => {
+  if (get().grooveId === CHART_ID && get().playing) playAgain()
+}
+/** Plays again from the top, or stops when it can't (a chart that doesn't read). */
+const playAgain = () => {
+  if (groove.play() === null) groove.stop()
+}
 
 function settings(): GrooveSettings {
   const s = get()
@@ -227,6 +284,7 @@ export const groove = {
   play(): number | null {
     const engine = audio.engine()
     if (!engine || engine.state() !== 'running') return null
+    if (get().grooveId === CHART_ID && !jamChart().chart) return null // a bar doesn't read
     endedByItself = false
     const start = engine.groove().play(settings(), () => {
       endedByItself = true
@@ -247,16 +305,21 @@ export const groove = {
    */
   setGroove(id: string) {
     const g = grooveOf(id)
-    const bpm = get().ramp ? rampStart(g.tempo) : g.tempo
+    const [min, max] = tempoRange(g)
+    // a slow chart's ramp would start under its range (P7-T10)
+    const bpm = Math.min(max, Math.max(min, get().ramp ? rampStart(g.tempo) : g.tempo))
     // Its own scale too: another groove's alternative may clash with its chords (P1-T3).
     set({ grooveId: g.id, tonic: g.key.tonic, bpm, scale: g.soloScale, kit: null })
-    if (get().playing) groove.play()
+    if (get().playing) playAgain()
     else audio.engine()?.setTempo(bpm)
   },
   setTonic: (tonic: number) => change({ tonic: ((tonic % 12) + 12) % 12 }),
   setBpm(bpm: number) {
     const [min, max] = tempoRange(grooveOf(get().grooveId))
-    change({ bpm: Math.min(max, Math.max(min, Math.round(bpm))) })
+    const next = Math.min(max, Math.max(min, Math.round(bpm)))
+    // the chart keeps its tempo, but not a ramp's: its top is the chart's own tempo
+    if (get().grooveId === CHART_ID && !get().ramp) set({ chart: { ...get().chart, bpm: next } })
+    change({ bpm: next })
   },
   setLoop: (loop: boolean) => change({ loop }),
   setScale(scale: ScaleId) {
@@ -302,6 +365,36 @@ export const groove = {
   setKitSet: (kitSet: KitSetId) => change({ kitSet }),
   /** Applies from the next play. */
   setCountIn: (countIn: boolean) => set({ countIn }),
+  /** The saved chart, as loaded (src/state/settings.ts). */
+  setChart: (chart: JamChart) => set({ chart }),
+  /**
+   * The chart's text. A playing chart stops: its new bars would strand the old ones' notes (a pad,
+   * a broken chord), and restarting on every key typed would be worse.
+   */
+  setChartText(text: string) {
+    if (get().grooveId === CHART_ID && get().playing) groove.stop()
+    set({ chart: { ...get().chart, text } })
+  },
+  /** The chart's mode (the Key menu's tonic is `setTonic`): its own pentatonic, from the top. */
+  setChartMode(mode: JamChart['mode']) {
+    if (mode === get().chart.mode) return
+    set({ chart: { ...get().chart, mode } })
+    if (get().grooveId === CHART_ID) set({ scale: jamChart().groove.soloScale })
+    restartChart()
+  },
+  /**
+   * How the chart's chords play, and the groove under it (null: the chords alone). A playing chart
+   * starts again from the top: the bars already scheduled hold the old style's notes, whose ends a
+   * bar of the new one wouldn't send (P7-T9).
+   */
+  setChartStyle(style: JamChart['style']) {
+    set({ chart: { ...get().chart, style } })
+    restartChart()
+  },
+  setChartBacking(backing: string | null) {
+    set({ chart: { ...get().chart, backing } })
+    restartChart()
+  },
 }
 
 // The engine stops the groove itself when the audio context stops running. When sound starts,
@@ -319,4 +412,7 @@ useAudioStore.subscribe((s, prev) => {
 })
 useGrooveStore.subscribe((s, prev) => {
   if (s.scale !== prev.scale || s.tonic !== prev.tonic) audio.engine()?.setSoloScale(soloScale())
+  // the chart's key is the one chosen while it's the groove (a replay sets it too)
+  if (s.grooveId === CHART_ID && s.tonic !== s.chart.tonic)
+    set({ chart: { ...s.chart, tonic: s.tonic } })
 })

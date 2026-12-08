@@ -53,9 +53,12 @@ const when = (t: number) =>
 const grooveName = (take: Take) =>
   take.song
     ? `Song: ${songTitle(take.song.name)}`
-    : (GROOVES.find((g) => g.id === take.grooveId)?.name ?? 'A groove no longer in the app')
+    : take.chart
+      ? 'Your chart'
+      : (GROOVES.find((g) => g.id === take.grooveId)?.name ?? 'A groove no longer in the app')
 
-const modeOf = (take: Take) => take.song?.mode ?? grooveOf(take.grooveId).key.mode
+const modeOf = (take: Take) =>
+  take.song?.mode ?? take.chart?.mode ?? grooveOf(take.grooveId).key.mode
 
 const keyOf = (take: Take) => {
   const mode = modeOf(take)
@@ -460,7 +463,9 @@ function TakeView({
                 !canReplay(take)
                   ? take.song
                     ? `Load ${songTitle(take.song.name)} in Song to replay it over the song; the export still works.`
-                    : 'Its groove isn’t in the app any more, so it can’t replay; the export still works.'
+                    : take.chart
+                      ? 'Your chart has changed since, so it can’t replay over it; the export still works.'
+                      : 'Its groove isn’t in the app any more, so it can’t replay; the export still works.'
                   : !running
                     ? 'Turn sound on to replay.'
                     : take.song

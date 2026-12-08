@@ -151,3 +151,25 @@ export function degreeSemitones(quality: string, degree: number): number {
   const i = degree - 1
   return 12 * Math.floor(i / steps.length) + steps[i % steps.length]!
 }
+
+/** The key's chords while a 7th is shown (P3-T9), natural minor like the triads. */
+export const KEY_SEVENTHS: Record<KeyMode, string[]> = {
+  major: ['Imaj7', 'ii7', 'iii7', 'IVmaj7', 'V7', 'vi7', 'viiø7'],
+  minor: ['i7', 'iiø7', 'bIIImaj7', 'iv7', 'v7', 'bVImaj7', 'bVII7'],
+}
+/** Each key's secondary dominants (P8-T3), as written, each with the chord it is the V7 of. */
+export const SECONDARY_DOMINANTS: Record<KeyMode, [string, string][]> = {
+  major: [
+    ['VI7', 'ii7'],
+    ['VII7', 'iii7'],
+    ['I7', 'IVmaj7'],
+    ['II7', 'V7'],
+    ['III7', 'vi7'],
+  ],
+  minor: [
+    ['I7', 'iv7'],
+    ['II7', 'v7'],
+    ['bIII7', 'bVImaj7'],
+    ['IV7', 'bVII7'],
+  ],
+}

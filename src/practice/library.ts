@@ -6,7 +6,14 @@ import { ChordType, Interval, Note, RomanNumeral, Scale } from 'tonal'
 import { checkChord, type ChordMode } from '../analysis/recognize.ts'
 import { chord, sequence, type SimEvent } from '../input/sim/script.ts'
 import { degreeOfNumber, type Degree } from '../music/degrees.ts'
-import { chordOf, pc, type Key, type KeyMode } from '../music/harmony.ts'
+import {
+  chordOf,
+  KEY_SEVENTHS,
+  pc,
+  SECONDARY_DOMINANTS,
+  type Key,
+  type KeyMode,
+} from '../music/harmony.ts'
 import { PROGRESSIONS, type Progression } from '../music/progressions.ts'
 import { keyName, numeralText, pretty } from '../music/spelling.ts'
 import { voiceLead } from '../music/voicing.ts'
@@ -105,27 +112,6 @@ const NUMERALS: Record<KeyMode, string[]> = {
   major: ['I', 'ii', 'iii', 'IV', 'V', 'vi', 'vii°'],
   minor: ['i', 'ii°', 'bIII', 'iv', 'v', 'bVI', 'bVII'],
 }
-/** The key's chords while a 7th is shown (P3-T9), natural minor like the triads. */
-const SEVENTHS: Record<KeyMode, string[]> = {
-  major: ['Imaj7', 'ii7', 'iii7', 'IVmaj7', 'V7', 'vi7', 'viiø7'],
-  minor: ['i7', 'iiø7', 'bIIImaj7', 'iv7', 'v7', 'bVImaj7', 'bVII7'],
-}
-/** Each key's secondary dominants (P8-T3), as written, each with the chord it is the V7 of. */
-const SECONDARY: Record<KeyMode, [string, string][]> = {
-  major: [
-    ['VI7', 'ii7'],
-    ['VII7', 'iii7'],
-    ['I7', 'IVmaj7'],
-    ['II7', 'V7'],
-    ['III7', 'vi7'],
-  ],
-  minor: [
-    ['I7', 'iv7'],
-    ['II7', 'v7'],
-    ['bIII7', 'bVImaj7'],
-    ['IV7', 'bVII7'],
-  ],
-}
 /** tonal's chord type id ("M", "m7b5") to the curriculum's quality ("maj", "m7b5"). */
 // shortcut: only CHORDS' qualities, so a groove numeral like 13 or 7#9 throws; add it to CHORDS when a groove uses one
 const QUALITY_ID: Record<string, string> = Object.fromEntries(
@@ -199,7 +185,14 @@ function chordsInKey(
     chords: numerals.map((numeral) => {
       const d = drillOf(`rn:${root}:${key.mode}:${numeral}`)
       const c = chordOf(numeral, key.tonic)
-      const name = d.names[c.root]!
+      // a flat or raised degree off the key's notes keeps its accidental (♭III7 is E♭7 in C, not D♯7)
+      const own = d.names[c.root]!
+      const name =
+        /^b/.test(numeral) && own.includes('♯')
+          ? pretty(Note.pitchClass(Note.fromMidi(c.root)))
+          : /^#/.test(numeral) && own.includes('♭')
+            ? pretty(Note.pitchClass(Note.fromMidiSharps(c.root)))
+            : own
       return {
         numeral: numeralText(numeral),
         symbol: name + (SUFFIX[c.quality] ?? pretty(c.quality)),
@@ -212,18 +205,18 @@ function chordsInKey(
 
 /** A key's seven triads, or its seven diatonic 7ths. */
 export const keyOf = (tonic: string, mode: KeyMode, sevenths = false) =>
-  chordsInKey({ tonic: Note.chroma(tonic)!, mode }, (sevenths ? SEVENTHS : NUMERALS)[mode])
+  chordsInKey({ tonic: Note.chroma(tonic)!, mode }, (sevenths ? KEY_SEVENTHS : NUMERALS)[mode])
 
 /** A key's secondary dominants, each with the chord it leads to. */
 export function secondaryOf(tonic: string, mode: KeyMode): Secondary[] {
   const key = { tonic: Note.chroma(tonic)!, mode }
   const to = chordsInKey(
     key,
-    SECONDARY[mode].map(([, t]) => t),
+    SECONDARY_DOMINANTS[mode].map(([, t]) => t),
   ).chords
   return chordsInKey(
     key,
-    SECONDARY[mode].map(([v]) => v),
+    SECONDARY_DOMINANTS[mode].map(([v]) => v),
   ).chords.map((c, i) => ({ ...c, to: to[i]! }))
 }
 
@@ -441,9 +434,20 @@ export const heldVoicing = <V extends { tones: readonly number[]; mode: ChordMod
   voicings: readonly V[],
 ): V | undefined => voicings.find((v) => checkChord(held, v.tones, v.mode).ok)
 
-/** A groove's own chords (P3-T9), each once, in its key (pass the transposed tonic). */
-export const grooveChords = (key: Key, rns: readonly string[]) =>
-  chordsInKey(key, [...new Set(rns)])
+/**
+ * A groove's own chords (P3-T9), each once, in its key (pass the transposed tonic). Jam's chart
+ * (P7-T10) can hold chords the library doesn't (C6, G13, a slash chord): those stay off the row.
+ */
+export function grooveChords(key: Key, rns: readonly string[]) {
+  const known = [...new Set(rns)].filter((rn) => {
+    try {
+      return QUALITY_ID[chordOf(rn, key.tonic).quality] !== undefined && !rn.includes('/')
+    } catch {
+      return false
+    }
+  })
+  return chordsInKey(key, known)
+}
 
 export function libraryEntry({ root, type, quality, inversion }: Pick, k: LibraryKey): Entry {
   const same = (c: Diatonic) => idRoot(c.pick.root) === idRoot(root) && c.pick.quality === quality

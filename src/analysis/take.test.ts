@@ -329,3 +329,25 @@ describe('a song take (P5-T6)', () => {
     expect(timelineOf(take([], { grooveId: 'gone' }))).toBeNull()
   })
 })
+
+describe('a take over Jam’s chart (P7-T10)', () => {
+  const charted = take([], {
+    grooveId: 'chart',
+    tonic: 5,
+    chart: { text: '| ii7 | V7 |', mode: 'major' },
+  })
+
+  it('reads its chords from its chart in its key, bar by bar', () => {
+    const chart = timelineOf(charted)!
+    expect(harmonyAt(chart, 0).chordRoot).toBe(7) // ii7 in F: G
+    expect(harmonyAt(chart, 4 * PPQ).chordRoot).toBe(0) // V7: C
+    expect(timelineOf({ ...charted, chart: { text: 'Xq9', mode: 'major' } })).toBeNull()
+  })
+
+  it('keeps its chart through storage and refuses one it can’t read', () => {
+    expect(parseTake(charted)).toEqual(charted)
+    expect(parseTake({ ...charted, chart: { text: 3, mode: 'major' } })).toBeNull()
+    expect(parseTake({ ...charted, chart: { text: '', mode: 'lydian' } })).toBeNull()
+    expect(parseTake(take([]))).not.toHaveProperty('chart')
+  })
+})

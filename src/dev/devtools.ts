@@ -127,8 +127,16 @@ export interface KeyflowDevApi {
   }
   /** Renders a preset offline and measures it (src/dev/render.ts). Loads Tone.js. */
   render(spec: RenderSpec): Promise<RenderResult>
-  /** Renders a groove offline; its peak, each bar's, and its dropouts (src/dev/render.ts). */
-  renderGroove(spec: GrooveRenderSpec): Promise<{ peak: number; bars: number[]; dropouts: number }>
+  /**
+   * Renders a groove (or Jam's chart, P7-T10) offline; its peak, each bar's, its dropouts and the
+   * pitch in each window asked for (src/dev/render.ts).
+   */
+  renderGroove(spec: GrooveRenderSpec): Promise<{
+    peak: number
+    bars: number[]
+    dropouts: number
+    pitches: (number | null)[]
+  }>
   /**
    * The sound audit (P7-T4, src/dev/audit.ts): every built-in sound, the kits and the grooves, for
    * a sound set (P7-T6's audition) and a kit set (P7-T5's).

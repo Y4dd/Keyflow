@@ -18,10 +18,11 @@ import {
 import { isTextEntry } from '../input/computer/keyboard.ts'
 import { PROGRESSIONS } from '../music/progressions.ts'
 import { chordSymbol, keyName, noteNames, numeralText } from '../music/spelling.ts'
-import { useCompRunStore } from '../state/comprun.ts'
+import { CHART_ID } from '../grooves/chart.ts'
 import {
   groove,
   grooveOf,
+  jamChart,
   scalesOf,
   shownGroove,
   shownTick,
@@ -33,6 +34,7 @@ import { useRoute, useShellStore } from '../state/route.ts'
 import { takes, useTakesStore } from '../state/takes.ts'
 import { EXERCISE, EXERCISES } from '../practice/exercises.ts'
 import { HelpTip } from './HelpTip.tsx'
+import { useLocked } from './useLocked.ts'
 import { jamLine } from './jamLine.ts'
 import { DEGREE_SETS, useViewStore, view, type DegreeSet } from '../state/view.ts'
 import type { Degree } from '../music/degrees.ts'
@@ -364,13 +366,14 @@ export function Transport() {
   const route = useRoute()
   const recording = useTakesStore((s) => s.recording)
   const replaying = useTakesStore((s) => s.replaying !== null)
-  const inRun = useCompRunStore((s) => s.running)
   const licksOpen = useLickStore((s) => s.open)
   const lickPass = useLickStore((s) => s.passing)
-  // A take keeps one groove, key and tempo (src/analysis/take.ts), and a replay plays the take's;
-  // so do a comping run (P3-T11) and a lick pass (P6-T4).
-  const locked = recording || replaying || inRun || lickPass
+  const locked = useLocked()
   const mode = shownGroove().key.mode
+  // Jam's chart (P7-T10): its key offers both modes, and a bar that doesn't read can't play
+  useGrooveStore((s) => s.chart)
+  const charted = grooveId === CHART_ID
+  const unread = charted && jamChart().chart === null
   const options = useRef<HTMLDetailsElement>(null)
 
   // Like the sound drawer, open options close on Escape or a press outside them, and give way to
@@ -425,7 +428,14 @@ export function Transport() {
         className={running && !playing && !licksOpen ? 'transport-play primary' : 'transport-play'}
         data-on={playing}
         aria-keyshortcuts="Enter"
-        disabled={!running}
+        disabled={!running || (unread && !playing)}
+        title={
+          unread
+            ? jamChart().problems.length > 0
+              ? 'A bar of your chart doesn’t read.'
+              : 'Your chart has no bars yet.'
+            : undefined
+        }
         onClick={playing ? groove.stop : groove.play}
       >
         <TransportIcon playing={playing} />
@@ -449,6 +459,9 @@ export function Transport() {
           disabled={locked}
           onChange={(e) => {
             groove.setGroove(e.target.value)
+            // the chart's editor shows with it (Jam's panel; Comp has none)
+            if (e.target.value === CHART_ID && route === 'jam')
+              useShellStore.setState({ panel: 'chart' })
             blur(e)
           }}
         >
@@ -457,23 +470,28 @@ export function Transport() {
               {x.name}
             </option>
           ))}
+          <option value={CHART_ID}>Your chart</option>
         </select>
       </label>
       <label className="field">
         Key
         <select
-          value={tonic}
+          value={charted ? `${tonic} ${mode}` : tonic}
           disabled={locked}
           onChange={(e) => {
-            groove.setTonic(Number(e.target.value))
+            const [pc, m] = e.target.value.split(' ')
+            groove.setTonic(Number(pc))
+            if (m === 'major' || m === 'minor') groove.setChartMode(m)
             blur(e)
           }}
         >
-          {Array.from({ length: 12 }, (_, pc) => (
-            <option key={pc} value={pc}>
-              {keyName({ tonic: pc, mode })} {mode}
-            </option>
-          ))}
+          {(charted ? (['major', 'minor'] as const) : [mode]).flatMap((m) =>
+            Array.from({ length: 12 }, (_, pc) => (
+              <option key={`${pc} ${m}`} value={charted ? `${pc} ${m}` : pc}>
+                {keyName({ tonic: pc, mode: m })} {m}
+              </option>
+            )),
+          )}
         </select>
       </label>
       <label className="tempo">

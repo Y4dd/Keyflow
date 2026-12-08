@@ -1,9 +1,18 @@
 import { describe, expect, it } from 'vitest'
 import { QUALITIES } from '../analysis/chords.ts'
-import { chordOf, type Key } from '../music/harmony.ts'
+import { chordOf, KEY_SEVENTHS, SECONDARY_DOMINANTS, type Key } from '../music/harmony.ts'
 import { noteNames } from '../music/spelling.ts'
 import { chartOf, pentatonicOf } from './chart.ts'
-import { barHear, barText, similarBars, symbolOf, writeBar, writtenBars } from './chartEdit.ts'
+import {
+  addBar,
+  barHear,
+  barText,
+  similarBars,
+  symbolOf,
+  tokenOf,
+  writeBar,
+  writtenBars,
+} from './chartEdit.ts'
 
 describe('writtenBars', () => {
   it('reads each bar as its chords from the beat they start', () => {
@@ -129,5 +138,33 @@ describe('barHear', () => {
     expect(Math.max(...events.filter((e) => e.kind === 'noteOff').map((e) => e.at!))).toBeLessThan(
       2000,
     )
+  })
+})
+
+describe('chord buttons (P7-T10)', () => {
+  it('write each key chord and secondary dominant so the chart reads it back, in all 24 keys', () => {
+    for (const mode of ['major', 'minor'] as const)
+      for (let tonic = 0; tonic < 12; tonic++) {
+        const key: Key = { tonic, mode }
+        const names = noteNames(key, pentatonicOf(mode))
+        const rns = [...KEY_SEVENTHS[mode], ...SECONDARY_DOMINANTS[mode].map(([v]) => v)]
+        for (const rn of rns) {
+          const token = tokenOf(rn, key, names)
+          const { chart } = chartOf([token], key)
+          const want = chordOf(rn, tonic)
+          const got = chordOf(chart!.progression[0]!.rn, tonic)
+          expect([token, got.root, got.quality], `${rn} in ${tonic} ${mode}`).toEqual([
+            token,
+            want.root,
+            want.quality,
+          ])
+        }
+      }
+  })
+
+  it('adds a bar after the last', () => {
+    expect(addBar('', 'Dm7')).toBe('| Dm7 |')
+    expect(addBar('| Dm7 | G7 |', 'Cmaj7')).toBe('| Dm7 | G7 | Cmaj7 |')
+    expect(addBar('Dm7 G7 |', 'A7')).toBe('| Dm7 G7 | A7 |')
   })
 })

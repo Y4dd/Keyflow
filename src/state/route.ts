@@ -106,7 +106,7 @@ export function startRoute() {
 export type Drawer = ZoneId | 'pedal'
 
 /** Jam's panel. A store, not the view's own state, so a Today block can open Licks (P7-T3). */
-export type JamPanel = 'takes' | 'licks' | 'mix'
+export type JamPanel = 'takes' | 'licks' | 'chart' | 'mix'
 
 export const useShellStore = create<{ drawer: Drawer | null; byKey: boolean; panel: JamPanel }>(
   () => ({

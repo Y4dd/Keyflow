@@ -4,7 +4,7 @@
 // suggester's guess. Pure: no DOM, no Tone, no React.
 
 import { chord, type SimEvent } from '../input/sim/script.ts'
-import { pc, type Chord } from '../music/harmony.ts'
+import { chordOf, pc, type Chord, type Key } from '../music/harmony.ts'
 import { voiceLead } from '../music/voicing.ts'
 import { BEATS_PER_BAR } from './groove.ts'
 import { barsOf } from './chart.ts'
@@ -75,6 +75,16 @@ export const similarBars = (
  */
 export const symbolOf = (root: number, quality: string, names: readonly string[]): string =>
   names[root]!.replace('♭', 'b').replace('♯', '#') + (quality === 'M' ? '' : quality)
+
+/** A chord button's text (P7-T10): the numeral `rn` in `key` as a typed symbol, by `symbolOf`. */
+export function tokenOf(rn: string, key: Key, names: readonly string[]): string {
+  const c = chordOf(rn, key.tonic)
+  return symbolOf(c.root, c.quality, names)
+}
+
+/** The chart text with `bar` added after its last bar. */
+export const addBar = (text: string, bar: string): string =>
+  writeBar(text, barsOf(text).length, bar)
 
 /**
  * A bar's chords played once, each from its segment's beat to the next at `beatMs` a beat: voice-led
