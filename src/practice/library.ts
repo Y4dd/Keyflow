@@ -326,6 +326,9 @@ export function voicingOf(item: string, split: number | null, seventh = '') {
           )
         : d.detail,
     notes: [...bass, ...hand.map((n) => n + lift)],
+    /** The whole chord, a rootless or guide-tone voicing's root under it, for the live label's numeral. */
+    chord:
+      d.mode.kind === 'rootless' ? [hand[0]! - pc(hand[0]! - d.tones[0]!) - 12, ...hand] : d.answer,
     /** Its notes' names, low to high, in the drill's spelling. */
     names: d.answer.map((n) => d.names[pc(n)]!),
     /** As its drill checks it: a rootless or guide-tone root optional, a slash chord's bass lowest. */

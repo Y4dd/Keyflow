@@ -1280,7 +1280,8 @@ button {
   cursor: pointer;
   transition:
     background-color 160ms var(--ease),
-    border-color 160ms var(--ease);
+    border-color 160ms var(--ease),
+    color 160ms var(--ease);
 }
 
 button:hover:not(:disabled) {
@@ -2772,14 +2773,6 @@ button kbd {
   margin-top: 0;
 }
 
-/* Learn's panel buttons (P8-T6, P8-T7) while their panel is open: filled as a chosen chip */
-.learn-shown > .actions button[aria-pressed='true'] {
-  border-color: var(--bone);
-  background: var(--bone);
-  color: var(--bin);
-  font-weight: 650;
-}
-
 .learn-slots {
   margin: 0;
   padding: 0;
@@ -2868,6 +2861,11 @@ button kbd {
 
 .learn-shown > .actions {
   margin-top: 16px;
+}
+
+/* 16px sides, not 20px, so How it's built fits the row in a panel's place (P8-T8's backlog) */
+.learn-shown > .actions button {
+  padding-inline: 16px;
 }
 
 /* The sound lab (P6-T1): one card without a tab, like Learn. The steps as chips on top, then the

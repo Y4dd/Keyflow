@@ -97,7 +97,8 @@ export function LearnPanel() {
     }
   }, [pick, key, split, splitNote])
   const listed = LIBRARY.some((g) => g.type === pick.type && g.qualities.includes(pick.quality))
-  const hearing = useLibraryStore((s) => s.hearing)
+  // Hear it's Stop also stops a progression from the list, which has no Stop of its own
+  const hearing = useLibraryStore((s) => s.hearing && s.heard === 'it')
   // what takes the notes' and explanation's place while asked for: the progressions that use the
   // chord (P8-T6) or its voicings to compare (P8-T7); a scale has neither
   const [panel, setPanel] = useState<'progs' | 'voicings' | null>(null)
@@ -420,7 +421,8 @@ export function LearnPanel() {
               aria-labelledby="learn-progs-label"
             >
               <span className="chips-label" id="learn-progs-label">
-                Used in
+                {/* says a chip plays (P8-T8's backlog), where Used in didn't */}
+                Hear it in
               </span>
               {progs.map((g) => (
                 <label key={g.id} className="chip">
@@ -472,24 +474,18 @@ export function LearnPanel() {
           >
             Drill this
           </button>
-          {/* each opens its panel and shows pressed while open; pressed again, how it's built
-              is back (a third label didn't fit the row at 1280) */}
+          {/* each opens its panel, and while it's open reads How it's built, the way back, in its
+              place (P8-T8's backlog: a pressed toggle didn't say so; a third button didn't fit) */}
           {pick.type === 'chord' && (showList || progs.length > 0) && (
-            <button
-              type="button"
-              aria-pressed={showList}
-              onClick={() => setPanel(showList ? null : 'progs')}
-            >
-              In {progs.length} progression{progs.length === 1 ? '' : 's'}
+            <button type="button" onClick={() => setPanel(showList ? null : 'progs')}>
+              {showList
+                ? 'How it’s built'
+                : `In ${progs.length} progression${progs.length === 1 ? '' : 's'}`}
             </button>
           )}
           {voicings.length > 0 && (
-            <button
-              type="button"
-              aria-pressed={showVoicings}
-              onClick={() => setPanel(showVoicings ? null : 'voicings')}
-            >
-              Voicings
+            <button type="button" onClick={() => setPanel(showVoicings ? null : 'voicings')}>
+              {showVoicings ? 'How it’s built' : 'Voicings'}
             </button>
           )}
         </div>

@@ -20,14 +20,17 @@ export const useLibraryStore = create<{
   /** The keys a voicing or progression sounding now marks in their place (P8-T9), or null. */
   sounding: ReadonlyMap<number, Mark> | null
   hearing: boolean
+  /** Which button's Hear is playing, so only it reads Stop: Hear each's, or Hear it's (the default). */
+  heard: 'each' | 'it'
   /** The pinned voicing the keys hold now (P8-T7), for the live label; null outside the compare. */
-  played: { item: string; label: string } | null
+  played: { item: string; label: string; chord: readonly number[] } | null
 }>(() => ({
   key: null,
   pick: null,
   marks: null,
   sounding: null,
   hearing: false,
+  heard: 'it',
   played: null,
 }))
 
@@ -38,7 +41,7 @@ let run = 0
 // in takes.ts if recording ever spans views.
 export const library = {
   /** Plays the events (stopping what plays now); resolves when they're done or stopped. */
-  hear(events: readonly SimEvent[]) {
+  hear(events: readonly SimEvent[], heard: 'each' | 'it' = 'it') {
     library.stop()
     player ??= createSimPlayer(
       {
@@ -50,7 +53,7 @@ export const library = {
     )
     const r = ++run
     const p = player
-    useLibraryStore.setState({ hearing: true })
+    useLibraryStore.setState({ hearing: true, heard })
     // audio.start may never settle without a gesture, so wait for it a moment at most
     void Promise.race([audio.start(), new Promise((ok) => setTimeout(ok, 400))])
       .then(() => (r === run ? p.play(events) : undefined))

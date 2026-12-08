@@ -461,13 +461,15 @@ test('a chord lists the progressions that use it, plays one and opens it in Comp
   await c.getByRole('radio', { name: 'Major' }).check()
   await c.getByRole('radio', { name: 'V B', exact: true }).check()
   await c.getByRole('button', { name: 'In 5 progressions' }).click()
-  const list = c.getByRole('radiogroup', { name: 'Used in' })
+  const list = c.getByRole('radiogroup', { name: 'Hear it in' })
   await expect(list.getByRole('radio')).toHaveCount(5)
   await expect(page.getByTestId('learn-explain')).toHaveCount(0)
   // another chord keeps the list: ii is in seven
   await c.getByRole('radio', { name: 'ii F♯m' }).check()
   await expect(list.getByRole('radio')).toHaveCount(7)
   await list.getByRole('radio', { name: 'ii–V–I' }).click() // chosen already: a tap plays it
+  // the list has no Stop of its own: Hear it's stops it (P8-T8's backlog)
+  await expect(c.getByRole('button', { name: 'Stop' })).toHaveCount(1)
   // F♯m7 B7 Emaj7, each over its root
   await expect
     .poll(() => page.evaluate(() => (window as DevWindow).__heard!.length), { timeout: 10000 })
@@ -482,7 +484,8 @@ test('a chord lists the progressions that use it, plays one and opens it in Comp
   await page.goto('/#/learn')
   await expect(page.getByTestId('learn-explain')).toBeVisible()
   await c.getByRole('button', { name: 'In 7 progressions' }).click()
-  await c.getByRole('button', { name: 'In 7 progressions' }).click() // pressed again: closed
+  // while the list shows, its button says the way back (P8-T8's backlog)
+  await c.getByRole('button', { name: 'How it’s built' }).click()
   await expect(page.getByTestId('learn-explain')).toBeVisible()
 })
 
@@ -497,7 +500,7 @@ test('the longest progression list fits the view', async ({ page }) => {
   await expectViewFitsEverywhere(page, 'with nine progressions')
   await c.getByRole('combobox', { name: 'Chord or scale' }).selectOption({ label: 'Major 7th' })
   await c.getByRole('radio', { name: '3rd' }).check()
-  await expect(c.getByRole('radiogroup', { name: 'Used in' }).getByRole('radio')).toHaveCount(9)
+  await expect(c.getByRole('radiogroup', { name: 'Hear it in' }).getByRole('radio')).toHaveCount(9)
   await expectViewFitsEverywhere(page, 'with nine progressions and a 7th in 3rd inversion')
   await c.getByRole('combobox', { name: 'Chord or scale' }).selectOption({ label: 'Major triad' })
   await c.getByRole('radio', { name: 'VI7 D♯7' }).check()
@@ -520,9 +523,9 @@ test('voicings of a chord are pinned, heard in turn and named as played', async 
   await c.getByRole('radio', { name: 'Major' }).check()
   await c.getByRole('radio', { name: 'ii Dm' }).check()
   await c.getByRole('combobox', { name: 'Chord or scale' }).selectOption({ label: 'Minor 7th' })
-  const open = c.getByRole('button', { name: 'Voicings' })
-  await open.click()
-  await expect(open).toHaveAttribute('aria-pressed', 'true')
+  await c.getByRole('button', { name: 'Voicings' }).click()
+  const back = c.getByRole('button', { name: 'How it’s built' })
+  await expect(back).toBeVisible() // the way back, where Voicings was (P8-T8's backlog)
   await expect(page.getByTestId('learn-explain')).toHaveCount(0)
   const pins = c.getByRole('group', { name: 'Pin up to 3' })
   for (const name of ['Dm7', 'Dm9, rootless', 'F/G'])
@@ -537,7 +540,12 @@ test('voicings of a chord are pinned, heard in turn and named as played', async 
   // each is named as it sounds, but not as yours
   const line = page.getByTestId('voicing-played')
   await expect(line).toContainText('Dm9, rootless.')
+  // said for a screen reader too, in a live region (P8-T8's backlog)
+  await expect(page.getByTestId('voicing-said')).toHaveAttribute('aria-live', 'polite')
   expect(await line.textContent()).not.toContain('You played')
+  // one Stop, Hear each's own; Hear it still offers the chord (P8-T8's backlog)
+  await expect(c.getByRole('button', { name: 'Stop' })).toHaveCount(1)
+  await expect(c.getByRole('button', { name: 'Hear it', exact: true })).toBeVisible()
   await expect
     .poll(() => page.evaluate(() => (window as DevWindow).__heard!), { timeout: 10000 })
     .toEqual([65, 69, 72, 76, 43, 65, 69, 72, 65, 72])
@@ -550,24 +558,27 @@ test('voicings of a chord are pinned, heard in turn and named as played', async 
   const label = page.getByTestId('chord-name')
   // F A C E, an octave down: rootless Dm9, not Fmaj7
   await inject(on(53, 57, 60, 64))
-  await expect(label).toHaveText('Dm9, rootless')
+  // the pin's name with its whole chord's numeral, as every readout has one (P8-T8's backlog)
+  await expect(label).toHaveText('Dm9, rootless · ii')
   await expect(page.getByTestId('voicing-played')).toContainText('You played Dm9, rootless.')
+  await expect(page.getByTestId('voicing-said')).toHaveText('Dm9, rootless') // the name alone
   await inject(off(53, 57, 60, 64))
+  await expect(page.getByTestId('voicing-said')).toHaveText('')
   await expect(label).toHaveText('–')
   // the root is optional, as its words say: D under it is still the rootless pin
   await inject(on(38, 53, 57, 60, 64))
-  await expect(label).toHaveText('Dm9, rootless')
+  await expect(label).toHaveText('Dm9, rootless · ii')
   await inject(off(38, 53, 57, 60, 64))
   await inject(on(43, 53, 57, 60))
-  await expect(label).toHaveText('F/G')
+  await expect(label).toHaveText('F/G · IV')
   // why it's offered for Dm7, naming the keys held (P8-T10)
   await expect(page.getByTestId('voicing-played')).toHaveText(
     'You played F/G. F A C over G: Dm7’s top three on the G it leads to.',
   )
   await inject(off(43, 53, 57, 60))
 
-  // pressed again, how it's built is back, and the label names chords again
-  await open.click()
+  // How it's built is back, and the label names chords again
+  await back.click()
   await expect(page.getByTestId('learn-explain')).toBeVisible()
   await inject(on(53, 57, 60, 64))
   await expect(label).toHaveText('Fmaj7 · IV')
@@ -615,6 +626,16 @@ test('every compare layout fits the view', async ({ page }) => {
   await play('B D♯ F♯ over C♯: G♯m7’s top three on the C♯ it leads to.', [49, 59, 63, 66])
   await c.getByRole('radio', { name: 'Imaj7 F♯maj7' }).check()
   await c.getByRole('radio', { name: '3rd' }).check()
+  // the widest actions row, In 9 progressions and How it's built, holds one line (P8-T8's backlog)
+  await expect(c.getByRole('button', { name: 'In 9 progressions' })).toBeVisible()
+  for (const size of FIT_SIZES) {
+    await page.setViewportSize(size)
+    const tops = await c
+      .locator('.learn-shown > .actions button')
+      .evaluateAll((bs) => bs.map((b) => Math.round(b.getBoundingClientRect().top)))
+    expect(new Set(tops).size, `one row at ${size.width}`).toBe(1)
+  }
+  await page.setViewportSize(FIT_SIZES[0])
   // shortcut: Big name overflows by 22px here with any words, its pins on two lines (found in
   // P8-T10); fix it if P8-T7's taste round picks Big name
   await play('F♯maj9, rootless', [58, 61, 65, 68], ['Line'])
@@ -652,10 +673,10 @@ test('the keys mark the voicing or progression that sounds, then the chord shown
   // heard: the rootless 9th's own marks while it sounds, then the chord shown's once stopped
   await c.getByRole('button', { name: 'Hear each' }).click()
   await expect(keys).toHaveAttribute('data-marked', /:♭3 \d+:5 \d+:♭7 \d+:9$/, { timeout: 5000 })
-  await c.getByRole('button', { name: 'Stop' }).first().click()
+  await c.getByRole('button', { name: 'Stop' }).click()
   await expect(keys).toHaveAttribute('data-marked', shown!)
 
-  await c.getByRole('button', { name: 'Voicings' }).click()
+  await c.getByRole('button', { name: 'How it’s built' }).click()
   await c.getByRole('button', { name: /In \d+ progressions/ }).click()
   // every value the keys' marks take while it plays (review: no blink back between chords)
   await page.evaluate(() => {
@@ -676,4 +697,22 @@ test('the keys mark the voicing or progression that sounds, then the chord shown
     () => (window as DevWindow & { __marked?: (string | null)[] }).__marked!,
   )
   expect(seen.slice(0, -1)).not.toContain(shown) // the shown chord's come back once, at the end
+})
+
+// P8-T8's backlog: one Stop for one sound; Hear it pressed during Hear each takes the sound over.
+test('only the button whose sound plays reads Stop', async ({ page }) => {
+  const c = card(page)
+  await c.getByRole('radio', { name: 'C', exact: true }).check()
+  await c.getByRole('radio', { name: 'Major' }).check()
+  await c.getByRole('radio', { name: 'ii Dm' }).check()
+  await c.getByRole('combobox', { name: 'Chord or scale' }).selectOption({ label: 'Minor 7th' })
+  await c.getByRole('button', { name: 'Voicings' }).click()
+  await c.getByRole('button', { name: 'Hear each' }).click()
+  const stop = c.getByRole('button', { name: 'Stop' })
+  await expect(stop).toHaveCount(1)
+  await c.getByRole('button', { name: 'Hear it', exact: true }).click()
+  await expect(stop).toHaveCount(1)
+  await expect(c.getByRole('button', { name: 'Hear each' })).toBeVisible()
+  await stop.click()
+  await expect(stop).toHaveCount(0)
 })

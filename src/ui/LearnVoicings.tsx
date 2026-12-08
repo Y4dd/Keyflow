@@ -17,7 +17,9 @@ function name(held: HeldNotes, pins: ReturnType<typeof voicingOf>[]) {
   const notes = held.notes()
   const v = heldVoicing(notes, pins)
   if ((v?.item ?? null) !== (useLibraryStore.getState().played?.item ?? null))
-    useLibraryStore.setState({ played: v ? { item: v.item, label: v.label } : null })
+    useLibraryStore.setState({
+      played: v ? { item: v.item, label: v.label, chord: v.chord } : null,
+    })
   sound(v && marksOf(notes, v.labels))
 }
 
@@ -39,6 +41,8 @@ export function LearnVoicings({ items, layout }: { items: string[]; layout: Comp
   const shown = offered.filter((v) => pinned.includes(v.item))
   const played = useLibraryStore((s) => s.played)
   const hearing = useLibraryStore((s) => s.hearing)
+  // only the button that started it reads Stop (P8-T8's backlog: two Stops for one sound)
+  const each = useLibraryStore((s) => s.hearing && s.heard === 'each')
   const now = shown.find((v) => v.item === played?.item)
 
   // what the keys hold, kept across pin changes so a new pin is checked against it at once
@@ -87,12 +91,12 @@ export function LearnVoicings({ items, layout }: { items: string[]; layout: Comp
       <div className="learn-voicings-body">
         <button
           type="button"
-          disabled={!hearing && shown.length === 0}
+          disabled={!each && shown.length === 0}
           onClick={() =>
-            hearing ? library.stop() : library.hear(hearEach(shown.map((v) => v.notes)))
+            each ? library.stop() : library.hear(hearEach(shown.map((v) => v.notes)), 'each')
           }
         >
-          {hearing ? 'Stop' : 'Hear each'}
+          {each ? 'Stop' : 'Hear each'}
         </button>
         {layout === 'line' && (
           <p className="learn-explain learn-played" data-testid="voicing-played">
@@ -126,6 +130,11 @@ export function LearnVoicings({ items, layout }: { items: string[]; layout: Comp
           </div>
         )}
       </div>
+      {/* the one held or heard, said for a screen reader whatever the layout (P8-T8's backlog) */}
+      <p className="visually-hidden" aria-live="polite" data-testid="voicing-said">
+        {/* the name alone, short as voicings change; the words stay on screen */}
+        {now?.label}
+      </p>
     </div>
   )
 }

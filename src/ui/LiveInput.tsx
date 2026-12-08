@@ -42,6 +42,8 @@ export function LiveInput() {
     let frame = 0
     let names: string[] = []
     let namesFor = ''
+    let pinFor = '' // the pin, key and spelling its numeral was named for, so it's named once
+    let pinNumeral: string | null = null
 
     const render = () => {
       frame = 0
@@ -71,7 +73,18 @@ export function LiveInput() {
         const pinned = learn.marks ? learn.played : null
         // not in a drill, whose stage may not have named the other chord yet (checklist rule 10)
         const also = drill || pinned ? null : named.also
-        const label = pinned ? pinned.label : numeral ? `${name} · ${numeral}` : name || '–'
+        // a pin's numeral is its whole chord's, root and all (Dm9, rootless · ii), as the label's own
+        if (pinned && pinFor !== `${pinned.item} ${namesFor}`) {
+          pinFor = `${pinned.item} ${namesFor}`
+          pinNumeral = nameHeld(pinned.chord, spelled, key).numeral
+        }
+        const label = pinned
+          ? pinNumeral
+            ? `${pinned.label} · ${pinNumeral}`
+            : pinned.label
+          : numeral
+            ? `${name} · ${numeral}`
+            : name || '–'
         // the same notes' second name, muted after the first, and the tip that says why (P8-T2)
         if (chordRef.current.dataset.label !== `${label}|${also}`) {
           chordRef.current.dataset.label = `${label}|${also}`
