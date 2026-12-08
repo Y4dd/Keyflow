@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createHeldNotes, type HeldNotes } from '../analysis/recognize.ts'
 import { inputBus } from '../input/bus.ts'
-import { hearEach, heldVoicing, voicingOf } from '../practice/library.ts'
+import { hearEach, heldVoicing, marksOf, voicingOf } from '../practice/library.ts'
 import { useAudioStore } from '../state/audio.ts'
-import { library, useLibraryStore } from '../state/library.ts'
+import { library, sound, useLibraryStore } from '../state/library.ts'
 
 /** How the pinned voicings show (P8-T7's taste round): a line under the chips, a slot each, or
  *  one large name. shortcut: all three until the taste step picks one, then remove the others. */
@@ -11,11 +11,14 @@ export type CompareLayout = 'line' | 'slots' | 'readout'
 
 const MAX_PINS = 3
 
-/** Sets the pin the keys hold, only when it changes, so nothing renders per note. */
+/** Sets the pin the keys hold, only when it changes, so nothing renders per note; the keys mark
+ *  its notes by its own degrees while it's held or heard (P8-T9), a store write, not a render. */
 function name(held: HeldNotes, pins: ReturnType<typeof voicingOf>[]) {
-  const v = heldVoicing(held.notes(), pins)
+  const notes = held.notes()
+  const v = heldVoicing(notes, pins)
   if ((v?.item ?? null) !== (useLibraryStore.getState().played?.item ?? null))
     useLibraryStore.setState({ played: v ? { item: v.item, label: v.label } : null })
+  sound(v && marksOf(notes, v.labels))
 }
 
 /**
@@ -52,7 +55,7 @@ export function LearnVoicings({ items, layout }: { items: string[]; layout: Comp
     })
     return () => {
       off()
-      useLibraryStore.setState({ played: null })
+      useLibraryStore.setState({ played: null, sounding: null })
     }
   }, [])
 

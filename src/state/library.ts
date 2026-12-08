@@ -17,6 +17,8 @@ export const useLibraryStore = create<{
   pick: Pick | null
   /** Keys to mark (note → a note name over its degree, and the tag's colour), or null outside Learn. */
   marks: ReadonlyMap<number, Mark> | null
+  /** The keys a voicing or progression sounding now marks in their place (P8-T9), or null. */
+  sounding: ReadonlyMap<number, Mark> | null
   hearing: boolean
   /** The pinned voicing the keys hold now (P8-T7), for the live label; null outside the compare. */
   played: { item: string; label: string } | null
@@ -24,6 +26,7 @@ export const useLibraryStore = create<{
   key: null,
   pick: null,
   marks: null,
+  sounding: null,
   hearing: false,
   played: null,
 }))
@@ -59,4 +62,12 @@ export const library = {
     player?.stop()
     useLibraryStore.setState({ hearing: false })
   },
+}
+
+/** Sets the keys' sounding marks (P8-T9), only when they change, so a held note's repeat draws nothing. */
+export function sound(marks: ReadonlyMap<number, Mark> | null | undefined) {
+  const key = (m: ReadonlyMap<number, Mark> | null | undefined) =>
+    m ? [...m].map(([n, x]) => n + x.label).join() : ''
+  if (key(marks) !== key(useLibraryStore.getState().sounding))
+    useLibraryStore.setState({ sounding: marks ?? null })
 }

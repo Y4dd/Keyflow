@@ -2,10 +2,10 @@
 // scale. Pure: no DOM, no Tone, no React. The vocabulary is the curriculum's, the notes come
 // from the drills (so "Drill this" opens exactly the item shown), and the degrees from tonal.
 
-import { ChordType, Interval, Note, Scale } from 'tonal'
+import { ChordType, Interval, Note, RomanNumeral, Scale } from 'tonal'
 import { checkChord, type ChordMode } from '../analysis/recognize.ts'
 import { chord, sequence, type SimEvent } from '../input/sim/script.ts'
-import type { Degree } from '../music/degrees.ts'
+import { degreeOfNumber, type Degree } from '../music/degrees.ts'
 import { chordOf, pc, type Key, type KeyMode } from '../music/harmony.ts'
 import { PROGRESSIONS, type Progression } from '../music/progressions.ts'
 import { keyName, numeralText, pretty } from '../music/spelling.ts'
@@ -330,8 +330,80 @@ export function voicingOf(item: string, split: number | null) {
     /** As its drill checks it: a rootless or guide-tone root optional, a slash chord's bass lowest. */
     tones: d.tones,
     mode: d.mode,
+    /** Its tones' names and degrees, for the keys to mark while it sounds (P8-T9); F/G's G is F's 9th, as its drill reads it. */
+    labels: labelsOf(
+      plain(d.names[d.tones[0]!]!),
+      ChordType.get(bass.length ? 'Madd9' : CHORDS[item.split(':')[2] as keyof typeof CHORDS].tonal)
+        .intervals,
+    ),
   }
 }
+
+/** A chord's tones by pitch class, each with its name and degree ("♭3", "9") and its tag (P8-T9). */
+export type Labels = ReadonlyMap<number, { name: string; degree: string; tag: Degree }>
+
+/** Labels from a root's name and its intervals, each tone spelled from the root as the drills spell
+ *  (a double sharp or flat as its plain note); a slash bass that isn't a tone is counted from the
+ *  root, a 2nd, 4th or 6th as the 9th, 11th or 13th (IV/5's G is F's 9th). */
+function labelsOf(rootName: string, intervals: readonly string[], bass?: number): Labels {
+  const root = Note.chroma(rootName)!
+  const all = [...intervals]
+  if (bass !== undefined && !intervals.some((i) => pc(root + Interval.semitones(i)!) === bass)) {
+    const i = Interval.fromSemitones(pc(bass - root))
+    all.push([2, 4, 6].includes(Interval.get(i).num!) ? Interval.add(i, '8P')! : i)
+  }
+  return new Map(
+    all.map((i) => {
+      const p = pc(root + Interval.semitones(i)!)
+      return [
+        p,
+        {
+          name: pretty(spelled(Note.transpose(rootName, i))),
+          degree: degreeOf(i),
+          tag: degreeOfNumber(Interval.get(i).num!),
+        },
+      ]
+    }),
+  )
+}
+
+const spelled = (n: string) => (/bb|##/.test(n) ? Note.simplify(n) : n)
+
+/** A progression's chords in a key (P8-T9), each root spelled up from the tonic by its numeral (B♭
+ *  for ♭VII in C, F♯ for ♯i°7 in F) and its tones up from the root. */
+export function progressionLabels(g: Progression, tonic: string, mode: KeyMode): Labels[] {
+  const key = plain(keyName({ tonic: Note.chroma(tonic)!, mode }))
+  return g.numerals.map((rn) => {
+    const c = chordOf(rn, Note.chroma(tonic)!)
+    const root = spelled(Note.transpose(key, RomanNumeral.get(rn.replace(/\/.*/, '')).interval!))
+    return labelsOf(root, ChordType.get(c.quality).intervals, c.bass)
+  })
+}
+
+/** The first chord holding every note held, or none with nothing held (P8-T9).
+ *  shortcut: a triad after a 7th that holds it (vi7 then I) would read as the 7th; no library
+ *  progression has one, so match by the chord change's timing if one is added. */
+export const soundingIn = (held: readonly number[], chords: readonly Labels[]) =>
+  held.length ? chords.find((l) => held.every((n) => l.has(pc(n)))) : undefined
+
+/** The held notes a chord has, each marked with its name over its degree, as Learn marks its own. */
+export const marksOf = (held: readonly number[], labels: Labels) =>
+  new Map(
+    held.flatMap((n) => {
+      const l = labels.get(pc(n))
+      return l
+        ? [
+            [
+              n,
+              {
+                label: `${l.name}\n${l.degree}`,
+                degree: l.tag,
+              },
+            ] as const,
+          ]
+        : []
+    }),
+  )
 
 /** Voicings heard in turn, each held two beats at Hear it's tempo with a beat between. */
 export const hearEach = (voicings: readonly (readonly number[])[]): SimEvent[] =>

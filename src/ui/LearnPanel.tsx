@@ -1,4 +1,6 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { createHeldNotes } from '../analysis/recognize.ts'
+import { inputBus } from '../input/bus.ts'
 import { GROOVES } from '../grooves/library.ts'
 import type { Progression } from '../music/progressions.ts'
 import { pretty } from '../music/spelling.ts'
@@ -9,11 +11,15 @@ import {
   idRoot,
   LIBRARY,
   libraryEntry,
+  marksOf,
   progressionHear,
+  progressionLabels,
   progressionsWith,
   secondaryOf,
+  soundingIn,
   voicingsOf,
   ROOTS,
+  type Labels,
   type LibraryKey,
   type Pick,
 } from '../practice/library.ts'
@@ -22,7 +28,7 @@ import { drills } from '../state/drills.ts'
 import { useAudioStore } from '../state/audio.ts'
 import { useCompRunStore } from '../state/comprun.ts'
 import { groove, grooveOf, useGrooveStore } from '../state/groove.ts'
-import { library, useLibraryStore } from '../state/library.ts'
+import { library, sound, useLibraryStore } from '../state/library.ts'
 import { useTakesStore } from '../state/takes.ts'
 import { LearnVoicings, type CompareLayout } from './LearnVoicings.tsx'
 
@@ -102,10 +108,36 @@ export function LearnPanel() {
   const showVoicings = panel === 'voicings' && voicings.length > 0
   const [layout, setLayout] = useState<CompareLayout>('line')
   // above the split, so the main sound voices it and the bass zone takes the bass
-  const play = (g: Progression) =>
+  const playing = useRef<Labels[]>([])
+  const play = (g: Progression) => {
+    playing.current = progressionLabels(g, key.tonic, key.mode)
     library.hear(
       progressionHear(g, key.tonic, split ? Math.max(VOICING.low, splitNote) : VOICING.low),
     )
+  }
+  // P8-T9: while a progression from the list plays, the keys mark each chord as it sounds, its
+  // own degrees in place of the shown chord's (checklist 6); a store write per change, no render.
+  // The gap between two chords keeps the last one's, so the shown chord's don't blink between.
+  // shortcut: notes under a held sustain pedal stay held, so two chords' union matches none and the
+  // shown chord's marks return; track the sim's notes apart from the pedal if that matters at the stand
+  useEffect(() => {
+    if (!showList) return
+    const held = createHeldNotes(() => useAudioStore.getState().expression.pedalMode)
+    const off = inputBus.subscribe((e) => {
+      held.apply(e)
+      const notes = held.notes()
+      if (!useLibraryStore.getState().hearing) return sound(null)
+      if (!notes.length) return
+      const c = soundingIn(notes, playing.current)
+      sound(c && marksOf(notes, c))
+    })
+    const done = useLibraryStore.subscribe((s, prev) => prev.hearing && !s.hearing && sound(null))
+    return () => {
+      off()
+      done()
+      sound(null)
+    }
+  }, [showList])
   // as Today's Comp block: a groove of the progression's mode, the current one if it is
   const comp = (g: Progression) =>
     apply.open({
@@ -416,7 +448,11 @@ export function LearnPanel() {
         <div className="actions">
           <button
             type="button"
-            onClick={() => (hearing ? library.stop() : library.hear(entry.hear))}
+            onClick={() => {
+              playing.current = [] // the shown chord, marked as it is
+              if (hearing) library.stop()
+              else library.hear(entry.hear)
+            }}
           >
             {hearing ? 'Stop' : 'Hear it'}
           </button>

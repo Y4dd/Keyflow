@@ -603,3 +603,60 @@ test('every compare layout fits the view', async ({ page }) => {
     notes,
   )
 })
+
+// P8-T9: the keys mark what sounds, by its own degrees: a pin held or heard, and each chord of a
+// progression from the list as it plays; the shown chord's marks come back after (checklist 6).
+test('the keys mark the voicing or progression that sounds, then the chord shown', async ({
+  page,
+}) => {
+  const c = card(page)
+  await c.getByRole('radio', { name: 'C', exact: true }).check()
+  await c.getByRole('radio', { name: 'Major' }).check()
+  await c.getByRole('radio', { name: 'ii Dm' }).check()
+  await c.getByRole('combobox', { name: 'Chord or scale' }).selectOption({ label: 'Minor 7th' })
+  const keys = page.locator('canvas.piano-canvas')
+  await expect(keys).toHaveAttribute('data-marked', '62:R 65:♭3 69:5 72:♭7')
+  const shown = await keys.getAttribute('data-marked')
+  const inject = (kind: string, notes: number[]) =>
+    page.evaluate(
+      ([k, n]) =>
+        (window as DevWindow).__keyflow!.inject((n as number[]).map((note) => ({ kind: k, note }))),
+      [kind, notes] as const,
+    )
+
+  await c.getByRole('button', { name: 'Voicings' }).click()
+  await inject('noteOn', [53, 57, 60, 64]) // F A C E: rootless Dm9, no root marked
+  await expect(keys).toHaveAttribute('data-marked', '53:♭3 57:5 60:♭7 64:9')
+  await inject('noteOff', [53, 57, 60, 64])
+  await expect(keys).toHaveAttribute('data-marked', shown!)
+  await inject('noteOn', [43, 53, 57, 60]) // F/G: G is F's 9th, as its drill reads it
+  await expect(keys).toHaveAttribute('data-marked', '43:9 53:R 57:3 60:5')
+  await inject('noteOff', [43, 53, 57, 60])
+  // heard: the rootless 9th's own marks while it sounds, then the chord shown's once stopped
+  await c.getByRole('button', { name: 'Hear each' }).click()
+  await expect(keys).toHaveAttribute('data-marked', /:♭3 \d+:5 \d+:♭7 \d+:9$/, { timeout: 5000 })
+  await c.getByRole('button', { name: 'Stop' }).first().click()
+  await expect(keys).toHaveAttribute('data-marked', shown!)
+
+  await c.getByRole('button', { name: 'Voicings' }).click()
+  await c.getByRole('button', { name: /In \d+ progressions/ }).click()
+  // every value the keys' marks take while it plays (review: no blink back between chords)
+  await page.evaluate(() => {
+    const w = window as DevWindow & { __marked?: (string | null)[] }
+    const el = document.querySelector('canvas.piano-canvas')!
+    w.__marked = []
+    new MutationObserver(() => w.__marked!.push(el.getAttribute('data-marked'))).observe(el, {
+      attributeFilter: ['data-marked'],
+    })
+  })
+  await c.getByRole('radio', { name: 'ii–IV/5–I' }).click()
+  // IV/5 sounds as F over G, its bass marked as F's 9th; Cmaj7 last, over its root; then the Dm7
+  // shown again
+  await expect(keys).toHaveAttribute('data-marked', '43:9 65:R 69:3 72:5', { timeout: 5000 })
+  await expect(keys).toHaveAttribute('data-marked', '48:R 64:3 67:5 71:7 72:R', { timeout: 5000 })
+  await expect(keys).toHaveAttribute('data-marked', shown!, { timeout: 5000 })
+  const seen = await page.evaluate(
+    () => (window as DevWindow & { __marked?: (string | null)[] }).__marked!,
+  )
+  expect(seen.slice(0, -1)).not.toContain(shown) // the shown chord's come back once, at the end
+})

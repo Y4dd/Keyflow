@@ -13,6 +13,9 @@ import {
   libraryEntry,
   progressionHear,
   heldVoicing,
+  marksOf,
+  progressionLabels,
+  soundingIn,
   progressionsWith,
   ROOTS,
   voicingOf,
@@ -690,5 +693,61 @@ describe('voicings to compare (P8-T7)', () => {
     const off = events.filter((e) => e.kind === 'noteOff')
     expect(on.map((e) => e.kind === 'noteOn' && e.note)).toEqual([62, 65, 69, 72, 43, 53, 57, 60])
     expect(Math.max(...off.slice(0, 4).map((e) => e.at ?? 0))).toBeLessThan(on[4]!.at ?? 0)
+  })
+})
+
+describe('the keys mark what sounds (P8-T9)', () => {
+  const marks = (held: number[], labels: Parameters<typeof marksOf>[1]) =>
+    [...marksOf(held, labels)].map(([n, m]) => `${n}:${m.label.replace('\n', ' ')}:${m.degree}`)
+
+  it('marks a held voicing’s notes by its own degrees', () => {
+    const dm9 = voicingOf('chord:D:m9:rootless', null)
+    // F A C E an octave down, as played: the 9th marked, no root
+    expect(marks([53, 57, 60, 64], dm9.labels)).toEqual([
+      '53:F ♭3:3',
+      '57:A 5:5',
+      '60:C ♭7:7',
+      '64:E 9:9',
+    ])
+    // F/G: the bass is the triad's 9th, as its drill reads it
+    expect(marks([43, 53, 57, 60], voicingOf('chord:F:maj:over2', null).labels)).toEqual([
+      '43:G 9:9',
+      '53:F R:R',
+      '57:A 3:3',
+      '60:C 5:5',
+    ])
+    // in the drill's spelling: G♯m7's guide tones in F♯
+    expect(marks([71, 78], voicingOf('chord:G#:m7:guide', null).labels)).toEqual([
+      '71:B ♭3:3',
+      '78:F♯ ♭7:7',
+    ])
+  })
+
+  it('finds the progression’s chord that sounds, its bass named too', () => {
+    const g = PROGRESSIONS.find((p) => p.id === 'slash-V')! // ii–IV/5–I
+    const chords = progressionLabels(g, 'C', 'major')
+    expect(chords).toHaveLength(3)
+    const fg = soundingIn([43, 53, 57, 60], chords)!
+    expect(marks([43, 53, 57, 60], fg)).toEqual(['43:G 9:9', '53:F R:R', '57:A 3:3', '60:C 5:5'])
+    expect(marks([50, 53, 57, 60], soundingIn([50, 53, 57, 60], chords)!)[0]).toBe('50:D R:R')
+    expect(soundingIn([], chords)).toBeUndefined()
+    expect(soundingIn([61], chords)).toBeUndefined() // C♯ is in none
+    // spelled in the key: B♭ in F, not A♯
+    const f = progressionLabels(
+      PROGRESSIONS.find((p) => p.id === 'soul-VI7')!,
+      'F',
+      'major',
+    )
+    expect([...f[2]!.values()].map((l) => l.name)).toEqual(['G', 'B♭', 'D', 'F'])
+    // a root off the key spelled by its numeral, its tones from it: B♭ in C, F♯°7 in F
+    const names = (id: string, tonic: string) =>
+      progressionLabels(
+        PROGRESSIONS.find((p) => p.id === id)!,
+        tonic,
+        'major',
+      ).map((l) => [...l.values()].map((x) => `${x.name} ${x.degree}`).join(', '))
+    expect(names('slash-vamp', 'C')[1]).toBe('B♭ R, D 3, F 5, C 9')
+    expect(names('passing-dim', 'F')[1]).toBe('F♯ R, A ♭3, C ♭5, E♭ ♭♭7')
+    expect(names('rising-dim', 'Bb')[3]).toBe('E R, G ♭3, B♭ ♭5, D♭ ♭♭7')
   })
 })

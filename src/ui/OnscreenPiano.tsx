@@ -29,6 +29,12 @@ const KEY_LABELS: [code: string, label: string][] = Object.keys(KEY_OFFSETS).map
   code === 'Semicolon' ? ';' : code === 'Quote' ? "'" : code.slice(3),
 ])
 
+/** Learn's marks: what a voicing or progression sounding now marks, else the chord shown (P8-T9). */
+const learnMarks = () => {
+  const s = useLibraryStore.getState()
+  return s.sounding ?? s.marks
+}
+
 /**
  * The 61-key canvas keyboard: lights every held note by velocity, whatever the source (MIDI,
  * computer keys, pointer, sim), shows the zones and the split point, highlights the groove's
@@ -156,19 +162,25 @@ export function OnscreenPiano({
       // a miss's action marks its keys (P4-T18) until a hint step or the answer replaces them
       // after the answer, the why's chord sounding (P4-T22)
       const keyed = fix ?? whyKeys
+      const learn = learnMarks()
       const marks = keyed
         ? new Map(keyed.map((k) => [k.note, k]))
         : hint
           ? new Map(hint.keys.map((k) => [k.note, k]))
           : mode === 'comp'
             ? ghost(own, layout, shownStep, harmony.chordTones, harmony.chordBass, wheels)
-            : (useLibraryStore.getState().marks ?? licks.keys())
+            : (learn ?? licks.keys())
       shownNext = lickNext()
       if (canvas.dataset.next !== shownNext) canvas.dataset.next = shownNext // for e2e
       const ruler = hint?.ruler ?? null // the hint's words count on it, marks or not
       // The ghost's notes, for e2e (the canvas is aria-hidden): written only when they change.
       const ghosted = mode === 'comp' && !hint && marks ? [...marks.keys()].join(' ') : ''
       if (canvas.dataset.ghost !== ghosted) canvas.dataset.ghost = ghosted
+      // Learn's marks, note and degree, for e2e (P8-T9): written only when they change
+      const marked = [...(marks === learn ? (learn ?? []) : [])]
+        .map(([n, m]) => `${n}:${m.label.split('\n')[1]}`)
+        .join(' ')
+      if (canvas.dataset.marked !== marked) canvas.dataset.marked = marked
       drawKeyboard(ctx, {
         ...size,
         keys: keysRef.current,
@@ -246,7 +258,7 @@ export function OnscreenPiano({
         redraw()
     })
     const unsubscribeLibrary = useLibraryStore.subscribe((s, prev) => {
-      if (s.marks !== prev.marks) redraw()
+      if (s.marks !== prev.marks || s.sounding !== prev.sounding) redraw()
     })
     const unsubscribeLicks = useLickStore.subscribe((s, prev) => {
       if (s.marks !== prev.marks) redraw()

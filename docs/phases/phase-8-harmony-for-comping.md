@@ -186,6 +186,33 @@ One Impeccable audit of the phase's screens: Learn's rows, the chord label, comp
 - **Left to P8-T7's taste round:** the Compare layout menu and the Slots layout's gaps. If Slots is picked, its held slot needs a mark other than a pin's bone fill.
 - **Not covered:** the P8-T1, T4 and T5 screens were read from source, not shot. Firefox wasn't shot.
 
+### P8-T9: Learn's keys mark what sounds [done 2026-12-08]
+**Depends on:** P8-T6, P8-T7. **Model:** Opus.
+
+While Voicings is open, the keys show the marks (degree tags) of the voicing being heard or held: rootless Dm9 marks F ♭3, A 5, C ♭7, E 9, and D is no longer marked R. With none held, they keep the shown chord's marks. While a progression from Used in plays, each chord's marks show as it sounds, then the shown chord's come back. Checklist rule 6: the compare's line names "the 3rd, 5th, 7th and 9th", which the keys don't mark today (audit 2026-12-08-p8).
+- **Automated:** Playwright through the simulated source: Hear each and a held pin change the marks, and stopping restores the shown chord's. A unit test covers the pure marks-of-a-voicing helper. No manual check.
+
+**Built:**
+- **Marks from the notes.** The marks go on the notes actually held or heard, in the octave they sound, so a pin played an octave down is marked where the hands are. Each held note is labelled by the sounding chord's own degrees. The store gains `sounding`, which the canvas draws in place of the shown chord's `marks` and which is null when nothing matches. `sound()` writes it only when it changes, so nothing renders per note.
+- **Pure helpers in `practice/library.ts`:**
+  - `voicingOf(...).labels`: F/G's G is F's 9th, as its drill reads it (`Madd9`).
+  - `progressionLabels`: each root spelled up from the tonic by its numeral (B♭ for ♭VII in C, F♯°7 in F, not A♯ or G♭), its tones up from the root, and a slash bass not in the chord counted from the root as a 9th, 11th or 13th.
+  - `soundingIn`: the first chord holding every note held.
+  - `marksOf`: the held notes, each with its name over its degree.
+- **The compare:** `LearnVoicings` sets the marks with the pin it matches, held or heard through Hear each.
+- **The list:** `LearnPanel` subscribes to the bus only while the list is open, and only while Hear it's player plays. Hear it on the shown chord clears the progression, so its own marks stay. The gap between two chords keeps the last chord's marks (review: the shown chord's blinked back for about 60 ms), and the marks clear when playback ends.
+- **For e2e:** the canvas writes `data-marked` ("53:♭3 57:5 60:♭7 64:9") while Learn's marks are drawn.
+- **Shortcuts:**
+  - A held sustain pedal keeps two chords' notes held, so they match none and the shown chord's marks return.
+  - A triad after a 7th that holds it would read as the 7th. No library progression has one.
+- **Tests:** unit tests for the labels, the spelling off the key and the match. Playwright in both browsers covers a held pin, F/G, Hear each, Stop, and ii–IV/5–I played from the list, with no blink back between chords.
+
+### P8-T10: A slash voicing says why it's offered
+**Depends on:** P8-T7. **Model:** Sonnet.
+
+The slash voicing in Learn's Voicings gets a why line for the shown chord, in a few words. Under Dm7, F/G is the ii's top three notes over the V's root: ii and V in one chord. Under C, B♭/C is the I7sus sound. The `slash-over2` unit's title and the progress row count in keys, not "a step up" ("over the note 2 keys above its root"). Checklist rules 10 and 1 (audit 2026-12-08-p8).
+- **Automated:** unit tests for the detail per quality and the new titles; Learn's e2e checks the played F/G line. No manual check.
+
 ---
 
 ## Open questions
