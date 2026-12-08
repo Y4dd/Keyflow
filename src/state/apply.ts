@@ -19,14 +19,16 @@ import { takes, useTakesStore } from './takes.ts'
 export type ApplyEnd = 'recorded' | 'played' | 'left'
 
 let stop: (() => void) | null = null
+/** Ends the open block once, unsubscribed; null with none open. */
+let ending: ((how: ApplyEnd) => void) | null = null
 
 export const apply = {
   /**
    * Opens a block's mode set to its material. `onEnd` is called once; opening another block
-   * first drops this one's without a call.
+   * first ends this one as left (so Today stops naming a block Learn's "as Comp" replaced).
    */
   open(opens: Opens, onEnd: (end: ApplyEnd) => void = () => {}) {
-    stop?.()
+    ending?.('left')
     if (useGrooveStore.getState().playing) groove.stop()
     if (opens.route === 'jam' || opens.route === 'comp') {
       groove.setGroove(opens.grooveId) // the groove's own key, tempo and scale, then the block's
@@ -49,7 +51,9 @@ export const apply = {
     stop = () => {
       for (const u of subs) u()
       stop = null
+      ending = null
     }
+    ending = end
     const here = `#/${opens.route}`
     const onHash = () => location.hash !== here && end('left')
     window.addEventListener('hashchange', onHash)

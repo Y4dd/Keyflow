@@ -621,6 +621,18 @@ strong {
   min-width: 0;
 }
 
+/* a Today block's place in the day, in its mode's own row (P7-T8's backlog) */
+.day-place {
+  font-size: 14px;
+  color: var(--bone-muted);
+  white-space: nowrap;
+}
+
+/* Comp's row spaces its items by its gap; Jam's exercise row has none */
+.exercise-row > .day-place {
+  margin-left: 24px;
+}
+
 .day-note-next {
   min-width: 0;
   overflow: hidden;

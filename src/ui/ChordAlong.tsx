@@ -1,3 +1,4 @@
+import { DayPlace } from './DayNote.tsx'
 import { useEffect, useRef, useState } from 'react'
 import { spansOf, type ChordSpan, type RhythmPattern } from '../analysis/comping.ts'
 import { harmonyAt, PPQ, STEPS_PER_BEAT, type Groove } from '../grooves/groove.ts'
@@ -560,6 +561,7 @@ function RunRow() {
           text={why(stop || (prog === null && ABOUT.noProg), ABOUT.ramp)}
         />
       </span>
+      <DayPlace route="comp" />
       {done && mode && (
         // outlined, not yellow: Play (the same key again) stays the one next step
         <button

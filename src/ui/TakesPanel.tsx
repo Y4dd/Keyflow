@@ -1,3 +1,4 @@
+import { DayPlace } from './DayNote.tsx'
 import {
   useEffect,
   useId,
@@ -582,6 +583,7 @@ function ExerciseRow({ recording }: { recording: boolean }) {
           text={chosen ? `${chosen.name}: ${chosen.about}` : ABOUT_EXERCISES}
         />
       </span>
+      <DayPlace route="jam" />
     </div>
   )
 }

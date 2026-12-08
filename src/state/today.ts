@@ -43,6 +43,8 @@ export interface TodayState {
   when: string | null
   /** The mode an unscored block just counted in, while you're still there (P7-T12), or null. */
   stay: Opens['route'] | null
+  /** The mode the next block is open in, until it ends or you leave it (P7-T8's backlog), or null. */
+  open: Opens['route'] | null
 }
 
 export const useTodayStore = create<TodayState>(() => ({
@@ -52,6 +54,7 @@ export const useTodayStore = create<TodayState>(() => ({
   result: null,
   when: null,
   stay: null,
+  open: null,
 }))
 
 const set = useTodayStore.setState
@@ -92,7 +95,7 @@ function finish(end: 'done' | 'skipped', result: string | null = null) {
   if (s.status !== 'on') return
   const ends = [...s.ends, end]
   const over = ends.length >= s.blocks.length
-  set({ ends, result, status: over ? 'done' : 'on', stay: null })
+  set({ ends, result, status: over ? 'done' : 'on', stay: null, open: null })
   if (over)
     session
       .plan()
@@ -110,8 +113,9 @@ function onEnd(b: Block, end: ApplyEnd) {
   else if (end === 'played') {
     finish('done')
     stayIn(b.opens.route)
-  } else if (b.kind === 'free') finish('done') // Free play ends by leaving
-  // left: the day waits at this block
+  } else if (b.kind === 'free')
+    finish('done') // Free play ends by leaving
+  else set({ open: null }) // left: the day waits at this block
 }
 
 /** The mode's top line offers the day's next step until the view is left. */
@@ -138,7 +142,15 @@ export const today = {
   /** Plans the day for the remembered minutes and runs its first block. */
   async start() {
     if (get().status === 'planning') return
-    set({ status: 'planning', blocks: [], ends: [], result: null, when: null, stay: null })
+    set({
+      status: 'planning',
+      blocks: [],
+      ends: [],
+      result: null,
+      when: null,
+      stay: null,
+      open: null,
+    })
     try {
       const { blocks } = await plan(useViewStore.getState().todayMinutes)
       set({ status: blocks.length ? 'on' : 'done', blocks })
@@ -158,10 +170,12 @@ export const today = {
     set({ result: null, stay: null })
     if (b.kind === 'core') return void session.start()
     if (useSessionStore.getState().status !== 'off') session.leave() // from the session's end
-    apply.open(b.opens, (end) => onEnd(b, end))
+    apply.open(b.opens, (end) => onEnd(b, end)) // first, as it ends a block still open as left
+    set({ open: b.opens.route })
   },
   /** Back to no day: a finished day's list gives way to the plan for the minutes chosen. */
-  reset: () => set({ status: 'off', blocks: [], ends: [], result: null, when: null, stay: null }),
+  reset: () =>
+    set({ status: 'off', blocks: [], ends: [], result: null, when: null, stay: null, open: null }),
   /** Moves past the next block without running it. */
   skip: () => finish('skipped'),
   /**

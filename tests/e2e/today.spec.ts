@@ -10,6 +10,7 @@ type SimEvent = Record<string, unknown> & { kind: string; at?: number }
 interface DevApi {
   inject(events: SimEvent[], start?: number): Promise<void>
   flushSettings(): Promise<void>
+  apply(opens: Record<string, unknown>): Promise<string>
   groove: { runOrigin(): number | null }
   items: {
     record(
@@ -85,6 +86,11 @@ test('a 15-minute day runs Core, then its solo block in Jam, and ends; the minut
   await expect(page.getByTestId('takes').getByRole('combobox', { name: 'Exercise' })).toHaveValue(
     'three',
   )
+  // the mode says it's the day's and which block, beside the exercise; its own line stays whole
+  // (P7-T8's backlog)
+  await expect(page.getByTestId('takes').getByTestId('day-block')).toHaveText('Today, block 2 of 2')
+  const jamLine = page.getByTestId('jam-line')
+  expect(await jamLine.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true)
   await page.locator('.view').click({ position: { x: 5, y: 5 } }) // any press starts sound
   await expect(page.getByTestId('audio-status')).toHaveAttribute('data-status', 'running')
   const groove = page.getByTestId('groove')
@@ -152,6 +158,39 @@ test('ending Core early leaves it next; a skip moves on, and Enter takes the ste
     await expect(li).not.toHaveAttribute('data-state', 'done')
 })
 
+test('a block replaced by another opening stops being named, and the day waits at it', async ({
+  page,
+}) => {
+  await minutes(page, 15)
+  await card(page).getByRole('button', { name: 'Start today’s session' }).click()
+  await expect(page.getByTestId('drill-prompt')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await card(page).getByRole('button', { name: 'Skip it' }).click() // Core
+  await card(page)
+    .getByRole('button', { name: /^Next: Three-note solo/ })
+    .click()
+  await expect(page).toHaveURL(/#\/jam$/)
+  const place = page.getByTestId('day-block')
+  await expect(place).toHaveText('Today, block 2 of 2')
+  // another opening (Learn's Comp it does this) takes over: not the day's block any more
+  void page.evaluate(
+    () =>
+      void (window as DevWindow).__keyflow!.apply({
+        route: 'comp',
+        grooveId: 'electro-funk-vamp',
+        tonic: 2,
+        prog: null,
+      }),
+  )
+  await expect(page).toHaveURL(/#\/comp$/)
+  await expect(place).toHaveCount(0)
+  await page.goto('/#/jam')
+  await expect(page.getByTestId('jam-line')).toBeVisible()
+  await expect(place).toHaveCount(0)
+  await page.goto('/#/practice')
+  await expect(card(page).getByRole('button', { name: /^Next: Three-note solo/ })).toBeVisible()
+})
+
 test('the Today screen fits with a full hour, at both sizes', async ({ page }) => {
   // a week of history, so Progress shows its days and its heatmap beside the longest plan
   await page.evaluate(async () => {
@@ -192,7 +231,10 @@ test('an unscored block offers the next one in its mode, and the day can end the
 
   const play = page.getByTestId('groove').getByRole('button', { name: /^(Play|Stop)/ })
   const note = page.getByTestId('day-note')
-  await expect(note).toHaveCount(0) // nothing counted yet: the mode's own line
+  await expect(note).toHaveCount(0) // nothing counted yet: the mode's own line, said to be the day's
+  await expect(page.getByTestId('chord-along').getByTestId('day-block')).toHaveText(
+    'Today, block 3 of 4',
+  )
   await play.click()
   await expect(play).toHaveAttribute('data-on', 'true')
   await expect(note).toHaveCount(0) // playing: what plays
@@ -200,6 +242,7 @@ test('an unscored block offers the next one in its mode, and the day can end the
 
   // counted: the day's place, and its next block the one yellow step
   await expect(note).toContainText('Block 3 of 4 done')
+  await expect(page.getByTestId('day-block')).toHaveCount(0)
   const next = note.getByRole('button', { name: /^Next: Jam: / })
   await expect(next).toHaveClass(/primary/)
   await expect(play).not.toHaveClass(/primary/)
@@ -235,6 +278,7 @@ test('an unscored block offers the next one in its mode, and the day can end the
 
   // leaving gives the mode its own line back
   await page.goto('/#/practice')
+  await expect(page.getByTestId('day-block')).toHaveCount(0)
   await expect(line(page)).toContainText('That’s today.')
   await page.goto('/#/jam')
   await expect(page.getByTestId('jam-line')).toBeVisible()

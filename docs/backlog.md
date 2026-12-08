@@ -10,4 +10,3 @@ Ideas and findings that aren't in a phase yet. A phase's design round puts all b
 - **Their own V7s calls one chord two numerals** (P8-T8 audit, 2026-12-08). The chip reads "VI7 A7" and the title "the V7 of Dm7"; the why line bridges them, but it's two numerals for one chord on one screen (checklist rule 1).
 - **The live label's numeral is a bare degree** (P8-T8 audit, 2026-12-08). Dm7 held reads "Dm7 · ii" where Learn's title and P8-T5's readouts write ii7. P2-T9 chose the bare degree, so a change is the Main Agent's call.
 - **"IV/5" isn't taught in Learn** (P8-T8 audit, 2026-12-08). The bass as a number counted from the key shows in Used in's titles and Comp's lane; only the song chart's help explains it (checklist rule 10).
-- **A Today block's mode doesn't say it's today's** (P7-T8 audit, 2026-12-08). Jam opens on the block's exercise but not on how many blocks are left. P7-T8's fix task 2 may cover it.
