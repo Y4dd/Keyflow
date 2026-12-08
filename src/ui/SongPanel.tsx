@@ -3,6 +3,7 @@ import { loopFrom, setEdge, snap, type Loop } from '../analysis/loop.ts'
 import { beatTimes } from '../analysis/tempo.ts'
 import { audio, useAudioStore } from '../state/audio.ts'
 import { SPEEDS, song, songTitle, useSongStore } from '../state/song.ts'
+import { chartLens } from '../state/songChart.ts'
 import { useSongKeyStore } from '../state/songKey.ts'
 import { useSongTempoStore } from '../state/songTempo.ts'
 import '../state/songMemory.ts' // a song's key, grid, loop and chart come back with its file
@@ -58,14 +59,15 @@ function Waveform() {
       // from the media element's clock, assumed to match (too jittery to test); if P5-T4's MP3 check
       // finds a fixed lag, offset the playhead per format.
       const { grid } = useSongTempoStore.getState()
-      const key = `${width}x${height}@${time}:${loop?.start}-${loop?.end}|${grid?.bpm}/${grid?.offset}`
+      const lens = chartLens.current
+      const key = `${width}x${height}@${time}:${loop?.start}-${loop?.end}|${grid?.bpm}/${grid?.offset}|${lens?.strip.start}/${lens?.bar.start}`
       if (!ctx || key === drawn) return
       drawn = key
       const dpr = window.devicePixelRatio || 1
       if (canvas.width !== Math.round(width * dpr)) canvas.width = Math.round(width * dpr)
       if (canvas.height !== Math.round(height * dpr)) canvas.height = Math.round(height * dpr)
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-      drawWaveform(ctx, width, height, peaks, duration, time, loop, grid)
+      drawWaveform(ctx, width, height, peaks, duration, time, loop, grid, lens)
       timeRef.current!.textContent = `${clock(time)} / ${clock(duration)}`
       canvas.setAttribute('aria-valuenow', String(Math.round(time)))
       canvas.setAttribute('aria-valuetext', clock(time))

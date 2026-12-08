@@ -79,7 +79,7 @@ A chroma per beat on the song's grid, in the key worker, reusing `src/analysis/k
   - `songs-local.spec.ts`'s synthetic a.wav asserts top-1 100% in CI.
   - `chordAccuracy.spec.ts` (no page) checks the scorer: a rotated, shifted chart with a two-chord bar, the `%` and numeral skips, and the root-and-third rule.
 
-### P9-T2: Write the chart on the waveform
+### P9-T2: Write the chart on the waveform [built 2026-12-08, manual check pending]
 **Depends on:** P9-T1, P5-T12. **Model:** Opus.
 
 Design with the `impeccable` skill.
@@ -90,6 +90,16 @@ Design with the `impeccable` skill.
 - **Text:** the cells write the same chart text P5-T5 reads, so the typed field still works and the two stay in step.
 - **Automated:** Playwright with the simulated source and a synthetic song: accept, replace, split, apply to similar bars, and the chart text the cells write.
 - **Manual:** one taste step from the stand: chart a song of yours with the editor, then say how long it took and what got in the way.
+
+**Built:**
+- **The text is the only state.** `src/grooves/chartEdit.ts` (pure, tested first) reads the chart text into bars and writes one bar back; a bar with chords in it is written, an empty one or one past the end shows the guess. No store field, and songMemory is unchanged. Writing past the end pads empty bars, which hold the chord before as P5-T5 reads them, so a short typed loop loops until a bar past it is written. An empty bar inside the text shows the guess though it plays the held chord: the pale cell says it's not written. A first bar left empty is named on the line ("Bar 1: Start with a chord…") rather than filled with an unconfirmed guess. The text is rewritten on one line (a `shortcut`); the one-row field scrolls by caret or wheel, its bar hidden. A `|` typed in a bar's field is read as a space, so it can't add bars.
+- **Symbols, not numerals.** A guess writes its symbol in ASCII, its root spelled by the confirmed key (flats with none), a plain major triad as its root. A test reads every root × the suggester's 14 qualities × 24 keys back through `chartOf` as the same chord.
+- **In the Chords drawer, flush under the waveform**, not over it: three 32px rows (the cells, the bar's edits, the typed field with its line and Help on the keys) fit between the waveform and the controls at 1280×720 and 1536×730, asserted in the spec. The canvas isn't zoomed or windowed; a lens on it marks the strip's eight bars and the selected one (2px `bone-muted` rules, a 4px one under the bar; the unit test keeps the playhead stronger). The drawer no longer closes on a press on the waveform or the controls row, so a bar can be found and played while charting.
+- **Keys:** a real input (the computer-keyboard piano stays out of it). Enter writes the typed chords, or the guess, and moves on; ← and → move while it's empty; a click on a pale cell writes its guess. The cells are mouse targets (`tabIndex -1`), each named "Bar 5: Fm7, a guess"; the input does all of it from the keyboard.
+- **Alternates** are the guess's runners-up per segment, written as a bar ("or Am7 Fmaj7 % %"), shown when they differ from the guess. **Split** is a Change on menu (no change, beat 2, 3, 4): two chords at most, on a whole beat, written as chart.ts reads it (`A B`, `A B % %`, `A % % B`); its second chord is the split's own as it moves, the guess's there, or the runner-up, and a beat with none that differs isn't offered. A bar of three or more chords is retyped, its own text as the field's placeholder.
+- **Apply to similar** follows a confirm: "Apply bar 5 to the 3 similar bars" ("to similar bar 9" for one), the unwritten bars of the suggester's `repeatOf` group; any change to the text, in the cells or the field, drops it.
+- **Hear it** plays the selected bar once through `library.hear` (the synth, as Learn's Hear it), each chord from its beat at the song's tempo over its bass; Stop while it plays; stopped by Record and dimmed while recording (its notes would land in the take; the drawer no longer closes when Record is pressed), and stopped when the drawer closes. A numeral can't be heard before a key is confirmed.
+- The suggester now loads with the Song view (`SongChart.tsx` imports `songChords.ts`), so a song gets guesses whichever loads first.
 
 ### P9-T3: Measure a chord model on your songs (spike) [done 2026-12-08]
 **Depends on:** P9-T1 (the same accuracy report). **Model:** Opus.

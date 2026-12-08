@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import { mix, type Rgb } from './keys.ts'
 import { THEME } from './palette.ts'
-import { BAND_ALPHA, GRID_ALPHA, markHeight, PLAYHEAD_WIDTH, timeAt, xAt } from './waveform.ts'
+import {
+  BAND_ALPHA,
+  GRID_ALPHA,
+  LENS_RULE,
+  markHeight,
+  PLAYHEAD_WIDTH,
+  timeAt,
+  xAt,
+} from './waveform.ts'
 
 describe('waveform geometry', () => {
   it('maps time to x and back across the width, clamped to the song', () => {
@@ -65,5 +73,8 @@ describe('waveform marks', () => {
     const head = contrast(THEME.bone, THEME.well)
     for (const [where, mark, under] of grid)
       expect(head, where).toBeGreaterThanOrEqual(contrast(mark, under))
+    // the chart editor's lens (P9-T2): bone-muted rules along the edges, no wider than the playhead
+    expect(head).toBeGreaterThan(contrast(THEME['bone-muted'], THEME.well))
+    expect(LENS_RULE).toBeLessThanOrEqual(PLAYHEAD_WIDTH)
   })
 })

@@ -3367,30 +3367,124 @@ button kbd {
 
 .song-chart-body {
   position: absolute;
-  inset: auto 0 calc(100% + 12px);
+  inset: auto 0 calc(100% + 8px);
   z-index: 1;
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 4px 16px;
-  padding: 12px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 4px 0;
   background: var(--card);
 }
 
-.song-chart-body > p,
-.song-chart-help {
-  grid-column: 2;
+/* P9-T2's three rows (the bar cells, the selected bar's edits, the typed field) fit between the
+   waveform and the controls at 720 high: 32px pills and fields here, not 40. */
+.song-chart-body :is(button, select, input, textarea) {
+  padding-block: 4px;
+  line-height: 1.25;
+}
+
+/* a select keeps its own line height, and a one-line field would grow by its scrollbar: it
+   scrolls by caret or wheel with the bar hidden */
+.song-chart-body :is(select, textarea) {
+  box-sizing: border-box;
+  height: 32px;
+  overflow: auto;
+  scrollbar-width: none;
+}
+
+/* a runner-up of several chords is cut short so the row stays one line */
+.chart-alt {
+  max-width: 10em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chart-text,
+.chart-edit {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.chart-text > p {
   margin: 0;
 }
 
+.chart-text .song-chart-help {
+  margin-left: auto;
+}
+
 .song-chart textarea {
+  flex: 1 1 0;
+  min-width: 14em;
   font: inherit;
-  padding: 6px 10px;
+  padding-inline: 10px;
   border: 1px solid var(--line);
   border-radius: 6px;
   background: var(--card-raised);
   color: var(--bone);
   resize: none;
+}
+
+/* The bar cells (P9-T2): a bar's number, then its chords across its four beats. A written bar is
+   bone on the raised fill; a guess is pale, its fill as strong as the suggester is sure. The
+   selected bar's edge is bone, as an open pill's is; never yellow, which is the next step. */
+.chart-cells {
+  display: flex;
+  gap: 6px;
+}
+
+.chart-cells > button {
+  box-sizing: border-box;
+  height: 32px;
+}
+
+.chart-page {
+  padding-inline: 12px;
+}
+
+.chart-cell {
+  display: grid;
+  flex: 1 1 0;
+  grid-template-columns: 1.5em repeat(4, minmax(0, 1fr));
+  align-items: baseline;
+  min-width: 0;
+  padding-inline: 6px;
+  border-radius: 6px;
+  background: var(--card-raised);
+  text-align: left;
+}
+
+.chart-cell[data-written='false'] {
+  color: var(--bone-muted);
+  background: color-mix(in srgb, var(--bone) calc(4% + var(--conf, 0) * 16%), transparent);
+}
+
+.chart-cell[aria-current='true'] {
+  border-color: var(--bone);
+}
+
+.chart-cell-bar {
+  font-size: 14px;
+  color: var(--bone-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-cell-chord {
+  grid-column: 2 / -1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chart-cell-chord + .chart-cell-chord {
+  padding-left: 6px;
+  border-left: 1px solid var(--line);
+}
+
+#chart-bar-input {
+  width: 9em;
 }
 
 /* its spans are the head row's cells; the row keeps the chord's height with no chart, so adding

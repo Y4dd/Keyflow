@@ -3,6 +3,8 @@
 // edges, its unplayed bars bone-muted too; never yellow, which means the next step. Time maps to x
 // linearly across the whole width, so the loop and a beat grid (P5-T4) draw with the same `xAt` and
 // read clicks with `timeAt`. The caller reads the playhead each frame and redraws; colours are the theme's.
+// While the chart editor is open (P9-T2) a lens marks the bars its strip shows: a bone-muted rule
+// along the top and bottom edges, and a thicker one under the selected bar.
 
 import type { Loop } from '../../analysis/loop.ts'
 import { beatAt, beatTimes, type BeatGrid } from '../../analysis/tempo.ts'
@@ -25,6 +27,9 @@ export const GRID_ALPHA = 0.6
 /** The playhead, the strongest mark: bone, this wide (a grid mark is 1px), with a 1px well keyline
  *  each side, so it stands clear of bone bars too. */
 export const PLAYHEAD_WIDTH = 2
+/** The chart editor's lens: its rules this thick, CSS px, and the selected bar's under it. */
+export const LENS_RULE = 2
+export const LENS_BAR = 4
 
 /** Grid marks closer than this, CSS px, are thinned to bars, then every 2nd, 4th… bar. */
 const GRID_GAP = 6
@@ -53,6 +58,7 @@ export function drawWaveform(
   time: number,
   loop: Loop | null,
   grid: BeatGrid | null,
+  lens: { strip: Loop; bar: Loop } | null = null,
 ): void {
   ctx.clearRect(0, 0, width, height)
   if (loop) {
@@ -117,6 +123,14 @@ export function drawWaveform(
         mark(x, height - h, height)
       }
     }
+  }
+  if (lens) {
+    const [a, b] = [xAt(lens.strip.start, duration, width), xAt(lens.strip.end, duration, width)]
+    const [c, d] = [xAt(lens.bar.start, duration, width), xAt(lens.bar.end, duration, width)]
+    ctx.fillStyle = css(palette['bone-muted'])
+    ctx.fillRect(a, 0, b - a, LENS_RULE)
+    ctx.fillRect(a, height - LENS_RULE, b - a, LENS_RULE)
+    ctx.fillRect(c, height - LENS_BAR, Math.max(2, d - c), LENS_BAR)
   }
   const at = Math.min(head, width - PLAYHEAD_WIDTH)
   ctx.fillStyle = css(palette.well)

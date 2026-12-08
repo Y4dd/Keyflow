@@ -1,0 +1,181 @@
+import { expect, test, type Page } from '@playwright/test'
+import { expectViewFitsEverywhere, FIT_SIZES } from './fit.ts'
+import { wavOf } from './wav.ts'
+
+// The chart editor (P9-T2): bar cells under the waveform show the suggester's guess per bar, and
+// accepting, replacing, splitting and applying to similar bars write the chart text the typed field
+// holds. The song is synthetic: a click on each beat at 120 bpm from the start, and one triad a bar
+// through the real worker, so its guesses come from the same analysis a real song's do.
+
+type DevWindow = Window & { __keyflow?: unknown }
+
+const BPM = 120
+const FIRST = 0
+const C = [60, 64, 67]
+const AM = [57, 60, 64]
+const F = [53, 57, 60]
+const G = [55, 59, 62]
+const BARS = [C, AM, F, G, C, AM, F, G]
+
+function songWav(rate = 22050): Buffer {
+  const beat = 60 / BPM
+  const seconds = FIRST + BARS.length * 4 * beat + 0.5
+  const samples = new Float32Array(Math.round(seconds * rate))
+  for (let i = 0; i < samples.length; i++) {
+    const t = i / rate
+    const bar = Math.floor((t - FIRST) / (4 * beat))
+    const notes = BARS[bar]
+    if (!notes) continue
+    let v = 0
+    for (const m of notes) v += Math.sin(2 * Math.PI * 440 * 2 ** ((m - 69) / 12) * t)
+    samples[i] = (0.12 * v) / notes.length
+  }
+  for (let b = 0; FIRST + b * beat < seconds; b++) {
+    const start = Math.round((FIRST + b * beat) * rate)
+    for (let i = 0; i < 0.02 * rate && start + i < samples.length; i++)
+      samples[start + i]! +=
+        (b % 4 ? 0.4 : 0.9) *
+        Math.exp(-i / (0.004 * rate)) *
+        Math.sin((2 * Math.PI * 1000 * i) / rate)
+  }
+  return wavOf(samples, rate)
+}
+
+async function openChart(page: Page) {
+  await page.goto('/#/song')
+  await page.waitForFunction(() => (window as DevWindow).__keyflow !== undefined)
+  await page.getByTestId('song-file').setInputFiles({
+    name: 'changes.wav',
+    mimeType: 'audio/wav',
+    buffer: songWav(),
+  })
+  await expect(page.getByTestId('song-tempo').getByRole('spinbutton')).toHaveValue('120.0')
+  await page.getByRole('combobox', { name: 'Another key' }).selectOption({ label: 'C major' })
+  const chart = page.getByTestId('song-chart')
+  await chart.locator('summary').click()
+  await expect(page.getByTestId('chart-cells')).toHaveAttribute('data-status', 'done')
+  return chart
+}
+
+const cell = (page: Page, bar: number) => page.locator(`.chart-cell[data-bar="${bar}"]`)
+
+test('the cells write the chart: accept, replace, split and apply to similar bars', async ({
+  page,
+}) => {
+  const chart = await openChart(page)
+  const field = chart.getByRole('textbox', { name: 'Chords' })
+  const bar = chart.getByRole('textbox', { name: /^Bar \d+$/ })
+
+  // every bar a pale guess, nothing written; the guesses are the song's chords
+  await expect(page.locator('.chart-cell')).toHaveCount(8)
+  await expect(page.locator('.chart-cell[data-written="true"]')).toHaveCount(0)
+  for (const [i, name] of ['C', 'Am', 'F', 'G'].entries())
+    await expect(cell(page, i + 1).locator('.chart-cell-chord')).toHaveText(name)
+  await expect(field).toHaveValue('')
+
+  // Enter accepts bar 1's guess and moves on; its repeat, bar 5, is offered
+  await bar.press('Enter')
+  await expect(field).toHaveValue('| C |')
+  await expect(cell(page, 1)).toHaveAttribute('data-written', 'true')
+  await expect(bar).toHaveAccessibleName('Bar 2')
+  await chart.getByRole('button', { name: 'Apply bar 1 to similar bar 5' }).click()
+  await expect(field).toHaveValue('| C |  |  |  | C |')
+  await expect(cell(page, 5)).toHaveAttribute('data-written', 'true')
+
+  // a click accepts a guess too
+  await cell(page, 2).click()
+  await expect(field).toHaveValue('| C | Am |  |  | C |')
+  await expect(bar).toBeFocused()
+
+  // typing replaces it; ← and → move between bars while nothing is typed
+  await bar.press('ArrowRight')
+  await expect(bar).toHaveAccessibleName('Bar 3')
+  await bar.fill('Fmaj7')
+  await bar.press('Enter')
+  await expect(field).toHaveValue('| C | Am | Fmaj7 |  | C |')
+  await expect(cell(page, 3).locator('.chart-cell-chord')).toHaveText('Fmaj7')
+
+  // the two runners-up are a press away
+  await expect(bar).toHaveAccessibleName('Bar 4')
+  const alternates = chart.locator('.chart-alt')
+  await expect(alternates).toHaveCount(2)
+  const alternate = (await alternates.first().textContent())!
+  await alternates.first().click()
+  await expect(field).toHaveValue(`| C | Am | Fmaj7 | ${alternate} | C |`)
+
+  // a bar splits at a beat for two chords; the second is retyped like any
+  await bar.press('ArrowLeft')
+  await bar.press('ArrowLeft')
+  await expect(bar).toHaveAccessibleName('Bar 2')
+  await chart.getByLabel('Change on').selectOption({ label: 'beat 3' })
+  const split = (await field.inputValue()).split('|')[2]!.trim().split(' ')
+  expect(split).toHaveLength(2)
+  expect(split[0]).toBe('Am')
+  await expect(cell(page, 2).locator('.chart-cell-chord')).toHaveCount(2)
+  await bar.fill('Am D7')
+  await bar.press('Enter')
+  await expect(field).toHaveValue(`| C | Am D7 | Fmaj7 | ${alternate} | C |`)
+  // on beat 2 and back to one chord
+  await bar.press('ArrowLeft')
+  await chart.getByLabel('Change on').selectOption({ label: 'beat 2' })
+  await expect(field).toHaveValue(`| C | Am D7 % % | Fmaj7 | ${alternate} | C |`)
+  await chart.getByLabel('Change on').selectOption({ label: 'no change' })
+  await expect(field).toHaveValue(`| C | Am | Fmaj7 | ${alternate} | C |`)
+
+  // the typed field and the cells stay in step
+  await field.fill('| Dm7 | G7 |')
+  await expect(cell(page, 1).locator('.chart-cell-chord')).toHaveText('Dm7')
+  await expect(cell(page, 2).locator('.chart-cell-chord')).toHaveText('G7')
+  await expect(cell(page, 3)).toHaveAttribute('data-written', 'false')
+  await expect(chart).toContainText(
+    '2 bars from the grid’s first bar line, then again from the top.',
+  )
+})
+
+test('the editor sits between the waveform and the controls, and keeps the waveform', async ({
+  page,
+}) => {
+  const chart = await openChart(page)
+  // the waveform seeks with the panel open, and marks the strip's bars
+  const wave = page.getByTestId('song-wave')
+  await wave.click({ position: { x: 20, y: 40 } })
+  await expect(chart).toHaveAttribute('open', '')
+  // the offer at its longest, so the row is measured as wide as it gets
+  await chart.getByRole('textbox', { name: /^Bar \d+$/ }).press('Enter')
+  await expect(chart.getByRole('button', { name: /^Apply bar 1/ })).toBeVisible()
+  for (const size of FIT_SIZES) {
+    await page.setViewportSize(size)
+    const waveBox = (await wave.boundingBox())!
+    const body = (await page.locator('.song-chart-body').boundingBox())!
+    expect(body.y, `${size.width}×${size.height}`).toBeGreaterThanOrEqual(
+      waveBox.y + waveBox.height,
+    )
+    // one line per row: the cells, the bar's edits, the typed field
+    for (const row of ['.chart-cells', '.chart-edit', '.chart-text']) {
+      expect((await page.locator(row).boundingBox())!.height, row).toBeLessThan(44)
+      expect(
+        await page.locator(row).evaluate((e) => e.scrollWidth <= e.clientWidth),
+        `${row} overflows`,
+      ).toBe(true)
+    }
+  }
+  await expectViewFitsEverywhere(page, 'with the chart editor open')
+
+  // the offer goes once the text changes under it, so it can't overwrite a typed bar
+  const field = chart.getByRole('textbox', { name: 'Chords' })
+  await field.fill('| C |  |  |  | Bb7 |')
+  await expect(chart.getByRole('button', { name: /^Apply bar 1/ })).toBeHidden()
+  // a | typed in a bar's field stays in that bar
+  const bar = chart.getByRole('textbox', { name: /^Bar \d+$/ })
+  await bar.fill('Dm | G7')
+  await bar.press('Enter')
+  await expect(field).toHaveValue('| C | Dm G7 |  |  | Bb7 |')
+
+  // Hear it plays the bar; Record stops it, so its notes stay out of the take
+  await bar.press('ArrowLeft')
+  await chart.getByRole('button', { name: 'Hear it' }).click()
+  await expect(chart.getByRole('button', { name: 'Stop' })).toBeVisible()
+  await page.getByRole('button', { name: 'Record' }).click()
+  await expect(chart.getByRole('button', { name: 'Hear it' })).toBeDisabled()
+  await page.getByRole('button', { name: 'Save take' }).click()
+})

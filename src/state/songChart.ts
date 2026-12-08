@@ -5,6 +5,7 @@
 // same file again gets its chart back with its key, grid and loop (songMemory.ts).
 
 import { create } from 'zustand'
+import type { Loop } from '../analysis/loop.ts'
 import { beatAt, type BeatGrid } from '../analysis/tempo.ts'
 import { barsOf, chartOf, type Chart } from '../grooves/chart.ts'
 import { harmonyAt, PPQ } from '../grooves/groove.ts'
@@ -50,6 +51,10 @@ export const songChart = {
     return read.result
   },
 }
+
+/** The chart editor's strip of bars and its selected bar (s), while it's open (P9-T2): the
+ *  waveform's frame reads them to mark them. */
+export const chartLens: { current: { strip: Loop; bar: Loop } | null } = { current: null }
 
 /** The chart's tick at a song time: 0 at the grid's first downbeat, negative before it. */
 export const chartTick = (grid: BeatGrid, time: number): number => beatAt(grid, time) * PPQ
