@@ -3432,7 +3432,8 @@ button kbd {
 }
 
 /* The bar cells (P9-T2): a bar's number, then its chords across its four beats. A written bar is
-   bone on the raised fill; a guess is pale, its fill as strong as the suggester is sure. The
+   bone on the raised fill; a guess is unconfirmed by shape, not colour alone (P9-T8): no fill, a
+   dashed edge, lighter type, and a bar along its foot as long as the suggester is sure. The
    selected bar's edge is bone, as an open pill's is; never yellow, which is the next step. */
 .chart-cells {
   display: flex;
@@ -3453,6 +3454,7 @@ button kbd {
   flex: 1 1 0;
   grid-template-columns: 1.5em repeat(4, minmax(0, 1fr));
   align-items: baseline;
+  position: relative;
   min-width: 0;
   padding-inline: 6px;
   border-radius: 6px;
@@ -3461,8 +3463,23 @@ button kbd {
 }
 
 .chart-cell[data-written='false'] {
+  border-style: dashed;
   color: var(--bone-muted);
-  background: color-mix(in srgb, var(--bone) calc(4% + var(--conf, 0) * 16%), transparent);
+  font-weight: 400;
+  background: transparent;
+}
+
+/* the confidence as a length, which reads from the stand where a tint didn't (P9-T8); a pseudo
+   element, so the button's hover fill doesn't wipe it */
+.chart-cell[data-written='false']::after {
+  content: '';
+  position: absolute;
+  left: 4px;
+  bottom: 1px;
+  width: calc((100% - 8px) * var(--conf, 0));
+  height: 3px;
+  border-radius: 2px;
+  background: var(--bone-muted);
 }
 
 .chart-cell[aria-current='true'] {

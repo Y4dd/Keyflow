@@ -176,12 +176,18 @@ On a song that starts on its downbeat at 0:00, P9-T5 places bar 1 at 1.996 s, 4 
 - **Automated:** a synthetic song starting on its downbeat at 0:00 keeps bar 1 at 0; the pickup cases still pass.
 - **Manual:** none.
 
-### P9-T8: A guess reads as unconfirmed at a glance (P9-T6 fix 2)
+### P9-T8: A guess reads as unconfirmed at a glance (P9-T6 fix 2) [built 2026-12-08, manual check pending]
 **Depends on:** P9-T2, P9-T4. **Model:** Opus.
 
 A guess's fill is lighter than a written bar's for any confidence above about 0.05, so only colour separates them, and the confidence tint barely shows. Make a guess plainly unconfirmed at a glance, by more than colour (the audit's numbers are in `docs/design/audit-2026-12-08-p9.md`), and keep the confidence readable.
 - **Automated:** a guess cell and a written cell differ by more than colour, measured in the e2e spec.
 - **Manual:** one taste step: look at a half-written chart from the stand.
+
+**Built:**
+- **Shape, not colour alone.** A guess has a dashed edge, no fill and regular weight; a written bar keeps the raised fill, the solid edge and semibold type. The dashed edge is the read from the stand, and the empty fill puts the bar to confirm below the confirmed one in weight, the way round the audit asked for.
+- **Confidence is a length:** a 3px bone-muted bar along the guess's foot, as wide as the suggester (or the model) is sure, in place of the 4% + 16% tint that gave 12% and 16% fills for 0.52 and 0.78. It's a `::after`, so the button's hover fill doesn't wipe it. A written bar has none.
+- **Words follow the look:** the help says "a dashed cell is a guess at the chord heard there, the line along its foot as long as the guess is sure" where it said "pale". The cells' accessible names are unchanged ("Bar 5: Am, a guess").
+- **Automated:** `chart-editor.spec.ts` measures a written cell and a guess: edge style, fill, weight, and the bar's length against the cell's width × `--conf`, in Chromium and Firefox.
 
 ### P9-T9: The chord model says what happened on the chart's line (P9-T6 fix 3)
 **Depends on:** P9-T4, P9-T8 (both edit the chart's cells). **Model:** Sonnet.

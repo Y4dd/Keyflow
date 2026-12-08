@@ -31,13 +31,13 @@ import { HelpTip } from './HelpTip.tsx'
 // show in the head row, written by an animation frame, never by React.
 //
 // P9-T2 writes the chart on the waveform: a strip of bar cells under it, each the chord written
-// there or, pale, the suggester's guess (P9-T1) with its confidence as the cell's tint, and the
+// there or, dashed and unfilled, the suggester's guess (P9-T1) with its confidence as a bar along its foot (P9-T8), and the
 // waveform marking the strip's bars. A click or Enter writes a guess, the two next-likeliest are a
 // press away, a typed chord replaces it, a bar splits at a beat, and a confirmed bar offers its
 // repeats. The cells write the same text the field holds, so the two stay in step.
 
 const ABOUT =
-  'Type the chords bar by bar with a | between bars: | Fm7 | Bb7 | Ebmaj7 |. Up to four chords share a bar, % or an empty bar holds the last chord, and Roman numerals like ii7 V7 count from the confirmed key (a minor key writes ♭III, ♭VI, ♭VII). A slash puts a note in the bass: C/E, or I/3 with the bass as a number counted from the key. Bar 1 is the grid’s first bar line, and a chart shorter than the song plays again from its top. The cells under the waveform write it for you: a pale cell is the chord heard there, a guess; Enter or a click writes it, and the bar’s field takes a typed one.'
+  'Type the chords bar by bar with a | between bars: | Fm7 | Bb7 | Ebmaj7 |. Up to four chords share a bar, % or an empty bar holds the last chord, and Roman numerals like ii7 V7 count from the confirmed key (a minor key writes ♭III, ♭VI, ♭VII). A slash puts a note in the bass: C/E, or I/3 with the bass as a number counted from the key. Bar 1 is the grid’s first bar line, and a chart shorter than the song plays again from its top. The cells under the waveform write it for you: a dashed cell is a guess at the chord heard there, the line along its foot as long as the guess is sure; Enter or a click writes it, and the bar’s field takes a typed one.'
 
 /** "Bar 5 · Fm7 iv7 → B♭7 ♭VII7" at the playhead, each numeral small and muted after its chord
  *  (P8-T5), or nothing before the first bar or without a chart. */

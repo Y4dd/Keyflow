@@ -66,7 +66,7 @@ test('the cells write the chart: accept, replace, split and apply to similar bar
   const field = chart.getByRole('textbox', { name: 'Chords' })
   const bar = chart.getByRole('textbox', { name: /^Bar \d+$/ })
 
-  // every bar a pale guess, nothing written; the guesses are the song's chords
+  // every bar a guess, nothing written; the guesses are the song's chords
   await expect(page.locator('.chart-cell')).toHaveCount(8)
   await expect(page.locator('.chart-cell[data-written="true"]')).toHaveCount(0)
   for (const [i, name] of ['C', 'Am', 'F', 'G'].entries())
@@ -81,6 +81,29 @@ test('the cells write the chart: accept, replace, split and apply to similar bar
   await chart.getByRole('button', { name: 'Apply bar 1 to similar bar 5' }).click()
   await expect(field).toHaveValue('| C |  |  |  | C |')
   await expect(cell(page, 5)).toHaveAttribute('data-written', 'true')
+
+  // a guess differs from a written bar by more than colour (P9-T8): its edge, fill and weight,
+  // and its confidence is a length along its foot
+  const look = (bar: number) =>
+    cell(page, bar).evaluate((el) => {
+      const s = getComputedStyle(el)
+      const meter = getComputedStyle(el, '::after')
+      return {
+        edge: s.borderTopStyle,
+        fill: s.backgroundColor,
+        weight: s.fontWeight,
+        meter: meter.content === 'none' ? 0 : parseFloat(meter.width),
+        room: el.clientWidth - 8,
+        conf: Number(el.style.getPropertyValue('--conf') || 1),
+      }
+    })
+  const written = await look(1)
+  const guess = await look(3)
+  expect(written).toMatchObject({ edge: 'solid', weight: '600', meter: 0 })
+  expect(written.fill).not.toBe('rgba(0, 0, 0, 0)')
+  expect(guess).toMatchObject({ edge: 'dashed', fill: 'rgba(0, 0, 0, 0)', weight: '400' })
+  expect(guess.conf).toBeGreaterThan(0)
+  expect(guess.meter).toBeCloseTo(guess.room * guess.conf, 0)
 
   // a click accepts a guess too
   await cell(page, 2).click()
