@@ -297,7 +297,10 @@ function monoInstrument(preset: Preset, voice: MonoVoice, output: Tone.Gain): In
       voice.bend(bent.semitones(sounding), time, ramp)
     },
     setBendScale(scale, amount, time) {
-      if (bent.set(scale, amount, time)) voice.bend(bent.semitones(sounding), time, 0)
+      // only a pitch that moves is set: a scale changing under no bend leaves a return ramp be
+      const was = bent.semitones(sounding)
+      if (bent.set(scale, amount, time) && bent.semitones(sounding) !== was)
+        voice.bend(bent.semitones(sounding), time, 0)
     },
     setKnob: voice.setKnob,
     restartLfo: (time) => voice.restartLfo?.(time),
@@ -360,8 +363,12 @@ function polyInstrument(
       voices.forEach((voice, i) => voice.bend(bent.semitones(notes[i] ?? null), time, ramp))
     },
     setBendScale(scale, amount, time) {
+      const was = notes.map((n) => bent.semitones(n))
       if (!bent.set(scale, amount, time)) return
-      voices.forEach((voice, i) => voice.bend(bent.semitones(notes[i] ?? null), time, 0))
+      voices.forEach((voice, i) => {
+        const semitones = bent.semitones(notes[i] ?? null)
+        if (semitones !== was[i]) voice.bend(semitones, time, 0)
+      })
     },
     setKnob(id, value) {
       for (const voice of voices) voice.setKnob(id, value)
@@ -389,7 +396,8 @@ function createBent() {
     set(scale: readonly number[] | null, amount: number, time: number): boolean {
       if (scale === this.scale && amount === this.amount) return false
       this.scale = scale
-      this.move(amount, time, 0)
+      // a new scale alone keeps a move in progress, so a note re-targeted in it still finishes with it
+      if (amount !== this.amount) this.move(amount, time, 0)
       return true
     },
     semitones(note: number | null): number {

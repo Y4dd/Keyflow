@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ELECTRO_FUNK_VAMP } from '../grooves/library.ts'
+import { ELECTRO_FUNK_VAMP, MINOR_WALK } from '../grooves/library.ts'
 import { evidence, landed, noteMarks, suggest, takeStats, type TakeStats } from './stats.ts'
 import { TAKE_FORMAT, type Take, type TakeEvent } from './take.ts'
 
@@ -42,6 +42,18 @@ describe('takeStats', () => {
     expect(s.notes).toBe(5)
     expect([s.lowest, s.highest]).toEqual([62, 71])
     expect(s.inScale).toBeCloseTo(3 / 5)
+  })
+
+  it('counts a take over each chord’s scale (P10-T6) against the chord’s under each note', () => {
+    // Minor walk in C at 120: Dø7 (C natural minor) in bar 1, G7♭9 (phrygian dominant) in bar 2
+    const notes = played(press(71, 250), press(68, 500), press(71, 2250), press(70, 2500))
+    const over = (extra: Partial<Take>) =>
+      noteMarks(take(notes, { grooveId: MINOR_WALK.id, tonic: 0, ...extra }), MINOR_WALK).map(
+        (m) => m.inScale,
+      )
+    expect(over({ chordScales: true })).toEqual([false, true, true, false])
+    // without it, the scale picked: C minor pentatonic
+    expect(over({})).toEqual([false, false, false, true])
   })
 
   it('leaves everything empty for a take with no notes', () => {

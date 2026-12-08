@@ -175,6 +175,20 @@ export function createEngine(options: EngineOptions): Engine {
   // does as sound starts; take it in EngineOptions if a bend can come before that.
   let soloScale: readonly number[] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
   const bendScale = () => (expression.settings().bendSemitones === 'scale' ? soloScale : null)
+  /** A chord's scale that came in under a bend held (P10-T6), taken once it's back at 0. */
+  let heldScale: readonly number[] | null = null
+  /** A new solo scale from `time`; one it already has changes nothing. */
+  function takeScale(scale: readonly number[], time: number) {
+    heldScale = null
+    if (scale.length === soloScale.length && scale.every((p, i) => p === soloScale[i])) return
+    soloScale = scale
+    current.main.setBendScale(bendScale(), applied.bend, time)
+  }
+  /** A groove's chord change (P10-T6): under a bend held it waits, so the bent note doesn't jump. */
+  function chordScale(scale: readonly number[], time: number) {
+    if (applied.bend === 0) takeScale(scale, time)
+    else heldScale = scale
+  }
 
   /** Sends what changed to the instruments. */
   function apply(next: ExpressionTargets) {
@@ -192,6 +206,7 @@ export function createEngine(options: EngineOptions): Engine {
       current.main.bend(next.bend, now, ramp)
     }
     applied = next
+    if (applied.bend === 0 && heldScale) takeScale(heldScale, now)
   }
 
   /** An instrument becoming a zone's sound takes up the pedal and bend state as it is. */
@@ -233,6 +248,7 @@ export function createEngine(options: EngineOptions): Engine {
       onStart(time) {
         for (const instrument of instruments.values()) instrument.restartLfo(time)
       },
+      onScale: chordScale,
     })
     return groovePlayer
   }
@@ -369,8 +385,7 @@ export function createEngine(options: EngineOptions): Engine {
       groovePlayer?.rebuilt()
     },
     setSoloScale(scale) {
-      soloScale = scale
-      current.main.setBendScale(bendScale(), applied.bend, Tone.immediate())
+      takeScale(scale, Tone.immediate())
     },
     bendScale,
     releaseAll,

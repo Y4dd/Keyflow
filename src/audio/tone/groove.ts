@@ -12,6 +12,7 @@ import {
   DEFAULT_KIT_SET,
   kitOf,
   PPQ,
+  scaleChanges,
   transpose,
   type Groove,
   type KitId,
@@ -40,6 +41,8 @@ export interface GrooveSettings {
   kit?: KitId
   /** shortcut: P7-T5's audition of kit sets; goes with the sets not picked. */
   kitSet?: KitSetId
+  /** Jam's scale follows the groove's chords, when it can (P10-T6): off, one scale is picked. */
+  chordScales?: boolean
 }
 
 export interface GroovePlayer {
@@ -73,6 +76,8 @@ export function createGroovePlayer(options: {
   click?: Tone.InputNode
   /** The transport starts at `time`: line tempo-synced LFOs up with it. */
   onStart(time: number): void
+  /** A groove that follows its chords moves Jam's scale at `time`, a chord's change (P10-T6). */
+  onScale?(scale: number[], time: number): void
 }): GroovePlayer {
   const transport = Tone.getTransport()
   // The schedule's ticks assume Tone's default PPQ.
@@ -170,6 +175,12 @@ export function createGroovePlayer(options: {
     }
     const events = bar < 0 ? countInEvents() : barEvents(groove, bar)
     for (const e of events) once((time) => fire(e, time), e.tick + offset)
+    // At the sounding change, where the keys show it half a beat before (previewTick): a bend
+    // goes to a tone of the chord under it. Read at the change, so picking one scale stops them.
+    const onScale = options.onScale
+    if (onScale && bar >= 0 && groove.chordScales)
+      for (const c of scaleChanges(groove, bar))
+        once((time) => settings?.chordScales !== false && onScale(c.scale, time), c.tick + offset)
   }
 
   function apply(next: GrooveSettings) {

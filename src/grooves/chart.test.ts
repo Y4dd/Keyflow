@@ -243,4 +243,13 @@ describe('chartGroove (P7-T10)', () => {
     const g = chartGroove(minor, soul, { style: 'stabs', backing: true, bpm: 90 })
     expect([g.soloScale, ...g.altScales]).toEqual(['minor pentatonic', 'minor blues', 'dorian'])
   })
+
+  it('follows each chord’s scale (P10-T6) over a jazz backing or in the jazz style, not over soul', () => {
+    const swing = GROOVES.find((g) => g.id === 'medium-swing')!
+    const a7 = 2 * BAR + 2 * PPQ // A7 in C: A mixolydian's C♯
+    const at = (g: ReturnType<typeof chartGroove>) => harmonyAt(g, a7).soloScale.includes(1)
+    expect(at(chartGroove(chart!, swing, { style: 'stabs', backing: true, bpm: 90 }))).toBe(true)
+    expect(at(chartGroove(chart!, soul, { style: 'jazz', backing: false, bpm: 90 }))).toBe(true)
+    expect(at(chartGroove(chart!, soul, { style: 'stabs', backing: true, bpm: 90 }))).toBe(false)
+  })
 })

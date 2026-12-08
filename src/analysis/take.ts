@@ -43,6 +43,8 @@ export interface Take {
   tonic: number
   bpm: number
   scale: ScaleId
+  /** Played over each chord's scale (P10-T6), so `scale` is only the groove's own. */
+  chordScales?: true
   countIn: boolean
   /** ms from the start to where recording stopped. */
   lengthMs: number
@@ -220,6 +222,7 @@ export function parseTake(raw: unknown): Take | null {
     tonic: t.tonic as number,
     bpm: t.bpm,
     scale: t.scale as ScaleId,
+    ...(t.chordScales === true && { chordScales: true }),
     countIn: t.countIn,
     lengthMs: t.lengthMs,
     events: t.events.map(parseEvent).filter((e) => e !== null),

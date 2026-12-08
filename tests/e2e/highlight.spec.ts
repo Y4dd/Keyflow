@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { pedalDrawer } from './sound.ts'
 
 // Jam-mode highlighting (P1-T4). The tier of each key is unit-tested (src/music/highlight.ts);
 // here: the canvas draws what the controls choose in every look, and follows the chord while a
@@ -10,6 +11,10 @@ type Tier = 'chord' | 'scale' | 'other' | null
 interface DevApi {
   pianoKey(note: number): { x: number; y: number; lit: boolean; tier: Tier; tag: number[] } | null
   groove: { ticks(): number | null }
+  audio: { bendScale(): number[] | null }
+  inject(
+    events: ({ kind: 'noteOn' | 'noteOff'; note: number } | { kind: 'pedal'; down: boolean })[],
+  ): Promise<void>
 }
 type DevWindow = Window & { __keyflow?: DevApi }
 
@@ -17,6 +22,7 @@ const D = 62
 const E = 64
 const F = 65
 const G = 67
+const B_FLAT = 70
 const B = 71
 const PPQ = 192
 
@@ -156,6 +162,91 @@ for (const look of LOOKS) {
     await shows(page, B, 'other')
   })
 }
+
+// P10-T6: on a groove whose changes move, the scale tier and the bend's "Next scale tone" follow
+// each chord, at its change (a bend held keeps its scale until it's back), until one is picked.
+test('on Minor walk the scale follows each chord, and the bend’s with it, until one is picked', async ({
+  page,
+}) => {
+  await open(page)
+  await page.getByRole('button', { name: 'Start audio' }).click()
+  await expect(page.getByTestId('audio-status')).toHaveAttribute('data-status', 'running')
+  await card(page).getByRole('combobox', { name: 'Groove' }).selectOption({ label: 'Minor walk' })
+  await options(page)
+  const scale = card(page).getByRole('combobox', { name: 'Scale' })
+  await expect(scale.locator('option')).toHaveText([
+    'Each chord’s scale',
+    'Minor pentatonic',
+    'Dorian',
+    'Blues',
+  ])
+  // Stopped on Dø7 (D F A♭ C) in C minor: C natural minor, so B♭ is a scale tone and B♮ isn't.
+  await shows(page, B_FLAT, 'scale')
+  await shows(page, B, 'other')
+  await (
+    await pedalDrawer(page)
+  )
+    .getByRole('radiogroup', { name: 'Pedal', exact: true })
+    .getByLabel(/Bend/)
+    .check() // Next scale tone, the default amount
+  await options(page) // the drawer closed it
+  await card(page).getByLabel('Count-in', { exact: true }).uncheck()
+  await card(page).getByRole('button', { name: 'Play' }).click()
+
+  /** The tiers of B♭ and B♮ and the bend's scale, read mid-bar (clear of the keys' half-beat
+   *  preview) in each of the groove bars asked for. */
+  const read = (bars: number[]) =>
+    page.evaluate(
+      (bars) =>
+        new Promise<Record<number, unknown>>((resolve) => {
+          const api = (window as DevWindow).__keyflow!
+          const seen: Record<number, unknown> = {}
+          const check = () => {
+            const t = api.groove.ticks()
+            const bar = t === null ? -1 : Math.floor(t / 768)
+            const into = t === null ? 0 : t % 768
+            if (bars.includes(bar) && !(bar in seen) && into > 192 && into < 576)
+              seen[bar] = [api.pianoKey(70)!.tier, api.pianoKey(71)!.tier, api.audio.bendScale()]
+            if (bars.every((b) => b in seen)) resolve(seen)
+            else requestAnimationFrame(check)
+          }
+          check()
+        }),
+      bars,
+    )
+  expect(await read([1, 2])).toEqual({
+    // G7♭9: phrygian dominant (G A♭ B C D E♭ F), so B♭ is out and B♮ the chord's 3rd
+    1: ['other', 'chord', [7, 8, 11, 0, 2, 3, 5]],
+    // Cm7 (B♭ its 7th) over C natural minor again: B♮ is out
+    2: ['chord', 'other', [0, 2, 3, 5, 7, 8, 10]],
+  })
+
+  // Bent up under Cm7 and held into the next pass's G7♭9: the bend keeps C natural minor, and
+  // takes phrygian dominant as it comes back.
+  const inject = (events: Parameters<DevApi['inject']>[0]) =>
+    page.evaluate(async (e) => {
+      const api = (window as DevWindow).__keyflow!
+      await api.inject(e)
+      return api.audio.bendScale()
+    }, events)
+  await inject([
+    { kind: 'noteOn', note: 72 },
+    { kind: 'pedal', down: true },
+  ])
+  expect(await read([5])).toEqual({ 5: ['other', 'chord', [0, 2, 3, 5, 7, 8, 10]] })
+  expect(
+    await inject([
+      { kind: 'pedal', down: false },
+      { kind: 'noteOff', note: 72 },
+    ]),
+  ).toEqual([7, 8, 11, 0, 2, 3, 5])
+
+  await options(page) // Play closed it
+  await scale.selectOption({ label: 'Minor pentatonic' })
+  // the next Cm7 keeps the one scale picked
+  expect(await read([6])).toEqual({ 6: ['chord', 'other', [0, 3, 5, 7, 10]] })
+  await card(page).getByRole('button', { name: 'Stop' }).click()
+})
 
 test('the computer-key letters can be hidden, and only they leave the drawing', async ({
   page,

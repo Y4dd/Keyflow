@@ -16,7 +16,7 @@ import { useDrillStore } from '../state/drills.ts'
 import { useLibraryStore } from '../state/library.ts'
 import { licks, useLickStore } from '../state/licks.ts'
 import { keyboardConnected, useMidiStore } from '../state/midi.ts'
-import { shownGroove, shownTick, twoHanded, useGrooveStore } from '../state/groove.ts'
+import { jamScale, shownGroove, shownTick, twoHanded, useGrooveStore } from '../state/groove.ts'
 import { laptopBend, pointerPiano } from '../state/input.ts'
 import { songAt } from '../state/songChart.ts'
 import { toggleDrawer } from '../state/route.ts'
@@ -152,7 +152,8 @@ export function OnscreenPiano({
       // groove's key; and it would give drill answers away, so it is off while a drill is open.
       const { drill, hint, fix, whyKeys } = useDrillStore.getState()
       const shown = (mode === 'jam' || over) && !drill ? wheels : 0
-      const harmony = harmonyAt(g, tick, scale)
+      // Jam's own scale: each chord's on a groove that follows its chords (P10-T6)
+      const harmony = harmonyAt(g, tick, over ? scale : jamScale())
       const { chordRoot, chordQuality } = harmony
       if (degreesFor !== `${chordRoot} ${chordQuality}`) {
         degrees = degreesOf(chordRoot, ChordType.get(chordQuality).intervals)

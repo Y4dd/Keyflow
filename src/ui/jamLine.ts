@@ -19,7 +19,8 @@ export interface LineState {
   groove: string // the groove's name
   root: string // the key's tonic, spelled
   mode: 'major' | 'minor'
-  scale: ScaleId
+  /** The solo scale, or each chord's own on a groove that follows its chords (P10-T6). */
+  scale: ScaleId | 'each chord'
   run?: string // Comp: the scored progression's title
   exercise?: string // Jam: the exercise chosen
   soloRun: boolean // an exercise run is recording
@@ -35,7 +36,9 @@ export interface LineState {
 export function jamLine(s: LineState): string {
   const solo =
     s.route !== 'comp'
-      ? `solo in ${s.root} ${SCALE_PHRASE[s.scale]}`
+      ? s.scale === 'each chord'
+        ? `solo in ${s.root} ${s.mode}, each chord’s scale`
+        : `solo in ${s.root} ${SCALE_PHRASE[s.scale]}`
       : s.run
         ? `comp ${s.run} in ${s.root} ${s.mode}` // a run's title names no key
         : 'comp the chords'

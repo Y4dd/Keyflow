@@ -20,7 +20,7 @@ import {
   type KitSetId,
 } from '../grooves/groove.ts'
 import type { Wheels } from '../music/highlight.ts'
-import { scalePcs, type HarmonyAt, type ScaleId } from '../music/harmony.ts'
+import type { HarmonyAt, ScaleId } from '../music/harmony.ts'
 import { GROOVES } from '../grooves/library.ts'
 import {
   barsOf,
@@ -55,6 +55,12 @@ export interface GrooveState {
   playing: boolean
   /** The solo scale the keyboard highlights: the groove's own or one of its alternatives. */
   scale: ScaleId
+  /**
+   * On a groove that follows its chords (P10-T6, `Groove.chordScales`), the keys show each chord's
+   * scale instead of `scale`: the Scale menu's "Each chord's scale". Picking a groove turns it on,
+   * and picking one scale off.
+   */
+  chordScales: boolean
   wheels: Wheels
   /**
    * Comp's chosen progression (P3-T11), by id, or null for the groove's own chords. Its item is
@@ -113,6 +119,7 @@ export const useGrooveStore = create<GrooveState>(() => ({
   countIn: true,
   playing: false,
   scale: first.soloScale,
+  chordScales: true,
   // Full help until the saved level is applied (src/state/settings.ts).
   // shortcut: the learner fades it by hand; fade it from drill progress if they forget to.
   wheels: 3,
@@ -236,6 +243,7 @@ function settings(): GrooveSettings {
     countIn: s.countIn || s.prog !== null || s.solo || s.lick !== null,
     kit: s.kit ?? undefined,
     kitSet: s.kitSet,
+    chordScales: s.chordScales,
   }
 }
 
@@ -278,7 +286,12 @@ export const shownRhythm = (): RhythmPattern | null => {
   return r && rhythmPattern(r, g.swing, g.swingUnit)
 }
 
-export const shownHarmony = (): HarmonyAt => harmonyAt(shownGroove(), shownTick(), get().scale)
+/** The scale Jam's keys and bend take (harmonyAt's): none, so each chord's, while the groove
+ *  follows its chords and no one scale is picked (P10-T6); else the chosen one. */
+export const jamScale = (): ScaleId | undefined =>
+  get().chordScales && baseGroove().chordScales ? undefined : get().scale
+
+export const shownHarmony = (): HarmonyAt => harmonyAt(shownGroove(), shownTick(), jamScale())
 
 let startedAt: number | null = null
 /** Two hands turned the split on, so turning them off turns it off again. */
@@ -322,7 +335,14 @@ export const groove = {
     // a slow chart's ramp would start under its range (P7-T10)
     const bpm = Math.min(max, Math.max(min, get().ramp ? rampStart(g.tempo) : g.tempo))
     // Its own scale too: another groove's alternative may clash with its chords (P1-T3).
-    set({ grooveId: g.id, tonic: g.key.tonic, bpm, scale: g.soloScale, kit: null })
+    set({
+      grooveId: g.id,
+      tonic: g.key.tonic,
+      bpm,
+      scale: g.soloScale,
+      chordScales: true,
+      kit: null,
+    })
     if (get().playing) playAgain()
     else audio.engine()?.setTempo(bpm)
   },
@@ -335,9 +355,15 @@ export const groove = {
     change({ bpm: next })
   },
   setLoop: (loop: boolean) => change({ loop }),
+  /** One scale under every chord: a lick's or a session's, or the Scale menu's (P10-T6). */
   setScale(scale: ScaleId) {
-    if (scalesOf(grooveOf(get().grooveId)).includes(scale)) set({ scale })
+    if (!scalesOf(grooveOf(get().grooveId)).includes(scale)) return
+    set({ scale, chordScales: false })
+    // the player's scheduled chord changes read it (P10-T6)
+    if (get().playing) audio.engine()?.groove().update(settings())
   },
+  /** The Scale menu's "Each chord's scale" (P10-T6): `setScale` turns it off. */
+  eachChordsScale: () => change({ chordScales: true }),
   setWheels: (wheels: Wheels) => set({ wheels }),
   /**
    * Comp's progression (null: the groove's own chords), in the key with tonic `tonic` when given.
@@ -411,20 +437,24 @@ export const groove = {
 }
 
 // The engine stops the groove itself when the audio context stops running. When sound starts,
-// the transport takes the shown tempo, for a synced wobble, and the engine the solo scale, for
-// "to next scale tone" bends, which it takes again whenever the scale or key changes.
-const soloScale = () => scalePcs(get().scale, get().tonic)
+// the transport takes the shown tempo, for a synced wobble, and the engine the solo scale the keys
+// show, for "Next scale tone" bends, which it takes again on any groove change (the engine skips
+// one it has). While a groove that follows its chords plays, the player sends each chord's at its
+// change too (P10-T6).
+// shortcut: a key change while playing sends the new key's at once, and the bars already scheduled
+// (up to a bar and a half) still change to the old key's chords, as their notes do (shownTick).
+const sendScale = () => audio.engine()?.setSoloScale(shownHarmony().soloScale)
 useAudioStore.subscribe((s, prev) => {
   if (s.status !== 'running' && get().playing) set({ playing: false })
   // the split moves two hands' bass part in or out: as setTwoHand, a playing groove stops
   if (s.layout.split !== prev.layout.split && get().twoHand && get().playing) groove.stop()
   if (s.status === 'running' && prev.status !== 'running') {
     audio.engine()?.setTempo(get().bpm)
-    audio.engine()?.setSoloScale(soloScale())
+    sendScale()
   }
 })
-useGrooveStore.subscribe((s, prev) => {
-  if (s.scale !== prev.scale || s.tonic !== prev.tonic) audio.engine()?.setSoloScale(soloScale())
+useGrooveStore.subscribe((s) => {
+  sendScale()
   // the chart's key is the one chosen while it's the groove (a replay sets it too)
   if (s.grooveId === CHART_ID && s.tonic !== s.chart.tonic)
     set({ chart: { ...s.chart, tonic: s.tonic } })

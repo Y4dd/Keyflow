@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest'
+import { scalePcs } from '../music/harmony.ts'
+import { BRUSHES_BALLAD, GROOVES, MEDIUM_SWING, MINOR_WALK } from './library.ts'
 import {
   BEATS_PER_BAR,
   harmonyAt,
   nextChangeAt,
   previewTick,
   PPQ,
+  scaleChanges,
   scaleTempo,
   stepIndexAt,
   stepTick,
@@ -224,5 +227,78 @@ describe('previewTick', () => {
     expect(previewTick(null)).toBe(0)
     expect(harmonyAt(vamp, previewTick(-beat(4))).rn).toBe('i7')
     expect(harmonyAt(vamp, previewTick(-1)).rn).toBe('i7')
+  })
+})
+
+// P10-T6: Jam's scale follows each chord on the three jazz grooves, and nowhere else.
+describe('chord scales', () => {
+  const BAR = BEATS_PER_BAR * PPQ
+  const scaleAt = (g: Groove, bar: number, scale?: Parameters<typeof harmonyAt>[2]) =>
+    harmonyAt(g, bar * BAR, scale).soloScale.toSorted((a, b) => a - b)
+
+  it('follow each chord of the three jazz grooves', () => {
+    // Brushes ballad, F: Fmaj7♯11 lydian (B♮), then F major (B♭) under Dm7, Gm7 and C7
+    const fLydian = [0, 2, 4, 5, 7, 9, 11]
+    const fMajor = [0, 2, 4, 5, 7, 9, 10]
+    expect([0, 1, 2, 3].map((b) => scaleAt(BRUSHES_BALLAD, b))).toEqual([
+      fLydian,
+      fMajor,
+      fMajor,
+      fMajor,
+    ])
+    // Medium swing, B♭: C dorian, F mixolydian and B♭ major are all B♭ major's notes
+    const bbMajor = [0, 2, 3, 5, 7, 9, 10]
+    expect([0, 2, 4].map((b) => scaleAt(MEDIUM_SWING, b))).toEqual([bbMajor, bbMajor, bbMajor])
+    // Minor walk, C minor: D locrian (C natural minor), G phrygian dominant (B♮), C natural minor
+    const cMinor = [0, 2, 3, 5, 7, 8, 10]
+    const gPhrygianDominant = [0, 2, 3, 5, 7, 8, 11]
+    expect([0, 1, 2, 3].map((b) => scaleAt(MINOR_WALK, b))).toEqual([
+      cMinor,
+      gPhrygianDominant,
+      cMinor,
+      cMinor,
+    ])
+  })
+
+  it('follow the key a groove is moved to', () => {
+    expect(scaleAt(transpose(MINOR_WALK, 2), 1)).toEqual([1, 2, 4, 5, 7, 9, 10]) // A phrygian dominant
+  })
+
+  it('give way to a scale picked', () => {
+    expect(scaleAt(MINOR_WALK, 1, 'minor pentatonic')).toEqual([0, 3, 5, 7, 10])
+  })
+
+  it('leave every other groove on its one solo scale under every chord', () => {
+    const others = GROOVES.filter((g) => !g.chordScales)
+    expect(others.map((g) => g.id)).toEqual([
+      'electro-funk-vamp',
+      'soul-groove',
+      'slow-jam',
+      'neo-soul-drift',
+    ])
+    for (const g of others)
+      for (let bar = 0; bar < g.bars; bar++)
+        for (let t = 0; t < BAR; t += PPQ / 2)
+          expect(harmonyAt(g, bar * BAR + t).soloScale).toEqual(scalePcs(g.soloScale, g.key.tonic))
+  })
+
+  it('change at each bar line and chord change, with the scale from there', () => {
+    const half = {
+      ...MINOR_WALK,
+      progression: [
+        { rn: 'iiø7', beats: 2 },
+        { rn: 'V7b9', beats: 2 },
+        { rn: 'i7', beats: 12 },
+      ],
+    }
+    expect(scaleChanges(half, 0).map((c) => [c.tick, c.scale.includes(11)])).toEqual([
+      [0, false],
+      [2 * PPQ, true],
+    ])
+    expect(scaleChanges(half, 1).map((c) => c.tick)).toEqual([BAR])
+    // the loop wraps: bar 4 is the first bar again
+    expect(scaleChanges(MINOR_WALK, 5).map((c) => [c.tick, c.scale.includes(11)])).toEqual([
+      [5 * BAR, true],
+    ])
   })
 })

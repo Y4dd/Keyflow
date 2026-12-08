@@ -55,7 +55,7 @@ import {
 } from '../practice/exercises.ts'
 import { audio, useAudioStore } from './audio.ts'
 import { useCalibrationStore } from './calibration.ts'
-import { groove, grooveOf, useGrooveStore } from './groove.ts'
+import { groove, grooveOf, jamScale, useGrooveStore } from './groove.ts'
 import { song, useSongStore } from './song.ts'
 import { chartTick, songChart, useSongChartStore } from './songChart.ts'
 import { useSongKeyStore } from './songKey.ts'
@@ -274,6 +274,7 @@ export const takes = {
         tonic: g.tonic,
         bpm: g.bpm,
         scale: g.scale,
+        ...(jamScale() === undefined && { chordScales: true }),
         countIn: g.countIn || g.solo,
         offsetMs: c.offsetMs,
         offsetLeadMs: c.outputTimestampLeadMs,

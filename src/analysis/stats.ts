@@ -75,6 +75,8 @@ export interface NoteMark {
 /** Every note's flags, in press order. `groove` as for takeStats: null leaves `strong` false. */
 export function noteMarks(take: Take, groove: Chart | null): NoteMark[] {
   const scale = scalePcs(take.scale, take.tonic)
+  // a take over each chord's scale (P10-T6) counts each note against the chord's under it
+  const each = take.chordScales && groove?.chordScales ? groove : null
   return takeNotes(take).map((note) => {
     const tick = tickAt(take, heard(take, note.start))
     const beat = Math.round(tick / PPQ)
@@ -85,7 +87,7 @@ export function noteMarks(take: Take, groove: Chart | null): NoteMark[] {
       Math.abs(tick - beat * PPQ) <= STRONG_BEAT_WINDOW
     return {
       note,
-      inScale: scale.includes(pc(note.note)),
+      inScale: (each ? harmonyAt(each, tick).soloScale : scale).includes(pc(note.note)),
       strong,
       // The chord on the beat itself, so a note a hair early on a change meets the new chord.
       chordTone: strong && heardTones(harmonyAt(groove!, beat * PPQ)).includes(pc(note.note)),

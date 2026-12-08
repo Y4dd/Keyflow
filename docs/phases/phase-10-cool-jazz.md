@@ -131,12 +131,43 @@ Learn units and Comp items for shells and rootless A/B voicings over ii–V–I 
 - **Automated:** the simulated source plays each voicing and is graded right; a close-position voicing where a shell is asked is graded as the wrong shape with one suggestion; Learn's marks show the degrees (3, 7, 9, 13).
 - **Manual:** one taste step: the new Learn panel from the stand.
 
-### P10-T6: Jam's scale follows the chord
+### P10-T6: Jam's scale follows the chord [built 2026-12-08, manual check pending]
 **Depends on:** P10-T1, P10-T4. **Model:** Opus.
 
 Today the scale tier comes from the groove's one `soloScale`. When the changes move every bar, the scale tier follows each chord's scale (dorian over ii, mixolydian over V, the key's major over I; locrian over iiø7 and phrygian dominant or altered over a minor key's V7), while the chord tones stay the strong tier. A groove or chart opts in; the funk and soul grooves keep their one scale. The bend's "Next scale tone" follows the same scale.
 - **Automated:** under each chord of the three grooves, the scale tier is that chord's scale (unit and Playwright, simulated source); the shipped grooves' tiers are unchanged.
 - **Manual:** one must-pass step on the real keyboard: playing over the medium swing, the highlighting changes with the chords on time, with no lag.
+
+**Built:** the three jazz grooves opt in with `Groove.chordScales`; the funk and soul grooves keep their one scale (a unit test holds every one of their steps to it). P10-T6.md queues the timing.
+- **Which scale** (`chordScale`, `music/harmony.ts`):
+  - **In the key:** a chord whose notes are all in the key takes the key's own scale, major or natural minor. A major ii–V–I is then dorian, mixolydian and major as the brief asks, and a minor key's iiø7 is locrian. This also gives vi7 and iii7 the key's notes rather than dorian.
+  - **Off the key:** the quality's scale: lydian over maj7♯11, phrygian dominant over 7♭9, altered over 7alt, mixolydian over a secondary dominant.
+  - **A minor key's plain V or V7** takes phrygian dominant.
+  - **A quality with no scale** (sus, aug) keeps the key's.
+  - The rule from the quality alone would have put dorian under vi and a minor key's i7; the key's scale reads better there.
+- **Where it applies:** `harmonyAt(groove, ticks)` with no scale given returns the chord's scale on an opted-in groove. Every caller that passes a scale (licks, Comp's runs, the roll) is unchanged.
+  - **Jam's chart** follows over a jazz backing, by the spread, or in the Jazz comp style.
+  - **The keys** (OnscreenPiano) and the dev probe read one `jamScale()`.
+- **The Scale menu** has **Each chord's scale** first on an opted-in groove. Picking a groove turns it on; `setScale`, from the menu, a lick, a session or Today, turns it off, so a lick's bend still reaches the lick's scale.
+- **The Jam line** says "Minor walk: solo in C minor, each chord's scale." The shorter wording keeps every line inside the top bar at 1280.
+- **The bend's "Next scale tone":**
+  - The player schedules each chord's scale on the transport at the sounding change (`scaleChanges`, `onScale`). The keys show it half a beat early, as before.
+  - Each change is read when it fires, so picking a scale stops them at once.
+  - A change that arrives under a bend held waits until the bend is back at 0, so a bent note never jumps.
+  - Menu and key changes still re-bend at once, as on the funk grooves.
+  - Instruments now re-bend only a voice whose pitch moves, and a scale change alone keeps a move in progress (`rampEnd`).
+  - **shortcut:** a key change while playing sends the new key's scale at once, but the bars already scheduled still change to the old key's chords, as their notes do.
+- **Takes** record `chordScales` (optional, parsed only as true), and their "in the scale" share counts each note against the chord's scale under it.
+  - **shortcut:** the roll's rows and the Takes panel still show the groove's one scale, and a chart take rebuilt from its text counts against the picked scale.
+- **Tests:**
+  - `harmony.test`: in-key, off-key, the minor V and V7, and aug.
+  - `groove.test`: each chord of the three grooves, a transposed groove, a picked scale, the funk and soul grooves unchanged, and `scaleChanges` at bar lines, changes and the loop's wrap.
+  - `chart.test` (the backing and the style), `stats.test`, `take.test` and `jamLine.test`.
+  - `highlight.spec`, on Minor walk in Chromium and Firefox:
+    - the tiers of B♭ and B♮ and the bend's scale under G7♭9 and Cm7;
+    - a pedal bend held into G7♭9 keeps C minor and takes phrygian dominant on release;
+    - Minor pentatonic picked mid-play holds.
+  - `topbar-line.spec` measures the new wording.
 
 ### P10-T7: Design round (phase end)
 **Depends on:** P10-T3 to P10-T6. **Model:** Opus.

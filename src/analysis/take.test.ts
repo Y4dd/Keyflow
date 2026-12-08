@@ -191,6 +191,9 @@ describe('parseTake', () => {
     expect(parseTake(t)).toEqual(t)
     const { offsetLeadMs: _, ...first } = t // recorded before the field existed
     expect(parseTake(first)).toEqual(t)
+    // over each chord's scale (P10-T6): kept, and only as true
+    expect(parseTake({ ...t, chordScales: true })).toEqual({ ...t, chordScales: true })
+    expect(parseTake({ ...t, chordScales: 'yes' })).toEqual(t)
   })
 
   it('rejects a take it cannot read and drops events it cannot', () => {

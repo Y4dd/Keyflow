@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { chordOf, degreeSemitones, heardTones, pc, scalePcs } from './harmony.ts'
+import { Note, Scale } from 'tonal'
+import { chordOf, chordScale, degreeSemitones, heardTones, pc, scalePcs } from './harmony.ts'
 
 describe('pc', () => {
   it('wraps negative and large values into 0..11', () => {
@@ -72,6 +73,36 @@ describe('scalePcs', () => {
     expect(scalePcs('minor pentatonic', 9)).toEqual([9, 0, 2, 4, 7])
     expect(scalePcs('minor blues', 0)).toEqual([0, 3, 5, 6, 7, 10])
     expect(scalePcs('dorian', 2)).toEqual([2, 4, 5, 7, 9, 11, 0])
+  })
+})
+
+describe('chordScale (P10-T6)', () => {
+  const at = (rn: string, tonic: number, mode: 'major' | 'minor') =>
+    chordScale(chordOf(rn, tonic), { tonic, mode }).toSorted((a, b) => a - b)
+  // any tonal scale on a tonic, sorted
+  const on = (name: string, tonic: number) =>
+    Scale.get(`${['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'][tonic]} ${name}`)
+      .notes.map((n) => Note.chroma(n))
+      .toSorted((a, b) => a - b)
+
+  it('is the key’s own scale under a chord inside it: ii, V and I in major, iiø7 and i7 in minor', () => {
+    for (const rn of ['ii7', 'V7', 'Imaj7', 'vi7', 'iii7'])
+      expect(at(rn, 10, 'major')).toEqual(on('major', 10))
+    expect(at('iiø7', 0, 'minor')).toEqual(on('minor', 0)) // D locrian
+    expect(at('i7', 0, 'minor')).toEqual(on('minor', 0))
+  })
+
+  it('is the quality’s scale under a chord off the key: lydian, phrygian dominant, altered', () => {
+    expect(at('Imaj7#11', 5, 'major')).toEqual(on('lydian', 5)) // Fmaj7♯11's B♮
+    expect(at('V7b9', 0, 'minor')).toEqual([0, 2, 3, 5, 7, 8, 11]) // C harmonic minor's notes
+    expect(at('V7alt', 0, 'major')).toEqual(on('altered', 7))
+    expect(at('III7', 0, 'major')).toEqual(on('mixolydian', 4)) // E7 in C, a secondary dominant
+  })
+
+  it('takes phrygian dominant over a minor key’s plain V7, and the key’s scale under a quality it has none for', () => {
+    expect(at('V7', 0, 'minor')).toEqual([0, 2, 3, 5, 7, 8, 11])
+    expect(at('V', 0, 'minor')).toEqual([0, 2, 3, 5, 7, 8, 11]) // a plain G triad too
+    expect(at('bVI+', 0, 'major')).toEqual(on('major', 0)) // A♭+ has no chord scale
   })
 })
 

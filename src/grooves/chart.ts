@@ -12,7 +12,7 @@ import { BEATS_PER_BAR, type Groove, type ProgressionStep } from './groove.ts'
 import type { ChordStyleId } from './styles.ts'
 
 /** What harmonyAt reads from a groove: a chart is a groove without its backing. */
-export type Chart = Pick<Groove, 'key' | 'progression' | 'soloScale' | 'bars'>
+export type Chart = Pick<Groove, 'key' | 'progression' | 'soloScale' | 'bars' | 'chordScales'>
 
 /** A chart's solo scale: the key's pentatonic (a song take without a chart records it too, P5-T6). */
 export const pentatonicOf = (mode: Key['mode']): ScaleId =>
@@ -220,5 +220,7 @@ export function chartGroove(
     drums: opts.backing ? pattern.drums : {},
     bass: opts.backing ? pattern.bass : { ...pattern.bass, notes: [] },
     chords: { ...pattern.chords, style: opts.style },
+    // its scale follows the chords (P10-T6) over a backing that does, or in the jazz comp style
+    ...(opts.style === 'jazz' && { chordScales: true }),
   }
 }

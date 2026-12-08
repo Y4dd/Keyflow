@@ -39,4 +39,10 @@ describe('jamLine', () => {
       'Press Play, then solo in F♯ Dorian.',
     )
   })
+
+  it('says the key and each chord’s scale on a groove that follows its chords (P10-T6)', () => {
+    expect(jamLine({ ...base, groove: 'Minor walk', scale: 'each chord' })).toBe(
+      'Minor walk: solo in F♯ minor, each chord’s scale.',
+    )
+  })
 })

@@ -70,7 +70,11 @@ export function rollRows(
   return rows
 }
 
-/** A take's rows as drawRoll draws them: its scale, its notes and the suggestion's ghost. */
+/**
+ * A take's rows as drawRoll draws them: its scale, its notes and the suggestion's ghost.
+ * shortcut: one scale's rows, the groove's own for a take over each chord's scale (P10-T6), whose
+ * notes' marks still count each chord's; give the rows each chord's scale if a jazz take reads wrong.
+ */
 export const takeRows = (take: Take, marks: readonly NoteMark[], ev: Evidence | null) =>
   rollRows(
     marks.map((m) => m.note.note),

@@ -10,7 +10,8 @@ import { expectTextFont } from './fit.ts'
 // over every groove, key, solo scale, progression and exercise, measured in the line's own face in
 // the room the five tabs and the setup sticker leave.
 
-const SCALES: ScaleId[] = [
+const SCALES: (ScaleId | 'each chord')[] = [
+  'each chord',
   'minor pentatonic',
   'minor blues',
   'dorian',

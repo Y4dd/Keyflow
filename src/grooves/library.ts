@@ -237,6 +237,7 @@ export const BRUSHES_BALLAD: Groove = {
   },
   soloScale: 'major pentatonic',
   altScales: ['major'],
+  chordScales: true,
 }
 
 /** Medium swing in B♭ at 132: ii–V–I two bars each, a walking line, the ride's skip. */
@@ -275,6 +276,7 @@ export const MEDIUM_SWING: Groove = {
   },
   soloScale: 'major',
   altScales: ['major pentatonic'],
+  chordScales: true,
 }
 
 /** C minor at 116: iiø7–V7♭9–i7, walking, the ride a touch harder. */
@@ -313,6 +315,7 @@ export const MINOR_WALK: Groove = {
   },
   soloScale: 'minor pentatonic',
   altScales: ['dorian', 'minor blues'],
+  chordScales: true,
 }
 
 /** The first one opens when the app starts. */

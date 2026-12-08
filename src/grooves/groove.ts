@@ -5,7 +5,15 @@
 // shortcut: 4/4 and a 16ths grid only (swung 8ths move it, P10-T2), no A/B sections; add a meter or
 // a steps-per-beat field when a groove needs written triplets or another time signature.
 
-import { chordOf, pc, scalePcs, type HarmonyAt, type Key, type ScaleId } from '../music/harmony.ts'
+import {
+  chordOf,
+  chordScale,
+  pc,
+  scalePcs,
+  type HarmonyAt,
+  type Key,
+  type ScaleId,
+} from '../music/harmony.ts'
 import type { ChordStyleId } from './styles.ts'
 import type { BassLine } from './walk.ts'
 
@@ -130,6 +138,11 @@ export interface Groove {
     style?: ChordStyleId
   }
   soloScale: ScaleId
+  /**
+   * Jam's scale follows each chord (P10-T6, chordScale) while no one scale is picked: for changes
+   * that move every bar or two. Without it the solo scale holds under every chord.
+   */
+  chordScales?: true
   /** The other scales the solo-scale picker offers. */
   altScales: ScaleId[]
 }
@@ -157,11 +170,15 @@ export function nextChangeAt(groove: Pick<Groove, 'progression'>, ticks: number)
   return ticks + total // unreachable: t < total
 }
 
-/** The harmony at a transport position (unswung ticks); negative ticks wrap from the end. */
+/**
+ * The harmony at a transport position (unswung ticks); negative ticks wrap from the end. Its solo
+ * scale is `scale`, or with none given the groove's own: each chord's on a groove that follows
+ * its chords (P10-T6), else its solo scale.
+ */
 export function harmonyAt(
-  groove: Pick<Groove, 'key' | 'progression' | 'soloScale'>,
+  groove: Pick<Groove, 'key' | 'progression' | 'soloScale' | 'chordScales'>,
   ticks: number,
-  scale = groove.soloScale,
+  scale?: ScaleId,
 ): HarmonyAt {
   const { tonic, mode } = groove.key
   const step = groove.progression[stepIndexAt(groove, ticks)]!
@@ -174,8 +191,31 @@ export function harmonyAt(
     chordQuality: chord.quality,
     chordTones: chord.tones,
     ...(chord.bass !== undefined && { chordBass: chord.bass }),
-    soloScale: scalePcs(scale, tonic),
+    soloScale:
+      scale === undefined && groove.chordScales
+        ? chordScale(chord, groove.key)
+        : scalePcs(scale ?? groove.soloScale, tonic),
   }
+}
+
+/**
+ * Where Jam's scale moves within groove bar `bar` on a groove that follows its chords (P10-T6):
+ * the bar's first tick and each chord change inside it, with the scale from there. The player
+ * sends them to the bend on the audio clock.
+ */
+export function scaleChanges(
+  groove: Pick<Groove, 'key' | 'progression' | 'soloScale' | 'chordScales'>,
+  bar: number,
+): { tick: number; scale: number[] }[] {
+  const start = bar * BEATS_PER_BAR * PPQ
+  const out = [{ tick: start, scale: harmonyAt(groove, start).soloScale }]
+  for (
+    let t = nextChangeAt(groove, start);
+    t < start + BEATS_PER_BAR * PPQ;
+    t = nextChangeAt(groove, t)
+  )
+    out.push({ tick: t, scale: harmonyAt(groove, t).soloScale })
+  return out
 }
 
 /**

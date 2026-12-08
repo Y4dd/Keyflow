@@ -171,6 +171,27 @@ export function degreeSemitones(quality: string, degree: number): number {
   return 12 * Math.floor(i / steps.length) + steps[i % steps.length]!
 }
 
+/**
+ * The scale Jam shows under a chord when the changes move (P10-T6): the key's own (major, or
+ * natural minor) under a chord whose notes are all in it, so a major ii–V–I reads as dorian,
+ * mixolydian and major and a minor key's iiø7 as locrian; else the quality's (lydian over
+ * maj7♯11, phrygian dominant over 7♭9, altered over 7alt, mixolydian over a secondary dominant),
+ * and phrygian dominant over a minor key's plain V or V7. A quality with no scale (sus, aug) keeps the key's.
+ * shortcut: only a minor key's V7 resolves to minor here; a secondary dominant into a minor chord
+ * (VI7 to ii) keeps mixolydian, so give it phrygian dominant if a chart's highlighting reads wrong.
+ */
+export function chordScale(chord: Chord, key: Key): number[] {
+  const on = (name: string, root: number) =>
+    semis(Scale.get(name).intervals).map((s) => pc(root + s))
+  const own = on(key.mode === 'major' ? 'major' : 'aeolian', key.tonic)
+  const inKey = [...chord.tones, chord.bass ?? chord.root].every((t) => own.includes(t))
+  const scale =
+    key.mode === 'minor' && ['M', '7'].includes(chord.quality) && pc(chord.root - key.tonic) === 7
+      ? 'phrygian dominant'
+      : CHORD_SCALE[chord.quality]
+  return inKey || !scale ? own : on(scale, chord.root)
+}
+
 /** The key's chords while a 7th is shown (P3-T9), natural minor like the triads. */
 export const KEY_SEVENTHS: Record<KeyMode, string[]> = {
   major: ['Imaj7', 'ii7', 'iii7', 'IVmaj7', 'V7', 'vi7', 'viiø7'],

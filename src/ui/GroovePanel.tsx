@@ -24,6 +24,7 @@ import {
   groove,
   grooveOf,
   chartBlocker,
+  jamScale,
   scalesOf,
   shownGroove,
   shownTick,
@@ -52,6 +53,9 @@ const DEGREE_KEY: [Degree, string][] = [
   ['9', '9'],
   ['ext', '11 13'],
 ]
+
+/** The Scale menu's value for each chord's own scale (P10-T6), on a groove that follows its chords. */
+const EACH_CHORD = 'each-chord'
 
 const SCALE_NAMES: Record<ScaleId, string> = {
   'minor pentatonic': 'Minor pentatonic',
@@ -261,7 +265,7 @@ export function Mix() {
 
 /** Jam's top line: what is playing, or the one next step. */
 export function GrooveNote() {
-  const { grooveId, tonic, scale, playing, prog } = useGrooveStore()
+  const { grooveId, tonic, playing, prog } = useGrooveStore()
   const running = useAudioStore((s) => s.status === 'running')
   const recording = useTakesStore((s) => s.recording)
   const replaying = useTakesStore((s) => s.replaying !== null)
@@ -279,7 +283,7 @@ export function GrooveNote() {
     groove: grooveOf(grooveId).name,
     root: keyName({ tonic, mode }),
     mode,
-    scale,
+    scale: jamScale() ?? 'each chord',
     run: PROGRESSIONS.find((p) => p.id === prog)?.title,
     exercise: exercise?.name,
     soloRun,
@@ -364,6 +368,7 @@ export function GrooveChord() {
 export function Transport() {
   const { grooveId, tonic, bpm, loop, countIn, playing, scale, prog, solo, kit, kitSet } =
     useGrooveStore()
+  const eachChord = useGrooveStore((s) => s.chordScales)
   const held = prog !== null ? RUN_HOLDS.prog : solo && RUN_HOLDS.solo
   const running = useAudioStore((s) => s.status === 'running')
   const g = grooveOf(grooveId)
@@ -537,12 +542,14 @@ export function Transport() {
           <label className="field">
             Scale
             <select
-              value={scale}
+              value={g.chordScales && eachChord ? EACH_CHORD : scale}
               onChange={(e) => {
-                groove.setScale(e.target.value as ScaleId)
+                if (e.target.value === EACH_CHORD) groove.eachChordsScale()
+                else groove.setScale(e.target.value as ScaleId)
                 blur(e)
               }}
             >
+              {g.chordScales && <option value={EACH_CHORD}>Each chord’s scale</option>}
               {scalesOf(g).map((id) => (
                 <option key={id} value={id}>
                   {SCALE_NAMES[id]}
