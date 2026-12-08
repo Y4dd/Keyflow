@@ -37,7 +37,7 @@ import { takes, useTakesStore } from '../state/takes.ts'
 import { today } from '../state/today.ts'
 import { useDayStep } from './useDayStep.ts'
 import { EXERCISE, EXERCISES } from '../practice/exercises.ts'
-import { STEP_NAMES } from '../practice/comprun.ts'
+import { STEP_NAMES, stepShape, type CompStep } from '../practice/comprun.ts'
 import { HelpTip } from './HelpTip.tsx'
 import { useLocked } from './useLocked.ts'
 import { jamLine } from './jamLine.ts'
@@ -105,6 +105,19 @@ const COMP_HELP: Record<Wheels, string> = {
   2: 'A suggested voicing on the keys.',
   1: 'Only the voicing’s guide tones, the 3rd and the 7th.',
   0: 'No voicing on the keys: find your own.',
+}
+
+/**
+ * Comp's line for the run's step (P10-T9): a shaped step shows its whole shape at Chord tones only,
+ * and the ladder's Roots step the root alone, so the line says what the keys show.
+ */
+function compHelp(wheels: Wheels, ladder: CompStep): string {
+  if (ladder === 'roots' && wheels > 0)
+    return 'Only each chord’s root on the keys, or a slash chord’s bass.'
+  const shape = wheels === 1 && stepShape(shownGroove(), ladder)
+  if (shape === 'shell') return 'The whole shell on the keys: root, 3rd and 7th.'
+  if (shape === 'rootless') return 'The whole rootless shape on the keys.'
+  return COMP_HELP[wheels]
 }
 
 function useHelp() {
@@ -368,7 +381,7 @@ export function GrooveChord() {
  * set-once Groove options (scale, drums, help on the keys, loop, count-in), which rise over the view.
  */
 export function Transport() {
-  const { grooveId, tonic, bpm, loop, countIn, playing, scale, prog, solo, kit, kitSet } =
+  const { grooveId, tonic, bpm, loop, countIn, playing, scale, prog, step, solo, kit, kitSet } =
     useGrooveStore()
   const eachChord = useGrooveStore((s) => s.chordScales)
   const held = prog !== null ? RUN_HOLDS.prog : solo && RUN_HOLDS.solo
@@ -595,7 +608,7 @@ export function Transport() {
           </label>
           <HelpOnKeys describedBy="help-text" />
           <p className="help-text" id="help-text">
-            {route === 'comp' ? COMP_HELP[wheelsNow] : help.text}
+            {route === 'comp' ? compHelp(wheelsNow, prog === null ? 'time' : step) : help.text}
           </p>
           {look === 'tags' && wheelsNow > 0 && (
             <p className="degree-key">

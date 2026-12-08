@@ -361,7 +361,7 @@ test('a run in shells takes shells and names the shape when a chord isn’t one'
 })
 
 // P10-T5: a jazz shape is graded whole, so Chord tones only ghosts all of it, not its 3rd and 7th
-test('a rootless run ghosts the whole shape at Chord tones only', async ({ page }) => {
+test('a shaped run ghosts the whole shape at Chord tones only, and says so', async ({ page }) => {
   await open(page)
   await page.getByRole('combobox', { name: 'Chords' }).selectOption({ label: 'ii–V–I rootless' })
   await inTime(page)
@@ -373,6 +373,20 @@ test('a rootless run ghosts the whole shape at Chord tones only', async ({ page 
   await expect
     .poll(async () => (await notes()).map((n) => n % 12).sort((a, b) => a - b))
     .toEqual([2, 6, 7, 11])
+  // P10-T9: the help line says what the keys show, on a shaped run and on a plain one
+  await expect(page.locator('#help-text')).toHaveText(/whole rootless shape/)
+  await page.getByRole('combobox', { name: 'Chords' }).selectOption({ label: 'ii–V–I in shells' })
+  await inTime(page)
+  await expect(page.locator('#help-text')).toHaveText(
+    'The whole shell on the keys: root, 3rd and 7th.',
+  )
+  await expect.poll(async () => (await notes()).length).toBe(3)
+  await page.getByRole('combobox', { name: 'Chords' }).selectOption({ label: 'Dorian funk vamp' })
+  await inTime(page)
+  await expect(page.locator('#help-text')).toHaveText(
+    'Only the voicing’s guide tones, the 3rd and the 7th.',
+  )
+  await expect.poll(async () => (await notes()).length).toBe(2)
 })
 
 // P3-T5: a run to a rhythm pattern. Soul hold strikes on 1 and the and of 3 (both 8ths, so the

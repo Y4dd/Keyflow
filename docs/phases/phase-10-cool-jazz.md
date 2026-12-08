@@ -204,12 +204,14 @@ One Impeccable audit of the phase's screens, at most three fix tasks, the rest t
 - **The held form** is a flag (`alt`) on the library store's `played`, written only when the pin or its form changes, so nothing renders per note.
 - **Tests:** `library.test` (the words for G9 and G7♭9, rootless A and B; the 13th form's names; none on a minor 9th or in the drill); `learn.spec` (the clause in Line, B E F A then B D F A in Slots, and C♯9's 13th form fitting all three layouts at both sizes).
 
-### P10-T9: Comp's help line tells the truth on a shaped run (P10-T7's fix task 2)
+### P10-T9: Comp's help line tells the truth on a shaped run (P10-T7's fix task 2) [done 2026-12-08]
 **Depends on:** P10-T5; after P11-T3, which reshapes Comp. **Model:** Opus.
 
 - On a shell or rootless run, "Chord tones only" (`GroovePanel`'s `COMP_HELP`) says it shows the shape's tones; other runs keep the guide-tones line. (Or the tier shows the guide tones on every run; the builder picks.)
 - **Automated:** `comp`'s e2e reads the help line and counts the ghosted keys on "ii–V–I in shells" and on a plain run.
 - **Manual:** none.
+
+**Built:** `GroovePanel`'s `compHelp` picks Comp's line from the step the keys show: on a shaped step (`stepShape`, so a run's Shells step too) Chord tones only reads "The whole shell on the keys: root, 3rd and 7th." or "The whole rootless shape on the keys." (its tones vary, a 9th or a 13th, and two hands add the root); other runs keep the guide-tones line. The ladder's Roots step ghosts the root alone at every level, so its line reads "Only each chord’s root on the keys, or a slash chord’s bass." (not in the brief, same untruth). Kept the shape whole rather than ghosting guide tones on every run, since a shape is graded whole (P10-T5). `comp`'s e2e reads the line and counts 4, 3 and 2 ghosted keys on rootless, shells and a plain run.
 
 ### P10-T10: "Each chord's scale" says what it does (P10-T7's fix task 3)
 **Depends on:** P10-T6; after P11-T3 (`GroovePanel`). **Model:** Opus.
