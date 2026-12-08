@@ -63,8 +63,8 @@ Each phase file stands alone: goal, scope, tasks with IDs and acceptance criteri
 | 5 | Song import | Checked (2026-12-08): every must-pass passed; P5-T12 open (readability, from the taste steps) | [phase-5-song-import.md](docs/phases/phase-5-song-import.md) |
 | 6 | Sound lab and leads | Checked (2026-12-08) except P6-T7's must-pass; P6-T12 open (where you are in a lick) | [phase-6-sound-lab-leads.md](docs/phases/phase-6-sound-lab-leads.md) |
 | 7 | Practice coach and sound set | In progress (T1, T3, T4, T9 done; T2, T5, T6 built, checks queued; T7, T10 building; T8 last) | [phase-7-practice-coach-sound-set.md](docs/phases/phase-7-practice-coach-sound-set.md) |
-| 8 | Harmony for comping | Planned (2026-12-07); P8-T1–T5 check-free, so they build within the cap | [phase-8-harmony-for-comping.md](docs/phases/phase-8-harmony-for-comping.md) |
-| 9 | Charts from the song | Planned (2026-12-08); P9-T1 and T3 check-free, so they build within the cap | [phase-9-charts-from-the-song.md](docs/phases/phase-9-charts-from-the-song.md) |
+| 8 | Harmony for comping | Built (2026-12-08): T6, T7 taste checks queued; the rest done | [phase-8-harmony-for-comping.md](docs/phases/phase-8-harmony-for-comping.md) |
+| 9 | Charts from the song | In progress (T1, T3 done; T2, T4 built, taste queued; T5 building; T6 last) | [phase-9-charts-from-the-song.md](docs/phases/phase-9-charts-from-the-song.md) |
 
 Status values: `Not started`, `In progress (task X)`, `Done`, `Revised (see log)`.
 
