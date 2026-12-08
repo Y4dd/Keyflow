@@ -121,6 +121,23 @@ One Impeccable audit of the phase's screens (Today, the drill stage with its cue
 - **Four smaller findings** went to `docs/backlog.md`.
 - **Not covered:** no separate-context critique, no touch or screen-reader pass, no real keyboard; the ladder's end lines were read from `comp.spec`, not shot.
 
+### P11-T6: A repeat says why it's back (P11-T5's fix task 1)
+**Depends on:** P11-T2, P11-T4. **Model:** Opus.
+
+- A repeat says on its stage, in a few words, that it's the same item back for a try on your own: one line, placed so the cue or a miss never passes two lines.
+- A try that brings its item back says so with its result (right after a marked key, or slow), as the answer step's retry already does with "It comes back soon."
+- A due item's repeat says the same, without the names cue. The session count may still grow; the line explains it.
+- **Automated:** `session.spec` reads the repeat's line, and the result line on a right-after-a-miss repeat that comes back; a first try and a Good repeat show neither; the two-line rule holds.
+- **Manual:** none.
+
+### P11-T7: Today's Comp block on a new progression starts it honestly (P11-T5's fix task 2)
+**Depends on:** P11-T1, P11-T3. **Model:** Opus.
+
+- A progression never rated isn't "Due again.": its why says it's new and starts at Roots.
+- The block ends on a ladder pass as well as an In time run, so the smaller steps count for the day.
+- **Automated:** a `today.test` case for an unlocked, unrated progression's why; an `apply`/`today` e2e where a Roots pass in a Today Comp block ends the block.
+- **Manual:** none.
+
 ---
 
 ## Open questions
