@@ -366,6 +366,8 @@ describe('the new items at the end', () => {
 
   it('offers nothing for a chord no groove holds, or a note', () => {
     expect(chordJam(drillOf('chord:C:dim:root'), GROOVES)).toBeNull()
+    // F/G's notes fit an F9, a chord over F, not G: its place is the Comp runs
+    expect(chordJam(drillOf('chord:F:maj:over2'), GROOVES)).toBeNull()
     expect(chordJam(drillOf('geo:C'), GROOVES)).toBeNull()
   })
 

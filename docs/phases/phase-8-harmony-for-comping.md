@@ -93,11 +93,29 @@ Numerals for secondary dominants (V7/ii, written VI7 in a major key) and passing
 - G7 in G minor is now named as I7, the V7 of Cm7, so two Learn tests changed: the round trip now expects that title, and the plain-G7 unit test uses C minor, where G7 is neither diatonic nor a secondary dominant.
 - **Loose ends (2026-12-07):** Hear it on a V7 plays the V7 as a block, then broken, then the chord it leads to in root position, its root a 5th below the V7's as played (A7 then Dm7), so the why is heard as well as read (checklist 6). The fit test now runs every key and mode with each triad and V7 shown. It found that B♭, E♭ and G♯ minor wrapped their seven triads (♭VI C♭, ♭VII D♭) and overflowed by 30px, so Learn's key chips use 12px side padding instead of the house 16px.
 
-### P8-T4: Slash-chord soul voicings as comping items
+### P8-T4: Slash-chord soul voicings as comping items [done 2026-12-07]
 **Depends on:** P8-T1, P8-T3. **Model:** Opus.
 
 Comping items with a triad in the right hand over a bass note in the left (F/G, B♭/C, E♭/F, and their numerals in any key), graded on the bass and the triad's tones. They are scheduled like the other voicing items and used in the comp runs over progressions that have them.
 - **Automated:** grading through the simulated source. No manual check.
+
+**Built:**
+- **One shape, 12 items.** F/G, B♭/C and E♭/F are all a major triad under the note a step above its root. The item is `chord:<triad root>:maj:over2` (`chord:F:maj:over2` is F/G). Another bass interval would be another `over<n>` variant.
+- **The drill** reads it as the triad plus its 9th in 3rd inversion (`inversion` mode, bass index 3). So the bass must be lowest, it may double above, and the existing miss lines apply: "Put G at the bottom.", "Play A, not B♭.". The prompt is the symbol ("F/G"), the detail says which hand plays what, and the answer puts the bass in E2–D♯3 under the triad.
+- **The unit** `slash-over2` sits in the voicings stage after `triads-maj`. Its items open in the order the progressions' keys do, each key's IV first: G/A (the IV/5 of D), then A♭/B♭, F♯/G♯, B♭/C… So a key's first ii–IV/5–I run finds its own slash voicing open.
+- **Two progressions** (P8-T3 added none with a slash):
+  - `slash-V` ii–IV/5–I: F/G in C as a soft V.
+  - `slash-vamp` I–♭VII/1 vamp: the tonic-pedal vamp, B♭/C in C.
+  - Each unit also waits for `slash-over2`, as a °7 waits for `triads-dim`, so the slash is taught (F/G) before a title uses it, and the lane writes each numeral beside its name (F/G IV/5). Titles are the numerals alone: a longer one ("the IV over the 5th") overflowed Comp's top-bar line at 1280.
+- **Comp scoring:** `ChordSpan.bass` comes from the numeral.
+  - **One hand:** `checkVoicing` needs the bass as the lowest note (a bass that is a chord tone too: C/E needs E lowest), and doesn't count it as extra. A slash bass lowest on either side of a change isn't a voice in the leap check, so neither the low note nor a pedal kept under both chords (D under Dmaj7 and C/D) reads as a big leap.
+  - **Two hands:** `scoreComping(…, leftBass)` scores the right hand's voicing without the bass, and `scoreBass` wants the slash bass (`bassOf(span)`), not the root.
+  - **Pushes:** F/G's triad also fits Dm7, so an early F/G moves to its own bar when its bass is lowest and isn't a Dm7 tone, or with two hands once the Dm7 bar has its hit. When two chords want the same bass (I–♭VII/1), an early left-hand note moves on once the first chord has its note.
+- **Elsewhere:** the progress row reads "Major, over the note a step up". The drill's miss line adds a missing root above the bass ("Add F."), not under it, and a bass mark never goes below the lowest key. The session's closing jam offers none for a slash item, whose place is the Comp runs.
+- **The run's line** names it: "Check C/D: it needs D at the bottom.", "Put G under F/G … with your left hand". The bass timing line says "bass note", not "root".
+- **Comp's ghost** shows a slash chord's bass: just under the voicing with one hand, and as the left zone's highest key with two, in place of the root. It shows at help level 1 too, since scoring requires it.
+- **Tests:** unit tests for the drill, the miss lines, the curriculum order, the spans, the voicing check, both hands' bass and the run's lines. Playwright drives the F/G drill and a scored C/D run (clean, then with the bass missing) through the simulated source. The ghost has no e2e test: no progression starts on a slash chord, and a stopped run shows only the first chord.
+
 
 ### P8-T5: Numerals and chord names together [done 2026-12-07]
 **Depends on:** none. **Model:** Sonnet.

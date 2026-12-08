@@ -42,7 +42,12 @@ export interface ChordSpan {
   start: number
   end: number
   tones: number[]
+  /** A slash chord's bass (G in F/G, P8-T4): played lowest, or by the left hand with two. */
+  bass?: number
 }
+
+/** The note a span wants in the bass: a slash chord's own, else its root. */
+export const bassOf = (s: ChordSpan): number => s.bass ?? s.tones[0]!
 
 /** An expected hit of a rhythm pattern: straight ticks from the pattern's start. */
 export interface Onset {
@@ -112,7 +117,8 @@ export function spansOf(
   const spans: ChordSpan[] = []
   for (let t = 0, i = 0; t < end; i = (i + 1) % progression.length) {
     const step = progression[i]!
-    spans.push({ start: t, end: t + step.beats * PPQ, tones: chordOf(step.rn, tonic).tones })
+    const { tones, bass } = chordOf(step.rn, tonic)
+    spans.push({ start: t, end: t + step.beats * PPQ, tones, ...(bass !== undefined && { bass }) })
     t += step.beats * PPQ
   }
   return spans
@@ -131,11 +137,16 @@ export function requiredTones(tones: readonly number[]): number[] {
   return tones.filter((t) => t === third || [6, 8, 10, 11].includes(iv(t)))
 }
 
-/** A voicing (MIDI notes) against a chord. Extra tones (a 9th, say) don't fail it. */
-export function checkVoicing(voicing: readonly number[], tones: readonly number[]) {
+/**
+ * A voicing (MIDI notes) against a chord. Extra tones (a 9th, say) don't fail it. Over a slash
+ * chord's `bass` (P8-T4) the voicing needs it as its lowest note, else it counts as missing.
+ */
+export function checkVoicing(voicing: readonly number[], tones: readonly number[], bass?: number) {
   const played = new Set(voicing.map(pc))
   const missing = requiredTones(tones).filter((t) => !played.has(t))
-  const extra = [...played].filter((p) => !tones.includes(p)).sort((a, b) => a - b)
+  if (bass !== undefined && (!voicing.length || pc(Math.min(...voicing)) !== bass))
+    missing.unshift(bass)
+  const extra = [...played].filter((p) => !tones.includes(p) && p !== bass).sort((a, b) => a - b)
   return { ok: voicing.length > 0 && missing.length === 0, missing, extra }
 }
 
@@ -244,29 +255,35 @@ export function scoreBass(
   for (const n of takeNotes(take)) {
     if (n.note >= splitNote) continue
     const tick = tickAt(take, heard(take, n.start))
-    const root = (i: number) => spans[i]?.tones[0] === pc(n.note)
+    const root = (i: number) => spans[i] !== undefined && bassOf(spans[i]) === pc(n.note)
     // the span it falls in, the tolerance before each change counting as the next
     let i = spans.findIndex((s) => tick < s.end - tolTicks)
     if (i === -1) continue
     const ahead = (j: number) => spans[j]!.start - tick <= COMPING.pushTicks + tolTicks
     if (tick < spans[i]!.start - tolTicks) {
       if (!(ahead(i) && root(i))) continue // only before the first chord: a push into it
-    } else if (i + 1 < spans.length && ahead(i + 1) && root(i + 1) && !root(i)) i++
+    } else if (
+      i + 1 < spans.length &&
+      ahead(i + 1) &&
+      root(i + 1) &&
+      // the same bass under both (I–♭VII/1): early for the next once this one has its note
+      (!root(i) || own[i]!.length > 0)
+    )
+      i++
     own[i]!.push({ note: n.note, tick })
   }
   return spans.map((s, i) => {
     if (!own[i]!.length) return null
     // a root near the change before any other note: a pushed root and a quick 5th after it
     const roots = own[i]!.filter(
-      (o) =>
-        pc(o.note) === s.tones[0] && Math.abs(o.tick - s.start) <= COMPING.pushTicks + tolTicks,
+      (o) => pc(o.note) === bassOf(s) && Math.abs(o.tick - s.start) <= COMPING.pushTicks + tolTicks,
     )
     const p = (roots.length ? roots : own[i]!).reduce((a, b) =>
       Math.abs(b.tick - s.start) < Math.abs(a.tick - s.start) ? b : a,
     )
     const offsetMs = (p.tick - s.start) * msPerTick
     return {
-      ok: pc(p.note) === s.tones[0],
+      ok: pc(p.note) === bassOf(s),
       note: p.note,
       timing: { offsetMs, verdict: verdictOf(offsetMs) },
     }
@@ -276,12 +293,17 @@ export function scoreBass(
 const verdictOf = (offsetMs: number): Verdict =>
   offsetMs < -COMPING.toleranceMs ? 'early' : offsetMs > COMPING.toleranceMs ? 'late' : 'onTime'
 
-/** Scores each span of a run. `spans` are in order and contiguous; hits outside them are ignored. */
+/**
+ * Scores each span of a run. `spans` are in order and contiguous; hits outside them are ignored.
+ * With `leftBass` (two hands), a slash chord's bass is the left hand's (scoreBass), not the voicing's.
+ */
 export function scoreComping(
   take: Take,
   spans: readonly ChordSpan[],
   pattern: RhythmPattern | null = null,
+  leftBass = false,
 ): SpanScore[] {
+  const bassIn = (s: ChordSpan) => (leftBass ? undefined : s.bass)
   const msPerTick = 60_000 / (take.bpm * PPQ)
   const tolTicks = COMPING.toleranceMs / msPerTick
   const hits = compHits(take)
@@ -328,14 +350,24 @@ export function scoreComping(
 
   const bySpan = spans.map((): CompHit[] => [])
   for (const h of hits) {
-    const okIn = (i: number) => i >= 0 && checkVoicing(h.voicing, spans[i]!.tones).ok
+    const okIn = (i: number) =>
+      i >= 0 && checkVoicing(h.voicing, spans[i]!.tones, bassIn(spans[i]!)).ok
+    // A slash chord whose triad also fits the old chord (F/G after Dm7) is a push when its bass is
+    // lowest and new, or with two hands (the bass unseen here) once the old chord was struck.
+    const slashPush = (cur: number, next: number) => {
+      const b = spans[next]!.bass
+      if (b === undefined || cur < 0) return false
+      return leftBass
+        ? bySpan[cur]!.length > 0
+        : pc(h.voicing[0]!) === b && !spans[cur]!.tones.includes(b)
+    }
     // Near a change, a hit within the tolerance of it belongs to the new chord (right or wrong);
     // further ahead, it moves on only as a push: fitting the next chord and not the old one.
     const span =
       matchOf.get(h)?.span ??
       spanAt(h.tick, COMPING.pushTicks + tolTicks, (cur, next) => {
         const [c, n] = [okIn(cur), okIn(next)]
-        return spans[next]!.start - h.tick <= tolTicks || (n && !c)
+        return spans[next]!.start - h.tick <= tolTicks || (n && (!c || slashPush(cur, next)))
       })
     // A push into the run's end (the loop's next chord) has no span, like its onset.
     const last = spans.length - 1
@@ -350,7 +382,7 @@ export function scoreComping(
     const timed = own.find((h) => matchOf.has(h)) ?? first
     const mine = onsets.filter((o) => o.span === i)
     const expected = mine.map((o) => o.tick)
-    const checks = own.map((h) => checkVoicing(h.voicing, s.tones))
+    const checks = own.map((h) => checkVoicing(h.voicing, s.tones, bassIn(s)))
     const union = (xs: number[][]) => [...new Set(xs.flat())].sort((a, b) => a - b)
 
     let timing: SpanScore['timing'] = null
@@ -364,7 +396,11 @@ export function scoreComping(
     }
 
     const prev = bySpan[i - 1]?.at(-1)
-    const steps = prev && first ? moves(prev.voicing, first.voicing) : null
+    // a slash bass, on either side (a pedal under both), is the bass's, not a voice that leaps
+    const basses = [spans[i - 1], s].map((x) => x && bassIn(x))
+    const upper = (h: CompHit) =>
+      h.voicing.length > 1 && basses.includes(pc(h.voicing[0]!)) ? h.voicing.slice(1) : h.voicing
+    const steps = prev && first ? moves(upper(prev), upper(first)) : null
     const accent = (h: CompHit) => h.velocity >= COMPING.accentFrom
     const matched = own.filter((h) => matchOf.has(h))
 

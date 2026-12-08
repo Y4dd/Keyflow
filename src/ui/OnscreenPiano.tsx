@@ -76,11 +76,13 @@ export function OnscreenPiano({
     // Comp's suggested voicing (P3-T1): the chord's voice-led voicing, in the main zone, faded by
     // Help on the keys (named at 3, whole at 2, guide tones at 1), marked like a hint's keys.
     // With two hands (P3-T7) the root shows too, the left zone's highest, from 1 up: it's required.
+    // A slash chord's bass (P8-T4) shows instead, and with one hand just under the voicing.
     const ghost = (
       g: Groove,
       layout: KeyboardLayout,
       step: number,
       tones: number[],
+      slash: number | undefined,
       wheels: Wheels,
     ): Map<number, Mark> => {
       // In the main zone, but never past the top key (a split above F♯5 leaves under 2 octaves)
@@ -96,8 +98,10 @@ export function OnscreenPiano({
         voicedFor = `${g.id} ${g.key.tonic} ${low}`
       }
       const notes = ghostNotes(voicings[step]!, tones, wheels)
-      const bass = layout.splitNote - 1 - ((layout.splitNote - 1 - tones[0]! + 120) % 12)
-      if (wheels > 0 && twoHanded() && bass >= LOW_NOTE) notes.unshift(bass)
+      const under = twoHanded() ? layout.splitNote : low
+      const bass = under - 1 - ((under - 1 - (slash ?? tones[0]!) + 120) % 12)
+      if (wheels > 0 && (twoHanded() || slash !== undefined) && bass >= LOW_NOTE)
+        notes.unshift(bass)
       return new Map(
         notes.map((n) => [
           n,
@@ -155,7 +159,7 @@ export function OnscreenPiano({
         : hint
           ? new Map(hint.keys.map((k) => [k.note, k]))
           : mode === 'comp'
-            ? ghost(own, layout, shownStep, harmony.chordTones, wheels)
+            ? ghost(own, layout, shownStep, harmony.chordTones, harmony.chordBass, wheels)
             : (useLibraryStore.getState().marks ?? useLickStore.getState().marks)
       const ruler = hint?.ruler ?? null // the hint's words count on it, marks or not
       // The ghost's notes, for e2e (the canvas is aria-hidden): written only when they change.

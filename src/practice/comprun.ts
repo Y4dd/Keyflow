@@ -136,6 +136,9 @@ const inBars = (xs: number[]) =>
     ? ''
     : `in ${xs.length === 1 ? 'bar' : 'bars'} ${list(xs.map((i) => String(bar(i))))}`
 
+/** A slash chord's bass as its symbol names it ("G" in "F/G"), or undefined. */
+const slashBass = (symbol: string) => symbol.split('/')[1]
+
 /** An early, late or off-the-rhythm mark in words, for the miss list. */
 const OFF_WORDS = { early: 'early', late: 'late', rhythm: 'off the rhythm' }
 
@@ -231,8 +234,11 @@ export function runResult(
         ),
       ]
       const bars = at(where((s, i) => symbols[i] === worst && !s.chord?.ok))
+      // a slash chord's bass is missing until it is the lowest note (P8-T4)
+      const under = slashBass(worst)
+      const needs = missing.map((p) => (names[p] === under ? `${under} at the bottom` : names[p]!))
       text = missing.length
-        ? `Check ${worst}${bars}: it needs ${list(missing.map((p) => names[p]!))}.`
+        ? `Check ${worst}${bars}: it needs ${list(needs)}.`
         : `Play ${worst}${bars} too: it went by with no chord.`
     }
   } else if (weakest === 'bass' && n - roots >= bassOff.length) {
@@ -242,9 +248,9 @@ export function runResult(
     for (const [i, b] of bass!.entries())
       if (!b?.ok) misses.set(symbols[i]!, (misses.get(symbols[i]!) ?? 0) + 1)
     const worst = [...misses].reduce((a, b) => (b[1] > a[1] ? b : a))[0]
-    const root = names
-      .filter((x) => worst.startsWith(x))
-      .reduce((a, b) => (b.length > a.length ? b : a))
+    const root =
+      slashBass(worst) ??
+      names.filter((x) => worst.startsWith(x)).reduce((a, b) => (b.length > a.length ? b : a))
     const bars = at(where((_, i) => symbols[i] === worst && !bass![i]?.ok))
     text = `Put ${root} under ${worst}${bars} with your left hand, on the change.`
   } else if (weakest === 'timing' || weakest === 'bass') {
@@ -257,7 +263,7 @@ export function runResult(
     const side = late.length >= early.length ? late : early
     const mean = side.reduce((a, i) => a + Math.abs(timing(i)!.offsetMs), 0) / side.length
     const ms = Math.round(mean / 10) * 10
-    const [who, what] = bassy ? ['Your bass', 'root'] : ['You', 'chord']
+    const [who, what] = bassy ? ['Your bass', 'bass note'] : ['You', 'chord']
     // which bars or how many, so one change off doesn't read as every change off
     const when =
       side.length === n ? 'on every change' : inBars(side) || `on ${side.length} of ${n} changes`

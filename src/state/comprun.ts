@@ -91,7 +91,7 @@ const takeOf = (r: NonNullable<typeof run>, part: { events: Take['events']; leng
 function scored(r: NonNullable<typeof run>, take: Take) {
   const voicing = r.split === null ? take : rightHand(take, r.split)
   return {
-    scores: scoreComping(voicing, r.spans, r.pattern),
+    scores: scoreComping(voicing, r.spans, r.pattern, r.split !== null),
     bass: r.split === null ? undefined : scoreBass(take, r.spans, r.split),
   }
 }

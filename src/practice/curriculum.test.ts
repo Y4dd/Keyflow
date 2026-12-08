@@ -284,7 +284,13 @@ describe('unlockNext', () => {
       const dim = PROGRESSIONS.find((p) => `prog-${p.id}` === x.id)!.numerals.some((n) =>
         n.includes('°'),
       )
-      expect(x.after).toEqual(dim ? ['rn-sevenths', 'triads-dim'] : ['rn-sevenths'])
+      // P8-T4: one over a bass waits for the triads over a bass
+      const slash = x.id.startsWith('prog-slash-')
+      expect(x.after).toEqual([
+        'rn-sevenths',
+        ...(dim ? ['triads-dim'] : []),
+        ...(slash ? ['slash-over2'] : []),
+      ])
     }
     expect(progs.filter((x) => x.after.includes('triads-dim')).map((x) => x.id)).toEqual([
       'prog-passing-dim',
@@ -305,6 +311,7 @@ describe('unlockNext', () => {
       ['dom9', ['guide-dom7']],
       ['maj9', ['guide-maj7']],
       ['sus7', ['dom7', 'triads-sus']],
+      ['slash-over2', ['triads-maj']],
     ])
     expect(unlockNext(stableAll(stageItems(6)))).toEqual([
       'chord:D:m7:guide',
@@ -401,4 +408,18 @@ describe('major and minor before inversions (P4-T17)', () => {
     expect(picks.some((id) => open.some((i) => i.id === id))).toBe(false)
     expect(picks[0]).toBe(contrast[0])
   })
+})
+
+// P8-T4: the triads over a bass open in the order the progressions' keys do, each key's IV
+it('opens the triads over a bass by the keys the slash progressions open in', () => {
+  const unit = CURRICULUM.find((x) => x.id === 'slash-over2')!
+  expect(unit.items.slice(0, 4)).toEqual([
+    'chord:G:maj:over2', // G/A, the IV/5 of D
+    'chord:Ab:maj:over2',
+    'chord:F#:maj:over2',
+    'chord:Bb:maj:over2',
+  ])
+  expect(new Set(unit.items.map((id) => (drillOf(id) as { tones: number[] }).tones[3])).size).toBe(
+    12,
+  )
 })

@@ -3,7 +3,7 @@ import { isItemId } from '../practice/items.ts'
 import { nextProgKey, PROG_KEYS, PROGRESSIONS, progItemsOf, progOf } from './progressions.ts'
 
 describe('progressions', () => {
-  it('has the six starting progressions and P8-T3’s four soul ones, each with a valid item ID in every key', () => {
+  it('has the six starting progressions, P8-T3’s four soul ones and P8-T4’s two slash ones, each with a valid item ID in every key', () => {
     expect(PROGRESSIONS.map((p) => p.numerals.join(' '))).toEqual([
       'i7 IV7',
       'ii7 V7 Imaj7',
@@ -15,6 +15,8 @@ describe('progressions', () => {
       'Imaj7 #i°7 ii7 V7',
       'iii7 VI7 ii7 V7',
       'Imaj7 I7 IVmaj7 #iv°7',
+      'ii7 IV/5 Imaj7',
+      'Imaj7 bVII/1',
     ])
     for (const p of PROGRESSIONS) for (const id of progItemsOf(p)) expect(isItemId(id)).toBe(true)
     expect(new Set(PROG_KEYS).size).toBe(12)

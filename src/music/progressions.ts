@@ -57,6 +57,19 @@ export const PROGRESSIONS: readonly Progression[] = [
     numerals: ['Imaj7', 'I7', 'IVmaj7', '#iv°7'],
     mode: 'major',
   },
+  // P8-T4: a major triad over the note a step up (F/G in C, a soft V; B♭/C over the tonic)
+  {
+    id: 'slash-V',
+    title: 'ii–IV/5–I',
+    numerals: ['ii7', 'IV/5', 'Imaj7'],
+    mode: 'major',
+  },
+  {
+    id: 'slash-vamp',
+    title: 'I–♭VII/1 vamp',
+    numerals: ['Imaj7', 'bVII/1'],
+    mode: 'major',
+  },
 ]
 
 /** The curriculum's root spellings: the grooves' keys first, then around the circle of fifths. */

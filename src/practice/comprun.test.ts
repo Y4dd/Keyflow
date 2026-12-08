@@ -5,7 +5,7 @@ import { BEATS_PER_BAR, harmonyAt, PPQ, stepTick, type Groove } from '../grooves
 import { laneOnsets } from '../grooves/lane.ts'
 import { countName, RHYTHMS, rhythmOf, rhythmPattern } from '../grooves/rhythms.ts'
 import { BAR_TICKS } from '../grooves/schedule.ts'
-import { voiceLead } from '../music/voicing.ts'
+import { voiceLead, VOICING } from '../music/voicing.ts'
 import { ELECTRO_FUNK_VAMP, GROOVES, SOUL_GROOVE } from '../grooves/library.ts'
 import { PROGRESSIONS, progItem, progItemsOf } from '../music/progressions.ts'
 import { chordSymbol, noteNames } from '../music/spelling.ts'
@@ -362,7 +362,7 @@ describe('runResult with two hands (P3-T7)', () => {
     const { result, scores, bass } = both(() => 120)
     expect(result.rating).toBe(RATING.hard)
     expect(result.text).toBe(
-      'Your bass came in late on every change, about 120 ms: land each root right on the change.',
+      'Your bass came in late on every change, about 120 ms: land each bass note right on the change.',
     )
     expect(markOf(scores[0]!, bass[0])).toBe('late')
     expect(both(() => -90).result.text).toBe(
@@ -432,7 +432,11 @@ describe('runResult with a rhythm pattern', () => {
     const spans = runSpans(g)
     const pattern = rhythmPattern(rhythmOf(rhythm)!, g.swing)
     const end = spans.at(-1)!.end
-    const voiced = voiceLead(spans.map((s) => s.tones))
+    // as the ghost shows it: a slash chord's bass just under the voicing (P8-T4)
+    const voiced = voiceLead(spans.map((s) => s.tones)).map((v, i) => {
+      const b = spans[i]!.bass
+      return b === undefined ? v : [VOICING.low - 1 - ((VOICING.low - 1 - b + 120) % 12), ...v]
+    })
     // the span a tick's chord belongs to: the next one from a push ahead of its change
     const spanOf = (tick: number) => spans.findIndex((s) => tick + COMPING.pushTicks < s.end)
     const events: TakeEvent[] = []
@@ -609,5 +613,63 @@ describe('runResult with a rhythm pattern', () => {
     }
     expect(dots).toBeGreaterThan(10)
     expect(notDots).toBeGreaterThan(10)
+  })
+})
+
+// P8-T4: the run's line names a slash chord's bass, with one hand and with two
+describe('runResult over a slash chord', () => {
+  const g = runGroove(SOUL_GROOVE, 'prog:slash-V:C')
+  const spans = runSpans(g).slice(0, 3) // Dm7, F/G, Cmaj7
+  const names = noteNames(g.key, 'major')
+  const symbols = spans.map((s) => chordSymbol(harmonyAt(g, s.start), names))
+  const events = (voicings: number[][]) =>
+    voicings.flatMap((notes, i) =>
+      notes.flatMap((note): TakeEvent[] => [
+        { kind: 'noteOn', note, velocity: 0.6, at: BAR * (i + 1) },
+        { kind: 'noteOff', note, at: BAR * (i + 2) - 60 },
+      ]),
+    )
+
+  it('asks for the bass at the bottom when it isn’t the lowest note', () => {
+    expect(symbols).toEqual(['Dm7', 'F/G', 'Cmaj7'])
+    const scores = scoreComping(
+      take(
+        events([
+          [65, 69, 72, 74],
+          [65, 67, 69, 72],
+          [64, 67, 71, 72],
+        ]),
+      ), // G above F
+      spans,
+    )
+    expect(runResult(scores, symbols, names, 0).text).toBe(
+      'Check F/G in bar 2: it needs G at the bottom.',
+    )
+  })
+
+  it('with two hands, asks for the slash bass under it, not its root', () => {
+    const SPLIT = 55
+    const right = [
+      [65, 72],
+      [65, 69, 72],
+      [64, 71],
+    ]
+    const t = take(
+      events([
+        [38, ...right[0]!],
+        [41, ...right[1]!],
+        [48, ...right[2]!],
+      ]),
+    )
+    const bare = spans.map(({ start, end, tones }) => ({ start, end, tones }))
+    const result = runResult(
+      scoreComping(rightHand(t, SPLIT), bare),
+      symbols,
+      names,
+      0,
+      false,
+      scoreBass(t, spans, SPLIT),
+    )
+    expect(result.text).toBe('Put G under F/G in bar 2 with your left hand, on the change.')
   })
 })

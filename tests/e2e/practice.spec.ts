@@ -430,7 +430,7 @@ test('the whole Practice start fits: 16 items, every triad and scale, every type
   for (const [i, id] of rest.entries()) await record(id, i % 9)
   await expect(row('chord:C:min:inv2')).toBeVisible()
   await expect(page.getByTestId('progress-days')).toContainText('9 in a row')
-  await expect(page.getByTestId('progress-more')).toHaveText('14 more types open as you go.')
+  await expect(page.getByTestId('progress-more')).toHaveText('15 more types open as you go.')
   await expectStartFits(page, 'with every triad and scale open')
   // past two short tracks, one shows at a time (the P3-T10 audit's full grid): the newest open
   // here, since note names are what's next, its ten rows over two tables at nearly full size
@@ -444,14 +444,15 @@ test('the whole Practice start fits: 16 items, every triad and scale, every type
   await expect(page.locator('table.heatmap')).toHaveCount(2)
   await expectStartFits(page, 'showing the scales')
 
-  // one item of each of the 30 types: four tracks, every row (P3-T3 added the voicings, P4-T17
-  // the contrast drill)
+  // one item of each of the 31 types: four tracks, every row (P3-T3 added the voicings, P4-T17
+  // the contrast drill, P8-T4 the triad over a bass)
   const sevenths = ['m7', '7', 'maj7']
   for (const id of [
     ...sevenths.flatMap((q) => [`chord:C:${q}:any`, `chord:C:${q}:inv2`, `chord:C:${q}:guide`]),
     ...['m9', '9', 'maj9'].map((q) => `chord:C:${q}:rootless`),
     'chord:C:7sus4:any',
     'chord:C:min:contrast',
+    'chord:C:maj:over2',
   ])
     await record(id)
   await tracks.getByText('Voicings').click()

@@ -515,3 +515,49 @@ describe('the contrast drill', () => {
     expect(a.state()).toMatchObject({ done: true, ms: 2010 })
   })
 })
+
+// P8-T4: a major triad over the note a step up, graded on the bass and the triad's tones
+describe('a triad over a bass (over2)', () => {
+  it('asks for F/G with the triad over its bass, the answer bass first', () => {
+    const d = drillOf('chord:F:maj:over2')
+    expect(d).toMatchObject({
+      kind: 'chord',
+      prompt: 'F/G',
+      detail: 'F major in your right hand, over G in your left.',
+      chordName: 'F/G',
+      tones: [5, 9, 0, 7],
+      mode: { kind: 'inversion', inversion: 3 },
+    })
+    expect(chordNotes(d)).toEqual([43, 53, 57, 60]) // G2, then F3 A3 C4
+    expect(drillOf('chord:Bb:maj:over2').prompt).toBe('B♭/C')
+    expect(drillOf('chord:Eb:maj:over2').prompt).toBe('E♭/F')
+    expect(() => drillOf('chord:F:min:over2')).toThrow()
+  })
+
+  it('passes the bass under the triad, in any octave, and names what is off', () => {
+    const right = createAttempt(drillOf('chord:F:maj:over2'), 0)
+    expect(play(right, [on(43), on(65), on(69), on(72)])).toMatchObject({
+      done: true,
+      wrongNotes: 0,
+    })
+    // the bass doubled above is still the bass under it
+    const doubled = createAttempt(drillOf('chord:F:maj:over2'), 0)
+    expect(play(doubled, [on(43), on(65), on(67), on(69), on(72)]).done).toBe(true)
+  })
+
+  it.each([
+    // G on top: the right notes, the bass to the bottom
+    [[53, 57, 60, 67], 'Put G at the bottom.', 'You played the right notes.'],
+    // D for G, and B♭ for A
+    [[41, 57, 60, 62], 'Play G, not D.', null],
+    [[43, 53, 58, 60], 'Play A, not B♭.', null],
+  ])('holding %j: %s', (notes, say, played) => {
+    const s = play(
+      createAttempt(drillOf('chord:F:maj:over2'), 0),
+      notes.map((n) => on(n)),
+    )
+    expect(s.done).toBe(false)
+    expect(s.say).toBe(say)
+    if (played) expect(s.played).toBe(played)
+  })
+})

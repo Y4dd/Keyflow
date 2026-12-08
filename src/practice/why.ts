@@ -228,7 +228,9 @@ export function missOf(drill: ChordDrill, held: readonly number[]): Miss {
     act = `Add ${names[step.want]}.`
   } else if (step?.verb === 'leave out') act = `Leave out ${names[step.want]}.`
   else if (step?.verb === 'bass') {
-    keys = [mark(below(step.want))]
+    // not below the keyboard's lowest key (36, ui's LOW_NOTE): then an octave up, over the low note
+    const b = below(step.want)
+    keys = [mark(b < 36 ? b + 12 : b)]
     act = `Put ${names[step.want]} at the bottom.`
   }
   const what =
@@ -272,7 +274,9 @@ function stepOf(drill: ChordDrill, played: readonly number[]): Step | null {
   const optional = drill.mode.kind === 'rootless' ? root : -1
   const missing = drill.tones.filter((t) => t !== optional && !played.includes(t))
   const extra = played.filter((p) => !drill.tones.includes(p))
-  if (missing.includes(root)) return { verb: 'start from', want: root }
+  // a triad over a bass (F/G) starts from its bass, so a missing root is only added above it
+  if (missing.includes(root) && !drill.item.endsWith(':over2'))
+    return { verb: 'start from', want: root }
   const want = missing[0]
   if (want === undefined) {
     if (extra.length) return { verb: 'leave out', want: extra[0]! }

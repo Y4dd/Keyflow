@@ -5,7 +5,8 @@
 // Item IDs follow docs/learning-design.md. The session builder (P2-T6) calls `unlockNext`, and
 // the progress view (P2-T7) reads `CURRICULUM` and `unitProgress`.
 
-import { PROGRESSIONS, progItemsOf } from '../music/progressions.ts'
+import { Note } from 'tonal'
+import { PROG_KEYS, PROGRESSIONS, progItemsOf } from '../music/progressions.ts'
 import { isItemId, type Item } from './items.ts'
 
 export type TrackId =
@@ -237,10 +238,22 @@ export const CURRICULUM: readonly Unit[] = [
   u('dom9', 'voicings', 'Rootless dominant 9ths', chords('9', 'rootless'), 'guide-dom7'),
   u('maj9', 'voicings', 'Rootless major 9ths', chords('maj9', 'rootless'), 'guide-maj7'),
   u('sus7', 'voicings', '7sus4 chords', chords('7sus4', 'any'), 'dom7', 'triads-sus'),
+  // P8-T4: a major triad over the note a step up (F/G), each key's IV first in the order the
+  // progressions' keys open, so a key's ii–IV/5–I run finds its own one open
+  u(
+    'slash-over2',
+    'voicings',
+    'Major triads over the note a step up: F/G',
+    PROG_KEYS.map(
+      (k) => `chord:${ROOTS.find((r) => Note.chroma(r) === (Note.chroma(k)! + 5) % 12)!}:maj:over2`,
+    ),
+    'triads-maj',
+  ),
 
   // P3-T4: each progression in all 12 keys, the grooves' keys first. They need the Roman-numeral
   // 7ths, so they open in the last stage; a comping run (P3-T11) is what plays them.
   // P8-T3: one with a diminished 7th (°7) waits for the diminished triads too, which name the °.
+  // P8-T4: one over a bass (IV/5) waits for the triads over a bass, which name the slash.
   // shortcut: Learn has no diminished 7th entry, so only the run's ghosted keys show its notes; add a
   // dim7 entry to Learn if the °7 needs its own explanation.
   ...PROGRESSIONS.map((p) =>
@@ -251,6 +264,8 @@ export const CURRICULUM: readonly Unit[] = [
       progItemsOf(p),
       'rn-sevenths',
       ...(p.numerals.some((n) => n.includes('°')) ? ['triads-dim'] : []),
+      // P8-T4: one over a bass (IV/5) waits for the triads over a bass
+      ...(p.numerals.some((n) => /\/\d$/.test(n)) ? ['slash-over2'] : []),
     ),
   ),
 

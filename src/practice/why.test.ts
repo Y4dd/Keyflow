@@ -133,6 +133,18 @@ describe('missOf', () => {
     })
   })
 
+  it('a triad over a bass (F/G): its root added above the bass, the bass on the keyboard', () => {
+    expect(missOf(chord('chord:F:maj:over2'), [43, 57, 60])).toMatchObject({
+      act: 'Add F.',
+      keys: [{ note: 53, label: 'F' }],
+    })
+    // G an octave under F2 is off the keyboard: marked over F2 instead
+    expect(missOf(chord('chord:F:maj:over2'), [41, 45, 48, 55])).toMatchObject({
+      act: 'Put G at the bottom.',
+      keys: [{ note: 43, label: 'G' }],
+    })
+  })
+
   it('an extra note: leave it out, nothing to mark', () => {
     expect(missOf(chord('chord:C:maj:root'), [60, 64, 67, 70])).toMatchObject({
       act: 'Leave out B♭.',

@@ -62,6 +62,17 @@ test('play the chord, in the asked inversion', async ({ page }) => {
   await expect(result(page)).toContainText('Right,')
 })
 
+// P8-T4: a triad over a bass, graded on the bass and the triad's tones
+test('play a triad over a bass: F/G', async ({ page }) => {
+  await drill(page, 'chord:F:maj:over2')
+  await expect(prompt(page)).toHaveText('F/G')
+  await expect(page.getByText('F major in your right hand, over G in your left.')).toBeVisible()
+  await play(page, [53, 57, 60, 67]) // G on top
+  await expect(act(page)).toHaveText('Put G at the bottom.')
+  await play(page, [43, 65, 69, 72])
+  await expect(result(page)).toContainText('Right,')
+})
+
 test('play the scale, in time', async ({ page }) => {
   await drill(page, 'scale:A:minPent:asc1', { bpm: 240 })
   await expect(prompt(page)).toHaveText('A minor pentatonic, up one octave, at 240 BPM')

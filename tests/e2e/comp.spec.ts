@@ -156,7 +156,14 @@ type RunWindow = Window & {
  * The Dorian vamp in D, a bar a chord for eight bars: Dm7 and G7 in close voicings, and with
  * `bass` the left hand's D3 and G2 on each change.
  */
-async function playRun(page: Page, bpm: number, shiftMs: number, beats = [0], bass = false) {
+async function playRun(
+  page: Page,
+  bpm: number,
+  shiftMs: number,
+  beats = [0],
+  bass = false,
+  voicing = (i: number) => (i % 2 ? [59, 65, 67, 74] : [60, 65, 69, 74]),
+) {
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
   await page.keyboard.press('Enter')
   const origin = await page
@@ -165,7 +172,7 @@ async function playRun(page: Page, bpm: number, shiftMs: number, beats = [0], ba
   const beat = 60_000 / bpm
   // each bar's hits at `beats` into it, each held to just before the next
   const events = Array.from({ length: 8 }, (_, i) => {
-    const notes = i % 2 ? [59, 65, 67, 74] : [60, 65, 69, 74]
+    const notes = voicing(i)
     return beats.flatMap((b, j) => {
       const at = (4 + 4 * i + b) * beat + shiftMs
       const off = (4 + 4 * i + (beats[j + 1] ?? 4)) * beat - 60
@@ -284,6 +291,33 @@ test('a scored run marks each chord as it goes, then rates it and gives one sugg
   await page.evaluate(() => (location.hash = '#/comp'))
   await expect(page.getByRole('combobox', { name: 'Chords' })).toHaveValue('')
   await expect(page.getByTestId('along-now')).toBeVisible() // a new choice clears the result
+})
+
+// P8-T4: a slash chord is scored on its bass and its triad: C/D in D needs D under C E G.
+test('a run over a slash chord wants its bass lowest, and says so', async ({ page }) => {
+  test.setTimeout(90_000)
+  await open(page)
+  await page.keyboard.press('Enter') // starts sound
+  await expect(page.getByTestId('audio-status')).toHaveAttribute('data-status', 'running')
+  await help(page, 'Off')
+  await card(page).getByLabel('Tempo').fill('140')
+  await page.getByRole('combobox', { name: 'Chords' }).selectOption({ label: 'I–♭VII/1 vamp' })
+  await expect(page.getByTestId('along-now')).toHaveText(/^Dmaj7/)
+  const result = page.getByTestId('along-result')
+  const logs = () =>
+    page.evaluate(() => (window as RunWindow).__keyflow!.items.logs('prog:slash-vamp:D'))
+  // Dmaj7 as C♯ F♯ A, then C/D as D3 under C E G
+  await playRun(page, 140, 0, [0], false, (i) => (i % 2 ? [50, 60, 64, 67] : [61, 66, 69]))
+  await expect(result).toHaveText('All 8 changes clean. Try it a few BPM faster.', {
+    timeout: 20_000,
+  })
+  await expect.poll(async () => (await logs()).length).toBe(1)
+  expect((await logs())[0]).toMatchObject({ rating: 4, wrongNotes: 0 })
+  // the triad alone is not C/D
+  await playRun(page, 140, 0, [0], false, (i) => (i % 2 ? [60, 64, 67] : [61, 66, 69]))
+  await expect(result).toHaveText('4 of 8 changes clean. Check C/D: it needs D at the bottom.', {
+    timeout: 25_000,
+  })
 })
 
 // P3-T5: a run to a rhythm pattern. Soul hold strikes on 1 and the and of 3 (both 8ths, so the

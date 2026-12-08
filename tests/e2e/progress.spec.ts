@@ -40,10 +40,10 @@ test('attempts fill the heatmap and the practice days as they are recorded', asy
   const first = await record(page, 'chord:E:min:root')
   await expect(mark('chord:E:min:root')).toHaveAttribute('data-level', 'shaky')
   await expect(progress.getByTestId('progress-empty')).toHaveCount(0)
-  // only the open row is drawn (P2-T26), one line counts the other 29 types
+  // only the open row is drawn (P2-T26), one line counts the other 30 types
   await expect(progress.locator('table.heatmap')).toHaveCount(1)
   await expect(progress.locator('td[data-item="chord:C:maj:root"]')).toHaveCount(0)
-  await expect(progress.getByTestId('progress-more')).toHaveText('29 more types open as you go.')
+  await expect(progress.getByTestId('progress-more')).toHaveText('30 more types open as you go.')
   // what's still to open is shown, not counted (the P3-T10 audit: the legend led with it)
   await expect(progress.locator('.legend li').last()).toHaveText('Not open yet')
   await expect(progress.getByTestId('progress-days')).toHaveText(

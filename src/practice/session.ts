@@ -297,6 +297,8 @@ export function nameOf(d: Drill): string {
  */
 export function chordJam(d: Drill, grooves: readonly Groove[]): Jam | null {
   if (d.kind !== 'chord' && d.kind !== 'build' && d.kind !== 'chordInKey') return null
+  // a slash chord's place is the Comp runs over its progressions, not a groove chord its notes fit
+  if (d.item.endsWith(':over2')) return null
   const root = d.tones[0]!
   const steps = d.tones.map((t) => pc(t - root))
   const fits = grooves.flatMap((g) =>

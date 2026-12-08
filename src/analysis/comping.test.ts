@@ -483,3 +483,92 @@ describe('two hands (P3-T7)', () => {
     expect(rightHand(t, SPLIT).events.filter((e) => e.kind === 'pedal')).toHaveLength(2)
   })
 })
+
+describe('a slash chord (P8-T4)', () => {
+  // ii7–IV/5–Imaj7 in C: Dm7, F/G, Cmaj7
+  const SLASH = spansOf(
+    [
+      { rn: 'ii7', beats: 4 },
+      { rn: 'IV/5', beats: 4 },
+      { rn: 'Imaj7', beats: 4 },
+    ],
+    0,
+    12 * PPQ,
+  )
+  const F_OVER_G = [43, 65, 69, 72] // G2, then F A C
+  const CMAJ7_UP = [64, 67, 71, 72] // E G B C: a step or less from F A C
+
+  it('carries its bass, which the voicing needs as its lowest note', () => {
+    expect(SLASH[1]).toMatchObject({ tones: [5, 9, 0], bass: 7 })
+    expect(SLASH[0]!.bass).toBeUndefined()
+    expect(checkVoicing(F_OVER_G, [5, 9, 0], 7)).toEqual({ ok: true, missing: [], extra: [] })
+    // G on top, no G, a triad tone short
+    expect(checkVoicing([65, 69, 72, 79], [5, 9, 0], 7)).toEqual({
+      ok: false,
+      missing: [7],
+      extra: [],
+    })
+    expect(checkVoicing([65, 69, 72], [5, 9, 0], 7)).toMatchObject({ ok: false, missing: [7] })
+    expect(checkVoicing([43, 65, 72], [5, 9, 0], 7)).toMatchObject({ ok: false, missing: [9] })
+    // C/E: a bass that is a chord tone still goes lowest
+    expect(checkVoicing([64, 67, 72], [0, 4, 7], 4).ok).toBe(true)
+    expect(checkVoicing([60, 64, 67], [0, 4, 7], 4)).toMatchObject({ ok: false, missing: [4] })
+  })
+
+  it('with one hand, scores the bass with the chord but not as a leaping voice', () => {
+    const s = scoreComping(
+      take([...hit(DM7, 0), ...hit(F_OVER_G, BAR), ...hit(CMAJ7_UP, 2 * BAR)]),
+      SLASH,
+    )
+    expect(s.map((x) => x.chord!.ok)).toEqual([true, true, true])
+    expect(s.map((x) => x.leap?.big)).toEqual([undefined, false, false])
+  })
+
+  it('with two hands, wants the slash bass in the left hand, not the root', () => {
+    const SPLIT = 55
+    const b = scoreBass(
+      take([...hit([38], 0), ...hit([43], BAR), ...hit([48], 2 * BAR)]),
+      SLASH,
+      SPLIT,
+    )
+    expect(b.map((x) => x!.ok)).toEqual([true, true, true])
+    expect(scoreBass(take(hit([41], BAR)), SLASH, SPLIT)[1]).toMatchObject({ ok: false, note: 41 })
+  })
+
+  it('takes a pushed F/G as F/G, though its triad also fits Dm7', () => {
+    const one = scoreComping(take([...hit(DM7, 0), ...hit(F_OVER_G, BAR - 100)]), SLASH)
+    expect(one[0]!.hits).toHaveLength(1)
+    expect(one[1]).toMatchObject({ chord: { ok: true }, timing: { verdict: 'early' } })
+    // two hands: the right hand's F A C, its bass the left hand's
+    const two = scoreComping(
+      take([...hit(DM7, 0), ...hit(F_OVER_G.slice(1), BAR - 100)]),
+      SLASH,
+      null,
+      true,
+    )
+    expect(two[0]!.hits).toHaveLength(1)
+    expect(two[1]).toMatchObject({ chord: { ok: true }, timing: { verdict: 'early' } })
+  })
+
+  // I–♭VII/1 in D: Dmaj7, C/D
+  const VAMP = spansOf(
+    [
+      { rn: 'Imaj7', beats: 4 },
+      { rn: 'bVII/1', beats: 4 },
+    ],
+    2,
+    8 * PPQ,
+  )
+
+  it('hears a bass kept under both chords as a pedal, not a leap', () => {
+    const s = scoreComping(take([...hit([50, 61, 66, 69], 0), ...hit([50, 60, 64, 67], BAR)]), VAMP)
+    expect(s.map((x) => x.chord!.ok)).toEqual([true, true])
+    expect(s[1]!.leap).toMatchObject({ big: false })
+  })
+
+  it('gives an early bass to the next chord when both want it', () => {
+    const b = scoreBass(take([...hit([38], 0, BAR - 200), ...hit([38], BAR - 100)]), VAMP, 55)
+    expect(b[0]).toMatchObject({ ok: true, timing: { verdict: 'onTime' } })
+    expect(b[1]).toMatchObject({ ok: true, timing: { verdict: 'early' } })
+  })
+})

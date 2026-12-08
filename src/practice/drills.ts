@@ -248,6 +248,29 @@ export function drillOf(item: string, opts: DrillOptions = {}): Drill {
 
   if (type === 'chord' && seg.length === 3) {
     const r = root(seg[0], item)
+    // P8-T4: a major triad over the note a step above its root (F/G, B♭/C, E♭/F), graded as a
+    // 3rd inversion of the triad plus its 9th, so the bass must be lowest and the triad above it
+    if (seg[2] === 'over2') {
+      if (seg[1] !== 'maj') throw bad()
+      const bass = Note.transpose(r.name, '2M')
+      const triad = Chord.getChord('M', r.name).notes
+      const tones = [...triad, bass].map((n) => Note.chroma(n)!)
+      const name = `${pretty(r.name)}/${pretty(bass)}`
+      return {
+        kind: 'chord',
+        item,
+        prompt: name,
+        detail: `${chordLabel(pretty(r.name), 'M')} in your right hand, over ${pretty(bass)} in your left.`,
+        hintStart: 1,
+        names: namesFrom([...triad, bass]),
+        tones,
+        degrees: degreesOf(r.pc, ChordType.get('Madd9').intervals),
+        mode: { kind: 'inversion', inversion: 3 },
+        chordName: name,
+        answer: [40 + pc(tones[3]! - 40), ...stack(tones.slice(0, 3), 0)],
+        quality: 'M',
+      }
+    }
     // own keys only, so "toString" or "constructor" can't pass as a quality
     const voicing = Object.hasOwn(VOICINGS, seg[2]!) ? VOICINGS[seg[2]!]! : null
     if (!Object.hasOwn(CHORDS, seg[1]!)) throw bad()
