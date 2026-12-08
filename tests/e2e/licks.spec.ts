@@ -179,3 +179,104 @@ test('Licks’ Enter badge reads on its yellow button', async ({ page }) => {
   await expect(panel.getByRole('button', { name: /^Listen/ })).toHaveClass(/primary/)
   await expect.poll(() => badgeContrast(page)).toBeGreaterThanOrEqual(4.5)
 })
+
+// P6-T12: a pass followed as it plays. The grid's note sounding takes the playing mark in time,
+// the keyboard shows the next key before it's due, a miss is framed once its window closes, and
+// the marks start over on the next pass (and clear on Stop). Timing is read in the page, per frame.
+test('a pass is followed: the note sounding, the next key ahead, a miss, then a fresh start', async ({
+  page,
+}) => {
+  test.setTimeout(60_000)
+  await open(page)
+  await page.getByRole('radio', { name: 'Licks' }).check()
+  const panel = page.getByTestId('licks')
+  await expect(panel.getByRole('combobox', { name: 'Lick' })).toHaveValue('pocket-pickup')
+  await panel.locator('.lick-about').click() // starts sound
+  await expect(page.getByTestId('audio-status')).toHaveAttribute('data-status', 'running')
+  await panel.getByRole('radio', { name: 'Slowly' }).check()
+  const play = panel.getByRole('button', { name: /^Play along at 76 BPM/ })
+  const slow = (step: number) => (tick(step) * 60_000) / (76 * 192) // `at` at the slow tempo
+
+  // every change of what the pass shows, with its time
+  await page.evaluate(() => {
+    const log: { t: number; now: number; next: string; missed: string; played: number }[] = []
+    ;(window as unknown as { followLog: typeof log }).followLog = log
+    let last = ''
+    const look = () => {
+      const notes = [...document.querySelectorAll('.lick-note')]
+      const row = {
+        t: performance.now(),
+        now: notes.findIndex((n) => n.hasAttribute('data-now')),
+        next: document.querySelector<HTMLCanvasElement>('canvas.piano-canvas')!.dataset.next ?? '',
+        missed: notes.map((n) => (n.hasAttribute('data-missed') ? 'x' : '.')).join(''),
+        played: notes.filter((n) => n.hasAttribute('data-played')).length,
+      }
+      const key = `${row.now} ${row.next} ${row.missed} ${row.played}`
+      if (key !== last) log.push(row)
+      last = key
+      requestAnimationFrame(look)
+    }
+    look()
+  })
+  await play.click()
+  const origin = (await page
+    .waitForFunction(() => (window as DevWindow).__keyflow!.groove.runOrigin())
+    .then((h) => h.jsonValue()))!
+  // in the count-in: the first key shown ahead, no playhead yet
+  await expect(page.locator('canvas.piano-canvas')).toHaveAttribute('data-next', '69')
+  await expect(panel.locator('.lick-playhead')).toBeHidden()
+  // played along at 76 BPM with the 4th note left out
+  const events = KEYS.flatMap((note, i) =>
+    i === 3
+      ? []
+      : [
+          { kind: 'noteOn', note, velocity: 0.7, at: slow(STEPS[i]!) + 5 },
+          { kind: 'noteOff', note, at: slow(STEPS[i]!) + 90 },
+        ],
+  )
+  await page.evaluate(([e, o]) => void (window as DevWindow).__keyflow!.inject(e, o), [
+    events,
+    origin,
+  ] as const)
+  await expect(panel.locator('.lick-playhead')).toBeVisible()
+  await expect(play).toBeVisible({ timeout: 15_000 }) // the pass is over
+  const log = await page.evaluate(
+    () =>
+      (
+        window as unknown as {
+          followLog: { t: number; now: number; next: string; missed: string; played: number }[]
+        }
+      ).followLog,
+  )
+  const end = slow(STEPS.at(-1)!) + 300
+  KEYS.forEach((key, i) => {
+    // the note takes the playing mark on its time, within a frame or two
+    const marked = log.find((r) => r.now === i)!
+    expect(Math.abs(marked.t - origin - slow(STEPS[i]!))).toBeLessThan(80)
+    // and its key was shown ahead: the next key since the note before started (or the count-in)
+    const ahead = log.find((r) => r.next === String(key) && r.t - origin < slow(STEPS[i]!))
+    expect(ahead, `key ${i + 1} shown ahead`).toBeDefined()
+    expect(slow(STEPS[i]!) - (ahead!.t - origin)).toBeGreaterThan(i === 0 ? 300 : 100)
+  })
+  // the miss framed while the pass played, an eighth after its time; the notes ended dimmed
+  const missed = log.find((r) => r.missed[3] === 'x')!
+  expect(missed.t - origin).toBeGreaterThan(slow(STEPS[3]!))
+  expect(missed.t - origin).toBeLessThan(end)
+  expect(log.some((r) => r.missed === '...x....')).toBe(true)
+  expect(Math.max(...log.map((r) => r.played))).toBeGreaterThanOrEqual(7)
+  // graded, the miss keeps its frame
+  await expect(panel.locator('.lick-note[data-mark="missed"]')).toHaveCount(1)
+
+  // Again: the marks start over from the count-in; Stop clears them
+  await play.click()
+  await page.waitForFunction(() => (window as DevWindow).__keyflow!.groove.runOrigin())
+  await expect(page.locator('canvas.piano-canvas')).toHaveAttribute('data-next', '69')
+  await expect(panel.locator('.lick-note[data-mark]')).toHaveCount(0)
+  await expect(panel.locator('.lick-note:is([data-played], [data-missed])')).toHaveCount(0)
+  await expect(panel.locator('.lick-note[data-now]')).toHaveCount(1, { timeout: 5_000 })
+  await panel.getByRole('button', { name: 'Stop' }).click()
+  await expect(
+    panel.locator('.lick-note:is([data-now], [data-played], [data-missed])'),
+  ).toHaveCount(0)
+  await expect(panel.locator('.lick-playhead')).toBeHidden()
+})

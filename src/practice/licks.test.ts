@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { PPQ } from '../grooves/groove.ts'
+import { PPQ, stepTick } from '../grooves/groove.ts'
 import { LICKS } from '../grooves/licks.ts'
 import { ELECTRO_FUNK_VAMP, GROOVES, NEO_SOUL_DRIFT, SOUL_GROOVE } from '../grooves/library.ts'
 import { noteNames } from '../music/spelling.ts'
@@ -18,11 +18,14 @@ import {
   lickItem,
   lickOf,
   listenEvents,
+  marksSoFar,
   passLine,
   passNotes,
+  placeAt,
   rateLick,
   shownKeys,
   startLadder,
+  stepAt,
   type Press,
 } from './licks.ts'
 
@@ -256,5 +259,40 @@ describe('the ladder', () => {
     expect(rateLick(g(true), up.help).rating).toBe(RATING.hard)
     // a new lick's ladder is its lesson
     expect(goTo(startLadder(tempo, false), 'slow', tempo, false).help).toBe(0)
+  })
+})
+
+describe('following a pass (P6-T12)', () => {
+  it('names the note sounding, the next one and the ones ended', () => {
+    expect(placeAt(pocket, 0)).toEqual({ now: null, next: 0, ended: 0 }) // the count-in
+    expect(placeAt(pocket, pocket[0]!.at)).toEqual({ now: 0, next: 1, ended: 0 })
+    expect(placeAt(pocket, pocket[1]!.at - 1)).toEqual({ now: 0, next: 1, ended: 0 })
+    expect(placeAt(pocket, pocket[2]!.end + 1)).toEqual({ now: null, next: 3, ended: 3 }) // a rest
+    expect(placeAt(pocket, pocket[7]!.at)).toEqual({ now: 7, next: null, ended: 7 })
+    expect(placeAt(pocket, BAR * 3)).toEqual({ now: null, next: null, ended: 8 })
+  })
+
+  it('reads a swung tick back as its 16th step', () => {
+    for (const swing of [0, 0.15, 0.5])
+      for (let step = 0; step < 32; step++)
+        expect(stepAt(stepTick(step, swing), swing)).toBeCloseTo(step, 1)
+    expect(stepAt(PPQ / 8, 0)).toBeCloseTo(0.5)
+  })
+
+  it('marks a note once its window has closed, as the whole pass will', () => {
+    const presses = perfect()
+    presses.splice(3, 1) // the 4th note missed
+    presses[4] = { ...presses[4]!, note: 76 } // the 6th played E for D
+    const whole = gradePass(pocket, presses, BPM).marks
+    const window = 30_000 / BPM
+    for (let ms = 0; ms < BAR * 3; ms += 25) {
+      const so = marksSoFar(
+        pocket,
+        presses.filter((p) => p.at <= ms),
+        BPM,
+        ms,
+      )
+      pocket.forEach((n, i) => expect(so[i]).toBe(ms > n.at + window ? whole[i] : null))
+    }
   })
 })

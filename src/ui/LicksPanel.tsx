@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { harmonyAt, PPQ, BEATS_PER_BAR, STEPS_PER_BEAT, transpose } from '../grooves/groove.ts'
 import type { Lick, LickTag } from '../grooves/lick.ts'
 import { chordSymbol, noteNames } from '../music/spelling.ts'
@@ -22,7 +22,8 @@ import { BendIcon, SlideIcon, TrashIcon } from './icons.tsx'
 // Jam's Licks panel (P6-T4): pick a lick that fits the groove, see its notes on the beat grid,
 // and climb the ladder: Listen, Slowly, At tempo, From memory (rated), Jam. One step's button is
 // the yellow one, Enter presses it; one line says how the last pass went. No card tab: Jam's
-// chips name the panel (P2-T25). The store changes on clicks and passes, never per note.
+// chips name the panel (P2-T25). The store changes on clicks and passes, never per note: while a
+// pass plays, an animation frame follows it on the grid (P6-T12), writing the DOM directly.
 
 const STEP_NAMES: Record<Stage, string> = {
   listen: 'Listen',
@@ -83,7 +84,11 @@ function fitLine(lick: Lick, grooveId: string, tonic: number): string {
   return `Fits from ${where} of the loop, over ${chords.join(' then ')}.`
 }
 
-/** The lick's notes on its bars' 16th grid: names shown as far as the step shows the keys. */
+/**
+ * The lick's notes on its bars' 16th grid: names shown as far as the step shows the keys. While a
+ * pass plays, a playhead crosses it in time, the note sounding takes the playing mark, the notes
+ * ended dim and a note missed (or a wrong key) takes the miss frame once its window closes.
+ */
 function Grid({
   lick,
   tonic,
@@ -94,12 +99,58 @@ function Grid({
   shown: 'all' | 'first' | 'none'
 }) {
   const grade = useLickStore((s) => s.grade)
+  const passing = useLickStore((s) => s.passing)
+  const gridRef = useRef<HTMLDivElement>(null)
+  const headRef = useRef<HTMLSpanElement>(null)
   const names = noteNames({ tonic, mode: lick.mode }, lick.scale)
   const keys = lickPitches(lick, tonic)
   const bars = lickBars(lick)
   const barSteps = BEATS_PER_BAR * STEPS_PER_BEAT
+
+  useEffect(() => {
+    const head = headRef.current
+    const els = gridRef.current?.querySelectorAll<HTMLElement>('.lick-note')
+    if (!passing || !head || !els) return
+    // reduced motion: the playhead steps by 16ths instead of gliding
+    const steps = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    let frame = 0
+    let shown = ''
+    const draw = () => {
+      frame = requestAnimationFrame(draw)
+      const f = licks.follow()
+      const step = f?.step ?? null
+      head.hidden = step === null
+      if (step !== null) {
+        const at = Math.min(steps ? Math.floor(step) : step, bars * barSteps)
+        const bar = Math.min(Math.floor(at / barSteps), bars - 1)
+        head.style.gridRow = String(bar + 2)
+        head.style.setProperty('--at', String(at / barSteps - bar))
+      }
+      if (!f) return // the settle after the last bar: the marks hold until the grade
+      const key = `${f.place.now} ${f.place.ended} ${f.missed.join()}`
+      if (key === shown) return
+      shown = key
+      els.forEach((el, i) => {
+        el.toggleAttribute('data-now', f.place.now === i)
+        el.toggleAttribute('data-played', i < f.place.ended)
+        el.toggleAttribute('data-missed', f.missed[i] === true)
+      })
+    }
+    draw()
+    return () => {
+      cancelAnimationFrame(frame)
+      head.hidden = true
+      els.forEach((el) => {
+        el.removeAttribute('data-now')
+        el.removeAttribute('data-played')
+        el.removeAttribute('data-missed')
+      })
+    }
+  }, [passing, lick, bars, barSteps])
+
   return (
     <div
+      ref={gridRef}
       className="lick-grid"
       style={{ gridTemplateRows: `auto repeat(${bars}, var(--lick-row))` }}
     >
@@ -123,6 +174,7 @@ function Grid({
           />
         )),
       )}
+      <span ref={headRef} className="lick-playhead" aria-hidden="true" hidden />
       <ol className="lick-notes" role="list" aria-label="The lick’s notes">
         {lick.notes.map((n, i) => {
           const bar = Math.floor(n.step / barSteps)

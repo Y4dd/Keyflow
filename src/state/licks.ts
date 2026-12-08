@@ -18,7 +18,9 @@ import type { Grade } from 'ts-fsrs'
 import { heard } from '../analysis/stats.ts'
 import { createTakeRecorder, TAKE_FORMAT, type Take } from '../analysis/take.ts'
 import { contextToPerfMs } from '../audio/latency.ts'
+import { PPQ } from '../grooves/groove.ts'
 import type { Lick } from '../grooves/lick.ts'
+import { BAR_TICKS } from '../grooves/schedule.ts'
 import { inputBus } from '../input/bus.ts'
 import { createSimPlayer, type SimPlayer } from '../input/sim/player.ts'
 import { noteNames } from '../music/spelling.ts'
@@ -29,14 +31,19 @@ import {
   gradePass,
   lickItem,
   listenEvents,
+  marksSoFar,
   passLine,
   passNotes,
+  placeAt,
   rateLick,
   shownKeys,
   startLadder,
+  stepAt,
   type Ladder,
   type NoteMark,
   type PassNote,
+  type PassPlace,
+  type Press,
   type Stage,
 } from '../practice/licks.ts'
 import { RATING } from '../practice/grading.ts'
@@ -181,7 +188,22 @@ interface Pass {
   origin: number
   header: Omit<Take, 'events' | 'lengthMs' | 'createdAt'>
   recorder: ReturnType<typeof createTakeRecorder> | null
+  /** A play-along pass's presses so far, as heard, for the marks while it plays (P6-T12). */
+  presses: Press[]
+  /** The next key is shown ahead on the keyboard: in Listen and while the step shows every key. */
+  ahead: boolean
   unsubscribe: () => void
+}
+
+/** Where a pass is (P6-T12): read each frame by the Licks grid and the keyboard, never stored. */
+export interface Follow {
+  place: PassPlace
+  /** The playhead's 16th step on the lick's grid, or null in the count-in. */
+  step: number | null
+  /** Per note: marked wrong or missed once its window closed (play-along passes). */
+  missed: boolean[]
+  /** The next key and its name, while the pass shows it ahead; null otherwise. */
+  next: { note: number; label: string } | null
 }
 let pass: Pass | null = null
 let player: SimPlayer | null = null
@@ -210,6 +232,7 @@ function begin() {
   const notes = notesOf(l, g.bpm)
   const listen = s.ladder.stage === 'listen'
   const recorder = listen ? null : createTakeRecorder(origin)
+  const presses: Press[] = []
   if (listen) {
     player ??= createSimPlayer(
       {
@@ -221,24 +244,33 @@ function begin() {
     )
     void player.play(listenEvents(notes), origin)
   }
+  const header: Pass['header'] = {
+    format: TAKE_FORMAT,
+    grooveId: g.grooveId,
+    tonic: g.tonic,
+    bpm: g.bpm,
+    scale: g.scale,
+    countIn: true,
+    offsetMs: c.offsetMs,
+    offsetLeadMs: c.outputTimestampLeadMs,
+    leadMs: clock.outputTimestampLeadMs,
+  }
   pass = {
     lick: l,
     ladder: s.ladder,
     notes,
     origin,
-    header: {
-      format: TAKE_FORMAT,
-      grooveId: g.grooveId,
-      tonic: g.tonic,
-      bpm: g.bpm,
-      scale: g.scale,
-      countIn: true,
-      offsetMs: c.offsetMs,
-      offsetLeadMs: c.outputTimestampLeadMs,
-      leadMs: clock.outputTimestampLeadMs,
-    },
+    header,
     recorder,
-    unsubscribe: recorder ? inputBus.subscribe(recorder.add) : () => {},
+    presses,
+    ahead: listen || shownKeys(s.ladder, false) === 'all',
+    unsubscribe: recorder
+      ? inputBus.subscribe((e) => {
+          recorder.add(e)
+          if (e.kind === 'noteOn')
+            presses.push({ note: e.note, at: heard(header, e.time - origin) })
+        })
+      : () => {},
   }
   refresh({ passing: true, grade: null, line: null })
 }
@@ -391,6 +423,32 @@ export const licks = {
     if (t.recording || t.replaying !== null) return
     const { grooveId } = useGrooveStore.getState()
     groove.setBpm(grooveOf(grooveId).tempo)
+  },
+  /** Where the pass playing is, or null: none, or its groove stopped (P6-T12). */
+  follow(): Follow | null {
+    const p = pass ?? settling
+    if (!p || !useGrooveStore.getState().playing) return null
+    const { bpm, grooveId } = p.header
+    // on the pass's own clock, as heard: the audio clock's tick runs ahead of the speakers by the
+    // output latency (60–80 ms measured in Firefox e2e), so a mark on it would lead the sound
+    const ms = performance.now() - p.origin
+    const tick = (ms * bpm * PPQ) / 60_000 - BAR_TICKS
+    const place = placeAt(p.notes, ms)
+    const next = p.ahead && place.next !== null ? p.notes[place.next]!.note : null
+    return {
+      place,
+      step: tick < 0 ? null : stepAt(tick, grooveOf(grooveId).swing),
+      missed: p.recorder
+        ? marksSoFar(p.notes, p.presses, bpm, ms).map((m) => m === 'wrong' || m === 'missed')
+        : p.notes.map(() => false),
+      next: next === null ? null : { note: next, label: namesOf(p.lick)[next % 12]! },
+    }
+  },
+  /** The keys the keyboard marks: while a pass shows the next key, that key alone. */
+  keys(): ReadonlyMap<number, Mark> | null {
+    const f = licks.follow()
+    if (!f || !(pass ?? settling)?.ahead) return get().marks
+    return f.next && new Map([[f.next.note, { label: f.next.label }]])
   },
   /** The pass's transport start, performance ms, while one plays (e2e times its input from it). */
   origin: () => pass?.origin ?? null,

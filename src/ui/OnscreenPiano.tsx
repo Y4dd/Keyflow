@@ -14,7 +14,7 @@ import { noteNames } from '../music/spelling.ts'
 import { useAudioStore } from '../state/audio.ts'
 import { useDrillStore } from '../state/drills.ts'
 import { useLibraryStore } from '../state/library.ts'
-import { useLickStore } from '../state/licks.ts'
+import { licks, useLickStore } from '../state/licks.ts'
 import { keyboardConnected, useMidiStore } from '../state/midi.ts'
 import { shownGroove, shownTick, twoHanded, useGrooveStore } from '../state/groove.ts'
 import { laptopBend, pointerPiano } from '../state/input.ts'
@@ -67,6 +67,8 @@ export function OnscreenPiano({
     let watch = 0
     let shownStep = -1
     let shownChart: Chart | null = null // the song's chart the keys show, in Song
+    let shownNext = '' // the lick's next key the keys show while a pass plays (P6-T12)
+    const lickNext = () => String(licks.follow()?.next?.note ?? '')
     let names: string[] = []
     let namesFor = '' // the key and scale \`names\` was spelled for: it changes only with them
     let voicings: number[][] = []
@@ -160,7 +162,9 @@ export function OnscreenPiano({
           ? new Map(hint.keys.map((k) => [k.note, k]))
           : mode === 'comp'
             ? ghost(own, layout, shownStep, harmony.chordTones, harmony.chordBass, wheels)
-            : (useLibraryStore.getState().marks ?? useLickStore.getState().marks)
+            : (useLibraryStore.getState().marks ?? licks.keys())
+      shownNext = lickNext()
+      if (canvas.dataset.next !== shownNext) canvas.dataset.next = shownNext // for e2e
       const ruler = hint?.ruler ?? null // the hint's words count on it, marks or not
       // The ghost's notes, for e2e (the canvas is aria-hidden): written only when they change.
       const ghosted = mode === 'comp' && !hint && marks ? [...marks.keys()].join(' ') : ''
@@ -193,7 +197,8 @@ export function OnscreenPiano({
         : song
           ? -1
           : stepIndexAt(shownGroove(), shownTick())
-      if (step !== shownStep || (over?.chart ?? null) !== shownChart) redraw()
+      if (step !== shownStep || (over?.chart ?? null) !== shownChart || lickNext() !== shownNext)
+        redraw()
       watch = requestAnimationFrame(follow)
     }
 

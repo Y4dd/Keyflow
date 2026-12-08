@@ -59,7 +59,7 @@ export interface TakeStats {
  * take's events sit `leadMs` early and the offset `offsetLeadMs` large, against the plain pair).
  * The roll draws at this time too, so a note marked on beat 1 sits on beat 1's line.
  */
-export const heard = (take: Take, at: number) =>
+export const heard = (take: Pick<Take, 'offsetMs' | 'leadMs' | 'offsetLeadMs'>, at: number) =>
   take.offsetMs === null ? at : at - take.offsetMs + (take.leadMs ?? 0) - (take.offsetLeadMs ?? 0)
 
 /** One note as the stats count it: the roll marks exactly these flags. */

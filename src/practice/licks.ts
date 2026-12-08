@@ -145,6 +145,9 @@ export interface Press {
 
 export type NoteMark = 'good' | 'early' | 'late' | 'wrong' | 'missed'
 
+/** How far from its time a press still counts for a note: an eighth. */
+const windowMs = (bpm: number) => 30_000 / bpm
+
 export interface PassGrade {
   /** Per lick note, in order. */
   marks: NoteMark[]
@@ -171,7 +174,7 @@ export function gradePass(
   presses: readonly Press[],
   bpm: number,
 ): PassGrade {
-  const window = 30_000 / bpm // an eighth
+  const window = windowMs(bpm)
   const first = notes[0]!.at - window
   const last = notes.at(-1)!.end
   const live = presses.filter((p) => p.at >= first && p.at <= last).sort((a, b) => a.at - b.at)
@@ -216,6 +219,53 @@ export function gradePass(
   g.extra += live.length - p
   g.shift = shift ?? 0
   return g
+}
+
+// ---- Following a pass (P6-T12) ----
+
+/** Where a pass is: the note sounding, the next to play, and how many have ended. */
+export interface PassPlace {
+  /** The note sounding (its time reached, its end not), or null in a rest or the count-in. */
+  now: number | null
+  /** The first note whose time is still ahead, or null once the last has started. */
+  next: number | null
+  /** The notes before this index have ended. */
+  ended: number
+}
+
+/** The pass `ms` from the transport's start (as heard), against its notes. */
+export function placeAt(notes: readonly PassNote[], ms: number): PassPlace {
+  const next = notes.findIndex((n) => n.at > ms)
+  const started = next === -1 ? notes.length : next
+  const last = notes[started - 1]
+  return {
+    now: last && ms < last.end ? started - 1 : null,
+    next: next === -1 ? null : next,
+    ended: notes.filter((n) => n.end <= ms).length,
+  }
+}
+
+/** The 16th step at a tick after the count-in, fractional, swung as stepTick lays the steps. */
+export function stepAt(tick: number, swing: number): number {
+  const eighth = PPQ / 2
+  const offbeat = eighth * (1 / 2 + swing / 6)
+  const e = Math.floor(tick / eighth)
+  const r = tick - e * eighth
+  return 2 * e + (r < offbeat ? r / offbeat : 1 + (r - offbeat) / (eighth - offbeat))
+}
+
+/**
+ * The marks a pass has earned so far: a note's mark once its window (an eighth past its time) has
+ * closed, when later presses can't change it any more; null for the rest.
+ */
+export function marksSoFar(
+  notes: readonly PassNote[],
+  presses: readonly Press[],
+  bpm: number,
+  ms: number,
+): (NoteMark | null)[] {
+  const { marks } = gradePass(notes, presses, bpm)
+  return notes.map((n, i) => (ms > n.at + windowMs(bpm) ? marks[i]! : null))
 }
 
 /** Every key right and in order, with none missed. */

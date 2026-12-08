@@ -3403,7 +3403,38 @@ button kbd {
   background: transparent;
 }
 
-.lick-note:is([data-mark='wrong'], [data-mark='missed']) {
+/* While a pass plays (P6-T12): the note sounding takes a `bone` ring on a 14% `bone` wash, the
+   notes ended dim toward the card as Comp's lane dims what's played, and a miss takes the
+   to-do frame below as soon as its window closes. */
+.lick-note[data-now] {
+  border-color: var(--bone);
+  background: color-mix(in srgb, var(--bone) 14%, var(--card-raised));
+}
+
+.lick-note[data-played]:not([data-missed]) {
+  opacity: 0.45;
+}
+
+/* A 2px `bone` line with a 1px `well` keyline, across its bar's row, written each frame. */
+.lick-playhead {
+  position: relative;
+  z-index: 2;
+  grid-column: 1 / -1;
+  pointer-events: none;
+}
+
+.lick-playhead::after {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  left: calc(var(--at, 0) * 100%);
+  width: 2px;
+  margin-left: -1px;
+  outline: 1px solid var(--well);
+  background: var(--bone);
+}
+
+.lick-note:is([data-mark='wrong'], [data-mark='missed'], [data-missed]) {
   border: 2px dashed var(--line);
   background: transparent;
   color: var(--bone-muted);
