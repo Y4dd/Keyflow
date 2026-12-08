@@ -207,11 +207,25 @@ While Voicings is open, the keys show the marks (degree tags) of the voicing bei
   - A triad after a 7th that holds it would read as the 7th. No library progression has one.
 - **Tests:** unit tests for the labels, the spelling off the key and the match. Playwright in both browsers covers a held pin, F/G, Hear each, Stop, and ii–IV/5–I played from the list, with no blink back between chords.
 
-### P8-T10: A slash voicing says why it's offered
+### P8-T10: A slash voicing says why it's offered [done 2026-12-08]
 **Depends on:** P8-T7. **Model:** Sonnet.
 
 The slash voicing in Learn's Voicings gets a why line for the shown chord, in a few words. Under Dm7, F/G is the ii's top three notes over the V's root: ii and V in one chord. Under C, B♭/C is the I7sus sound. The `slash-over2` unit's title and the progress row count in keys, not "a step up" ("over the note 2 keys above its root"). Checklist rules 10 and 1 (audit 2026-12-08-p8).
 - **Automated:** unit tests for the detail per quality and the new titles; Learn's e2e checks the played F/G line. No manual check.
+
+**Built:**
+- **The why.** `voicingOf(item, split, seventh)` takes the chord's 7th (voicingsOf's first item, which LearnVoicings passes). A slash voicing's line then replaces the drill's hands sentence with its why, in one line.
+  - A minor chord: "F A C over G: Dm7’s top three on the G it leads to."
+  - A major chord, in the key or out of it: "B♭ D F over C: C7 with no E, to stay on C." This also covers G7's F/G and D's C/D in C.
+  - Any other 7th throws.
+- **Wording.** It names the keys held, which P8-T9 marks, and no degree, so the words and marks can't disagree.
+  - The task's "ii and V in one chord" and "I7sus" were dropped. "ii" and "V" are wrong when the chord isn't the key's ii, and "sus" is a term no Learn line teaches. The review also found that "G7" was untrue of F/G, which has no B.
+- **One line, for fit.** Two lines overflowed the Big name layout by 30 px under G♯m7 in 3rd inversion, so the line had to fit in one.
+- **Counted in keys (rule 1).** The unit title is now "Major triads over the note 2 keys above the root: F/G", and the progress row is "Major, over the note 2 keys above the root". The code comments that said "a step" now say the same.
+- **Tests:**
+  - Unit tests run the real contract (voicingsOf's first item and its slash item) for a minor triad, m7, m9, G♯m7 in F♯, C, Cmaj9, G7, D in C and F♯.
+  - The e2e checks the played F/G line for Dm7. It also fits the minor and major lines in Line and Big name.
+- **Found, not fixed (a `shortcut:` in `learn.spec.ts`).** Big name overflows by 22 px with F♯maj7 in 3rd inversion and any played words, because its pins wrap to two lines. That is P8-T7's layout, and it waits on the taste pick.
 
 ---
 

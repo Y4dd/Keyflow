@@ -73,7 +73,7 @@ describe('heatmap', () => {
     expect(labels).toContain('Minor pentatonic')
     expect(labels).toContain('Minor')
     expect(labels).toContain('Major, 1st inversion')
-    expect(labels).toContain('Major, over the note a step up')
+    expect(labels).toContain('Major, over the note 2 keys above the root')
     expect(labels).toContain('Dominant 7th')
     expect(labels).toContain('Major 7th, 2nd inversion')
     expect(labels).toContain('Minor 7th, guide tones')

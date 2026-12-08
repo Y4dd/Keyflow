@@ -29,7 +29,7 @@ function name(held: HeldNotes, pins: ReturnType<typeof voicingOf>[]) {
 export function LearnVoicings({ items, layout }: { items: string[]; layout: CompareLayout }) {
   const { split, splitNote } = useAudioStore((s) => s.layout)
   const offered = useMemo(
-    () => items.map((i) => voicingOf(i, split ? splitNote : null)),
+    () => items.map((i) => voicingOf(i, split ? splitNote : null, items[0])),
     [items, split, splitNote],
   )
   // the first three pinned until you choose, for each chord anew

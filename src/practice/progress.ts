@@ -46,7 +46,7 @@ const VARIANTS: Record<string, string> = {
   guide: 'guide tones',
   rootless: 'rootless',
   contrast: 'from major',
-  over2: 'over the note a step up',
+  over2: 'over the note 2 keys above the root',
 }
 
 const label = (type: 'chord' | 'scale', quality: string, variant: string) => {

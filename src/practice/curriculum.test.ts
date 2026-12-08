@@ -413,6 +413,8 @@ describe('major and minor before inversions (P4-T17)', () => {
 // P8-T4: the triads over a bass open in the order the progressions' keys do, each key's IV
 it('opens the triads over a bass by the keys the slash progressions open in', () => {
   const unit = CURRICULUM.find((x) => x.id === 'slash-over2')!
+  // counted in keys, as every shape is (P8-T10, checklist rule 1)
+  expect(unit.title).toBe('Major triads over the note 2 keys above the root: F/G')
   expect(unit.items.slice(0, 4)).toEqual([
     'chord:G:maj:over2', // G/A, the IV/5 of D
     'chord:Ab:maj:over2',

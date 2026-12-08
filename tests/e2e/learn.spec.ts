@@ -560,6 +560,10 @@ test('voicings of a chord are pinned, heard in turn and named as played', async 
   await inject(off(38, 53, 57, 60, 64))
   await inject(on(43, 53, 57, 60))
   await expect(label).toHaveText('F/G')
+  // why it's offered for Dm7, naming the keys held (P8-T10)
+  await expect(page.getByTestId('voicing-played')).toHaveText(
+    'You played F/G. F A C over G: Dm7’s top three on the G it leads to.',
+  )
   await inject(off(43, 53, 57, 60))
 
   // pressed again, how it's built is back, and the label names chords again
@@ -589,19 +593,32 @@ test('every compare layout fits the view', async ({ page }) => {
     await layout.selectOption({ label: name })
     await expectViewFitsEverywhere(page, `with a 7th in 3rd inversion, ${name}`)
   }
-  // a played voicing's words, the longest, beside Hear each: two lines at most
-  await layout.selectOption({ label: 'Line' })
-  const notes = [59, 63, 66, 70] // B D♯ F♯ A♯: G♯m9, rootless
-  await page.evaluate(
-    (n) => (window as DevWindow).__keyflow!.inject(n.map((note) => ({ kind: 'noteOn', note }))),
-    notes,
-  )
-  await expect(page.getByTestId('voicing-played')).toContainText('You played G♯m9, rootless.')
-  await expectViewFitsEverywhere(page, 'with a played voicing named')
-  await page.evaluate(
-    (n) => (window as DevWindow).__keyflow!.inject(n.map((note) => ({ kind: 'noteOff', note }))),
-    notes,
-  )
+  // a played voicing's words beside Hear each, under a 7th's two-line title in 3rd inversion; the
+  // slash chord's why the longest, a minor chord's and a major's (P8-T10)
+  const play = async (words: string, notes: readonly number[], layouts = ['Line', 'Big name']) => {
+    for (const name of layouts) {
+      await layout.selectOption({ label: name })
+      await page.evaluate(
+        (n) => (window as DevWindow).__keyflow!.inject(n.map((note) => ({ kind: 'noteOn', note }))),
+        notes,
+      )
+      await expect(page.getByTestId('voicing-played')).toContainText(words)
+      await expectViewFitsEverywhere(page, `with "${words}" in ${name}`)
+      await page.evaluate(
+        (n) =>
+          (window as DevWindow).__keyflow!.inject(n.map((note) => ({ kind: 'noteOff', note }))),
+        notes,
+      )
+    }
+  }
+  await play('G♯m9, rootless', [59, 63, 66, 70]) // B D♯ F♯ A♯
+  await play('B D♯ F♯ over C♯: G♯m7’s top three on the C♯ it leads to.', [49, 59, 63, 66])
+  await c.getByRole('radio', { name: 'Imaj7 F♯maj7' }).check()
+  await c.getByRole('radio', { name: '3rd' }).check()
+  // shortcut: Big name overflows by 22px here with any words, its pins on two lines (found in
+  // P8-T10); fix it if P8-T7's taste round picks Big name
+  await play('F♯maj9, rootless', [58, 61, 65, 68], ['Line'])
+  await play('E G♯ B over F♯: F♯7 with no A♯, to stay on F♯.', [42, 52, 56, 59], ['Line'])
 })
 
 // P8-T9: the keys mark what sounds, by its own degrees: a pin held or heard, and each chord of a

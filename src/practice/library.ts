@@ -286,7 +286,7 @@ const NINTH: Record<string, string> = { m7: 'm9', '7': '9', maj7: 'maj9' }
 /**
  * The voicings Learn offers to compare for a chord (P8-T7), as items, the ways comping plays it:
  * its 7th (a triad's in the key, a 7 out of it; the inversions are Learn's own chips), the 7th's rootless 9th, the slash chord comping puts in its
- * place (a major chord's triad a step down over its root, B♭/C for C; a minor chord's 3rd, 5th and
+ * place (a major chord's triad 2 keys below its root, over it, B♭/C for C; a minor chord's 3rd, 5th and
  * 7th as a triad over the 4th, F/G for Dm7), and the 7th's guide tones. None for other chords.
  */
 export function voicingsOf(p: Pick, k: LibraryKey): string[] {
@@ -313,8 +313,9 @@ export function voicingsOf(p: Pick, k: LibraryKey): string[] {
 }
 
 /** A voicing's name, its drill's words (what "rootless" leaves out) and its notes, the right hand
- *  lifted by octaves over the split when there is one and a slash chord's bass left under it. */
-export function voicingOf(item: string, split: number | null) {
+ *  lifted by octaves over the split when there is one and a slash chord's bass left under it.
+ *  Given the chord's 7th (voicingsOf's first), a slash chord also says why it's offered (P8-T10). */
+export function voicingOf(item: string, split: number | null, seventh = '') {
   const d = drillOf(item)
   if (d.kind !== 'chord') throw new Error(`Not a chord voicing: "${item}"`)
   const bass = item.endsWith(':over2') ? d.answer.slice(0, 1) : []
@@ -323,7 +324,14 @@ export function voicingOf(item: string, split: number | null) {
   return {
     item,
     label: d.prompt.replace(', root position', ''),
-    detail: d.detail,
+    detail:
+      bass.length && seventh
+        ? slashWhy(
+            seventh,
+            d.answer.slice(1).map((n) => d.names[pc(n)]!),
+            d.names[pc(bass[0]!)]!,
+          )
+        : d.detail,
     notes: [...bass, ...hand.map((n) => n + lift)],
     /** Its notes' names, low to high, in the drill's spelling. */
     names: d.answer.map((n) => d.names[pc(n)]!),
@@ -337,6 +345,24 @@ export function voicingOf(item: string, split: number | null) {
         .intervals,
     ),
   }
+}
+
+/**
+ * Why a slash chord is offered for a chord (P8-T10), naming the keys it marks, in place of the
+ * drill's hands: F A C over G is a minor 7th's top three over the root it leads to (Dm7 to G);
+ * B♭ D F over C is the chord's own 7th with no 3rd, to stay on it. One line, as the Big name
+ * layout has no room for two under a 7th's two-line title in 3rd inversion (the fit test).
+ */
+function slashWhy(seventh: string, triad: readonly string[], bass: string): string {
+  const [, root, quality] = seventh.split(':')
+  const notes = `${triad.join(' ')} over ${bass}`
+  if (quality === 'm7')
+    return `${notes}: ${drillOf(seventh).prompt}’s top three on the ${bass} it leads to.`
+  if (quality === '7' || quality === 'maj7') {
+    const third = pretty(Note.transpose(root!, '3M'))
+    return `${notes}: ${pretty(root!)}7 with no ${third}, to stay on ${pretty(root!)}.`
+  }
+  throw new Error(`No slash why for "${seventh}"`)
 }
 
 /** A chord's tones by pitch class, each with its name and degree ("♭3", "9") and its tag (P8-T9). */

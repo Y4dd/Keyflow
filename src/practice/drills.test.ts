@@ -516,7 +516,7 @@ describe('the contrast drill', () => {
   })
 })
 
-// P8-T4: a major triad over the note a step up, graded on the bass and the triad's tones
+// P8-T4: a major triad over the note 2 keys above its root, graded on the bass and the triad's tones
 describe('a triad over a bass (over2)', () => {
   it('asks for F/G with the triad over its bass, the answer bass first', () => {
     const d = drillOf('chord:F:maj:over2')

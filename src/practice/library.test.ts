@@ -751,3 +751,40 @@ describe('the keys mark what sounds (P8-T9)', () => {
     expect(names('rising-dim', 'Bb')[3]).toBe('E R, G ♭3, B♭ ♭5, D♭ ♭♭7')
   })
 })
+
+describe('a slash voicing says why it’s offered (P8-T10)', () => {
+  // as LearnVoicings reads it: the slash item, with voicingsOf's first (the chord's 7th)
+  const why = (root: string, quality: string, tonic: string, mode: 'major' | 'minor' = 'major') => {
+    const items = voicingsOf({ root, type: 'chord', quality, inversion: 0 }, { tonic, mode })
+    return voicingOf(
+      items.find((i) => i.endsWith(':over2'))!,
+      null,
+      items[0],
+    ).detail
+  }
+
+  it('under a minor chord, its top three on the root it leads to', () => {
+    expect(why('D', 'min', 'C')).toBe('F A C over G: Dm7’s top three on the G it leads to.')
+    expect(why('D', 'm7', 'C')).toBe('F A C over G: Dm7’s top three on the G it leads to.')
+    expect(why('D', 'm9', 'C')).toBe('F A C over G: Dm7’s top three on the G it leads to.')
+    // spelled as offered: G♯m7's in F♯ is B/C♯
+    expect(why('G#', 'm7', 'F#')).toBe('B D♯ F♯ over C♯: G♯m7’s top three on the C♯ it leads to.')
+  })
+
+  it('under a major chord, its 7th with no 3rd, in the key or out of it', () => {
+    expect(why('C', 'maj', 'C')).toBe('B♭ D F over C: C7 with no E, to stay on C.')
+    expect(why('C', 'maj9', 'C')).toBe('B♭ D F over C: C7 with no E, to stay on C.')
+    expect(why('G', '7', 'C')).toBe('F A C over G: G7 with no B, to stay on G.')
+    expect(why('D', 'maj', 'C')).toBe('C E G over D: D7 with no F♯, to stay on D.')
+    expect(why('F#', 'maj', 'F#')).toBe('E G♯ B over F♯: F♯7 with no A♯, to stay on F♯.')
+  })
+
+  it('keeps the drill’s words with no chord to explain, and for every other voicing', () => {
+    expect(voicingOf('chord:F:maj:over2', null).detail).toBe(
+      'F major in your right hand, over G in your left.',
+    )
+    expect(voicingOf('chord:D:m9:rootless', null, 'chord:D:m7:any').detail).toBe(
+      voicingOf('chord:D:m9:rootless', null).detail,
+    )
+  })
+})

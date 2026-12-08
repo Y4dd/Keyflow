@@ -57,7 +57,7 @@ export const PROGRESSIONS: readonly Progression[] = [
     numerals: ['Imaj7', 'I7', 'IVmaj7', '#iv°7'],
     mode: 'major',
   },
-  // P8-T4: a major triad over the note a step up (F/G in C, a soft V; B♭/C over the tonic)
+  // P8-T4: a major triad over the note 2 keys above its root (F/G in C, a soft V; B♭/C over the tonic)
   {
     id: 'slash-V',
     title: 'ii–IV/5–I',

@@ -238,12 +238,12 @@ export const CURRICULUM: readonly Unit[] = [
   u('dom9', 'voicings', 'Rootless dominant 9ths', chords('9', 'rootless'), 'guide-dom7'),
   u('maj9', 'voicings', 'Rootless major 9ths', chords('maj9', 'rootless'), 'guide-maj7'),
   u('sus7', 'voicings', '7sus4 chords', chords('7sus4', 'any'), 'dom7', 'triads-sus'),
-  // P8-T4: a major triad over the note a step up (F/G), each key's IV first in the order the
+  // P8-T4: a major triad over the note 2 keys above its root (F/G), each key's IV first in the order the
   // progressions' keys open, so a key's ii–IV/5–I run finds its own one open
   u(
     'slash-over2',
     'voicings',
-    'Major triads over the note a step up: F/G',
+    'Major triads over the note 2 keys above the root: F/G',
     PROG_KEYS.map(
       (k) => `chord:${ROOTS.find((r) => Note.chroma(r) === (Note.chroma(k)! + 5) % 12)!}:maj:over2`,
     ),

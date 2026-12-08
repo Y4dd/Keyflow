@@ -248,7 +248,7 @@ export function drillOf(item: string, opts: DrillOptions = {}): Drill {
 
   if (type === 'chord' && seg.length === 3) {
     const r = root(seg[0], item)
-    // P8-T4: a major triad over the note a step above its root (F/G, B♭/C, E♭/F), graded as a
+    // P8-T4: a major triad over the note 2 keys above its root (F/G, B♭/C, E♭/F), graded as a
     // 3rd inversion of the triad plus its 9th, so the bass must be lowest and the triad above it
     if (seg[2] === 'over2') {
       if (seg[1] !== 'maj') throw bad()
