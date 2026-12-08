@@ -213,12 +213,14 @@ One Impeccable audit of the phase's screens, at most three fix tasks, the rest t
 
 **Built:** `GroovePanel`'s `compHelp` picks Comp's line from the step the keys show: on a shaped step (`stepShape`, so a run's Shells step too) Chord tones only reads "The whole shell on the keys: root, 3rd and 7th." or "The whole rootless shape on the keys." (its tones vary, a 9th or a 13th, and two hands add the root); other runs keep the guide-tones line. The ladder's Roots step ghosts the root alone at every level, so its line reads "Only each chord’s root on the keys, or a slash chord’s bass." (not in the brief, same untruth). Kept the shape whole rather than ghosting guide tones on every run, since a shape is graded whole (P10-T5). `comp`'s e2e reads the line and counts 4, 3 and 2 ghosted keys on rootless, shells and a plain run.
 
-### P10-T10: "Each chord's scale" says what it does (P10-T7's fix task 3)
+### P10-T10: "Each chord's scale" says what it does (P10-T7's fix task 3) [done 2026-12-08]
 **Depends on:** P10-T6; after P11-T3 (`GroovePanel`). **Model:** Opus.
 
 - A "?" tip beside Scale says, in one plain sentence, that the keys' scale changes with each chord, as the readout names it.
 - **Automated:** `highlight.spec.ts` reads the tip on Minor walk.
 - **Manual:** none.
+
+**Built:** a "?" (`HelpTip`, beside the Scale label like Loop's) shows only on a groove with `chordScales`, the same test that offers the option: "With Each chord’s scale picked, the keys’ scale changes with each chord, as the Groove line names it." It names the option, so it stays true whichever scale is picked, and the chord readout by its on-screen label, Groove. `highlight.spec` reads the tip on Minor walk and finds none on the funk groove.
 
 ---
 

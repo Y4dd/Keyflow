@@ -171,6 +171,8 @@ test('on Minor walk the scale follows each chord, and the bend’s with it, unti
   await open(page)
   await page.getByRole('button', { name: 'Start audio' }).click()
   await expect(page.getByTestId('audio-status')).toHaveAttribute('data-status', 'running')
+  // the funk groove keeps its one scale, so no "?" beside Scale (P10-T10)
+  await expect(card(page).getByRole('button', { name: 'About Scale' })).toHaveCount(0)
   await card(page).getByRole('combobox', { name: 'Groove' }).selectOption({ label: 'Minor walk' })
   await options(page)
   const scale = card(page).getByRole('combobox', { name: 'Scale' })
@@ -180,6 +182,10 @@ test('on Minor walk the scale follows each chord, and the bend’s with it, unti
     'Dorian',
     'Blues',
   ])
+  // P10-T10: a "?" beside Scale says what Each chord's scale does
+  await expect(card(page).getByRole('button', { name: 'About Scale' })).toHaveAccessibleDescription(
+    'With Each chord’s scale picked, the keys’ scale changes with each chord, as the Groove line names it.',
+  )
   // Stopped on Dø7 (D F A♭ C) in C minor: C natural minor, so B♭ is a scale tone and B♮ isn't.
   await shows(page, B_FLAT, 'scale')
   await shows(page, B, 'other')

@@ -132,6 +132,9 @@ function useHelp() {
 const ABOUT = {
   loop: 'On, the groove repeats until you stop it; off, it plays through once.',
   countIn: 'A bar of four clicks before the groove starts.',
+  // P10-T10: what "Each chord’s scale" does, on a groove that offers it
+  eachChord:
+    'With Each chord’s scale picked, the keys’ scale changes with each chord, as the Groove line names it.',
 }
 const RUN_HOLDS = {
   prog: 'A run plays once, counted in.',
@@ -554,24 +557,27 @@ export function Transport() {
       >
         <summary>Groove options</summary>
         <div className="groove-options-body">
-          <label className="field">
-            Scale
-            <select
-              value={g.chordScales && eachChord ? EACH_CHORD : scale}
-              onChange={(e) => {
-                if (e.target.value === EACH_CHORD) groove.eachChordsScale()
-                else groove.setScale(e.target.value as ScaleId)
-                blur(e)
-              }}
-            >
-              {g.chordScales && <option value={EACH_CHORD}>Each chord’s scale</option>}
-              {scalesOf(g).map((id) => (
-                <option key={id} value={id}>
-                  {SCALE_NAMES[id]}
-                </option>
-              ))}
-            </select>
-          </label>
+          <span className="tipped">
+            <label className="field">
+              Scale
+              <select
+                value={g.chordScales && eachChord ? EACH_CHORD : scale}
+                onChange={(e) => {
+                  if (e.target.value === EACH_CHORD) groove.eachChordsScale()
+                  else groove.setScale(e.target.value as ScaleId)
+                  blur(e)
+                }}
+              >
+                {g.chordScales && <option value={EACH_CHORD}>Each chord’s scale</option>}
+                {scalesOf(g).map((id) => (
+                  <option key={id} value={id}>
+                    {SCALE_NAMES[id]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {g.chordScales && <HelpTip about="Scale" text={ABOUT.eachChord} />}
+          </span>
           <label className="field">
             Drums
             <select
