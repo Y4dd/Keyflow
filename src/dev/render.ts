@@ -10,7 +10,7 @@ import { channelGains, DEFAULT_MIXER, type MixerSettings } from '../audio/mixer.
 import { createMixBuses, GROOVE_PART_DB } from '../audio/tone/mixer.ts'
 import { createGroovePlayer, GROOVE_BASS, GROOVE_CHORDS } from '../audio/tone/groove.ts'
 import { createInstrument } from '../audio/tone/instrument.ts'
-import { BEATS_PER_BAR, type KitId, type KitSetId } from '../grooves/groove.ts'
+import { BEATS_PER_BAR, type Groove, type KitId, type KitSetId } from '../grooves/groove.ts'
 import { GROOVES } from '../grooves/library.ts'
 import { CHART_ID } from '../grooves/chart.ts'
 import { grooveOf } from '../state/groove.ts'
@@ -162,15 +162,20 @@ export interface GrooveRenderSpec {
   /** [from, to] in seconds: each window's pitch (pitchHz), searching `pitchRange`. */
   pitchWindows?: [number, number][]
   pitchRange?: [minHz: number, maxHz: number]
+  /** Fields over the groove's own, to render a groove no library entry has yet (P10-T2's swung 8ths). */
+  with?: Partial<Groove>
+  /** [from, to] in seconds: the first time in each that the signal passes a quarter of its peak. */
+  onsetWindows?: [number, number][]
 }
 
 /** A groove render's samples (the first channel), rate and bar length, s. */
 export async function grooveSamples(
   spec: GrooveRenderSpec,
 ): Promise<{ samples: Float32Array; rate: number; bar: number }> {
-  const groove =
+  const base =
     spec.groove === CHART_ID ? grooveOf(CHART_ID) : GROOVES.find((g) => g.id === spec.groove)
-  if (!groove) throw new Error(`Unknown groove ${spec.groove}`)
+  if (!base) throw new Error(`Unknown groove ${spec.groove}`)
+  const groove = { ...base, ...spec.with }
   const bar = (BEATS_PER_BAR * 60) / groove.tempo
   const buffer = await Tone.Offline(
     () => {
@@ -208,17 +213,30 @@ export async function grooveSamples(
 }
 
 /** Renders a groove offline through the engine's mixer buses and master; peak per bar, and its dropouts. */
-export async function renderGroove(
-  spec: GrooveRenderSpec,
-): Promise<{ peak: number; bars: number[]; dropouts: number; pitches: (number | null)[] }> {
+export async function renderGroove(spec: GrooveRenderSpec): Promise<{
+  peak: number
+  bars: number[]
+  dropouts: number
+  pitches: (number | null)[]
+  onsets: (number | null)[]
+}> {
   const { samples, rate, bar } = await grooveSamples(spec)
   const bars = Array.from(
     { length: spec.bars },
     (_, i) => windowStats(samples, rate, i * bar, (i + 1) * bar).peak,
   )
   const range = spec.pitchRange ?? [40, 1000]
+  const peak = Math.max(...bars)
   return {
-    peak: Math.max(...bars),
+    peak,
+    onsets: (spec.onsetWindows ?? []).map(([from, to]) => {
+      const at = onsetTime(
+        samples.subarray(Math.round(from * rate), Math.round(to * rate)),
+        rate,
+        peak / 4,
+      )
+      return at === null ? null : from + at
+    }),
     bars,
     dropouts: dropouts(samples, rate),
     pitches: (spec.pitchWindows ?? []).map(([from, to]) =>

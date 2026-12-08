@@ -136,6 +136,7 @@ export interface KeyflowDevApi {
     bars: number[]
     dropouts: number
     pitches: (number | null)[]
+    onsets: (number | null)[]
   }>
   /**
    * The sound audit (P7-T4, src/dev/audit.ts): every built-in sound, the kits and the grooves, for

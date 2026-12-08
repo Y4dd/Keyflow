@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { PPQ, type Groove } from './groove.ts'
+import { PPQ, stepTick, type Groove } from './groove.ts'
 import { GROOVES } from './library.ts'
 import {
   BAR_TICKS,
@@ -10,6 +10,7 @@ import {
   type GrooveEvent,
 } from './schedule.ts'
 import { CHORD_STYLES, type ChordStyleId } from './styles.ts'
+import { lineNotes } from './walk.ts'
 
 const STEP = PPQ / 4
 
@@ -322,6 +323,57 @@ describe('barEvents: chord styles', () => {
         const ticks = events.map((e) => e.tick)
         expect(ticks).toEqual([...ticks].sort((a, b) => a - b))
       }
+  })
+})
+
+describe('barEvents: walking and two-feel lines (P10-T2)', () => {
+  const walking: Groove = {
+    ...groove,
+    swing: 1,
+    swingUnit: 8,
+    progression: [
+      { rn: 'ii7', beats: 4 },
+      { rn: 'V7', beats: 4 },
+    ],
+    key: { tonic: 0, mode: 'major' },
+    bass: { ...groove.bass, line: 'walk', seed: 3 },
+  }
+  const bassOf = (g: Groove, bar: number) =>
+    barEvents(g, bar).filter((e) => 'part' in e && e.part === 'bass')
+
+  it('plays the line in place of the pattern, swung like the groove', () => {
+    const notes = lineNotes(walking, 1)
+    const ons = bassOf(walking, 1).filter((e) => e.kind === 'on')
+    expect(ons.map((e) => [e.tick, e.kind === 'on' && e.note])).toEqual(
+      notes.map((n) => [stepTick(n.step, 1, 8), n.note]),
+    )
+    // each note ends as the next starts, offs first, and the last bar's last note ends at the bar line
+    const first = bassOf(walking, 1)
+    expect(first[0]).toMatchObject({
+      kind: 'off',
+      tick: BAR_TICKS,
+      note: lineNotes(walking, 0).at(-1)!.note,
+    })
+  })
+
+  it('pairs every on with one off by id, over several loops, walking and two-feel', () => {
+    for (const line of ['walk', 'two'] as const) {
+      const g = { ...walking, bass: { ...walking.bass, line } }
+      const open = new Map<string, number>()
+      for (let bar = 0; bar < 6; bar++)
+        for (const e of bassOf(g, bar)) {
+          if (e.kind === 'on') open.set(e.id, e.note)
+          else if (e.kind === 'off') {
+            expect(open.get(e.id)).toBe(e.note)
+            open.delete(e.id)
+          }
+        }
+      expect(open.size).toBeLessThanOrEqual(1) // the last note, ending in the next bar
+    }
+  })
+
+  it('stays silent with no notes (you play bass), whatever the line', () => {
+    expect(bassOf({ ...walking, bass: { ...walking.bass, notes: [] } }, 1)).toEqual([])
   })
 })
 

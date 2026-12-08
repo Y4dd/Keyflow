@@ -19,6 +19,7 @@ import {
   type Hit,
 } from './groove.ts'
 import { LOW_ROOT, styleHits } from './styles.ts'
+import { lineNotes } from './walk.ts'
 
 export const BAR_TICKS = BEATS_PER_BAR * PPQ
 const STEP_TICKS = PPQ / STEPS_PER_BEAT
@@ -84,7 +85,7 @@ export function countInEvents(): GrooveEvent[] {
 export function barEvents(groove: Groove, bar: number): GrooveEvent[] {
   const first = bar * STEPS_PER_BAR
   const end = first + STEPS_PER_BAR
-  const tick = (step: number) => stepTick(step, groove.swing)
+  const tick = (step: number) => stepTick(step, groove.swing, groove.swingUnit)
   const inBar = (step: number) => step >= first && step < end
   const events: GrooveEvent[] = []
 
@@ -133,13 +134,29 @@ export function barEvents(groove: Groove, bar: number): GrooveEvent[] {
     while (k < bass.steps && !bass.notes.some((n) => n.step === at(s - k))) k++
     return (s - k) * STEP_TICKS < begins
   }
-  pitched('bass', bass.steps, bass.notes, (n, s) => {
-    const h = chordAt(s)
-    // a slash chord's bass on its first hit, then the pattern's own degrees
-    if (h.chordBass !== undefined && firstOfChord(s))
-      return [bass.register + pc(h.chordBass - bass.register) + 12 * (n.octave ?? 0)]
-    return [bassNote(h.chordRoot, h.chordQuality, n.degree, n.octave ?? 0, bass.register)]
-  })
+  // A walking or two-feel line (P10-T2): its notes end by the next bar line, as a style's do.
+  // No notes is a muted part (you play bass), whatever the line.
+  if (bass.line !== undefined) {
+    if (bass.notes.length > 0)
+      for (const b of [bar - 1, bar]) {
+        if (b < 0) continue
+        for (const n of lineNotes(groove, b)) {
+          const id = `bass:${n.step}:line`
+          const { note, velocity } = n
+          if (inBar(n.step))
+            events.push({ tick: tick(n.step), kind: 'on', part: 'bass', id, note, velocity })
+          const stop = n.step + n.length
+          if (inBar(stop)) events.push({ tick: tick(stop), kind: 'off', part: 'bass', id, note })
+        }
+      }
+  } else
+    pitched('bass', bass.steps, bass.notes, (n, s) => {
+      const h = chordAt(s)
+      // a slash chord's bass on its first hit, then the pattern's own degrees
+      if (h.chordBass !== undefined && firstOfChord(s))
+        return [bass.register + pc(h.chordBass - bass.register) + 12 * (n.octave ?? 0)]
+      return [bassNote(h.chordRoot, h.chordQuality, n.degree, n.octave ?? 0, bass.register)]
+    })
   const voiced = (s: number) => {
     const h = chordAt(s)
     return voicingNotes(h.chordRoot, h.chordTones, chords.voicing, chords.register)

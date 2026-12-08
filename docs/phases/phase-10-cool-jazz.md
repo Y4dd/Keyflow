@@ -56,7 +56,7 @@ The harmony model reads and spells the jazz qualities as symbols and numerals: `
   - Diminished chords and 7♯11 no longer need a chord scale to be voiced.
   - The held-notes name now matches the chart's.
 
-### P10-T2: Swung 8ths, walking bass and two-feel (pure)
+### P10-T2: Swung 8ths, walking bass and two-feel (pure) [done 2026-12-08]
 **Depends on:** P7-T9. **Model:** Opus.
 
 - **Swung 8ths:** a groove's swing can apply to 8ths (a triplet feel at 1), not only 16ths. `stepTick` keeps today's 16th swing unchanged for every shipped groove.
@@ -64,6 +64,14 @@ The harmony model reads and spells the jazz qualities as symbols and numerals: `
 - **Two-feel:** half notes, root then 5th (or an approach on beat 3), for ballads.
 - **Automated:** unit tests over ii–V–I and the turnaround in several keys: beat 1 is a chord tone, beat 4 resolves by a half or whole step to the next root, the line stays in range, the same seed gives the same line; an offline render shows the 8ths land on the triplet grid.
 - **Manual:** none.
+
+**Built:**
+- **Swung 8ths:** `Groove.swingUnit` (8, or 16 when unset) and `stepTick(step, swing, unit = 16)`. With 8 the "and" of each beat moves from halfway to two thirds through it (the last triplet at swing 1), and the 16ths between sit halfway through the 8ths they split. A test holds the default to the old formula over 64 steps and five swings, so every shipped groove plays as before. `rhythmPattern` and `countName` take the unit too. **For P10-T4:** their callers (`state/groove.ts`, `practice/comprun.ts`), `analysis/phrase.ts` and `practice/licks.ts` still lay 16th swing (a `shortcut` on `swingUnit` says so); pass the unit there before a jazz groove is comped, read or played licks over.
+- **Lines from the changes:** `bass.line` (`'walk'` or `'two'`) and `bass.seed` play `src/grooves/walk.ts`'s line in place of the pattern; empty `notes` still mutes the part (you play bass), so a jazz groove keeps a pattern there. The line is a pure function of the groove, the bar and the seed, because the player builds one bar at a time: it falls into segments split at bar lines and chord changes, each opening on an anchor fixed by rule (a new chord's root, or its slash bass, at or above the register; at a bar line inside a chord, its root or, three times in ten, its 3rd), so the beat before a segment can step into it without seeing its bar. A 32-bit hash of seed, beat and draw stands in for a random generator, so the line changes from pass to pass but the same chart and seed replay it.
+- **Walking:** the anchor, then middle notes up or down the chord's scale or its chord tones (the way whose last note ends a 2nd to a 3rd from the next anchor, picked among the near-best by the seed), then a half or whole step into the next anchor, the whole step only on the chord's scale, from the side the line comes from and never repeating the note before it. A two-beat chord is anchor then approach. A chord with no chord scale (P10-T1's new qualities until they get one) walks on its tones and chromatic steps; one too thin for two notes (a power chord) walks up chromatically (review).
+- **Two-feel:** half notes, the anchor then the 5th (by interval, so ♭5 and ♯5 count) nearest the next anchor, or into a new chord an approach half the time, and always where the 5th is the next root, so V7 to ii7 never strikes D twice (review).
+- **Range:** every note stays from two semitones under the register (an approach into its lowest root) to 19 above (`LINE_BELOW`, `LINE_ABOVE`).
+- **Automated:** `walk.test.ts` walks ii–V–I (one and two bars each), the turnaround (two beats each), minor iiø7–V7–i7, a slash chord, and P10-T1's 6/9, maj7♯11, 11, 7alt and 7♭9 in five keys and three seeds over 16 bars, checking beat 1 a chord tone, a new chord on its root or bass, the step into each change and each bar line, the range, the same line for a seed and a bar built alone; and two-feel's half notes. `schedule.test.ts` checks the line swung on 8ths, its on/off pairing over loops and the mute. `groove.spec.ts` renders a rim on swung 8ths offline at 120 BPM in Chromium and Firefox: the "and" lands two thirds through each beat (16th swing leaves it halfway). The render's first beat has no hit, so it measures from beat 2. The dev render takes a groove patch (`with`) and onset windows for it.
 
 ### P10-T3: Brushes, upright bass and comping keys (taste round)
 **Depends on:** P7-T5, P7-T6. **Model:** Opus.

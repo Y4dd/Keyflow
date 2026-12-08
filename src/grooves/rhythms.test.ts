@@ -32,6 +32,8 @@ describe('RHYTHMS', () => {
     expect(rhythmPattern(r, 1).onsets.map((o) => o.tick)).toEqual([0, 160, 288, 480, 576])
     expect(rhythmPattern(r, 0).length).toBe(4 * PPQ)
     expect(rhythmOf(null)).toBeNull()
+    // on swung 8ths (P10-T2): the "and" of 1 two thirds of the way through the beat at full swing
+    expect(rhythmPattern(r, 1, 8).onsets.map((o) => o.tick)).toEqual([0, 160, 320, 512, 576])
   })
 })
 
@@ -42,5 +44,8 @@ describe('countName', () => {
     expect(countName(stepTick(3, 1))).toBe('the “a” of 1')
     expect(countName(stepTick(13, 0.5))).toBe('the “e” of 4')
     expect(countName(-PPQ / 2)).toBe('the “and” of 4') // a pickup in the count-in
+    // swung 8ths (P10-T2): the "and" two thirds through the beat, the 16ths halfway between
+    for (const s of [0, 1, 2, 3, 5, 6, 7, 14, 15])
+      expect(countName(stepTick(s, 1, 8), 1, 8)).toBe(countName(stepTick(s, 0)))
   })
 })

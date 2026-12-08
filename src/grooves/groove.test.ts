@@ -171,6 +171,26 @@ describe('stepTick', () => {
     expect(stepTick(1, 0.3)).toBe(53)
     expect(Number.isInteger(stepTick(17, 0.37))).toBe(true)
   })
+
+  it('swings 16ths by default, as before swung 8ths (P10-T2)', () => {
+    const before = (s: number, swing: number) =>
+      Math.round(
+        Math.floor(s / 2) * (PPQ / 2) + (s % 2 === 1 ? (PPQ / 2) * (1 / 2 + swing / 6) : 0),
+      )
+    for (const swing of [0, 0.15, 0.3, 0.5, 1])
+      for (let s = 0; s < 64; s++) {
+        expect(stepTick(s, swing)).toBe(before(s, swing))
+        expect(stepTick(s, swing, 16)).toBe(before(s, swing))
+      }
+  })
+
+  it('swings 8ths: the second 8th of a beat lands on its last triplet at full swing (P10-T2)', () => {
+    // straight with no swing
+    expect([0, 1, 2, 3, 4].map((s) => stepTick(s, 0, 8))).toEqual([0, 48, 96, 144, 192])
+    // full swing: the "and" two thirds of the way through the beat, the 16ths halfway between
+    expect([0, 1, 2, 3, 4, 6].map((s) => stepTick(s, 1, 8))).toEqual([0, 64, 128, 160, 192, 320])
+    expect(stepTick(2, 0.5, 8)).toBe(112)
+  })
 })
 
 describe('groove format', () => {

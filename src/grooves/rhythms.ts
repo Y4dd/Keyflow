@@ -94,18 +94,24 @@ export const RHYTHMS: Rhythm[] = [
 export const rhythmOf = (id: string | null): Rhythm | null =>
   RHYTHMS.find((r) => r.id === id) ?? null
 
-/** A rhythm as P3-T2 scores it: swung like the groove (`swing`, 0..1), in ticks. */
-export const rhythmPattern = (r: Rhythm, swing: number): RhythmPattern => ({
+/** A rhythm as P3-T2 scores it: swung like the groove (`swing`, 0..1, on its `unit`), in ticks. */
+export const rhythmPattern = (r: Rhythm, swing: number, unit: 8 | 16 = 16): RhythmPattern => ({
   length: BAR_STEPS * (PPQ / STEPS_PER_BEAT),
-  onsets: r.hits.map((x) => ({ tick: stepTick(x.step, swing), accent: x.accent })),
+  onsets: r.hits.map((x) => ({ tick: stepTick(x.step, swing, unit), accent: x.accent })),
 })
 
-/** How a count names a tick within a bar: "beat 3", "the “and” of 2", "the “a” of 4". */
-export function countName(tick: number): string {
+/**
+ * How a count names a tick within a bar: "beat 3", "the “and” of 2", "the “a” of 4". Swung 16ths
+ * move an off 16th at most a third of a 16th late, so the nearest straight 16th names it; swung 8ths
+ * (P10-T2) move the "and" further, so give their `swing` to find it.
+ */
+export function countName(tick: number, swing = 0, unit: 8 | 16 = 16): string {
   const bar = BEATS_PER_BAR * PPQ
   const t = ((tick % bar) + bar) % bar
   const beat = Math.floor(t / PPQ) + 1
-  // swing moves an off 16th at most a third of a 16th late, so rounding finds it
-  const sub = Math.round((t % PPQ) / (PPQ / STEPS_PER_BEAT))
+  const within = t % PPQ
+  const at = (s: number) =>
+    Math.abs((unit === 8 ? stepTick(s, swing, 8) : (s * PPQ) / STEPS_PER_BEAT) - within)
+  const sub = [1, 2, 3, 4].reduce((best, s) => (at(s) < at(best) ? s : best), 0) % STEPS_PER_BEAT
   return sub === 0 ? `beat ${beat}` : `the “${['e', 'and', 'a'][sub - 1]}” of ${beat}`
 }

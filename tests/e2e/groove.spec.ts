@@ -12,7 +12,9 @@ interface DevApi {
     groove: string
     bars: number
     kit?: string
-  }): Promise<{ peak: number; dropouts: number }>
+    with?: Record<string, unknown>
+    onsetWindows?: [number, number][]
+  }): Promise<{ peak: number; dropouts: number; onsets: (number | null)[] }>
 }
 type DevWindow = Window & { __keyflow?: DevApi }
 
@@ -296,6 +298,44 @@ test('every groove renders clear of the safety clip, with no dropouts', async ({
     expect(peak, groove).toBeGreaterThan(0.1)
     expect(peak, groove).toBeLessThan(0.9)
     expect(dropouts, groove).toBe(0)
+  }
+})
+
+// P10-T2: with swung 8ths the "and" of each beat lands on the beat's last triplet, two thirds of the
+// way through it, where swung 16ths leave it halfway. A rim alone at 120 BPM, offline: one render
+// on the beats finds where each starts, another on the "and"s measures how far after it lands.
+test('swung 8ths land the "and" on the triplet grid in an offline render', async ({ page }) => {
+  test.setTimeout(60_000)
+  await open(page)
+  const beat = 0.5
+  const render = (rim: number[], swingUnit: 8 | 16, onsetWindows: [number, number][]) =>
+    page.evaluate((spec) => (window as DevWindow).__keyflow!.renderGroove(spec), {
+      groove: 'electro-funk-vamp',
+      bars: 2,
+      with: {
+        tempo: 120,
+        swing: 1,
+        swingUnit,
+        drums: { rim },
+        bass: { steps: 16, register: 36, notes: [] },
+        chords: { steps: 16, voicing: [0], register: 55, hits: [] },
+      },
+      onsetWindows,
+    })
+  // from beat 2: an offline render drops the hit at time 0
+  const beats = Array.from({ length: 7 }, (_, k): [number, number] => [
+    (k + 1) * beat,
+    (k + 2) * beat,
+  ])
+  const { onsets: on } = await render([1, 0, 0, 0], 8, beats)
+  expect(on.every((t) => t !== null)).toBe(true)
+  const after = on.map((t): [number, number] => [t! + 0.05, t! + beat - 0.02])
+  for (const [unit, at] of [
+    [8, (2 / 3) * beat],
+    [16, beat / 2],
+  ] as const) {
+    const { onsets: and } = await render([0, 0, 1, 0], unit, after)
+    and.forEach((t, k) => expect(t! - on[k]!, `${unit}ths, beat ${k + 2}`).toBeCloseTo(at, 2))
   }
 })
 

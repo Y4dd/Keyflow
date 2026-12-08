@@ -2,11 +2,12 @@
 // always knows the chord. Pure: no Tone, no DOM. The groove player (P1-T2) schedules from it.
 //
 // Time is a 16th-note step grid inside a pattern, and transport ticks (PPQ per beat) outside.
-// shortcut: 4/4 and a straight-16ths grid only, no A/B sections; add a meter or a steps-per-beat
-// field when a groove needs triplets or another time signature.
+// shortcut: 4/4 and a 16ths grid only (swung 8ths move it, P10-T2), no A/B sections; add a meter or
+// a steps-per-beat field when a groove needs written triplets or another time signature.
 
 import { chordOf, pc, scalePcs, type HarmonyAt, type Key, type ScaleId } from '../music/harmony.ts'
 import type { ChordStyleId } from './styles.ts'
+import type { BassLine } from './walk.ts'
 
 /** Ticks per beat. Tone's Transport defaults to 192; the player (P1-T2) must assert it matches. */
 export const PPQ = 192
@@ -66,8 +67,16 @@ export interface Groove {
   name: string
   /** BPM. */
   tempo: number
-  /** 0..1: how late every second 16th lands (`stepTick`). */
+  /** 0..1: how late every second 16th (or 8th, with `swingUnit` 8) lands (`stepTick`). */
   swing: number
+  /**
+   * Which notes swing (P10-T2): 16ths when unset, as every funk and soul groove, or 8ths.
+   * shortcut: the schedule reads it, and rhythmPattern and countName take it, but their callers
+   * (state/groove.ts, practice/comprun.ts), phrase reading (analysis/phrase.ts) and licks
+   * (practice/licks.ts) still lay 16th swing: pass it there before a groove with 8ths is comped,
+   * read or played licks over (P10-T4).
+   */
+  swingUnit?: 8 | 16
   key: Key
   bars: number
   /** Loops on its own length, which should total bars × BEATS_PER_BAR. */
@@ -81,7 +90,12 @@ export interface Groove {
     steps: number
     /** MIDI note the chord root (degree 1, octave 0) sits at or above. */
     register: number
+    /** The pattern; empty mutes the part (you play bass), whatever its `line`. */
     notes: BassNote[]
+    /** A line built from the changes in place of `notes` (P10-T2): walking or two-feel. */
+    line?: BassLine
+    /** The line's variation; the same chart and seed give the same line, so takes replay. */
+    seed?: number
   }
   chords: {
     steps: number
@@ -168,10 +182,17 @@ export const scaleTempo = (groove: Groove, factor: number): Groove => ({
 
 /**
  * Transport tick of a 16th-note step with swing: every second 16th moves later, from halfway
- * through its 8th (swing 0) to two thirds of the way (swing 1, a 2:1 triplet feel). The player
- * uses this and leaves Tone's own Transport swing at 0, so the schedule stays testable data.
+ * through its 8th (swing 0) to two thirds of the way (swing 1, a 2:1 triplet feel). With `unit` 8
+ * (P10-T2) the second 8th of each beat moves the same way through its beat, and the 16ths between
+ * stay halfway through the 8ths they split. The player uses this and leaves Tone's own Transport
+ * swing at 0, so the schedule stays testable data.
  */
-export function stepTick(step: number, swing: number): number {
+export function stepTick(step: number, swing: number, unit: 8 | 16 = 16): number {
+  if (unit === 8) {
+    const off = PPQ * (1 / 2 + swing / 6) // the second 8th of the beat
+    const at = [0, off / 2, off, (off + PPQ) / 2][step % STEPS_PER_BEAT]!
+    return Math.round(Math.floor(step / STEPS_PER_BEAT) * PPQ + at)
+  }
   const eighth = PPQ / 2
   const offbeat = step % 2 === 1 ? eighth * (1 / 2 + swing / 6) : 0
   return Math.round(Math.floor(step / 2) * eighth + offbeat)
