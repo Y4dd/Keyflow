@@ -150,8 +150,21 @@ Measure Beat This!'s small model (MIT, about 8 MB, our own export) against `temp
 
 **Built:**
 - **Bar 1 comes from the harmony, in-house, for now.** `analysis/downbeat.ts`'s `barPhase` pools each two beats' chroma (the chord band and the bass) on the estimate's grid, sums the change across each beat mod 4 and puts bar 1 on the beat where chords change most. Harmony only (a `shortcut:` comment): a song that changes chord on 3 as often as on 1 can land half a bar off, which Beat 1 fixes in two presses.
-- **It moves the estimate, never the user's grid.** `songTempo.placeBarOne` runs once the chord worker's frames arrive. It moves the estimate, and the grid only while the grid is still the app's own (the estimate, or one placed by Half or Double), so a saved grid and the user's corrections stay. Half and Double (`songTempo.scale`) place bar 1 again at the new tempo from the downbeat tempo.ts heard (`heard`): a bar placed at double tempo and then halved could otherwise land on an off-beat. Bar 1 moving is grid placement, not playback timing, so there's no manual check.
+- **It moves the estimate, never the user's grid.** `songTempo.placeBarOne` runs once the chord worker's frames arrive. It moves the estimate, and the grid only while the grid is still the app's own (the estimate, or one placed by Half or Double), so a saved grid and the user's corrections stay. Half and Double (`songTempo.scale`) place bar 1 again at the new tempo from the downbeat tempo.ts heard (`heard`): a bar placed at double tempo and then halved could otherwise land on an off-beat. Song memory no longer stores the app's own grid (`songTempo.own()`): the song is read again on opening, so a reopened song still gets Half's placement and any later, better estimate. A grid that doesn't move isn't replaced, so a take isn't ended for nothing. Bar 1 moving is grid placement, not playback timing, so there's no manual check.
 - **Scored by `gridFit`.** It gives bar 1 (the beat nearest the first downbeat is a bar line), how far that beat is from it, the largest miss, and the seconds from bar 1 held within 30 ms. The synthetic band in `downbeat.test.ts` (kick, snare, hats, Am Dm F E with the root in the bass, two beats of pickup) finds bar 1 on a steady song. On a 96→106 BPM drift over 48 bars it still finds bar 1, but tempo.ts's single tempo is 93 ms off at bar 1, misses by 285 ms at worst, and holds within 30 ms for 0 of 114 s. `songs-local.spec.ts` adds a synthetic song with a pickup (`bar1: true`, `pickup: 2`) and report-only fields `firstBeat` and `lastBeat` for the user's songs.
 - **No drift handling.** The grid stays one steady `{bpm, offset}`. A tempo map would change the stored format (songMemory, backup) and the timing of every grid reader, so it would be a task change, proposed only if the measurement says drift matters on the user's songs.
 - **Real songs, report-only until `firstBeat` exists.** With detection off → on, the in-house chord lines were: a 22-bar song 100/100 → 100/100 (top-1/top-3 %), a 160-bar song 48/63 → 48/66, and a 104-bar song 65/87 → 67/75. The chord model's were 100/100 → 100/100, 54/85 → 54/79 and 67/84 → 68/85. Without ground truth for bar 1, the 104-bar song's top-3 drop can't be called right or wrong.
 - **Beat This! isn't measured yet.** The small model ("small0", about 8.1 MB, MIT code and weights) takes 22050 Hz mono as a 128-band log mel at 50 frames/s and gives frame-wise beat and downbeat logits. It has no ONNX port, so our export needs torch, torchaudio, einops, rotary-embedding-torch and soxr. The authors note the training audio is copyrighted. The weights and the Python packages are downloads that wait on the user's OK.
+
+### P9-T6: Design round (phase end)
+**Depends on:** P9-T2, P9-T4, P9-T5. **Model:** Opus.
+
+One Impeccable audit of the Song view with the editor. At most three fix tasks; everything else goes to `docs/backlog.md`.
+
+---
+
+## Open questions
+- ~~Adopt the chord model?~~ Yes (the user, 2026-12-08, after P9-T3).
+
+## Done when
+A song of the user's gets a usable chart in a few minutes: suggestions they confirm bar by bar, repeats filled in one press, and chords heard before they're accepted, all on the device.

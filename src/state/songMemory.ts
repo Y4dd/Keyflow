@@ -6,7 +6,7 @@ import { loadSongMemory, saveSongMemory, songId, type SongMemory } from '../stor
 import { song, useSongStore } from './song.ts'
 import { songChart, useSongChartStore } from './songChart.ts'
 import { useSongKeyStore } from './songKey.ts'
-import { useSongTempoStore } from './songTempo.ts'
+import { songTempo, useSongTempoStore } from './songTempo.ts'
 
 /** Typing in the chart saves once it pauses this long. */
 const SAVE_MS = 300
@@ -61,7 +61,8 @@ function save() {
   pending = {
     id: current.id,
     key: useSongKeyStore.getState().confirmed,
-    grid: useSongTempoStore.getState().grid,
+    // the app's own grid isn't kept: the song is read again on opening, and Half places bar 1 again
+    grid: songTempo.own() ? null : useSongTempoStore.getState().grid,
     loop: useSongStore.getState().loop,
     chart: useSongChartStore.getState().text,
   }

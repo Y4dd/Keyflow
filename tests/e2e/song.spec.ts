@@ -887,6 +887,11 @@ test('a song’s key, grid, loop and chart come back with its file after a reloa
   await expect(key).toHaveAttribute('data-status', /done|error/)
 
   await key.getByLabel('Another key').selectOption({ label: 'F major' })
+  // the app's own grid isn't stored: the song is read again on opening (P9-T5)
+  await expect
+    .poll(async () => (await storedSongs(page))[0]?.key)
+    .toEqual({ tonic: 5, mode: 'major' })
+  expect((await storedSongs(page))[0]!.grid).toBeNull()
   await tempo.fill('96')
   await tempo.press('Enter')
   await page.getByTestId('song-tempo').getByRole('button', { name: 'Line up the grid' }).click()

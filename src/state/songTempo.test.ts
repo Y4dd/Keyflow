@@ -6,8 +6,15 @@ vi.mock('./song.ts', () => ({ useSongStore: { subscribe: () => () => {}, getStat
 const { songTempo, useSongTempoStore } = await import('./songTempo.ts')
 
 const guess = { bpm: 120, offset: 0.3 }
+// a silent second read: it clears what an earlier test's chords placed
+const silence = {
+  numberOfChannels: 1,
+  sampleRate: 22050,
+  getChannelData: () => new Float32Array(22050),
+}
 beforeEach(() => {
   song.rate = 1
+  songTempo.analyse(silence as unknown as AudioBuffer)
   useSongTempoStore.setState({ guess, heard: guess, grid: guess, taps: [] })
 })
 const grid = () => useSongTempoStore.getState().grid!

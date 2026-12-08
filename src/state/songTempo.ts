@@ -55,6 +55,9 @@ const place = (bpm: number, heard: BeatGrid): BeatGrid => {
   const base = { bpm, offset: heard.offset }
   return tidy({ bpm, offset: base.offset + ((phaseOf?.(base) ?? 0) * 60) / bpm })
 }
+/** `next`, or `now` itself when they're the same grid, so a grid that doesn't move isn't a change. */
+const keep = (next: BeatGrid, now: BeatGrid) =>
+  next.bpm === now.bpm && next.offset === now.offset ? now : next
 const change = (f: (g: BeatGrid) => BeatGrid) => {
   const { grid } = get()
   if (grid) set({ grid: tidy(f(grid)) })
@@ -70,7 +73,7 @@ export const songTempo = {
       buffer.getChannelData(i),
     )
     const guess = tidy(estimateTempo(onsetEnvelope(channels, buffer.sampleRate), buffer.sampleRate))
-    phaseOf = null
+    phaseOf = placed = null
     set({ guess, heard: guess, grid: guess, taps: [] })
   },
   /**
@@ -122,10 +125,16 @@ export const songTempo = {
     const { guess, heard, grid } = get()
     if (!guess || !heard) return
     phaseOf = phase
-    const next = place(heard.bpm, heard)
+    const next = keep(place(heard.bpm, heard), guess)
     if (grid === guess) set({ guess: next, grid: next })
-    else if (grid && grid === placed) set({ guess: next, grid: (placed = place(grid.bpm, heard)) })
+    else if (grid && grid === placed)
+      set({ guess: next, grid: (placed = keep(place(grid.bpm, heard), grid)) })
     else set({ guess: next })
+  },
+  /** Whether the grid is still the app's own (the estimate, or placed by Half or Double), not the user's. */
+  own() {
+    const { guess, grid } = get()
+    return grid === guess || grid === placed
   },
   /** Back to the estimate. */
   reset() {
