@@ -1,4 +1,9 @@
 import { expect, test, type Page } from '@playwright/test'
+import { GROOVES } from '../../src/grooves/library.ts'
+import { LICKS } from '../../src/grooves/licks.ts'
+import { PPQ, stepTick } from '../../src/grooves/groove.ts'
+import { lickPitches } from '../../src/grooves/lick.ts'
+import { PROG_KEYS } from '../../src/music/progressions.ts'
 import { expectViewFitsEverywhere } from './fit.ts'
 
 // Learning a lick (P6-T4): Jam's Licks panel. Listen plays the lick through the input bus; a
@@ -292,4 +297,53 @@ test('a pass is followed: the note sounding, the next key ahead, a miss, then a 
   await expect(panel.locator('.lick-note[data-now]')).toHaveCount(1, { timeout: 5_000 })
   await expect(page.locator('canvas.piano-canvas')).toHaveAttribute('data-next', '')
   await panel.getByRole('button', { name: 'Stop' }).click()
+})
+
+// The blues set (backlog, 2026-12-08): each lick played from memory through the simulated source,
+// in its first groove, comes back Clean and is logged on its own item.
+test('each blues lick played from memory through the input bus grades clean', async ({ page }) => {
+  const BLUES = [
+    'blue-five-climb',
+    'flat-five-turn',
+    'flat-seven-sigh',
+    'down-from-the-four',
+    'bend-into-the-four',
+  ]
+  test.setTimeout(BLUES.length * 20_000)
+  await open(page)
+  for (const id of BLUES) {
+    // the groove changes with Licks closed: with it open, a lick that doesn't fit is cleared
+    await page.getByRole('radio', { name: 'Takes' }).check()
+    const l = LICKS.find((x) => x.id === id)!
+    const g = GROOVES.find((x) => x.id === l.grooves[0])!
+    const item = `lick:${id}:${PROG_KEYS[[2, 3, 1, 5, 0, 7, 9, 4, 11, 6, 8, 10].indexOf(g.key.tonic)]}`
+    await page
+      .getByTestId('groove')
+      .getByRole('combobox', { name: 'Groove' })
+      .selectOption({ label: g.name })
+    await page.getByRole('radio', { name: 'Licks' }).check()
+    const panel = page.getByTestId('licks')
+    await panel.getByRole('combobox', { name: 'Lick' }).selectOption(id)
+    await panel.locator('.lick-about').click() // starts sound
+    await panel.getByRole('radio', { name: 'From memory' }).check()
+    await panel.getByRole('button', { name: /^Play from memory/ }).click()
+    const origin = await page
+      .waitForFunction(() => (window as DevWindow).__keyflow!.groove.runOrigin())
+      .then((h) => h.jsonValue())
+    // passNotes' timing (src/practice/licks.ts, which won't load outside Vite): after a count-in bar
+    const ms = (step: number) => ((4 * PPQ + stepTick(step, g.swing)) * 60_000) / (g.tempo * PPQ)
+    const keys = lickPitches(l, g.key.tonic)
+    const events = l.notes.flatMap((n, i) => [
+      { kind: 'noteOn', note: keys[i], velocity: 0.7, at: ms(n.step) + 5 },
+      { kind: 'noteOff', note: keys[i], at: Math.max(ms(n.step) + 40, ms(n.step + n.length) - 30) },
+    ])
+    await page.evaluate(
+      ([events, origin]) => void (window as DevWindow).__keyflow!.inject(events, origin),
+      [events, origin!] as const,
+    )
+    await expect(panel.getByTestId('lick-line'), id).toHaveText(/^Clean/, { timeout: 15_000 })
+    await expect
+      .poll(() => page.evaluate((i) => (window as DevWindow).__keyflow!.items.logs(i), item))
+      .toHaveLength(1)
+  }
 })
