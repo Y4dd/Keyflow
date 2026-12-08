@@ -65,6 +65,7 @@ Each phase file stands alone: goal, scope, tasks with IDs and acceptance criteri
 | 7 | Practice coach and sound set | In progress (T1, T3, T4, T8, T9 done; T2, T5–T7, T10 built, checks queued; fixes T11–T13 building) | [phase-7-practice-coach-sound-set.md](docs/phases/phase-7-practice-coach-sound-set.md) |
 | 8 | Harmony for comping | Built (2026-12-08): T6, T7 taste checks queued; the rest done | [phase-8-harmony-for-comping.md](docs/phases/phase-8-harmony-for-comping.md) |
 | 9 | Charts from the song | In progress (T1, T3, T6 done; T2, T4, T5 built, checks queued; fixes T7–T9 building) | [phase-9-charts-from-the-song.md](docs/phases/phase-9-charts-from-the-song.md) |
+| 10 | Cool jazz, voicings and grooves | Planned (2026-12-08); P10-T1 to T3 first | [phase-10-cool-jazz.md](docs/phases/phase-10-cool-jazz.md) |
 
 Status values: `Not started`, `In progress (task X)`, `Done`, `Revised (see log)`.
 
@@ -93,6 +94,7 @@ Phase 2's entries up to its close are in [`docs/decisions/phase-2.md`](docs/deci
 - 2026-12-08: **Jam's chart is a groove (P7-T10).** `CHART_ID` in `grooveOf`, built from the `jamChart` setting; a take keeps `chart: {text, mode}`. Code that lists grooves or looks one up by id must handle `CHART_ID`.
 - 2026-12-08: **Model files live in `public/models/chordmini-<rev>/` (P9-T4).** About 17 MB in the repo. A new version gets a new folder; files are never replaced in place.
 - 2026-12-08: **An unscored Today block's end offers the next block (P7-T8, ruling on P7-T2).** P7-T2's brief asked for it, so its Built line's "stay in the mode" is overruled. P7-T12 fixes it.
+- 2026-12-08: **Phase 10, cool jazz (the user).** Jazz voicings (shells, rootless A/B) and three swing and ballad grooves with walking bass, brushes and a jazz comp style; Jam's scale follows each chord. A lead sound and licks in the style are out for now. Nothing is named after a real musician.
 
 ---
 
