@@ -94,6 +94,7 @@ Phase 2's entries up to its close are in [`docs/decisions/phase-2.md`](docs/deci
 - 2026-12-08: **Phase 10, cool jazz (the user).** Jazz voicings (shells, rootless A/B) and three swing and ballad grooves with walking bass, brushes and a jazz comp style; Jam's scale follows each chord. A lead sound and licks in the style are out for now. Nothing is named after a real musician.
 - 2026-12-08: **Grooves name their parts' sounds (P10-T3).** `Groove.parts` (funk, jazz-ep, jazz-grand); jazz grooves set it with `kit: 'brushes'`, whose ride and swirl reuse the open-hat and clap voices. P10-T4 removes the audition backing (`grooves/jazzAudition.ts`); a chart saved with it falls back to the default backing.
 - 2026-12-08: **Licks stay on 16th swing (P10-T4).** Swing-8 grooves (the jazz set) get no licks or phrase drills until licks written in that style arrive.
+- 2026-12-08: **Sound colours are held apart (backlog fix).** `palette.test` keeps every sound over 17 ΔE76 from the others and the theme tags, with luminance over 0.25 so a slider keeps its dark track. A new sound picks a colour that passes both.
 
 ---
 
