@@ -357,12 +357,14 @@ P7-T2's brief says each block's end offers the next block as its one action. Rec
 - **Manual:** one taste step, not a must-pass. Playwright checks that the flow works, so only the look from the stand is left.
 - **Tests:** `tests/e2e/today.spec.ts`. A 60-minute day skipped to Comp: play and stop, see the note and one yellow, measure the longest title, take Enter after pressing Play. Then the free Jam ends the day in its mode, and leaving brings Jam's own line back.
 
-### P7-T13: Jam's chord row uses Learn's term (P7-T8 fix 3)
+### P7-T13: Jam's chord row uses Learn's term (P7-T8 fix 3) [done 2026-12-08]
 **Depends on:** P7-T10, P7-T11 (both edit `src/ui/JamChart.tsx`). **Model:** Sonnet.
 
 Jam's Chart panel labels its second button row "Secondary dominants"; Learn's row for the same chords (P8-T3) is "Their own V7s" (rule 1). Rename the row "Their own V7s" and reword the ? tip's last sentence to match ("…then their own V7s, each the V7 of a chord in the key").
 - **Automated:** update the spec's label locators, if any.
 - **Manual:** none.
+
+**Built:** the Chart panel's second row reads "Their own V7s", and its ? tip ends "…then their own V7s, each the V7 of a chord in the key." The buttons' own names ("Add a bar of A7, VI7") don't use the term, so no locator changed. `jam-chart.spec.ts` now checks the row's name. P7-T10's taste script names the row the same way.
 
 ---
 

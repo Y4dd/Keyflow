@@ -14,7 +14,7 @@ import { useLocked } from './useLocked.ts'
 // Play, as for any groove; "Your chart" under Groove plays it.
 
 const ABOUT =
-  'Type the chords bar by bar with a | between bars: | Dm7 | G7 | Cmaj7 |. Up to four chords share a bar, and % or an empty bar holds the last chord. Roman numerals like ii7 V7 count from the chart’s key, which the Key menu beside Play sets while Your chart is the groove. Each button adds a bar of one chord: the key’s own chords, then its secondary dominants, each the V7 of a chord in the key.'
+  'Type the chords bar by bar with a | between bars: | Dm7 | G7 | Cmaj7 |. Up to four chords share a bar, and % or an empty bar holds the last chord. Roman numerals like ii7 V7 count from the chart’s key, which the Key menu beside Play sets while Your chart is the groove. Each button adds a bar of one chord: the key’s own chords, then their own V7s, each the V7 of a chord in the key.'
 
 export function JamChart() {
   const chart = useGrooveStore((s) => s.chart)
@@ -86,7 +86,8 @@ export function JamChart() {
       <div className="jam-chart-add" role="group" aria-label="Add a bar">
         <span>In the key</span>
         <div className="chip-row">{row(KEY_SEVENTHS[chart.mode])}</div>
-        <span>Secondary dominants</span>
+        {/* Learn's name for the same row (P8-T3, P7-T13) */}
+        <span>Their own V7s</span>
         <div className="chip-row">{row(SECONDARY_DOMINANTS[chart.mode].map(([v]) => v))}</div>
       </div>
       <div className="jam-chart-play">

@@ -88,6 +88,8 @@ test('a chart typed and built from the buttons plays, the keys and the readout f
       .getByRole('option', { name: 'C minor' }),
   ).toHaveCount(1)
   await expect(panel(page).getByRole('button', { name: 'Add a bar of A7, VI7' })).toBeVisible()
+  // the row named as Learn names it (P7-T13)
+  await expect(panel(page).getByRole('group', { name: 'Add a bar' })).toContainText('Their own V7s')
 
   // stopped, the keys show the first chord: D is a chord tone, B isn't
   await expect.poll(() => tier(page, 62)).toBe('chord')
