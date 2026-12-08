@@ -7,7 +7,8 @@ import { useAudioStore } from '../state/audio.ts'
 import { useDrillStore } from '../state/drills.ts'
 import { shownGroove, useGrooveStore } from '../state/groove.ts'
 import { useLibraryStore } from '../state/library.ts'
-import { pillClick, useShellStore } from '../state/route.ts'
+import { pillClick, routeNow, useShellStore } from '../state/route.ts'
+import { useSongKeyStore } from '../state/songKey.ts'
 import { useViewStore } from '../state/view.ts'
 import { HelpTip } from './HelpTip.tsx'
 import { PedalModeName } from './SoundPanel.tsx'
@@ -23,7 +24,7 @@ const TWO_NAMES = 'These keys spell two chords, each counted from a different ro
 // shortcut: the chord name follows a key, groove, scale, pedal-mode or drill open/close change at
 // the next input event, not at once; subscribe to those stores if a stale name ever shows.
 // Spelled as the screen spells (P2-T28): by an open drill's own names, by Learn's key while Learn
-// shows, else by the groove's key and scale.
+// shows, by the song's confirmed key while Song shows, else by the groove's key and scale.
 export function LiveInput() {
   const chordOn = useViewStore((s) => s.chordName)
   const pedalMode = useAudioStore((s) => s.expression.pedalMode)
@@ -47,11 +48,12 @@ export function LiveInput() {
       const { tonic, scale } = useGrooveStore.getState()
       const groove = { tonic, mode: shownGroove().key.mode } // a comping run's key has its own mode
       const learn = useLibraryStore.getState() // its marks are set only while Learn shows
+      const songKey = routeNow() === 'song' ? useSongKeyStore.getState().confirmed : null
       const key =
         learn.marks && learn.key
           ? { tonic: Note.chroma(learn.key.tonic)!, mode: learn.key.mode }
-          : groove
-      // Learn's key has no solo scale: its own pentatonic adds no names the key doesn't have.
+          : (songKey ?? groove)
+      // Learn's and the song's keys have no solo scale: their pentatonic adds no names the key doesn't.
       const keyScale =
         key === groove ? scale : key.mode === 'major' ? 'major pentatonic' : 'minor pentatonic'
       if (namesFor !== `${key.tonic} ${key.mode} ${keyScale}`) {

@@ -654,7 +654,7 @@ test('a chart’s slash chord lights its bass, and F over G is named F/G', async
     (e) => (window as JamWindow).__keyflow!.inject(e),
     [55, 65, 69, 72].map((note) => ({ kind: 'noteOn', note })),
   )
-  await expect(page.getByTestId('chord-name')).toHaveText(/^F\/G · /) // the numeral is in Jam's key
+  await expect(page.getByTestId('chord-name')).toHaveText('F/G · IV') // in the song’s key, not Jam’s
   await page.evaluate(
     (e) => (window as JamWindow).__keyflow!.inject(e),
     [55, 65, 69, 72].map((note) => ({ kind: 'noteOff', note })),

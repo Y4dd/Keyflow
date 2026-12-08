@@ -89,6 +89,8 @@ const subscribe = (l: () => void) => {
 
 /** The current view, or null until `startRoute` has picked one for an empty hash. */
 export const useRoute = () => useSyncExternalStore(subscribe, () => current)
+/** The current view, read outside React (a frame's render). */
+export const routeNow = () => current
 
 /**
  * After the saved settings are applied: an empty hash opens the first-visit walk-through for
