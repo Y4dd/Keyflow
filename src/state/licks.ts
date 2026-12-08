@@ -202,8 +202,8 @@ export interface Follow {
   step: number | null
   /** Per note: marked wrong or missed once its window closed (play-along passes). */
   missed: boolean[]
-  /** The next key and its name, while the pass shows it ahead; null otherwise. */
-  next: { note: number; label: string } | null
+  /** The next key, while the pass shows it ahead; null otherwise. */
+  next: number | null
 }
 let pass: Pass | null = null
 let player: SimPlayer | null = null
@@ -426,7 +426,8 @@ export const licks = {
   },
   /** Where the pass playing is, or null: none, or its groove stopped (P6-T12). */
   follow(): Follow | null {
-    const p = pass ?? settling
+    // the settle after the last bar isn't followed: the grid holds its marks until the grade
+    const p = pass
     if (!p || !useGrooveStore.getState().playing) return null
     const { bpm, grooveId } = p.header
     // on the pass's own clock, as heard: the audio clock's tick runs ahead of the speakers by the
@@ -434,21 +435,25 @@ export const licks = {
     const ms = performance.now() - p.origin
     const tick = (ms * bpm * PPQ) / 60_000 - BAR_TICKS
     const place = placeAt(p.notes, ms)
-    const next = p.ahead && place.next !== null ? p.notes[place.next]!.note : null
     return {
       place,
       step: tick < 0 ? null : stepAt(tick, grooveOf(grooveId).swing),
       missed: p.recorder
-        ? marksSoFar(p.notes, p.presses, bpm, ms).map((m) => m === 'wrong' || m === 'missed')
+        ? // the presses are as heard (calibrated), so the windows close on that clock too
+          marksSoFar(p.notes, p.presses, bpm, heard(p.header, ms)).map(
+            (m) => m === 'wrong' || m === 'missed',
+          )
         : p.notes.map(() => false),
-      next: next === null ? null : { note: next, label: namesOf(p.lick)[next % 12]! },
+      next: p.ahead && place.next !== null ? p.notes[place.next]!.note : null,
     }
   },
   /** The keys the keyboard marks: while a pass shows the next key, that key alone. */
   keys(): ReadonlyMap<number, Mark> | null {
-    const f = licks.follow()
-    if (!f || !(pass ?? settling)?.ahead) return get().marks
-    return f.next && new Map([[f.next.note, { label: f.next.label }]])
+    const p = pass ?? settling
+    if (!p?.ahead) return get().marks
+    // in the settle, nothing: the pass's keys would flash back before the grade's
+    const next = licks.follow()?.next ?? null
+    return next === null ? null : new Map([[next, { label: namesOf(p.lick)[next % 12]! }]])
   },
   /** The pass's transport start, performance ms, while one plays (e2e times its input from it). */
   origin: () => pass?.origin ?? null,

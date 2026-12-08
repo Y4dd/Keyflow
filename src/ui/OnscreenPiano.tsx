@@ -68,7 +68,7 @@ export function OnscreenPiano({
     let shownStep = -1
     let shownChart: Chart | null = null // the song's chart the keys show, in Song
     let shownNext = '' // the lick's next key the keys show while a pass plays (P6-T12)
-    const lickNext = () => String(licks.follow()?.next?.note ?? '')
+    const lickNext = () => String(licks.follow()?.next ?? '')
     let names: string[] = []
     let namesFor = '' // the key and scale \`names\` was spelled for: it changes only with them
     let voicings: number[][] = []
