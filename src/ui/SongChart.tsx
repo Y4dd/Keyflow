@@ -340,7 +340,7 @@ function ChartCells({ open }: { open: boolean }) {
                 : 'Sharper guesses'}
           </button>
         ) : (
-          <span className="chart-model muted">{model === 'done' ? 'The model’s guesses' : ''}</span>
+          model === 'done' && <span className="chart-model muted">The model’s guesses</span>
         )}
       </div>
       <div className="chart-edit">

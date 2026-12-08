@@ -3472,7 +3472,7 @@ button kbd {
 
 .song-chart textarea {
   flex: 1 1 0;
-  min-width: 15em;
+  min-width: 14em;
   font: inherit;
   padding-inline: 10px;
   border: 1px solid var(--line);
@@ -3619,7 +3619,7 @@ button kbd {
 
 .jam-chart textarea {
   flex: 1 1 0;
-  min-width: 15em;
+  min-width: 14em;
   font: inherit;
   padding: 6px 10px;
   border: 1px solid var(--line);

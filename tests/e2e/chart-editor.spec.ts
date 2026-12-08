@@ -74,6 +74,19 @@ test('a song that starts on its downbeat keeps its first bar as bar 1', async ({
   expect(Math.abs(offset)).toBeLessThan(0.03)
 })
 
+// a repeat beyond two is counted, and the bar's edits stay one line with the longest offer
+test('Apply to similar names the bars it writes', async ({ page }) => {
+  await openChart(page, [...BARS, ...BARS, ...BARS.slice(0, 4)])
+  await page.getByRole('textbox', { name: /^Bar \d+$/ }).press('Enter')
+  await expect(
+    page.getByRole('button', { name: 'Apply bar 1 to similar bars 5, 9 and 2 more' }),
+  ).toBeVisible()
+  for (const size of FIT_SIZES) {
+    await page.setViewportSize(size)
+    expect((await page.locator('.chart-edit').boundingBox())!.height).toBeLessThan(44)
+  }
+})
+
 test('the cells write the chart: accept, replace, split and apply to similar bars', async ({
   page,
 }) => {
