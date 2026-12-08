@@ -280,8 +280,16 @@ describe('unlockNext', () => {
     expect(progs.map((x) => x.id)).toEqual(PROGRESSIONS.map((p) => `prog-${p.id}`))
     for (const x of progs) {
       expect(x.items.map((id) => id.split(':')[2])).toEqual(PROG_KEYS)
-      expect(x.after).toEqual(['rn-sevenths'])
+      // P8-T3: a °7 waits for the diminished triads, which name the °
+      const dim = PROGRESSIONS.find((p) => `prog-${p.id}` === x.id)!.numerals.some((n) =>
+        n.includes('°'),
+      )
+      expect(x.after).toEqual(dim ? ['rn-sevenths', 'triads-dim'] : ['rn-sevenths'])
     }
+    expect(progs.filter((x) => x.after.includes('triads-dim')).map((x) => x.id)).toEqual([
+      'prog-passing-dim',
+      'prog-rising-dim',
+    ])
     expect(unlockNext(stableAll(stageItems(7)), 5)).toEqual(progs[0]!.items.slice(0, 5))
   })
 

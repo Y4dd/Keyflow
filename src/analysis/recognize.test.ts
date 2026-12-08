@@ -433,10 +433,28 @@ describe('nameHeld', () => {
     ['a 7th', [62, 66, 69, 72], 'D7', 'V'],
     ['a triad over a foreign bass as a slash chord', [55, 65, 69, 72], 'F/G', '♭VII'],
     ['a diminished triad', [66, 69, 72], 'F♯dim', 'vii°'],
+    // P8-T3: off the key, the degree below raised, as charts write it (♯iv°7 passing up to V)
+    ['a passing diminished 7th', [61, 64, 67, 70], 'C♯dim7', '♯iv°'],
     ['a cluster names nothing', [60, 62, 64], '', null],
   ]
   it.each(cases)('%s', (_, held, name, numeral) => {
     expect(nameHeld(held, names, G)).toEqual({ name, numeral, also: null })
+  })
+
+  it('names a passing diminished chord by the degree below raised, root a sharp, in any key', () => {
+    const cMinor = { tonic: 0, mode: 'minor' as const }
+    const flats = noteNames(cMinor, 'minor pentatonic')
+    expect(nameHeld([61, 64, 67, 70], flats, cMinor)).toEqual({
+      name: 'C♯dim7',
+      numeral: '♯i°',
+      also: null,
+    })
+    // the key's own ♭3 stays flat
+    expect(nameHeld([63, 66, 69, 72], flats, cMinor)).toEqual({
+      name: 'E♭dim7',
+      numeral: '♭iii°',
+      also: null,
+    })
   })
 
   it('spells by key and gives no numeral without one', () => {

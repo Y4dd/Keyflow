@@ -73,6 +73,12 @@ describe('chordSymbol', () => {
     expect(chordSymbol(h(1, 'maj7'), names)).toBe('D♭maj7')
     expect(chordSymbol(h(7, 'm7b5'), names)).toBe('Gm7♭5')
     expect(chordSymbol(h(3, 'M'), names)).toBe('E♭')
+  })
+  it('spells a raised numeral’s root as a sharp, even in a flat key (P8-T3)', () => {
+    const f = noteNames(major(5), 'major pentatonic')
+    expect(chordSymbol({ ...h(11, 'dim7'), rn: '#iv°7' }, f)).toBe('Bdim7')
+    expect(chordSymbol({ ...h(6, 'dim7'), rn: '#i°7' }, f)).toBe('F♯dim7')
+    expect(chordSymbol({ ...h(6, 'dim7'), rn: 'bii°7' }, f)).toBe('G♭dim7')
     expect(chordSymbol({ ...h(1, 'M'), chordBass: 3 }, names)).toBe('D♭/E♭') // a slash chord (P8-T1)
   })
 })

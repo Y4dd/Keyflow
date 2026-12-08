@@ -8,7 +8,7 @@
 import { Chord, Note } from 'tonal'
 import type { PedalMode } from '../audio/expression.ts'
 import type { InputEvent } from '../input/types.ts'
-import { pc, type Key } from '../music/harmony.ts'
+import { pc, raisedDim, type Key } from '../music/harmony.ts'
 import { pretty } from '../music/spelling.ts'
 
 // ---- Held notes ----
@@ -203,6 +203,8 @@ export function heldNames(held: readonly number[], names: readonly string[]): re
 
 // Degrees count from the major scale in every mode, as the Roman numerals in harmony.ts do.
 const NUMERALS = ['I', '♭II', 'II', '♭III', 'III', 'IV', '♭V', 'V', '♭VI', 'VI', '♭VII', 'VII']
+/** A diminished chord off the key's notes, as charts write it: the degree below raised (P8-T3). */
+const RAISED = ['I', '♯I', 'II', '♯II', 'III', 'IV', '♯IV', 'V', '♯V', 'VI', '♯VI', 'VII']
 
 /**
  * What the readout calls the held notes (P2-T9): one note's name, two pitch classes' interval
@@ -231,7 +233,17 @@ export function nameHeld(
   const also = secondName(all)
   const chord = Chord.get(found)
   if (!key || !chord.tonic) return { name, numeral: null, also }
-  const degree = NUMERALS[pc(Note.chroma(chord.tonic)! - key.tonic)]!
+  const step = pc(Note.chroma(chord.tonic)! - key.tonic)
+  if (chord.quality === 'Diminished' && raisedDim(step, key.mode)) {
+    // its root a sharp too, so the name agrees with the numeral (C♯dim7 · ♯i°, even in C minor)
+    const sharp = pretty(Note.pitchClass(Note.fromMidiSharps(Note.chroma(chord.tonic)!)))
+    return {
+      name: name.replace(/^[A-G][♭♯]?/, sharp),
+      numeral: `${RAISED[step]!.toLowerCase()}°`,
+      also,
+    }
+  }
+  const degree = NUMERALS[step]!
   const numeral =
     chord.quality === 'Minor'
       ? degree.toLowerCase()

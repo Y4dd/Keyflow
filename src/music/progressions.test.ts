@@ -3,7 +3,7 @@ import { isItemId } from '../practice/items.ts'
 import { nextProgKey, PROG_KEYS, PROGRESSIONS, progItemsOf, progOf } from './progressions.ts'
 
 describe('progressions', () => {
-  it('has the six starting progressions, each with a valid item ID in every key', () => {
+  it('has the six starting progressions and P8-T3’s four soul ones, each with a valid item ID in every key', () => {
     expect(PROGRESSIONS.map((p) => p.numerals.join(' '))).toEqual([
       'i7 IV7',
       'ii7 V7 Imaj7',
@@ -11,6 +11,10 @@ describe('progressions', () => {
       'IVmaj7 iii7 ii7 Imaj7',
       'i7 iv7',
       'Imaj7 IVmaj7',
+      'Imaj7 VI7 ii7 V7',
+      'Imaj7 #i°7 ii7 V7',
+      'iii7 VI7 ii7 V7',
+      'Imaj7 I7 IVmaj7 #iv°7',
     ])
     for (const p of PROGRESSIONS) for (const id of progItemsOf(p)) expect(isItemId(id)).toBe(true)
     expect(new Set(PROG_KEYS).size).toBe(12)
@@ -67,6 +71,42 @@ describe('progressions', () => {
       [
         [1, 'maj7'],
         [6, 'maj7'],
+      ],
+    ],
+    [
+      'prog:soul-VI7:C', // A7, the V7 of Dm7
+      [
+        [0, 'maj7'],
+        [9, '7'],
+        [2, 'm7'],
+        [7, '7'],
+      ],
+    ],
+    [
+      'prog:passing-dim:Eb', // E°7 passing up from E♭ to Fm7
+      [
+        [3, 'maj7'],
+        [4, 'dim7'],
+        [5, 'm7'],
+        [10, '7'],
+      ],
+    ],
+    [
+      'prog:soul-chain:F', // Am7 D7 Gm7 C7
+      [
+        [9, 'm7'],
+        [2, '7'],
+        [7, 'm7'],
+        [0, '7'],
+      ],
+    ],
+    [
+      'prog:rising-dim:G', // Gmaj7 G7 Cmaj7, then C♯°7 rising toward G
+      [
+        [7, 'maj7'],
+        [7, '7'],
+        [0, 'maj7'],
+        [1, 'dim7'],
       ],
     ],
   ])('%s transposes the numerals', (item, expected) => {

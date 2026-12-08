@@ -54,6 +54,14 @@ export const pc = (n: number): number => ((n % 12) + 12) % 12
 
 const MAJOR_STEPS = [0, 2, 4, 5, 7, 9, 11]
 
+/**
+ * Whether a diminished chord this many semitones above the tonic is written as the degree below
+ * it raised (♯i°7, passing up to ii), not the one above lowered (P8-T3): only off the key's own
+ * notes, so in a minor key E♭°7 over C stays ♭iii°7, on the key's ♭3.
+ */
+export const raisedDim = (step: number, mode: KeyMode): boolean =>
+  !MAJOR_STEPS.includes(pc(step)) && !(mode === 'minor' && [3, 8, 10].includes(pc(step)))
+
 /** Suffixes tonal's numeral parser leaves as written; everything else gets an "m" when lowercase. */
 const LOWER_QUALITY: Record<string, string> = { ø7: 'm7b5', '°': 'dim', '°7': 'dim7' }
 const UPPER_QUALITY: Record<string, string> = { '': 'M', '+': 'aug' }
@@ -107,8 +115,10 @@ export const scalePcs = (id: ScaleId, tonic: number): number[] =>
 
 /**
  * The scale a chord quality implies for its bass line (chord-scale theory).
- * shortcut: only these qualities (no sus, dim7 or aug, whose degree 3 isn't a third in a
- * 7-note scale), add one when a groove uses a new quality.
+ * A diminished 7th takes ultralocrian, whose 3rd, 5th and 7th are the chord's own (♭3, ♭5, ♭♭7), so
+ * a passing ♯i°7 keeps a groove's bass on chord tones where its pattern plays them (P8-T3).
+ * shortcut: only these qualities (no sus or aug, whose degree 3 isn't a third in a 7-note scale),
+ * add one when a groove uses a new quality.
  */
 const CHORD_SCALE: Record<string, string> = {
   M: 'major',
@@ -124,6 +134,8 @@ const CHORD_SCALE: Record<string, string> = {
   m9: 'dorian',
   m11: 'dorian',
   m7b5: 'locrian',
+  dim: 'locrian',
+  dim7: 'ultralocrian',
 }
 
 /**

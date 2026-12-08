@@ -67,11 +67,30 @@ When recognition finds two fitting names (Am7/C and C6), the live chord label sh
   - `input.spec` plays C E G A and B D F A through the simulated source in Jam, checks the label, and checks the tip's four corners show at both fit sizes. That check fails when the tip is clipped.
   - `views.spec`'s dock-budget test skips hidden buttons (the hidden "?").
 
-### P8-T3: Secondary dominants and passing diminished chords
+### P8-T3: Secondary dominants and passing diminished chords [done 2026-12-07]
 **Depends on:** P8-T1 (`music/harmony.ts`). **Model:** Opus.
 
 Numerals for secondary dominants (V7/ii, written VI7 in a major key) and passing diminished chords (♯i°7, ♯iv°7), read everywhere numerals are read. Add 3–4 soul progressions that use them (such as I–VI7–ii–V and I–♯i°7–ii–V) to the progression library (P3-T4), with comp runs over them. Learn's key row shows each key's secondary dominants as a second line, each with a one-line why.
 - **Automated:** unit tests for the numerals and progressions; Playwright for Learn's row. No manual check.
+
+**Built:** `chordOf` already read VI7, ♯i°7, ♯iv°7 and tonal's applied numerals (V7/ii is VI7), so the numerals needed tests, not parsing, and four places that write or play them changed:
+- **Bass:** `CHORD_SCALE` gives `dim7` ultralocrian (its 3rd, 5th and 7th are the chord's ♭3, ♭5 and ♭♭7) and `dim` locrian, so a groove's bass pattern plays over a passing diminished chord. A comp run reuses it.
+- **Charts:** `numeralOf` writes a diminished chord off the key's notes as the degree below raised (C♯dim7 in C is ♯i°7, not ♭ii°7). One rule, `raisedDim` in `harmony.ts`, keeps a minor key's own ♭3, ♭6 and ♭7 flat (E♭°7 in C minor stays ♭iii°7). A chart takes A7, V7/ii and ♯i°7 as typed.
+- **The live label:** `nameHeld` uses the same rule, root a sharp too, so a held passing chord reads as the comp run writes it (C♯dim7 · ♯i°, even in C minor).
+- **Chord names:** `chordSymbol` spells a raised numeral's root as a sharp (♯iv°7 is F♯°7 in F, not G♭).
+
+**Progressions:** four new major-key ones. Each gets its curriculum unit (after `rn-sevenths`) and comp runs in every key from its `prog:` items. A °7 progression also waits for `triads-dim`, which names the ° (checklist 10); Learn has no diminished 7th entry, so the run's ghosted keys are what show its notes (a `shortcut:` in `curriculum.ts`):
+- `soul-VI7` I–VI7–ii–V
+- `passing-dim` I–♯i°7–ii–V
+- `soul-chain` iii–VI7–ii–V
+- `rising-dim` I–I7–IV–♯iv°7
+
+**Learn:** `secondaryOf(tonic, mode)` lists a key's secondary dominants, each as written with the chord it leads to: major VI7, VII7, I7, II7, III7; minor I7, II7, ♭III7, IV7.
+- The row's label is "Their own V7s", so it uses no new term (checklist 10).
+- A shown one is titled "A7, the V7 of Dm7 in C major", and its explanation starts with the one-line why: "It leads to Dm7 as G7 leads home to C." That is a move already known from the key's own V7 (checklist 5: the why lives in Learn).
+- **Fit:** Learn can't scroll. The key's 7ths wrap to two lines, and with the V7 line under them the view overflowed by 30px at 1280×720. So a shown V7 keeps the key's triads with its line under them, and the line gives way while one of the key's own 7ths is shown. The left column is the same height either way.
+- A new key keeps the V7 shown by its numeral (VI7 stays VI7). A new mode keeps it where that mode has the numeral (I7, II7) and otherwise shows the chord alone.
+- G7 in G minor is now named as I7, the V7 of Cm7, so two Learn tests changed: the round trip now expects that title, and the plain-G7 unit test uses C minor, where G7 is neither diatonic nor a secondary dominant.
 
 ### P8-T4: Slash-chord soul voicings as comping items
 **Depends on:** P8-T1, P8-T3. **Model:** Opus.

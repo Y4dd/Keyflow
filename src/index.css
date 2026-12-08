@@ -2634,6 +2634,11 @@ button kbd {
   gap: 8px 12px;
 }
 
+/* the key's own V7s (P8-T3) start a line of their own under its chords */
+.learn-secondary {
+  flex-basis: 100%;
+}
+
 .learn-symbol {
   color: var(--bone-muted);
 }

@@ -36,10 +36,13 @@ export function noteNames(key: Key, scale: ScaleId): string[] {
 
 /**
  * A chord symbol ("Fm9", "D♭maj7", "Bm7♭5") from a harmony, its root named from `names` (from
- * noteNames). A plain major triad is the root alone; a slash chord ends in its bass ("C/E").
+ * noteNames). A plain major triad is the root alone; a slash chord ends in its bass ("C/E"). A raised
+ * numeral's root is a sharp, as it passes up (♯iv°7 is F♯°7 in F, not G♭).
  */
 export const chordSymbol = (h: HarmonyAt, names: readonly string[]): string =>
-  names[h.chordRoot]! +
+  (h.rn.startsWith('#')
+    ? pretty(Note.pitchClass(Note.fromMidiSharps(h.chordRoot)))
+    : names[h.chordRoot]!) +
   (h.chordQuality === 'M' ? '' : h.chordQuality.replaceAll('b', '♭').replaceAll('#', '♯')) +
   (h.chordBass === undefined ? '' : `/${names[h.chordBass]!}`)
 

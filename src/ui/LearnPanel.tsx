@@ -7,6 +7,7 @@ import {
   idRoot,
   LIBRARY,
   libraryEntry,
+  secondaryOf,
   ROOTS,
   type LibraryKey,
   type Pick,
@@ -78,10 +79,14 @@ export function LearnPanel() {
   const listed = LIBRARY.some((g) => g.type === pick.type && g.qualities.includes(pick.quality))
   const hearing = useLibraryStore((s) => s.hearing)
   const set = (patch: Partial<Pick>) => show({ ...pick, ...patch })
-  // a new key keeps the degree shown (iv stays iv, a 7th a 7th, inversion too); anything else
+  // a new key keeps the degree shown (iv stays iv, a 7th a 7th, VI7 VI7, inversion too); anything else
   // takes `other`
   const rekey = (k: LibraryKey, other: Pick) => {
-    const c = libraryEntry(pick, k).key.chords[entry.key.shown]
+    const c =
+      libraryEntry(pick, k).key.chords[entry.key.shown] ??
+      secondaryOf(k.tonic, k.mode).find(
+        (s) => s.numeral === entry.key.secondary[entry.key.second]?.numeral,
+      )
     show(c ? { ...c.pick, inversion: pick.inversion } : other, k)
   }
 
@@ -204,6 +209,30 @@ export function LearnPanel() {
                 </label>
               ))}
             </div>
+            {/* P8-T3: a second line, each the V7 of one of the chords above; the why shows with it.
+                Under the triads only: the key's 7ths take this line's room (library.ts) */}
+            {entry.key.secondary.length > 0 && (
+              <div
+                className="chips learn-secondary"
+                role="radiogroup"
+                aria-labelledby="learn-secondary-name"
+              >
+                <span className="chips-label" id="learn-secondary-name">
+                  Their own V7s
+                </span>
+                {entry.key.secondary.map((c, i) => (
+                  <label key={c.numeral} className="chip">
+                    <input
+                      type="radio"
+                      name="learn-secondary"
+                      checked={entry.key.second === i}
+                      onChange={() => show(c.pick)}
+                    />
+                    {c.numeral} <span className="learn-symbol">{c.symbol}</span>
+                  </label>
+                ))}
+              </div>
+            )}
           </div>
         )}
         <div className="learn-key learn-groove">

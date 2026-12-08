@@ -6,6 +6,7 @@ import { ELECTRO_FUNK_VAMP, GROOVES, NEO_SOUL_DRIFT, SOUL_GROOVE } from '../groo
 import {
   grooveChords,
   keyOf,
+  secondaryOf,
   LIBRARY,
   libraryEntry,
   ROOTS,
@@ -58,7 +59,11 @@ describe('libraryEntry, chords', () => {
     expect(e.title).toBe('E♭ minor, 1st inversion')
     expect(e.tones.map((t) => `${t.name} ${t.degree}`)).toEqual(['G♭ ♭3', 'B♭ 5', 'E♭ R'])
     expect(e.item).toBe('chord:Eb:min:inv1')
-    const d = entry({ root: 'G', type: 'chord', quality: '7', inversion: 0 })
+    // in a key where it's neither diatonic nor a secondary dominant (I7 in G is the V7 of IV)
+    const d = entry(
+      { root: 'G', type: 'chord', quality: '7', inversion: 0 },
+      { tonic: 'C', mode: 'minor' },
+    )
     expect(d.title).toBe('G7')
     expect(d.tones.map((t) => t.degree)).toEqual(['R', '3', '5', '♭7'])
     expect(e.tones.map((t) => t.tag)).toEqual(['3', '5', 'R']) // each tag's colour (P4-T7)
@@ -408,5 +413,58 @@ describe('the groove’s own chords (P3-T9)', () => {
         for (const c of grooveChords({ tonic, mode: g.key.mode }, rns(g)).chords)
           expect(libraryEntry(c.pick, k).tones.length, `${g.id} ${c.symbol}`).toBeGreaterThan(2)
       }
+  })
+})
+
+describe('secondary dominants (P8-T3)', () => {
+  it('lists each key’s, as written, with the chord each is the V7 of', () => {
+    const row = (tonic: string, mode: 'major' | 'minor') =>
+      secondaryOf(tonic, mode).map((s) => `${s.numeral} ${s.symbol} → ${s.to.symbol}`)
+    expect(row('C', 'major')).toEqual([
+      'VI7 A7 → Dm7',
+      'VII7 B7 → Em7',
+      'I7 C7 → Fmaj7',
+      'II7 D7 → G7',
+      'III7 E7 → Am7',
+    ])
+    expect(row('Eb', 'major')).toEqual([
+      'VI7 C7 → Fm7',
+      'VII7 D7 → Gm7',
+      'I7 E♭7 → A♭maj7',
+      'II7 F7 → B♭7',
+      'III7 G7 → Cm7',
+    ])
+    expect(row('C', 'minor')).toEqual([
+      'I7 C7 → Fm7',
+      'II7 D7 → Gm7',
+      '♭III7 E♭7 → A♭maj7',
+      'IV7 F7 → B♭7',
+    ])
+    // each one's root is a 5th above the chord it leads to
+    for (const mode of ['major', 'minor'] as const)
+      for (const root of ROOTS)
+        for (const s of secondaryOf(root, mode))
+          expect((chroma(s.pick.root) - chroma(s.to.pick.root) + 12) % 12).toBe(7)
+  })
+
+  it('names a shown one by the chord it leads to, and says why before how it’s built', () => {
+    const c: LibraryKey = { tonic: 'C', mode: 'major' }
+    const a7 = entry(secondaryOf('C', 'major')[0]!.pick, c)
+    expect([a7.key.shown, a7.key.second]).toEqual([-1, 0])
+    expect(a7.title).toBe('A7, the V7 of Dm7 in C major')
+    expect(a7.explain).toMatch(/^It leads to Dm7 as G7 leads home to C\. Dominant 7th: /)
+    const inv = entry({ ...a7.key.secondary[0]!.pick, inversion: 1 }, c)
+    expect(inv.title).toBe('A7, 1st inversion, the V7 of Dm7 in C major')
+    const cm = entry(secondaryOf('C', 'minor')[3]!.pick, { tonic: 'C', mode: 'minor' })
+    expect(cm.explain).toMatch(/^It leads to B♭7 as G7 leads home to Cm\. /)
+    // a diatonic chord isn't one, and a scale has none
+    const g7 = entry({ root: 'G', type: 'chord', quality: '7', inversion: 0 }, c)
+    expect([g7.key.shown, g7.key.second]).toEqual([4, -1])
+    // the key's 7ths take the V7s' line, and a shown V7 keeps the triads with its line under them
+    expect(g7.key.secondary).toEqual([])
+    expect(a7.key.chords.map((x) => x.numeral)).toEqual(['I', 'ii', 'iii', 'IV', 'V', 'vi', 'vii°'])
+    expect(
+      entry({ root: 'C', type: 'scale', quality: 'major', inversion: 0 }, c).key.secondary,
+    ).toEqual([])
   })
 })

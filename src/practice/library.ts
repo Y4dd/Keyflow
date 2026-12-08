@@ -69,6 +69,11 @@ export interface Diatonic {
   pick: Pick
 }
 
+/** A key's secondary dominant (P8-T3): another chord's own V7, and that chord. */
+export interface Secondary extends Diatonic {
+  to: Diatonic
+}
+
 export interface Entry {
   /** The item "Drill this" opens. */
   item: string
@@ -80,8 +85,11 @@ export interface Entry {
   explain: string
   /** How many inversions the chord has (its tone count); 0 for a scale. */
   inversions: number
-  /** The key ("E♭ minor"), its diatonic triads by Roman numeral, and which one is shown (-1). */
-  key: { name: string; chords: Diatonic[]; shown: number }
+  /**
+   * The key ("E♭ minor"), its diatonic triads by Roman numeral, and which one is shown (-1); for a
+   * chord shown over the triads, its secondary dominants too, and which of them is shown (-1).
+   */
+  key: { name: string; chords: Diatonic[]; shown: number; secondary: Secondary[]; second: number }
   /** Hear it: a chord block then broken, a scale up and down; times from HEAR_BPM. */
   hear: SimEvent[]
 }
@@ -98,6 +106,22 @@ const NUMERALS: Record<KeyMode, string[]> = {
 const SEVENTHS: Record<KeyMode, string[]> = {
   major: ['Imaj7', 'ii7', 'iii7', 'IVmaj7', 'V7', 'vi7', 'viiø7'],
   minor: ['i7', 'iiø7', 'bIIImaj7', 'iv7', 'v7', 'bVImaj7', 'bVII7'],
+}
+/** Each key's secondary dominants (P8-T3), as written, each with the chord it is the V7 of. */
+const SECONDARY: Record<KeyMode, [string, string][]> = {
+  major: [
+    ['VI7', 'ii7'],
+    ['VII7', 'iii7'],
+    ['I7', 'IVmaj7'],
+    ['II7', 'V7'],
+    ['III7', 'vi7'],
+  ],
+  minor: [
+    ['I7', 'iv7'],
+    ['II7', 'v7'],
+    ['bIII7', 'bVImaj7'],
+    ['IV7', 'bVII7'],
+  ],
 }
 /** tonal's chord type id ("M", "m7b5") to the curriculum's quality ("maj", "m7b5"). */
 // shortcut: only CHORDS' qualities, so a groove numeral like 13 or 7#9 throws; add it to CHORDS when a groove uses one
@@ -162,7 +186,10 @@ export const idRoot = (root: string) => ROOTS[Note.chroma(root)!]!
  * A key's name and its chords for some Roman numerals, its tonic spelled as Jam spells it (C♯
  * minor, not D♭ minor) and each chord in the key's spelling.
  */
-function chordsInKey(key: Key, numerals: readonly string[]): Omit<Entry['key'], 'shown'> {
+function chordsInKey(
+  key: Key,
+  numerals: readonly string[],
+): Omit<Entry['key'], 'shown' | 'secondary' | 'second'> {
   const root = plain(keyName(key))
   return {
     name: pretty(root) + (key.mode === 'minor' ? ' minor' : ' major'),
@@ -184,20 +211,36 @@ function chordsInKey(key: Key, numerals: readonly string[]): Omit<Entry['key'], 
 export const keyOf = (tonic: string, mode: KeyMode, sevenths = false) =>
   chordsInKey({ tonic: Note.chroma(tonic)!, mode }, (sevenths ? SEVENTHS : NUMERALS)[mode])
 
+/** A key's secondary dominants, each with the chord it leads to. */
+export function secondaryOf(tonic: string, mode: KeyMode): Secondary[] {
+  const key = { tonic: Note.chroma(tonic)!, mode }
+  const to = chordsInKey(
+    key,
+    SECONDARY[mode].map(([, t]) => t),
+  ).chords
+  return chordsInKey(
+    key,
+    SECONDARY[mode].map(([v]) => v),
+  ).chords.map((c, i) => ({ ...c, to: to[i]! }))
+}
+
 /** A groove's own chords (P3-T9), each once, in its key (pass the transposed tonic). */
 export const grooveChords = (key: Key, rns: readonly string[]) =>
   chordsInKey(key, [...new Set(rns)])
 
 export function libraryEntry({ root, type, quality, inversion }: Pick, k: LibraryKey): Entry {
+  const same = (c: Diatonic) => idRoot(c.pick.root) === idRoot(root) && c.pick.quality === quality
+  const secondary = type === 'chord' ? secondaryOf(k.tonic, k.mode) : []
+  const second = secondary.findIndex(same)
+  // a secondary dominant keeps the key's triads, whose row has room for the V7s' line under it;
+  // the key's own 7ths take two lines, that line's room too, so the V7s give way to them (P8-T3)
   const sevenths =
     type === 'chord' &&
+    second < 0 &&
     ChordType.get(CHORDS[quality as keyof typeof CHORDS].tonal).intervals.length > 3
   const { name, chords } = keyOf(k.tonic, k.mode, sevenths)
-  const shown =
-    type === 'chord'
-      ? chords.findIndex((c) => idRoot(c.pick.root) === idRoot(root) && c.pick.quality === quality)
-      : -1
-  const key = { name, chords, shown }
+  const shown = type === 'chord' ? chords.findIndex(same) : -1
+  const key = { name, chords, shown, secondary: sevenths ? [] : secondary, second }
   if (type === 'scale') {
     const s = SCALES[quality as keyof typeof SCALES]
     const d = drillOf(`scale:${root}:${quality}:updown1`)
@@ -239,6 +282,15 @@ export function libraryEntry({ root, type, quality, inversion }: Pick, k: Librar
   const d = drillOf(`chord:${root}:${quality}:${variant}`)
   if (d.kind !== 'chord') throw new Error('unreachable')
   const inKey = chords[shown]
+  const sec = secondary[second]
+  // P8-T3: why it's there, by a move already known: the key's own V7 going home
+  const [v7, home] = sec
+    ? chordsInKey({ tonic: Note.chroma(k.tonic)!, mode: k.mode }, [
+        'V7',
+        k.mode === 'major' ? 'I' : 'i',
+      ]).chords
+    : []
+  const inv = inversion === 0 ? '' : d.prompt.slice(d.chordName.length)
   const nums = intervals.map((i) => Interval.get(i).num!)
   const ords = and(nums.map(ordinal))
   const rootName = d.names[d.tones[0]!]!
@@ -255,10 +307,12 @@ export function libraryEntry({ root, type, quality, inversion }: Pick, k: Librar
     item,
     // "Fm, the iv chord in C minor": the key's own symbol, then the inversion the prompt names
     title: inKey
-      ? `${inKey.symbol}${inversion === 0 ? '' : d.prompt.slice(d.chordName.length)}, the ${inKey.numeral} chord in ${name}`
-      : inversion === 0
-        ? d.chordName
-        : d.prompt,
+      ? `${inKey.symbol}${inv}, the ${inKey.numeral} chord in ${name}`
+      : sec
+        ? `${sec.symbol}${inv}, the V7 of ${sec.to.symbol} in ${name}`
+        : inversion === 0
+          ? d.chordName
+          : d.prompt,
     tones: d.answer.map((note) => ({
       note,
       name: d.names[pc(note)]!,
@@ -269,7 +323,7 @@ export function libraryEntry({ root, type, quality, inversion }: Pick, k: Librar
     // Learn's view can't scroll (P4-T11)
     // P4-T20: the keys counted from the root first, as the hint's ruler counts them (a 9th's 14
     // says it's past the octave, and the counts say every other note, so neither needs words)
-    explain: `${q.word}: ${formulaOf(d.tones)}, the ${ords} of ${rootName} major${
+    explain: `${sec ? `It leads to ${sec.to.symbol} as ${v7!.symbol} leads home to ${home!.symbol}. ` : ''}${q.word}: ${formulaOf(d.tones)}, the ${ords} of ${rootName} major${
       nums.includes(3) ? '' : `, the ${ordinal(nums[1]!)} in place of the 3rd`
     }${changes.length ? `, with ${changes.join('; ')}` : ''}. ${
       bass === 0 ? 'Root position' : `${ordinal(bass)} inversion`

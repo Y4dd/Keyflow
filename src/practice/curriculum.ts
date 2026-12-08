@@ -240,8 +240,18 @@ export const CURRICULUM: readonly Unit[] = [
 
   // P3-T4: each progression in all 12 keys, the grooves' keys first. They need the Roman-numeral
   // 7ths, so they open in the last stage; a comping run (P3-T11) is what plays them.
+  // P8-T3: one with a diminished 7th (°7) waits for the diminished triads too, which name the °.
+  // shortcut: Learn has no diminished 7th entry, so only the run's ghosted keys show its notes; add a
+  // dim7 entry to Learn if the °7 needs its own explanation.
   ...PROGRESSIONS.map((p) =>
-    u(`prog-${p.id}`, 'progressions', p.title, progItemsOf(p), 'rn-sevenths'),
+    u(
+      `prog-${p.id}`,
+      'progressions',
+      p.title,
+      progItemsOf(p),
+      'rn-sevenths',
+      ...(p.numerals.some((n) => n.includes('°')) ? ['triads-dim'] : []),
+    ),
   ),
 
   // P4-T4: scale degrees by ear, beside the stages. Like every track, it waits for the white keys

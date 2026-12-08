@@ -32,6 +32,31 @@ export const PROGRESSIONS: readonly Progression[] = [
   },
   { id: 'minor-iv', title: 'Minor i–iv', numerals: ['i7', 'iv7'], mode: 'minor' },
   { id: 'maj-IV', title: 'Major I–IV', numerals: ['Imaj7', 'IVmaj7'], mode: 'major' },
+  // P8-T3: a chord's own V7 (VI7 is the V7 of ii) and a diminished 7th passing up a half step
+  {
+    id: 'soul-VI7',
+    title: 'I–VI7–ii–V',
+    numerals: ['Imaj7', 'VI7', 'ii7', 'V7'],
+    mode: 'major',
+  },
+  {
+    id: 'passing-dim',
+    title: 'I–♯i°7–ii–V',
+    numerals: ['Imaj7', '#i°7', 'ii7', 'V7'],
+    mode: 'major',
+  },
+  {
+    id: 'soul-chain',
+    title: 'iii–VI7–ii–V chain',
+    numerals: ['iii7', 'VI7', 'ii7', 'V7'],
+    mode: 'major',
+  },
+  {
+    id: 'rising-dim',
+    title: 'I–I7–IV–♯iv°7',
+    numerals: ['Imaj7', 'I7', 'IVmaj7', '#iv°7'],
+    mode: 'major',
+  },
 ]
 
 /** The curriculum's root spellings: the grooves' keys first, then around the circle of fifths. */

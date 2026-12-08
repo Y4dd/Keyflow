@@ -15,7 +15,17 @@ describe('numeralOf', () => {
     expect(numeralOf(7, 'M', C)).toBe('V')
     expect(numeralOf(11, 'm7b5', C)).toBe('viiø7')
     expect(numeralOf(11, 'dim', C)).toBe('vii°')
-    expect(numeralOf(6, 'dim7', C)).toBe('bv°7')
+    // a diminished chord between degrees passes up from the lower one (P8-T3)
+    expect(numeralOf(6, 'dim7', C)).toBe('#iv°7')
+    expect(numeralOf(1, 'dim7', C)).toBe('#i°7')
+    expect(numeralOf(3, 'dim', C)).toBe('#ii°')
+    expect(numeralOf(9, '7', C)).toBe('VI7') // V7 of ii
+    // in a minor key its own ♭3, ♭6 and ♭7 stay flat: E♭°7 in C minor is on the key's ♭3
+    const cMinor = { tonic: 0, mode: 'minor' as const }
+    expect(numeralOf(3, 'dim7', cMinor)).toBe('biii°7')
+    expect(numeralOf(8, 'dim7', cMinor)).toBe('bvi°7')
+    expect(numeralOf(10, 'dim', cMinor)).toBe('bvii°')
+    expect(numeralOf(6, 'dim7', cMinor)).toBe('#iv°7')
     expect(numeralOf(0, 'aug', C)).toBe('I+')
     expect(numeralOf(0, 'mMaj7', C)).toBe('iMaj7')
     expect(numeralOf(7, '7sus4', C)).toBe('V7sus4')
@@ -94,6 +104,24 @@ describe('chartOf', () => {
     expect(chartOf(['viiø', 'Bø7', 'Bø'], C).chart!.progression).toEqual([
       { rn: 'viiø7', beats: 12 },
     ])
+  })
+
+  it('reads secondary dominants and passing diminished chords, as symbols or numerals (P8-T3)', () => {
+    const { chart, problems } = chartOf(['C A7', 'Dm7 G7', 'I V7/ii', 'C C♯dim7', 'I ♯i°7'], C)
+    expect(problems).toEqual([null, null, null, null, null])
+    expect(chart!.progression.map((s) => s.rn)).toEqual([
+      'I',
+      'VI7',
+      'ii7',
+      'V7',
+      'I',
+      'V7/ii', // as typed: the applied numeral, A7 as well
+      'I',
+      '#i°7',
+      'I',
+      '#i°7',
+    ])
+    expect(chordOf('V7/ii', 0)).toEqual(chordOf('VI7', 0))
   })
 
   it('keeps a slash chord’s bass, as a note or a numeral’s key degree (P8-T1)', () => {

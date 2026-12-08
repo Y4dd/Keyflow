@@ -7,7 +7,7 @@
 // chord ("C/E", "F/G", or "I/3", "IV/5" as numerals) keeps its bass (chordOf's "/degree").
 
 import { Chord, Note, RomanNumeral } from 'tonal'
-import { chordOf, pc, type Key, type ScaleId } from '../music/harmony.ts'
+import { chordOf, pc, raisedDim, type Key, type ScaleId } from '../music/harmony.ts'
 import { BEATS_PER_BAR, type Groove, type ProgressionStep } from './groove.ts'
 
 /** What harmonyAt reads from a groove: a chart is a groove without its backing. */
@@ -28,12 +28,19 @@ const UPPER: Record<string, string> = { M: '', aug: '+' }
 
 /**
  * The Roman numeral chordOf reads as this chord in `key` (degrees from the major scale in every
- * mode, flats for the notes between, case for minor), or null when it can't be written so.
+ * mode, flats for the notes between but a raised degree for a diminished chord off the key's own
+ * notes, case for minor), or null when it can't be written so.
  */
 export function numeralOf(root: number, quality: string, key: Key): string | null {
   const step = pc(root - key.tonic)
   const natural = MAJOR_STEPS.indexOf(step)
-  const degree = natural >= 0 ? DEGREES[natural]! : `b${DEGREES[MAJOR_STEPS.indexOf(step + 1)]!}`
+  // off the key a diminished chord is the degree below raised, as it passes up (♯i°7 to ii)
+  const degree =
+    natural >= 0
+      ? DEGREES[natural]!
+      : /^dim/.test(quality) && raisedDim(step, key.mode)
+        ? `#${DEGREES[MAJOR_STEPS.indexOf(step - 1)]!}`
+        : `b${DEGREES[MAJOR_STEPS.indexOf(step + 1)]!}`
   const lower = degree.toLowerCase()
   const candidates = [
     LOWER[quality] !== undefined ? lower + LOWER[quality] : null,
