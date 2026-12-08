@@ -1,0 +1,90 @@
+# Phase 11: Smaller Steps
+
+**Status:** see `PLAN.md`. **Depends on:** Phase 2 (sessions, the curriculum's stages), Phase 3 (Comp's runs, help and ramp), Phase 7 (Today). **Read first:** `CLAUDE.md`, [`../architecture.md`](../architecture.md), [`../learning-design.md`](../learning-design.md) (the Instructional-design checklist), and the research behind this phase: [`../design/research-2026-12-08-practice-granularity.md`](../design/research-2026-12-08-practice-granularity.md).
+
+## Goal
+
+The user's first real 15-minute day (2026-12-08) went from note drills straight to comping chords not yet learned: "We have structure but we lack granularity." This phase makes each step of a day small enough to take:
+- a day uses only what the learner has opened;
+- a new item gets a short acquisition phase in its first session;
+- Comp gets intermediate steps between a drilled chord and a run in time;
+- new items are named aloud as they're played.
+
+## In scope
+- Today's Apply blocks built only from opened material.
+- New and missed items coming back in the same session until played once unaided.
+- A comping ladder in Comp.
+- A "say the names" cue on new items, from the production effect.
+- The phase's design round.
+
+## Out of scope
+- Speech recognition or any use of the microphone for the say-the-names cue: it's a cue, never graded.
+- Re-ordering the curriculum's stages.
+- New content (chords, grooves, licks).
+
+---
+
+## Tasks
+
+**Order** (planned 2026-12-08): P11-T1, P11-T2 and P11-T3 touch different files (`today.ts`; the session queue; Comp), so they build in parallel. P11-T4 follows P11-T2, whose repeat tries it words. P11-T5 last. Every learner-facing line follows the Instructional-design checklist.
+
+### P11-T1: Today uses only what's open
+**Depends on:** P7-T1. **Model:** Opus.
+
+`planToday` (`src/practice/today.ts`) offers an Apply pillar only when the learner has opened its material:
+- **Comping** only once a chord unit is open (stage 3 or later, or a `prog:` item unlocked). Its no-progression fallback, a groove on its own chords, also needs the groove's chords open as drill items; otherwise it isn't offered.
+- **Solo** always qualifies, but it uses the scale today's session drills, or a scale the learner has open, before a groove's own `soloScale`.
+- **Leads** keeps its rule (licks rated from memory).
+
+When no pillar qualifies for a block, a short day's Apply is a free jam in today's scale, ungraded. `learning-design.md`'s "Session structure" gets one line saying Apply uses only opened material.
+- **Automated:** unit tests: a learner in the note-name and scale stages gets no comping block on a 15- or 30-minute day and gets Jam with a drilled scale; a learner with triads open and no progression gets comping only on a groove whose chords are all open; the existing `today.test` cases stay green.
+- **Manual:** none.
+
+### P11-T2: New items come back until right
+**Depends on:** P2-T6. **Model:** Opus.
+
+In a session, a new item, or a due item rated Again, comes back later in the same session, after at least two other drills, until it's played once unaided (Good or Easy). Each item gets at most three tries a session.
+- **Rating:** only the first attempt is rated. Repeats are practice: logged with a flag, like the unaided retry after the answer step. FSRS still schedules from the first attempt.
+- **Pace:** Today's Core minutes count the expected repeats; `SESSION` gets the gap and the cap as values; Practice more uses the same rule.
+- **Where:** the pure queue (`src/practice/session.ts`) and the store's queue (`src/state/session.ts`). `learning-design.md`'s "Session structure" gets a line: a new item reaches one unaided success before the session ends (retrieval to a criterion, then spaced relearning).
+- **Automated:** unit tests for the queue: a missed new item returns after two others, stops after an unaided pass or three tries, and the first attempt alone is rated. An e2e through the simulated source: a new chord answered wrong comes back, is played right, and the session ends.
+- **Manual:** none.
+
+### P11-T3: A comping ladder
+**Depends on:** P3-T11, P3-T6. **Model:** Opus.
+
+Comp gets steps as chips, like the lick ladder (P6-T4), between a drilled chord and the run in time:
+1. **Roots:** the left hand plays each chord's root on the change; the backing waits on each chord until it's played.
+2. **Shells:** root, 3rd and 7th (or the guide tones), still waiting.
+3. **Full voicing:** the run's voicing, still waiting.
+4. **In time:** today's run, on the tempo ramp, which alone is rated.
+
+A clean pass of a step offers the next one. The waiting steps are practice: not rated, help freely available. A known progression starts at In time, and any step can be chosen. The chips follow DESIGN.md and the `impeccable` skill.
+- **Automated:** through the simulated source: the backing holds on a chord until its root, shell or voicing is played; a clean pass offers the next step; only In time records a rating; a known progression opens at In time.
+- **Manual:** taste: are the steps the right size from the stand, and does the backing's wait feel natural?
+
+### P11-T4: Say the names
+**Depends on:** P11-T2. **Model:** Opus.
+
+Saying the note names aloud while playing a new chord or scale helps it stick. Evidence: the production effect, where saying an item aloud makes it more memorable than reading it silently ([MacLeod et al. 2010](https://uwaterloo.ca/memory-attention-cognition-lab/sites/default/files/uploads/files/jeplmc10-2.pdf); [review](https://journals.sagepub.com/doi/10.1177/0963721417691356)). Memorised verbal labels have also helped a motor sequence. The benefit comes partly from distinctiveness, so the cue is kept for new material, not every drill.
+- **Where the cue shows:**
+  - Learn's play-it step for a chord or scale: "Say each name as you press it: D, F♯, A."
+  - A new item's repeat tries in a session (P11-T2), after the miss line: "Say the names as you play." The cue carries no names here, which would give the answer away.
+  - The unaided retry after the answer step: "Play it again, saying the names."
+- **Rules:** names are spelled by key. It's never graded and never on a due review of a known item. It follows the checklist: at most two lines, the cue replacing the hint line, not stacking.
+- **Docs:** `learning-design.md` gains a "Production (say it aloud)" row in Principles → features.
+- **Automated:** e2e: the cue on Learn's play-it step with the key's spelling; on a new item's repeat with no names; never on a known item's review; the two-line rule held.
+- **Manual:** none.
+
+### P11-T5: Design round (phase end)
+**Depends on:** P11-T1 to P11-T4. **Model:** Opus.
+
+One Impeccable audit of the phase's screens (Today, the drill stage with its cue, Comp's ladder), at most three fix tasks, the rest to `docs/backlog.md`.
+
+---
+
+## Open questions
+- Should the waiting steps of the comping ladder (P11-T3) feed Today's Apply for a progression newly opened, before its first In time run?
+
+## Done when
+A 15-minute day for a learner in the early stages uses only what they've opened. A new item is played right at least once before the session ends. Comp can be climbed from roots to the run in time, and new items carry a cue to say the names aloud.
