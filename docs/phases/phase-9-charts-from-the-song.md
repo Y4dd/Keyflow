@@ -156,10 +156,18 @@ Measure Beat This!'s small model (MIT, about 8 MB, our own export) against `temp
 - **Real songs, report-only until `firstBeat` exists.** With detection off → on, the in-house chord lines were: a 22-bar song 100/100 → 100/100 (top-1/top-3 %), a 160-bar song 48/63 → 48/66, and a 104-bar song 65/87 → 67/75. The chord model's were 100/100 → 100/100, 54/85 → 54/79 and 67/84 → 68/85. Without ground truth for bar 1, the 104-bar song's top-3 drop can't be called right or wrong.
 - **Beat This! isn't measured yet.** The small model ("small0", about 8.1 MB, MIT code and weights) takes 22050 Hz mono as a 128-band log mel at 50 frames/s and gives frame-wise beat and downbeat logits. It has no ONNX port, so our export needs torch, torchaudio, einops, rotary-embedding-torch and soxr. The authors note the training audio is copyrighted. The weights and the Python packages are downloads that wait on the user's OK.
 
-### P9-T6: Design round (phase end)
+### P9-T6: Design round (phase end) [done 2026-12-08]
 **Depends on:** P9-T2, P9-T4, P9-T5. **Model:** Opus.
 
 One Impeccable audit of the Song view with the editor. At most three fix tasks; everything else goes to `docs/backlog.md`.
+
+**Built:** The audit is [`design/audit-2026-12-08-p9.md`](../design/audit-2026-12-08-p9.md), with its cited shots. It scored 15/20 (Good): on-theme, no red, no notation, nothing under 14px, every state fits at both sizes (Chromium; Firefox at 1280×720), no new detector finding.
+- **Three fix tasks** were given to the Main Agent:
+  - A song that starts on its downbeat loses its first bar: P9-T5's placement lands about 4 ms short of the second bar line and `tidy` keeps it there.
+  - A guess and a written bar look alike, and the guess looks heavier.
+  - The chord model's outcome, error and true cost (about 18 MB over the wire, not 32 MB) aren't on screen.
+- **Four smaller findings** went to `docs/backlog.md`.
+- **Not covered:** no separate-context critique, no touch or screen-reader pass; the songs were synthetic.
 
 ---
 
