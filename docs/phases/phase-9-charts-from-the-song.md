@@ -203,12 +203,23 @@ A guess's fill is lighter than a written bar's for any confidence above about 0.
 - **Words follow the look:** the help says "a dashed cell is a guess at the chord heard there, the line along its foot as long as the guess is sure" where it said "pale". The cells' accessible names are unchanged ("Bar 5: Am, a guess").
 - **Automated:** `chart-editor.spec.ts` measures a written cell and a guess: edge style, fill, weight, and the bar's length against the cell's width × `--conf`, in Chromium and Firefox.
 
-### P9-T9: The chord model says what happened on the chart's line (P9-T6 fix 3)
+### P9-T9: The chord model says what happened on the chart's line (P9-T6 fix 3) [done 2026-12-08]
 **Depends on:** P9-T4, P9-T8 (both edit the chart's cells). **Model:** Sonnet.
 
 Nothing marks that the model answered; an error's reason and the download size live only in a tooltip, and the tooltip's "32 MB" is about 18 MB over the wire. The chart's line says when the model's guesses are in, or why they aren't, and the size shown is the real transfer.
 - **Automated:** the line after the model answers, after a forced failure, and the size text.
 - **Manual:** none.
+
+**Built:**
+- **News on the line.** The chart's own line (`#song-chart-line`, a polite live region, so a screen reader hears it too) carries the model's news. It shows from the model's status change until the chart's text next changes. A missing key, a bar's problem or a missing beat still wins over it. Afterwards the line counts the bars again.
+- **The three lines,** each one row at 1280×720:
+  - while it works: "The chord model is listening, about 10 s (an 18 MB download the first time)."
+  - when it answers: "The chord model’s guesses are in the cells."
+  - after an error: "The chord model couldn’t run, so these guesses stay; Sharper guesses tries again."
+- **No reason beyond "couldn’t run".** The store keeps a status, not the worker's error, which would be technical.
+- **18 MB is the real transfer.** The weights are 14.2 MB and ORT's wasm 3.9 MB as Pages sends them gzipped; the "32 MB" was the raw files. The idle title and P9-T4's manual script now say 18 MB, and the script says "dashed" after P9-T8.
+- **A status from before the component mounted isn't news**, so reopening the Song view doesn't repeat it. Text typed and then undone brings the news back, a `shortcut` left as harmless.
+- **Automated:** `song-chord-model.spec.ts` reads the title's size, the line while the model listens (and that its row stays one line), the line once it answers, the line going once the chart is typed, and the error line (one line too), in Chromium and Firefox.
 
 ---
 

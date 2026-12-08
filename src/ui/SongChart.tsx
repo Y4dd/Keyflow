@@ -314,7 +314,7 @@ function ChartCells({ open }: { open: boolean }) {
             title={
               model === 'error'
                 ? 'The chord model couldn’t run, so these guesses stay. Press to try again.'
-                : 'Listens to the whole song with a chord model: a 32 MB download the first time, then about 10 seconds a song. Its guesses replace these.'
+                : 'Listens to the whole song with a chord model: an 18 MB download the first time, then about 10 seconds a song. Its guesses replace these.'
             }
             onClick={songChordModel.request}
           >
@@ -410,6 +410,14 @@ function ChartCells({ open }: { open: boolean }) {
   )
 }
 
+/** The chord model's news on the chart's line (P9-T9); 18 MB is the weights and ORT's wasm as Pages
+ *  sends them, gzipped. */
+const MODEL_LINE = {
+  loading: 'The chord model is listening, about 10 s (an 18 MB download the first time).',
+  done: 'The chord model’s guesses are in the cells.',
+  error: 'The chord model couldn’t run, so these guesses stay; Sharper guesses tries again.',
+}
+
 export function SongChart() {
   const ref = useRef<HTMLDetailsElement>(null)
   const [open, setOpen] = useState(false)
@@ -428,22 +436,31 @@ export function SongChart() {
   const key = useSongKeyStore((s) => s.confirmed)
   const grid = useSongTempoStore((s) => s.grid)
   const duration = useSongStore((s) => s.duration)
+  const model = useSongChordModelStore((s) => s.status)
+  // the model's news holds the line until the chart's text next changes; a status from before
+  // this mount isn't news. shortcut: text typed and undone brings it back, harmless.
+  const seen = useRef(model)
+  const [modelAt, setModelAt] = useState<string | null>(null)
+  useEffect(() => {
+    if (seen.current === model) return
+    seen.current = model
+    setModelAt(useSongChartStore.getState().text)
+  }, [model])
+  const news = model !== 'idle' && modelAt === text ? MODEL_LINE[model] : null
   const { bars, problems } = songChart.read()
   const bad = problems.findIndex((p) => p !== null)
   const songBars = grid ? Math.ceil(((duration - grid.offset) * grid.bpm) / 60 / BEATS_PER_BAR) : 0
   const counted = `${bars} ${bars === 1 ? 'bar' : 'bars'} from the grid’s first bar line`
   const line =
     bars === 0
-      ? 'Type the chords bar by bar, a | between bars.'
+      ? (news ?? 'Type the chords bar by bar, a | between bars.')
       : !key
         ? 'Close this and confirm the key first: the chords are read in it.'
         : bad >= 0
           ? `Bar ${bad + 1}: ${problems[bad]}`
           : !grid
             ? 'No beat was found in this song, so there are no bars to place these chords on.'
-            : bars < songBars
-              ? `${counted}, then again from the top.`
-              : `${counted}.`
+            : (news ?? (bars < songBars ? `${counted}, then again from the top.` : `${counted}.`))
 
   return (
     <details

@@ -72,10 +72,24 @@ test('the editor asks for the chord model, loaded then from our own site, and sh
   // the ask, in the Chords editor
   await page.getByTestId('song-chart').locator('summary').click()
   const ask = page.getByRole('button', { name: 'Sharper guesses' })
+  // its cost as Pages sends it, gzipped (P9-T9)
+  await expect(ask).toHaveAttribute('title', /an 18 MB download the first time/)
   await ask.click()
   await expect(page.getByRole('button', { name: 'Listening…' })).toBeDisabled()
+  // the chart's line says what the model is doing, then that it answered, until the chart changes
+  const line = page.locator('#song-chart-line')
+  await expect(line).toHaveText(
+    'The chord model is listening, about 10 s (an 18 MB download the first time).',
+  )
+  // the longest of its lines keeps the typed field's row one line at 1280×720
+  expect((await page.locator('.chart-text').boundingBox())!.height).toBeLessThan(44)
   await expect.poll(() => dev(page), { timeout: 90_000 }).toBe('done')
   await expect(ask).toBeHidden()
+  await expect(line).toHaveText('The chord model’s guesses are in the cells.')
+  const field = page.getByRole('textbox', { name: 'Chords' })
+  await field.fill('| Am |')
+  await expect(line).not.toContainText('chord model')
+  await field.fill('')
   // the cells now show the model's bars: a guess in every bar
   expect(
     await page.evaluate(() => JSON.stringify((window as DevWindow).__keyflow!.chords())),
@@ -114,6 +128,10 @@ test('without the model, the in-house suggestions stand', async ({ page }) => {
   await page.getByRole('button', { name: 'Sharper guesses' }).click()
   await expect.poll(() => dev(page), { timeout: 30_000 }).toBe('error')
   await expect(page.getByRole('button', { name: 'Sharper guesses: try again' })).toBeEnabled()
+  await expect(page.locator('#song-chart-line')).toHaveText(
+    'The chord model couldn’t run, so these guesses stay; Sharper guesses tries again.',
+  )
+  expect((await page.locator('.chart-text').boundingBox())!.height).toBeLessThan(44)
   expect(await page.evaluate(() => JSON.stringify((window as DevWindow).__keyflow!.chords()))).toBe(
     before,
   )
