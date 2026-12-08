@@ -20,7 +20,8 @@ A full DAW and multitrack recording.
 
 **Order** (planned 2026-12-05): wave 1 is P6-T1 and P6-T3, which share no file (the lab and the lick data). Then P6-T2 after T1 and P6-T4 after T3, then P6-T5 and P6-T7. P6-T6 runs only on a measured problem. Every learner-facing line follows `learning-design.md`'s Instructional-design checklist.
 
-### P6-T1: Guided sound lab [built 2026-12-05, manual check pending]
+### P6-T1: Guided sound lab [done 2026-12-08]
+_Checked (2026-12-08, the user): pass; taste: fine. Drive's +6.6 dB on low notes drew no comment, so it stays._
 **Depends on:** none. **Model:** Opus.
 
 Short interactive steps, each with one knob to explore, something to listen for, and a mini-challenge:
@@ -34,7 +35,8 @@ Short interactive steps, each with one knob to explore, something to listen for,
 
 **Built:** a sixth preset, **Lab Synth** (`lab-synth`, kind `lab`, mono), whose every part is a `KnobSpec` (Waveform, Cutoff, Resonance, Attack, Decay, Sustain, Release, Glide time, Wobble, Wobble rate, Drive, Sub, Sub path, Unison voices, Detune), so its knobs save with the settings and P6-T2's editor and P6-T7's grading read one model; choice knobs are indices, so later choices append. Its voice: seven oscillators always running in phase, each detuned to its slot (Detune 100% spreads 60 cents) and the unused ones gated, each at n^-0.75 of one voice's level (review: Tone's FatOscillator spreads its voices' phases, which cancels most harmonics at Detune 0) → 24 dB low-pass (Q 0.7 to 6.7) whose frequency is the cutoff times an LFO factor (Wobble 100% swings 4 octaves down; always Transport-synced, quarters, 8ths, 8th triplets or 16ths) → a tanh drive whose ±1 stays ±1, its input halved and its curve spanning ±2 so a resonant peak bends instead of clipping, and more drive adds grit, not level → amp envelope; a sine sub an octave down goes into the envelope (Clean) or into the drive (Through drive), the two paths crossfading in 5 ms so a switch under a held note doesn't click, so step 6 is heard, not told. Built or re-rated while a groove plays, the LFO restarts on the next beat, so it locks to the drums. No filter envelope: no step teaches one (P6-T2 can add the knob). The steps are pure data (`src/audio/presets/lab.ts`): each names its knobs before using the words, shows only them, starts from Lab Synth's plain defaults plus what the lesson needs (so a step never inherits the last one's wobble or drive; the start patches follow from the lessons, not taste), says what to listen for, and sets a challenge whose parts pass on a note heard with the knobs set (sound running; the glide parts only legato), and only while the keys play Lab Synth unsplit (the drawer can pick another sound in the lab), with "Start again" to reset a step. The lab is `#/lab` with no top-bar tab (a sixth tab would break the top bar's line, which fits with 8px to spare): the sound drawer links it beside Octave ("Build your own in the Sound lab"), and in place of Lab Synth's own knobs; the drawer's sleeve column widens to 560px so six sleeves stay one row. While the lab shows, the keys play Lab Synth over the whole keyboard (bass steps need the low keys); leaving puts the saved layout back, and the last step's "Jam with this sound" keeps Lab Synth as the main sound (checklist rule 12). Shortcuts: a tab closed in the lab leaves Lab Synth and the split off in saved settings; the first visit to the lab per page load resets Lab Synth to the step's start (saving sounds is P6-T2); progress (which steps are played through) lasts the visit. "Jam with this sound" carries the last step's patch, and Lab Synth's knobs show only in the lab, a step at a time: combining wobble, drive and sub in one sound is P6-T2's editor. Its colour is Lab Orchid (`--lab`, #d27cff), a new sound token kept off `done`'s green and the degree colours; the taste step can veto it. Tests: `lab.test.ts` walks every step's challenge (no part passes before its knobs are set, glide only legato), `driveCurve` unit tests, and `tests/e2e/lab.spec.ts` (the keys taken and given back, parts passing through the sim source, knobs changed under held notes with no page error, every step fitting at 1280×720 and 1536×730, and offline renders: the hottest settings under full scale, and undetuned unison stacks never quieter than one voice).
 
-### P6-T2: Preset editor and sharing [built 2026-12-05, manual check pending]
+### P6-T2: Preset editor and sharing [done 2026-12-08]
+_Checked (2026-12-08, the user): pass; taste: fine._
 **Depends on:** P6-T1 (both shape the preset model). **Model:** Opus.
 
 - Edit every preset parameter. Save to Dexie.
@@ -59,7 +61,8 @@ Short interactive steps, each with one knob to explore, something to listen for,
 - No manual check: nothing plays yet. Hearing the licks rides on P6-T4's check, the first place they sound.
 - For P6-T4 and P6-T5 (from the review): the engine bends by its own bend scale (the groove's solo scale, chromatic before one is sent), so a lick drill must send `scalePcs(lick.scale, tonic)` as that scale or a bend lands on the wrong pitch; decide whether to suggest only bar starts from `fitsAt`; a personal lick computes `grooves` with `fitsAt` rather than storing it.
 
-### P6-T4: Lick learning flow [built 2026-12-05, manual check pending]
+### P6-T4: Lick learning flow [done 2026-12-08]
+_Checked (2026-12-08, the user): pass. Taste: while playing a lick along, show where you are in it (P6-T12); the licks sound good, and the blues ones are the favourite._
 **Depends on:** P6-T3. **Model:** Opus.
 
 Listen → play along slowly with the notes shown → play along at full tempo with hints fading → play from memory → **use it in a jam** (the app suggests where it fits over the groove).
@@ -77,7 +80,8 @@ Listen → play along slowly with the notes shown → play along at full tempo w
 - **Sessions:** lick items stay out of Practice (like exercises), and their ratings don't pace the drills' new items (`loadRecentRatings`). P6-T5 should work out a personal lick's grooves with `fitsAt` rather than store them.
 - **Impeccable:** run in this task under the existing system (Operate mode, the Takes card's language); its interview step was skipped, since CLAUDE.md makes a task's design calls the builder's and taste goes to the manual check.
 
-### P6-T5: Save a lick from your own take [built 2026-12-05, manual check pending]
+### P6-T5: Save a lick from your own take [done 2026-12-08]
+_Checked (2026-12-08, the user): pass. Taste: the same as P6-T4's, where you are while playing along (P6-T12)._
 **Depends on:** P6-T3 and P6-T4 (the lick format and its items). **Model:** Opus.
 
 - Select a phrase in a recorded take's piano roll and save it as a personal lick, which can then be practiced in all keys.
@@ -135,6 +139,13 @@ The editor shows Filter env and Filter decay, which no lab step teaches, and hea
 
 **Built:** the editor's columns now use the steps' words: "Amp" is "Envelopes" ("Oscillator" is named in the Waveforms step). Filter's title gets a "?" (the Help tips pattern, beside the heading, not in it, so the heading's name stays "Filter") that says "Filter env opens Cutoff as each note starts, and Filter decay closes it again: listen for a bright snap at the start of each note that turns darker as it holds." (plain words: Funk Lead, the sound with that snap, is named nowhere in the lab) It is not a ninth step, because the two knobs only add to the Filter and Envelopes steps and a step would also bring them into the match game. It is not a visible line either: in the 173px column it took four lines and pushed the editor 58px past the card at 1280×720, while the "?" adds no height. Each column may carry a `help` in `LAB_GROUPS`. A unit test holds every column title to a step's words and every untaught knob to its column's help. `sounds.spec.ts` checks the Envelopes column and the tip's description, and the fit checks pass at both sizes. No manual check: there is no new sound or screen.
 
+
+### P6-T12: Licks show where you are while you play along (from P6-T4's and P6-T5's checks)
+**Depends on:** none. **Model:** Opus.
+
+The user (2026-12-08): while playing a lick along, there's no way to tell where you are in it. In Listen, At tempo and play-along, follow the lick as it plays. The grid's current note and step take the playing mark, a playhead crosses the grid in time, and the keyboard shows the next note to play before it's due. Notes already played dim, and a missed one stays marked in the existing miss style (dimmed, never red). Design with the `impeccable` skill; canvas reads state each frame, with no per-note React re-render.
+- **Automated:** Playwright through the simulated source: the mark follows the lick's timing, the next note shows ahead, and a reset on Again.
+- **Manual:** one taste step from the stand: play a lick along and say whether you always know where you are.
 ---
 
 ## Open questions

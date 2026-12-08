@@ -61,7 +61,7 @@ Each phase file stands alone: goal, scope, tasks with IDs and acceptance criteri
 | 3 | Comping mode | Done (2026-12-04); P3-T16, T17 taste checks deferred | [phase-3-comping.md](docs/phases/phase-3-comping.md) |
 | 4 | Solo coaching and ear training | Built (2026-12-05), P4-T15–T22 from the user's checks and the P4-T19 audit; 8 taste checks pending | [phase-4-solo-coaching-ear-training.md](docs/phases/phase-4-solo-coaching-ear-training.md) |
 | 5 | Song import | Checked (2026-12-08): every must-pass passed; P5-T12 open (readability, from the taste steps) | [phase-5-song-import.md](docs/phases/phase-5-song-import.md) |
-| 6 | Sound lab and leads library | Built (2026-12-05), P6-T9–T11 from the P6-T8 audit; 5 manual checks pending | [phase-6-sound-lab-leads.md](docs/phases/phase-6-sound-lab-leads.md) |
+| 6 | Sound lab and leads | Checked (2026-12-08) except P6-T7's must-pass; P6-T12 open (where you are in a lick) | [phase-6-sound-lab-leads.md](docs/phases/phase-6-sound-lab-leads.md) |
 | 7 | Practice coach and sound set | In progress (P7-T1, T3, T4 done; T9 next; T2, T5–T8, T10 after Phase 5's must-pass checks) | [phase-7-practice-coach-sound-set.md](docs/phases/phase-7-practice-coach-sound-set.md) |
 | 8 | Harmony for comping | Planned (2026-12-07); P8-T1–T5 check-free, so they build within the cap | [phase-8-harmony-for-comping.md](docs/phases/phase-8-harmony-for-comping.md) |
 | 9 | Charts from the song | Planned (2026-12-08); P9-T1 and T3 check-free, so they build within the cap | [phase-9-charts-from-the-song.md](docs/phases/phase-9-charts-from-the-song.md) |
