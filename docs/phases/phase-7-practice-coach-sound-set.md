@@ -328,6 +328,27 @@ One Impeccable audit of the phase's screens (Today and its blocks, the groove pa
 - **Doctor:** the design sidecar is stale (`/impeccable document` refreshes it), and DESIGN.md is 73 KB (compacting it needs the user's consent). Neither was run.
 - **Not covered:** the lick, Match and lab blocks, the chart while it plays, and Firefox. The detector ran on source.
 
+### P7-T11: Jam's top line names what blocks Play (P7-T8 fix 1)
+**Depends on:** P7-T10. **Model:** Sonnet.
+
+With Your chart chosen and a bar that doesn't read (or an empty field), Play is disabled, yet Jam's top line still says "Press Play, then solo in …" (rule 3). While Play is disabled for the chart, the top line names the blocker instead: the chart panel's own reason ("Fix bar 2 to play."), or "Type a chord to play." for an empty chart. Fold in dimming the disabled Play's yellow if the backlog entry covers it.
+- **Automated:** in Jam's chart spec, `| Hm7 |` makes the top line name bar 1 and not say "Press Play"; an empty field says to type a chord; a good chart brings "Press Play" back.
+- **Manual:** none.
+
+### P7-T12: an unscored Today block's end offers the next block (P7-T8 fix 2)
+**Depends on:** P7-T2. **Model:** Opus.
+
+P7-T2's brief says each block's end offers the next block as its one action. Recorded blocks do; unscored ones don't. Once a Comp block on the groove's own chords, a free Jam block, Match a sound or the Sound lab counts, the mode stays put with nothing saying the day goes on (only `DrillPanel` reads `useTodayStore`). Once an unscored block counts, the mode's line (or the top bar) offers "Next: <block>" as its one yellow action, which returns to Today's next step, and says it's part of today ("Block 2 of 4"). This overrules P7-T2's "stay in the mode" (decisions log, 2026-12-08). Verify each mode from source and the running app before fixing.
+- **Automated:** a 60-minute day skipped to its Comp block: play the groove, stop it, see "Next: …", press it, land on the next block in Today. One case per other unscored mode that the fix reaches.
+- **Manual:** one must-pass step only if the flow changes visibly; otherwise none.
+
+### P7-T13: Jam's chord row uses Learn's term (P7-T8 fix 3)
+**Depends on:** P7-T10, P7-T11 (both edit `src/ui/JamChart.tsx`). **Model:** Sonnet.
+
+Jam's Chart panel labels its second button row "Secondary dominants"; Learn's row for the same chords (P8-T3) is "Their own V7s" (rule 1). Rename the row "Their own V7s" and reword the ? tip's last sentence to match ("…then their own V7s, each the V7 of a chord in the key").
+- **Automated:** update the spec's label locators, if any.
+- **Manual:** none.
+
 ---
 
 ## Open questions
