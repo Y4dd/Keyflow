@@ -38,6 +38,8 @@ interface SongCase {
   bar1?: boolean
   /** A synthetic song's beats of clicks before its first chord. */
   pickup?: number
+  /** A synthetic song's first click, s: 0.4 unless given. */
+  start?: number
 }
 interface SongInfo {
   duration: number
@@ -134,7 +136,8 @@ async function checkSong(page: Page, c: SongCase, input: Input): Promise<string[
     notes.push(`grid ${(drift * 1000).toFixed(0)} ms from the first downbeat`)
     expect.soft(Math.abs(drift), 'the grid within 30 ms of firstBeat').toBeLessThan(0.03)
     const presses = ((Math.round(beats) % 4) + 4) % 4 // later moves Beat 1 a beat later
-    if (c.bar1) expect.soft(presses, 'bar 1 found with no Beat 1 press').toBe(0)
+    // bar 1 is the song's first bar, not one a whole bar later (P9-T7)
+    if (c.bar1) expect.soft(Math.abs(Math.round(beats)), 'bar 1 found with no Beat 1 press').toBe(0)
     if (c.lastBeat !== undefined) {
       const late = (grid.offset - c.lastBeat) / beat
       const drift = (late - Math.round(late)) * beat
@@ -229,12 +232,12 @@ async function checkSong(page: Page, c: SongCase, input: Input): Promise<string[
   return notes
 }
 
-// A synthetic song for CI: Am Dm E Am at 100 BPM from 0.4 s, twice, a click on every beat; a
-// pickup's clicks come first and move the chords later.
-function synthetic(pickup = 0): Buffer {
+// A synthetic song for CI: Am Dm E Am at 100 BPM from 0.4 s (or `start`), twice, a click on every
+// beat; a pickup's clicks come first and move the chords later.
+function synthetic(pickup = 0, start = 0.4): Buffer {
   const rate = 22050
   const [bpm, bars] = [100, 8]
-  const first = 0.4 + (pickup * 60) / bpm
+  const first = start + (pickup * 60) / bpm
   const bar = (4 * 60) / bpm
   const chords = [
     [57, 60, 64],
@@ -280,10 +283,20 @@ for (const c of [
     bar1: true,
     pickup: 2,
   },
+  // P9-T7: on its first downbeat at 0:00, as a trimmed file is; bar 1 is the first bar, not the second
+  {
+    file: 'd.wav',
+    key: 'A minor',
+    bpm: 100,
+    chords: '| Am | Dm | E | Am |',
+    firstBeat: 0,
+    bar1: true,
+    start: 0,
+  },
 ])
   test(`the song checks pass on synthetic ${c.file} at ${c.bpm} BPM`, async ({ page }, info) => {
     test.setTimeout(90_000)
-    const buffer = synthetic(c.pickup)
+    const buffer = synthetic(c.pickup, c.start)
     const notes = await checkSong(page, c, { name: c.file, mimeType: 'audio/wav', buffer })
     console.log(`[songs] synthetic ${c.file}: ${notes.join('; ')}`)
     expect(info.errors).toEqual([]) // the soft checks too

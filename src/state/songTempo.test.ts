@@ -72,6 +72,29 @@ describe('songTempo', () => {
     expect(useSongTempoStore.getState().guess).toEqual(guess)
   })
 
+  it('keeps a bar line a hair before 0:00 as bar 1, so a song on its downbeat keeps its first bar (P9-T7)', () => {
+    // as heard on a song that starts on its downbeat: beat 2, three beats before the second bar line
+    const heard = { bpm: 119.987, offset: 0.496 }
+    useSongTempoStore.setState({ guess: heard, heard, grid: heard })
+    songTempo.placeBarOne(() => 3)
+    expect(grid().offset).toBeCloseTo(0.496 + 1.5 * (120 / 119.987) - 2 * (120 / 119.987), 9) // −4 ms
+    // a pickup keeps its own bar, and a bar line 60 ms before 0:00 is before the song
+    for (const [offset, kept] of [
+      [0.246, 0.246],
+      [0.996, 0.996],
+      [-0.06, 1.94],
+    ]) {
+      const g = { bpm: 120, offset: offset! }
+      useSongTempoStore.setState({ guess: g, heard: g, grid: g })
+      songTempo.placeBarOne(() => 0)
+      expect(grid().offset).toBeCloseTo(kept!, 9)
+    }
+    // a nudge just past 0:00 stays there rather than wrapping a bar on
+    useSongTempoStore.setState({ grid: { bpm: 120, offset: 0 } })
+    songTempo.nudge(-0.01)
+    expect(grid().offset).toBeCloseTo(-0.01, 9)
+  })
+
   it('starts a new count after a two-second gap', () => {
     for (const t of [0, 600, 1200, 1800]) songTempo.tap(t)
     songTempo.tap(5000)

@@ -17,14 +17,14 @@ const F = [53, 57, 60]
 const G = [55, 59, 62]
 const BARS = [C, AM, F, G, C, AM, F, G]
 
-function songWav(rate = 22050): Buffer {
+function songWav(rate = 22050, bars = BARS): Buffer {
   const beat = 60 / BPM
-  const seconds = FIRST + BARS.length * 4 * beat + 0.5
+  const seconds = FIRST + bars.length * 4 * beat + 0.5
   const samples = new Float32Array(Math.round(seconds * rate))
   for (let i = 0; i < samples.length; i++) {
     const t = i / rate
     const bar = Math.floor((t - FIRST) / (4 * beat))
-    const notes = BARS[bar]
+    const notes = bars[bar]
     if (!notes) continue
     let v = 0
     for (const m of notes) v += Math.sin(2 * Math.PI * 440 * 2 ** ((m - 69) / 12) * t)
@@ -41,13 +41,13 @@ function songWav(rate = 22050): Buffer {
   return wavOf(samples, rate)
 }
 
-async function openChart(page: Page) {
+async function openChart(page: Page, bars = BARS) {
   await page.goto('/#/song')
   await page.waitForFunction(() => (window as DevWindow).__keyflow !== undefined)
   await page.getByTestId('song-file').setInputFiles({
     name: 'changes.wav',
     mimeType: 'audio/wav',
-    buffer: songWav(),
+    buffer: songWav(22050, bars),
   })
   await expect(page.getByTestId('song-tempo').getByRole('spinbutton')).toHaveValue('120.0')
   await page.getByRole('combobox', { name: 'Another key' }).selectOption({ label: 'C major' })
@@ -58,6 +58,16 @@ async function openChart(page: Page) {
 }
 
 const cell = (page: Page, bar: number) => page.locator(`.chart-cell[data-bar="${bar}"]`)
+
+// P9-T7: twelve bars of the same song put its placed downbeat 4 ms short of the second bar line;
+// the bar line just before 0:00 is still the song's first bar
+test('a song that starts on its downbeat keeps its first bar as bar 1', async ({ page }) => {
+  await openChart(page, [...BARS, ...BARS.slice(0, 4)])
+  await expect(cell(page, 1).locator('.chart-cell-chord')).toHaveText('C')
+  type Grid = { __keyflow: { song(): { grid: { offset: number } } } }
+  const offset = await page.evaluate(() => (window as unknown as Grid).__keyflow.song().grid.offset)
+  expect(Math.abs(offset)).toBeLessThan(0.03)
+})
 
 test('the cells write the chart: accept, replace, split and apply to similar bars', async ({
   page,

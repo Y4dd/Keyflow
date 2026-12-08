@@ -169,12 +169,26 @@ One Impeccable audit of the Song view with the editor. At most three fix tasks; 
 - **Four smaller findings** went to `docs/backlog.md`.
 - **Not covered:** no separate-context critique, no touch or screen-reader pass; the songs were synthetic.
 
-### P9-T7: Bar 1 keeps a song's first bar (P9-T6 fix 1)
+### P9-T7: Bar 1 keeps a song's first bar (P9-T6 fix 1) [done 2026-12-08]
 **Depends on:** P9-T5. **Model:** Opus.
 
 On a song that starts on its downbeat at 0:00, P9-T5 places bar 1 at 1.996 s, 4 ms short of the second bar line, and `tidy` in `songTempo.ts` keeps it there, so a chart typed from the start plays a bar late. Allow about 50 ms of tolerance before 0:00 so the first bar line stays bar 1. Pickups of 0.25 s and 1 s must still place correctly.
 - **Automated:** a synthetic song starting on its downbeat at 0:00 keeps bar 1 at 0; the pickup cases still pass.
 - **Manual:** none.
+
+**Built:**
+- **A bar line up to 50 ms before 0:00 is bar 1** (`EARLY_S` in `songTempo.ts`'s `tidy`), kept as a negative offset rather than clamped to 0, so every beat stays where it was heard. A bar line further back is still before the song, and pickups place as before (0.246 s and 0.996 s in the unit test).
+- **Nudges behave the same way.** A nudge just past 0:00 now stays there instead of wrapping a bar on; the wrap point moved from 0 to −50 ms. Beat 1's presses and Half/Double are unchanged.
+- **Every reader of the offset takes a negative one.** That covers the chord chroma (frames clamp), the chart score, takes, the lens and backup validation; there's no Dexie change.
+- **Tests:**
+  - A unit case reproduces the audit's numbers: heard on beat 2 at 119.987 BPM, placed 3 beats on, bar 1 now lands at −4 ms.
+  - `chart-editor.spec` loads the audit's 12-bar song, whose cell 1 read Am before the fix and now reads C at an offset under 30 ms.
+  - `songs-local.spec` adds synthetic d.wav on its downbeat at 0:00, and its bar-1 check now fails a grid a whole bar late; before, it only counted presses mod 4.
+- **Left as they are** (from review):
+  - Bar 1's own beat line at −4 ms isn't drawn or snapped to (`beatTimes` starts at 0:00). It's one 1px line at the waveform's edge, and a loop end loses at most 50 ms.
+  - A file trimmed to exactly N bars counts a sliver bar N+1 (`songBars` rounds up), as decoder padding already could at offset 0.
+  - A user grid saved within 50 ms of the second bar line jumps a bar on its next nudge, once.
+
 
 ### P9-T8: A guess reads as unconfirmed at a glance (P9-T6 fix 2) [built 2026-12-08, manual check pending]
 **Depends on:** P9-T2, P9-T4. **Model:** Opus.

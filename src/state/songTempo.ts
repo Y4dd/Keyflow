@@ -26,7 +26,7 @@ export interface SongTempoState {
   guess: BeatGrid | null
   /** The estimate as tempo.ts read it, before bar 1 is placed from the harmony (P9-T5). */
   heard: BeatGrid | null
-  /** The grid in use: the estimate until the user corrects it. Its offset is a downbeat (a nudge brings it into the first bar). */
+  /** The grid in use: the estimate until the user corrects it. Its offset is a downbeat (a nudge brings it into the first bar, or up to 50 ms before 0:00). */
   grid: BeatGrid | null
   /** Tap tempo's taps, performance ms. */
   taps: number[]
@@ -41,10 +41,17 @@ export const useSongTempoStore = create<SongTempoState>(() => ({
 
 const set = useSongTempoStore.setState
 const get = useSongTempoStore.getState
-/** The grid with its downbeat moved into the first bar, so the bar before the song never counts. */
+/** A bar line this close before 0:00 is the song's first downbeat, heard a hair early (P9-T7). */
+const EARLY_S = 0.05
+/**
+ * The grid with its downbeat moved into the first bar, so the bar before the song never counts;
+ * a bar line up to EARLY_S before 0:00 stays bar 1, as a negative offset, so a song that starts on
+ * its downbeat keeps its first bar.
+ */
 const tidy = ({ bpm, offset }: BeatGrid): BeatGrid => {
   const bar = (BEATS_PER_BAR * 60) / bpm
-  return { bpm, offset: offset - Math.floor(offset / bar) * bar }
+  const first = offset - Math.floor(offset / bar) * bar
+  return { bpm, offset: first > bar - EARLY_S ? first - bar : first }
 }
 /** Where the harmony puts bar 1 on a grid, in its beats; none until the chords are read. */
 let phaseOf: ((g: BeatGrid) => number) | null = null
