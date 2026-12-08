@@ -9,7 +9,11 @@ import { shownGroove, useGrooveStore } from '../state/groove.ts'
 import { useLibraryStore } from '../state/library.ts'
 import { pillClick, useShellStore } from '../state/route.ts'
 import { useViewStore } from '../state/view.ts'
+import { HelpTip } from './HelpTip.tsx'
 import { PedalModeName } from './SoundPanel.tsx'
+
+// The "?" beside a second chord name (P8-T2).
+const TWO_NAMES = 'These keys spell two chords, each counted from a different root.'
 
 // Shows what is played (P2-T9), the held notes and the pedal as received from the input bus.
 // The pedal is the Pedal pill (P2-T38): its dot is dashed before first use, a ring when up and
@@ -25,6 +29,7 @@ export function LiveInput() {
   const pedalMode = useAudioStore((s) => s.expression.pedalMode)
   const pedalOpen = useShellStore((s) => s.drawer === 'pedal')
   const chordRef = useRef<HTMLElement>(null)
+  const alsoRef = useRef<HTMLElement>(null)
   const notesRef = useRef<HTMLElement>(null)
   const pedalRef = useRef<HTMLElement>(null)
 
@@ -58,8 +63,27 @@ export function LiveInput() {
       const spelled = drill ? drill.names : names
       if (chordRef.current) {
         // an open drill has its own key, so no numeral in another key
-        const { name, numeral } = nameHeld(sounding.notes(), spelled, drill ? null : key)
-        chordRef.current.textContent = numeral ? `${name} · ${numeral}` : name || '–'
+        const named = nameHeld(sounding.notes(), spelled, drill ? null : key)
+        const { name, numeral } = named
+        // not in a drill, whose stage may not have named the other chord yet (checklist rule 10)
+        const also = drill ? null : named.also
+        const label = numeral ? `${name} · ${numeral}` : name || '–'
+        // the same notes' second name, muted after the first, and the tip that says why (P8-T2)
+        if (chordRef.current.dataset.label !== `${label}|${also}`) {
+          chordRef.current.dataset.label = `${label}|${also}`
+          chordRef.current.replaceChildren(
+            label,
+            ...(also
+              ? [
+                  Object.assign(document.createElement('span'), {
+                    className: 'chord-also',
+                    textContent: ` · ${also}`,
+                  }),
+                ]
+              : []),
+          )
+          alsoRef.current!.hidden = !also
+        }
       }
       if (notesRef.current) {
         const notes = [...held].sort((a, b) => a - b)
@@ -93,7 +117,12 @@ export function LiveInput() {
     <>
       <dl className="live">
         <dt hidden={!chordOn}>Playing</dt>
-        <dd ref={chordRef} className="chord-name" data-testid="chord-name" hidden={!chordOn} />
+        <dd className="chord-name" hidden={!chordOn}>
+          <span ref={chordRef} data-testid="chord-name" />
+          <span ref={alsoRef} className="chord-why" hidden>
+            <HelpTip about="two chord names" text={TWO_NAMES} />
+          </span>
+        </dd>
         <dt>Held notes</dt>
         <dd ref={notesRef} className="held" data-testid="held-notes" />
       </dl>

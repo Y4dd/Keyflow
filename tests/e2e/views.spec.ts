@@ -300,6 +300,7 @@ for (const size of FIT_SIZES) {
         const box = (s: string) => document.querySelector(s)!.getBoundingClientRect()
         const r = box('.readout')
         const outside = [...document.querySelectorAll('.readout button, .readout .hint')]
+          .filter((e) => e.getClientRects().length > 0) // not a hidden one, as the second name's "?"
           .map((e) => e.getBoundingClientRect())
           .filter((b) => b.top < r.top - 0.5 || b.bottom > r.bottom + 0.5)
         return {

@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
+import { FIT_SIZES } from './fit.ts'
 
 // The e2e build has dev tools on (see playwright.config.ts), so window.__keyflow exists.
 interface DevApi {
@@ -152,6 +153,51 @@ test('the readout names a chord, an inversion, a note and a pedal-held chord', a
   await expect(label).toHaveText('Gm · iv')
   await inject([{ kind: 'pedal', down: false }])
   await expect(label).toHaveText('–')
+})
+
+// P8-T2: notes with two names show both, the second muted, and a "?" says why; one name, no "?".
+test('a chord with a second name shows both, and the tip says why', async ({ page }) => {
+  await page.goto('/#/jam')
+  await page.waitForFunction(() => (window as DevWindow).__keyflow !== undefined)
+  await page.locator('.view').click({ position: { x: 5, y: 5 } }) // starts sound: the readout shows
+  await expect(page.getByTestId('audio-status')).toHaveAttribute('data-status', 'running')
+  const inject = (events: unknown[]) =>
+    page.evaluate((e) => (window as DevWindow).__keyflow!.inject(e), events)
+  const on = (...notes: number[]) => notes.map((note) => ({ kind: 'noteOn', note }))
+  const off = (...notes: number[]) => notes.map((note) => ({ kind: 'noteOff', note }))
+  const label = page.getByTestId('chord-name')
+  const why = page.getByRole('button', { name: 'About two chord names' })
+
+  await inject(on(60, 64, 67, 69)) // C E G A, in D minor
+  await expect(label).toHaveText('C6 · ♭VII · Am7/C')
+  await expect(label.locator('.chord-also')).toHaveText(' · Am7/C')
+  await expect(why).toBeVisible()
+  await expect(why).toHaveAccessibleDescription(/^These keys spell two chords/)
+  // the tip opens whole over the view, nothing clipping it, for the longest name at both sizes
+  await inject([...off(60, 64, 67, 69), ...on(59, 62, 65, 69)])
+  await expect(label).toHaveText('Bm7♭5 · vi° · Dm6/B')
+  const tip = page.locator('.chord-why [role="tooltip"]')
+  for (const size of FIT_SIZES) {
+    await page.setViewportSize(size)
+    await why.focus()
+    await expect(tip).toBeVisible()
+    const hit = await tip.evaluate((t) => {
+      const r = t.getBoundingClientRect()
+      const at = (x: number, y: number) => t.contains(document.elementFromPoint(x, y))
+      return [
+        at(r.left + 4, r.top + 4),
+        at(r.right - 4, r.top + 4),
+        at(r.left + 4, r.bottom - 4),
+        at(r.right - 4, r.bottom - 4),
+      ]
+    })
+    expect(hit, `each corner of the tip shows at ${size.width}`).toEqual([true, true, true, true])
+    await why.blur()
+  }
+
+  await inject([...off(59, 62, 65, 69), ...on(62, 65, 69)])
+  await expect(label).toHaveText('Dm · i')
+  await expect(why).toBeHidden()
 })
 
 test('one setting hides the chord name', async ({ page }) => {

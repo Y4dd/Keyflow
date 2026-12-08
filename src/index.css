@@ -593,6 +593,7 @@ strong {
 /* One line over the keys, always the same height so nothing moves while you play: sound, what is
    played, held notes and pedal, then the zones' sounds at the right. */
 .readout {
+  position: relative; /* the second chord name's tip opens from here (P8-T2) */
   display: flex;
   align-items: center;
   gap: 8px 24px;
@@ -610,6 +611,40 @@ strong {
   overflow: hidden;
 }
 
+/* A chord's second name (P8-T2), muted after the first, then its "?". */
+.readout .chord-also {
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--bone-muted);
+}
+
+.readout .chord-why {
+  margin-left: 8px;
+  vertical-align: 3px;
+}
+
+.readout .chord-why[hidden] {
+  display: none;
+}
+
+/* Its tip opens from the readout's left, upward over the view: placed by the readout, not the
+   "?", so the row's clipping can't cut it, whatever the name's length. */
+.readout .chord-why .help-tip {
+  position: static;
+}
+
+.readout .chord-why [role='tooltip'] {
+  top: auto;
+  bottom: 100%;
+  left: 0;
+  margin: 0 0 8px;
+  white-space: normal;
+}
+
+.readout .chord-why [role='tooltip']::before {
+  inset: auto 0 -8px;
+}
+
 .readout .live dd {
   min-width: 10ch;
   margin-right: 12px;
@@ -617,6 +652,7 @@ strong {
 
 .readout .live .held {
   flex: 0 1 auto;
+  min-width: 0; /* gives way to a second chord name (P8-T2) as an ellipsis, not cut at the row's end */
   overflow: hidden;
   text-overflow: ellipsis;
 }

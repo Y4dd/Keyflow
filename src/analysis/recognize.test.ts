@@ -436,15 +436,43 @@ describe('nameHeld', () => {
     ['a cluster names nothing', [60, 62, 64], '', null],
   ]
   it.each(cases)('%s', (_, held, name, numeral) => {
-    expect(nameHeld(held, names, G)).toEqual({ name, numeral })
+    expect(nameHeld(held, names, G)).toEqual({ name, numeral, also: null })
   })
 
   it('spells by key and gives no numeral without one', () => {
     const flats = noteNames({ tonic: 3, mode: 'major' }, 'major pentatonic')
-    expect(nameHeld([63, 67, 70], flats, null)).toEqual({ name: 'E♭', numeral: null })
+    expect(nameHeld([63, 67, 70], flats, null)).toEqual({ name: 'E♭', numeral: null, also: null })
     expect(nameHeld([70, 75, 79], flats, { tonic: 3, mode: 'major' })).toEqual({
       name: 'E♭/B♭',
       numeral: 'I',
+      also: null,
+    })
+  })
+
+  // P8-T2: the same notes' second everyday name, the lowest note's chord first.
+  const C = { tonic: 0, mode: 'major' as const }
+  const inC = noteNames(C, 'major pentatonic')
+  const seconds: [string, number[], string, string | null][] = [
+    ['C6 is also Am7 over C', [60, 64, 67, 69], 'C6', 'Am7/C'],
+    ['Am7 is also C6 over A', [57, 60, 64, 67], 'Am7', 'C6/A'],
+    ['Dm7 is also F6 over D', [62, 65, 69, 72], 'Dm7', 'F6/D'],
+    ['Bm7♭5 is also Dm6 over B', [59, 62, 65, 69], 'Bm7♭5', 'Dm6/B'],
+    ['a plain triad has none (not Em♯5/C)', [60, 64, 67], 'C', null],
+    ['a maj7 has none (not Emb6/C)', [60, 64, 67, 71], 'Cmaj7', null],
+    ['a dim7 has none of its own inversions', [60, 63, 66, 69], 'Cdim7', null],
+    ['an aug triad has none of its own inversions', [60, 64, 68], 'Caug', null],
+    ['a sus chord has none (not Fsus2/C)', [60, 65, 67], 'Csus4', null],
+    ['a slash triad has none', [55, 65, 69, 72], 'F/G', null],
+  ]
+  it.each(seconds)('%s', (_, held, name, also) => {
+    expect(nameHeld(held, inC, C)).toMatchObject({ name, also })
+  })
+
+  it('spells the second name by key', () => {
+    const E = { tonic: 3, mode: 'major' as const }
+    expect(nameHeld([60, 63, 67, 70], noteNames(E, 'major pentatonic'), E)).toMatchObject({
+      name: 'Cm7',
+      also: 'E♭6/C',
     })
   })
 })

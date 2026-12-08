@@ -44,11 +44,28 @@ Staves or any notation; a chord encyclopedia (oolimo's 1,700-chord list); settin
   - tonal's names follow the slash name, for P8-T2.
 - **Tests:** a Playwright test (`song.spec.ts`) types `| C/E | F/G |`, checks that G lights as a chord tone over F/G, and checks that F over G played through the simulated source is named F/G. The live label's numeral is in Jam's key, not the song's (existing behaviour).
 
-### P8-T2: A chord's second name
+### P8-T2: A chord's second name [done 2026-12-07]
 **Depends on:** P8-T1 (recognition). **Model:** Sonnet.
 
 When recognition finds two fitting names (Am7/C and C6), the live chord label shows both, the more likely first (`Am7/C · C6`). Today every caller takes only the first. Add one short "why both" tip in plain words, following the checklist.
 - **Automated:** recognition tests, and the label through the simulated source. No manual check.
+
+**Built:**
+- **Order follows the bass you hear:** the chord rooted on the lowest note comes first, so C E G A over C reads `C6 · ♭VII · Am7/C`, and A C E G reads `Am7`, also `C6/A`. The Main Agent chose this; the brief's `Am7/C · C6` was an illustration, not a ranking rule.
+- **Recognition:** `nameHeld` returns `also`, tonal's next name that is an everyday chord (P8-T1's PLAIN set) of another kind than the first.
+  - So C6 is also Am7/C, Dm7 is also F6/D, and Bm7♭5 is also Dm6/B.
+  - None for a plain triad (not Em♯5/C), a maj7, a sus chord, a slash triad, or a dim7 or aug chord's own inversions.
+  - `detectChord` and its `[0]` readers (why.ts, whyKeys.ts) are unchanged.
+- **The label:**
+  - The numeral stays with its own chord, and the second name follows, muted and smaller (18px `bone-muted`).
+  - It is left out while a drill is open, whose stage may not have named the other chord (checklist rule 10).
+  - A "?" beside it says "These keys spell two chords, each counted from a different root." It shows only while a second name does.
+  - Its sentence opens upward from the readout's left edge, placed by the readout, so the row's clipping can't cut it whatever the name's length.
+- **Room:** Held notes give way to the second name as an ellipsis, as they already did to a long name (`min-width: 0`; before, they were cut off at the row's end). At 1536 every two-name chord leaves them whole; at 1280 Bm7♭5 · vi° · Dm6/B leaves them only the ellipsis.
+- **Tests:**
+  - Unit tests for each kind of second name and its spelling by key.
+  - `input.spec` plays C E G A and B D F A through the simulated source in Jam, checks the label, and checks the tip's four corners show at both fit sizes. That check fails when the tip is clipped.
+  - `views.spec`'s dock-budget test skips hidden buttons (the hidden "?").
 
 ### P8-T3: Secondary dominants and passing diminished chords
 **Depends on:** P8-T1 (`music/harmony.ts`). **Model:** Opus.

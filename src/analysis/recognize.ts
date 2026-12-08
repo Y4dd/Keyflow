@@ -208,7 +208,8 @@ const NUMERALS = ['I', '♭II', 'II', '♭III', 'III', 'IV', '♭V', 'V', '♭VI
  * What the readout calls the held notes (P2-T9): one note's name, two pitch classes' interval
  * (lowest note up, within the octave), or the chord with its bass as a slash chord ("Em/G"),
  * spelled by `names` (as for detectChord). With a key, a chord also gets its Roman numeral there
- * ("vi"). The name is empty when nothing is held or no chord fits.
+ * ("vi"). The name is empty when nothing is held or no chord fits. `also` is a second name the
+ * same notes have (P8-T2): C E G A is C6, also Am7/C.
  * shortcut: the numeral is the root's degree and the triad's case only (no 7 or other
  * extensions); add the extension if the learner wants "vi7".
  */
@@ -216,17 +217,20 @@ export function nameHeld(
   held: readonly number[],
   names: readonly string[],
   key: Key | null,
-): { name: string; numeral: string | null } {
+): { name: string; numeral: string | null; also: string | null } {
   const notes = sorted(held)
   const pcs = [...new Set(notes.map(pc))]
-  if (pcs.length === 0) return { name: '', numeral: null }
-  if (pcs.length === 1) return { name: names[pcs[0]!]!, numeral: null }
-  if (pcs.length === 2) return { name: INTERVALS[pc(pcs[1]! - pcs[0]!)]!, numeral: null }
-  const found = detectChord(notes, names)[0]
-  if (!found) return { name: '', numeral: null }
-  const name = pretty(found).replace(/^([A-G][♭♯]?)M(?=\/|$)/, '$1') // a major triad: the root alone
+  const none = { numeral: null, also: null }
+  if (pcs.length === 0) return { name: '', ...none }
+  if (pcs.length === 1) return { name: names[pcs[0]!]!, ...none }
+  if (pcs.length === 2) return { name: INTERVALS[pc(pcs[1]! - pcs[0]!)]!, ...none }
+  const all = detectChord(notes, names)
+  const found = all[0]
+  if (!found) return { name: '', ...none }
+  const name = shown(found)
+  const also = secondName(all)
   const chord = Chord.get(found)
-  if (!key || !chord.tonic) return { name, numeral: null }
+  if (!key || !chord.tonic) return { name, numeral: null, also }
   const degree = NUMERALS[pc(Note.chroma(chord.tonic)! - key.tonic)]!
   const numeral =
     chord.quality === 'Minor'
@@ -236,7 +240,24 @@ export function nameHeld(
         : chord.quality === 'Augmented'
           ? `${degree}+`
           : degree
-  return { name, numeral }
+  return { name, numeral, also }
+}
+
+/** A chord name as the readout writes it: a major triad as its root alone. */
+const shown = (found: string) => pretty(found).replace(/^([A-G][♭♯]?)M(?=\/|$)/, '$1')
+
+/** A name's chord type before any slash ("m7" for Am7/C). */
+const kindOf = (name: string) => Chord.get(name.split('/')[0]!).aliases[0] ?? ''
+
+/**
+ * The held notes' second name: tonal's next everyday chord (PLAIN) of another kind than the
+ * first, so C6 is also Am7/C and Dm7 also F6/D, while a symmetric chord's own inversions (Cdim7
+ * as E♭dim7/C) and rarer names (Em♯5/C for C E G, Fsus2/C for Csus4) give none.
+ */
+function secondName(found: readonly string[]): string | null {
+  const first = kindOf(found[0]!)
+  const next = found.slice(1).find((n) => PLAIN.has(kindOf(n)) && kindOf(n) !== first)
+  return next ? shown(next) : null
 }
 
 // ---- Scales ----
