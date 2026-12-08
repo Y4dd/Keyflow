@@ -31,6 +31,8 @@ async function open(page: Page) {
 }
 const canvas = (page: Page) => page.locator('canvas.piano-canvas')
 const start = (page: Page) => page.getByRole('button', { name: 'Start today’s session' })
+/** A finished day's step: more of what you know, outlined (P7-T8's backlog). */
+const more = (page: Page) => page.getByRole('button', { name: 'Practice more' })
 /** The canvas keyboard's pixels as a hash, to see the hint's marks drawn (as in highlight.spec). */
 const canvasHash = (page: Page) =>
   page.evaluate(() => {
@@ -78,7 +80,7 @@ test('a session runs on the stage over the keys, then offers the start screen ag
   await expect(page.getByTestId('session-summary')).toHaveText('3 drills: 3 right on your own.')
   await expect(start(page)).toHaveCount(0)
   await page.getByRole('button', { name: 'Back to progress' }).click()
-  await expect(start(page)).toBeVisible()
+  await expect(more(page)).toBeVisible() // the day (5 minutes: Core alone) is done
   await expect(page.getByTestId('progress-empty')).toBeVisible() // geography isn't in the grid
   await expect(page.getByTestId('progress-days')).toHaveText('Practised on 1 of the last 14 days.')
 })
@@ -299,14 +301,16 @@ test('Enter and a pedal tap move on only after a right answer, and the beat move
   await expect(page.getByTestId('session-done')).toBeVisible()
   await page.clock.runFor(1000)
   await page.keyboard.press('Enter') // Back to progress, the end's yellow step
-  await expect(start(page)).toBeVisible()
+  await expect(more(page)).toBeVisible()
 
+  // the day is done: Enter has no step to take, and Practice more is pressed, not keyed
   await page.keyboard.press('Enter')
+  await expect(page.getByTestId('drill-prompt')).toHaveCount(0)
+  await more(page).click()
   await expect(count).toHaveText(/^Session: 1 of/)
   await page.keyboard.press('Escape')
   await expect(page.getByTestId('drill-prompt')).toHaveCount(0)
-  // ended early, today's session stays the day's next step (P7-T2)
-  await expect(page.getByRole('button', { name: 'Next: Today’s session' })).toBeVisible()
+  await expect(more(page)).toBeVisible()
 })
 
 test('a chord’s hint marks sit above the split, so one sound plays the whole chord', async ({
