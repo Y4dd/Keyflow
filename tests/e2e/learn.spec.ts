@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { expectViewFitsEverywhere } from './fit.ts'
+import { expectTextFont, expectViewFitsEverywhere, FIT_SIZES } from './fit.ts'
 
 // The chord and scale library (P2-T10): the marked notes, each inversion, a key's chords, Hear it
 // through the input bus, and Drill this opening the item shown in Practice. Which notes, degrees
@@ -385,4 +385,60 @@ test('the key’s own V7s sit under its chords, each saying where it leads', asy
   await c.getByRole('radio', { name: '3rd' }).check()
   await expect(title).toHaveText('D♯7, 3rd inversion, the V7 of G♯m7 in F♯ major')
   await expectViewFitsEverywhere(page, 'with a secondary dominant in 3rd inversion')
+})
+
+// P8-T3 (checklist 6): Hear it on one of the key's own V7s plays it, then the chord it leads to,
+// so "It leads to Dm7" is heard as well as read.
+test('Hear it on a V7 goes on to the chord it leads to', async ({ page }) => {
+  await page.evaluate(() => {
+    const w = window as DevWindow
+    w.__heard = []
+    w.__keyflow!.subscribe((e) => {
+      if (e.kind === 'noteOn') w.__heard!.push(e.note!)
+    })
+  })
+  const c = card(page)
+  await c.getByRole('radio', { name: 'C', exact: true }).check()
+  await c.getByRole('radio', { name: 'Major' }).check()
+  await c
+    .getByRole('radiogroup', { name: 'Their own V7s' })
+    .getByRole('radio', { name: 'VI7 A7' })
+    .check()
+  const notes = await marked(page)
+  const a = notes.find((n) => n % 12 === 9)!
+  await c.getByRole('button', { name: 'Hear it' }).click()
+  await expect
+    .poll(() => page.evaluate(() => (window as DevWindow).__heard), { timeout: 10000 })
+    .toEqual([...notes, ...notes, a - 7, a - 4, a, a + 3]) // A7, then Dm7 from the D under it
+  await expect(c.getByRole('button', { name: 'Hear it' })).toBeVisible()
+})
+
+// P8-T3: the V7 line sits under the triads in every key and mode; with each triad and each V7
+// shown, the view doesn't overflow at 1280×720 (the 7ths, which take its room, are tested above).
+test('Learn fits with each triad and each V7 shown, in every key and mode', async ({ page }) => {
+  test.setTimeout(120_000)
+  await page.setViewportSize(FIT_SIZES[0])
+  await expectTextFont(page)
+  const c = card(page)
+  const over: string[] = []
+  for (const mode of ['Major', 'Minor']) {
+    await c.getByRole('radio', { name: mode }).check()
+    for (const root of ['C', 'D♭', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B']) {
+      await c.getByRole('radio', { name: root, exact: true }).check()
+      for (const row of [/^In /, 'Their own V7s']) {
+        const chips = c.getByRole('radiogroup', { name: row }).getByRole('radio')
+        for (let i = 0; i < (await chips.count()); i++) {
+          await chips.nth(i).check()
+          const title = await page.getByTestId('learn-title').textContent()
+          const by = await page.evaluate(() => {
+            const v = document.querySelector('main.view')!
+            const card = document.querySelector('main.view .card')!
+            return Math.max(v.scrollHeight - v.clientHeight, card.scrollHeight - card.clientHeight)
+          })
+          if (by > 0) over.push(`${title} by ${by}px`)
+        }
+      }
+    }
+  }
+  expect(over, 'Learn overflows at 1280×720').toEqual([])
 })

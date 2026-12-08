@@ -83,6 +83,49 @@ describe('libraryEntry, chords', () => {
     expect(ons.slice(0, 3).every((x) => (x.at ?? 0) === 0)).toBe(true)
     expect(e.hear.filter((x) => x.kind === 'noteOff')).toHaveLength(6) // nothing left held
   })
+
+  it('hears a V7 entry go on to the chord it leads to, after its own block and broken (P8-T3)', () => {
+    const c: LibraryKey = { tonic: 'C', mode: 'major' }
+    for (const inversion of [0, 2]) {
+      const e = entry({ root: 'A', type: 'chord', quality: '7', inversion }, c)
+      const notes = e.tones.map((t) => t.note)
+      const ons = e.hear.filter((x) => x.kind === 'noteOn')
+      const played = (xs: typeof ons) => xs.map((x) => x.kind === 'noteOn' && x.note)
+      expect(played(ons.slice(0, 8))).toEqual([...notes, ...notes])
+      // Dm7 in root position, its D a 5th under the A played
+      const a = notes.find((n) => n % 12 === 9)!
+      expect(played(ons.slice(8))).toEqual([a - 7, a - 4, a, a + 3])
+      // struck together after the broken chord ends, and released
+      const last = Math.max(...e.hear.slice(0, 16).map((x) => x.at ?? 0))
+      expect(new Set(ons.slice(8).map((x) => x.at)).size).toBe(1)
+      expect(ons[8]!.at).toBeGreaterThan(last)
+      expect(e.hear.filter((x) => x.kind === 'noteOff')).toHaveLength(12)
+    }
+    // a chord that isn't one of the key's V7s plays as before
+    const g7 = entry({ root: 'G', type: 'chord', quality: '7', inversion: 0 }, c)
+    expect(g7.hear.filter((x) => x.kind === 'noteOn')).toHaveLength(8)
+  })
+
+  it('resolves every V7 of both modes to its own chord, a 5th under its root, in any inversion', () => {
+    for (const mode of ['major', 'minor'] as const)
+      for (const tonic of ['C', 'Eb', 'F#'])
+        for (const s of secondaryOf(tonic, mode))
+          for (const inversion of [0, 1, 2, 3]) {
+            const e = entry({ ...s.pick, inversion }, { tonic, mode })
+            const ons = e.hear
+              .filter((x) => x.kind === 'noteOn')
+              .map((x) => x.kind === 'noteOn' && x.note)
+            const to = ons.slice(8) as number[]
+            const v = e.tones.find((t) => t.note % 12 === chroma(s.pick.root))!.note
+            expect(to[0]).toBe(v - 7)
+            expect(to.map((n) => n % 12)).toEqual(
+              Chord.get(
+                Note.pitchClass(s.to.pick.root) +
+                  CHORDS[s.to.pick.quality as keyof typeof CHORDS].tonal,
+              ).notes.map(chroma),
+            )
+          }
+  })
 })
 
 describe('libraryEntry, scales', () => {

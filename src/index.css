@@ -2634,6 +2634,12 @@ button kbd {
   gap: 8px 12px;
 }
 
+/* A key's chips a little narrower than the house chip, so a minor key's seven triads keep one
+   line (E♭ minor's ♭VI C♭ and ♭VII D♭ wrapped at 1280) and the V7s' line under them fits. */
+.learn-key .chip {
+  padding-inline: 12px;
+}
+
 /* the key's own V7s (P8-T3) start a line of their own under its chords */
 .learn-secondary {
   flex-basis: 100%;

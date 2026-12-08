@@ -91,6 +91,7 @@ Numerals for secondary dominants (V7/ii, written VI7 in a major key) and passing
 - **Fit:** Learn can't scroll. The key's 7ths wrap to two lines, and with the V7 line under them the view overflowed by 30px at 1280×720. So a shown V7 keeps the key's triads with its line under them, and the line gives way while one of the key's own 7ths is shown. The left column is the same height either way.
 - A new key keeps the V7 shown by its numeral (VI7 stays VI7). A new mode keeps it where that mode has the numeral (I7, II7) and otherwise shows the chord alone.
 - G7 in G minor is now named as I7, the V7 of Cm7, so two Learn tests changed: the round trip now expects that title, and the plain-G7 unit test uses C minor, where G7 is neither diatonic nor a secondary dominant.
+- **Loose ends (2026-12-07):** Hear it on a V7 plays the V7 as a block, then broken, then the chord it leads to in root position, its root a 5th below the V7's as played (A7 then Dm7), so the why is heard as well as read (checklist 6). The fit test now runs every key and mode with each triad and V7 shown. It found that B♭, E♭ and G♯ minor wrapped their seven triads (♭VI C♭, ♭VII D♭) and overflowed by 30px, so Learn's key chips use 12px side padding instead of the house 16px.
 
 ### P8-T4: Slash-chord soul voicings as comping items
 **Depends on:** P8-T1, P8-T3. **Model:** Opus.

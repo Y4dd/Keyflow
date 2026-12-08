@@ -224,6 +224,13 @@ export function secondaryOf(tonic: string, mode: KeyMode): Secondary[] {
   ).chords.map((c, i) => ({ ...c, to: to[i]! }))
 }
 
+/** The chord a V7 leads to, in root position, its root a 5th below the V7's root as played. */
+function resolution(played: readonly number[], root: number, to: Diatonic): number[] {
+  const from = played.find((n) => pc(n) === root)! - 7 // every inversion still plays the root
+  const q = CHORDS[to.pick.quality as keyof typeof CHORDS]
+  return ChordType.get(q.tonal).intervals.map((i) => from + Interval.semitones(i)!)
+}
+
 /** A groove's own chords (P3-T9), each once, in its key (pass the transposed tonic). */
 export const grooveChords = (key: Key, rns: readonly string[]) =>
   chordsInKey(key, [...new Set(rns)])
@@ -336,6 +343,13 @@ export function libraryEntry({ root, type, quality, inversion }: Pick, k: Librar
     hear: [
       ...chord(d.answer, { holdMs: STEP * 4 }),
       ...sequence(d.answer, { at: STEP * 5, stepMs: STEP, gateMs: STEP * 0.9 }),
+      // a V7 then goes where it leads (A7 to Dm7), so its why is heard too (P8-T3, checklist 6)
+      ...(sec
+        ? chord(resolution(d.answer, d.tones[0]!, sec.to), {
+            at: STEP * (6 + d.answer.length),
+            holdMs: STEP * 4,
+          })
+        : []),
     ],
   }
 }
