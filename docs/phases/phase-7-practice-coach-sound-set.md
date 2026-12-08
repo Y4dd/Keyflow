@@ -313,10 +313,20 @@ Jam gets a source: a built-in groove, or **your chart**. Typing chords (symbols,
     - the panel fitting at both sizes.
 - **Manual:** [`P7-T10.md`](../manual-tests/P7-T10.md), one taste step.
 
-### P7-T8: Design round (phase end)
+### P7-T8: Design round (phase end) [done 2026-12-08]
 **Depends on:** P7-T2, P7-T3, P7-T5, P7-T7, P7-T10. **Model:** Opus.
 
 One Impeccable audit of the phase's screens (Today and its blocks, the groove panel's kits, the sound drawer, Jam's chart source), after `/impeccable doctor`. Check every new learner-facing line against the Instructional-design checklist. At most three fix tasks, written in the report for the Main Agent to add; everything else goes to `docs/backlog.md`.
+
+**Built:** The audit is [`design/audit-2026-12-08-p7.md`](../design/audit-2026-12-08-p7.md), with its cited shots. It scored 15/20 (Good): on-theme, no red, no notation, nothing new under 14px, muted text at 7.3:1 or better, every state shot fits, and no new detector finding.
+- **Three fix tasks** were given to the Main Agent. Each breaks whatever the pending taste rounds pick:
+  - Jam's top line says "Press Play" while Play is disabled for a chart that doesn't read (rule 3).
+  - An unscored block (Comp on the groove's chords, a free jam, Match, the lab) ends in its mode with nothing offering the next block, against P7-T2's brief.
+  - Jam's chord row says "Secondary dominants" where Learn says "Their own V7s" (rules 10 and 1).
+- **Four smaller findings** went to `docs/backlog.md`.
+- **Left to taste rounds:** Kit set (P7-T5), Sound set (P7-T6), Lead feel (P7-T7), the chart's default style (P7-T10), and Today's flow, whys and length (P7-T2).
+- **Doctor:** the design sidecar is stale (`/impeccable document` refreshes it), and DESIGN.md is 73 KB (compacting it needs the user's consent). Neither was run.
+- **Not covered:** the lick, Match and lab blocks, the chart while it plays, and Firefox. The detector ran on source.
 
 ---
 
