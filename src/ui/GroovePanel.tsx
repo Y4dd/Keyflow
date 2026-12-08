@@ -8,7 +8,7 @@ import type { Wheels } from '../music/highlight.ts'
 import { harmonyAt, nextChangeAt, stepIndexAt } from '../grooves/groove.ts'
 import { isTextEntry } from '../input/computer/keyboard.ts'
 import { PROGRESSIONS } from '../music/progressions.ts'
-import { chordSymbol, keyName, noteNames } from '../music/spelling.ts'
+import { chordSymbol, keyName, noteNames, numeralText } from '../music/spelling.ts'
 import { useCompRunStore } from '../state/comprun.ts'
 import {
   groove,
@@ -288,6 +288,8 @@ export function GrooveChord() {
   const boxRef = useRef<HTMLParagraphElement>(null)
   const nowRef = useRef<HTMLSpanElement>(null)
   const nextRef = useRef<HTMLSpanElement>(null)
+  const nowRnRef = useRef<HTMLSpanElement>(null)
+  const nextRnRef = useRef<HTMLSpanElement>(null)
 
   useEffect(() => {
     let frame = 0
@@ -302,10 +304,12 @@ export function GrooveChord() {
         shown = at
         const names = playing ? noteNames({ tonic, mode: g.key.mode }, scale) : []
         boxRef.current!.toggleAttribute('data-playing', playing)
-        nowRef.current!.textContent = playing ? chordSymbol(harmonyAt(g, tick, scale), names) : ''
-        nextRef.current!.textContent = playing
-          ? chordSymbol(harmonyAt(g, nextChangeAt(g, tick), scale), names)
-          : ''
+        const now = harmonyAt(g, tick, scale)
+        const next = harmonyAt(g, nextChangeAt(g, tick), scale)
+        nowRef.current!.textContent = playing ? chordSymbol(now, names) : ''
+        nowRnRef.current!.textContent = playing ? numeralText(now.rn) : ''
+        nextRef.current!.textContent = playing ? chordSymbol(next, names) : ''
+        nextRnRef.current!.textContent = playing ? numeralText(next.rn) : ''
       }
       if (playing) frame = requestAnimationFrame(follow)
     }
@@ -323,10 +327,12 @@ export function GrooveChord() {
     <p ref={boxRef} className="groove-chord" aria-live="polite" aria-atomic="true">
       <span className="groove-chord-label">Groove</span>
       <span ref={nowRef} className="groove-chord-now" data-testid="groove-chord" />
+      <span ref={nowRnRef} className="groove-chord-rn" data-testid="groove-chord-rn" />
       <span className="groove-chord-next">
         <span aria-hidden="true">→</span>
         <span className="visually-hidden">, then</span>{' '}
         <span ref={nextRef} data-testid="groove-chord-next" />
+        <span ref={nextRnRef} className="groove-chord-rn" data-testid="groove-chord-next-rn" />
       </span>
     </p>
   )

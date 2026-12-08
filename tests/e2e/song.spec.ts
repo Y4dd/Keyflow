@@ -460,10 +460,10 @@ test('a chord chart is read in the confirmed key, bar by bar from the grid', asy
   await page.keyboard.press('Home')
   await expect(now).toHaveText('')
   await page.keyboard.press('ArrowRight')
-  await expect(now).toHaveText('Bar 2 · F → Dm7')
+  await expect(now).toHaveText('Bar 2 · F IV → Dm7 ii7')
   // a key change moves the numerals, not the symbols: in F, ii7 is Gm7
   await page.getByRole('combobox', { name: 'Another key' }).selectOption({ label: 'F major' })
-  await expect(now).toHaveText('Bar 2 · F → Gm7')
+  await expect(now).toHaveText('Bar 2 · F I → Gm7 ii7')
   await expectViewFitsEverywhere(page, 'with a chord chart')
 })
 
@@ -532,10 +532,10 @@ test('the keys follow the song’s chart, and a take over it records, reads the 
   const box = (await wave.boundingBox())!
   const at = (t: number) => wave.click({ position: { x: (box.width * t) / 8, y: box.height / 2 } })
   await at(2.77)
-  await expect(now).toHaveText('Bar 1 · C → F')
+  await expect(now).toHaveText('Bar 1 · C I → F IV')
   for (const note of [64, 67]) await expect.poll(() => tag(note)).not.toEqual(await tag(62))
   await at(2.83)
-  await expect(now).toHaveText('Bar 2 · F → C')
+  await expect(now).toHaveText('Bar 2 · F IV → C I')
   for (const note of [64, 67]) await expect.poll(() => tag(note)).toEqual(await tag(62))
   await at(2.6)
   for (const note of [64, 67]) await expect.poll(() => tag(note)).not.toEqual(await tag(62))
@@ -543,7 +543,7 @@ test('the keys follow the song’s chart, and a take over it records, reads the 
   await expect.poll(async () => (await info(page))!.time).toBeGreaterThan(2.9)
   await page.getByRole('button', { name: 'Pause' }).click()
   expect((await info(page))!.time).toBeLessThan(5) // still in bar 2 (to 5.2 s)
-  await expect(now).toHaveText('Bar 2 · F → C')
+  await expect(now).toHaveText('Bar 2 · F IV → C I')
   for (const note of [64, 67]) await expect.poll(() => tag(note)).toEqual(await tag(62))
   // Help off clears them
   await chart.locator('summary').click()

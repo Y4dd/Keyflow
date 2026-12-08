@@ -44,6 +44,7 @@ test('stopped, Comp shows the first chord, the next, and a voicing that fades wi
   await expect(page.getByTestId('along-now')).toHaveText('Dm7')
   await expect(page.getByTestId('along-rn')).toHaveText('i7')
   await expect(page.getByTestId('along-next')).toHaveText('G7')
+  await expect(page.getByTestId('along-next-rn')).toHaveText('IV7') // its numeral too (P8-T5)
   await expect(page.getByTestId('along-beats')).toHaveText('in 8 beats')
 
   // Four voices of Dm7 at full help; its 3rd and 7th (F and C) at Chord tones only; none at Off.

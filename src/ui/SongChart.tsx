@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { BEATS_PER_BAR, harmonyAt, nextChangeAt, PPQ } from '../grooves/groove.ts'
-import { chordSymbol, noteNames } from '../music/spelling.ts'
+import { chordSymbol, noteNames, numeralText } from '../music/spelling.ts'
 import { song, useSongStore } from '../state/song.ts'
 import { chartTick, songChart, useSongChartStore } from '../state/songChart.ts'
 import { useSongKeyStore } from '../state/songKey.ts'
@@ -17,7 +17,8 @@ import { HelpTip } from './HelpTip.tsx'
 const ABOUT =
   'Type the chords bar by bar with a | between bars: | Fm7 | Bb7 | Ebmaj7 |. Up to four chords share a bar, % or an empty bar holds the last chord, and Roman numerals like ii7 V7 count from the confirmed key (a minor key writes ♭III, ♭VI, ♭VII). Bar 1 is the grid’s first bar line, and a chart shorter than the song plays again from its top.'
 
-/** "Bar 5 · Fm7 → Bb7" at the playhead, or nothing before the first bar or without a chart. */
+/** "Bar 5 · Fm7 iv7 → B♭7 ♭VII7" at the playhead, each numeral small and muted after its chord
+ *  (P8-T5), or nothing before the first bar or without a chart. */
 export function SongChartNow() {
   const ref = useRef<HTMLSpanElement>(null)
   useEffect(() => {
@@ -27,7 +28,7 @@ export function SongChartNow() {
       const { grid } = useSongTempoStore.getState()
       const { chart } = songChart.read()
       const t = grid && chart ? chartTick(grid, song.time()) : -1
-      let text = ''
+      const parts: string[] = [] // a chord's text, then its numeral, in turn
       if (chart && t >= 0) {
         const names = noteNames(chart.key, chart.soloScale)
         const now = harmonyAt(chart, t)
@@ -35,10 +36,23 @@ export function SongChartNow() {
         let at = nextChangeAt(chart, t)
         if (harmonyAt(chart, at).rn === now.rn) at = nextChangeAt(chart, at)
         const next = harmonyAt(chart, at)
-        text = `Bar ${Math.floor(t / (BEATS_PER_BAR * PPQ)) + 1} · ${chordSymbol(now, names)}`
-        if (next.rn !== now.rn) text += ` → ${chordSymbol(next, names)}`
+        const bar = Math.floor(t / (BEATS_PER_BAR * PPQ)) + 1
+        parts.push(`Bar ${bar} · ${chordSymbol(now, names)} `, numeralText(now.rn))
+        if (next.rn !== now.rn) parts.push(` → ${chordSymbol(next, names)} `, numeralText(next.rn))
       }
-      if (text !== shown) ref.current!.textContent = shown = text
+      const text = parts.join('|')
+      if (text === shown) return
+      shown = text
+      ref.current!.replaceChildren(
+        ...parts.map((p, i) =>
+          i % 2
+            ? Object.assign(document.createElement('span'), {
+                className: 'chart-rn',
+                textContent: p,
+              })
+            : p,
+        ),
+      )
     })
     return () => cancelAnimationFrame(frame)
   }, [])

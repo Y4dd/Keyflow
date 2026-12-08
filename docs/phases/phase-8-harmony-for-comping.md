@@ -47,11 +47,23 @@ Numerals for secondary dominants (V7/ii, written VI7 in a major key) and passing
 Comping items with a triad in the right hand over a bass note in the left (F/G, B♭/C, E♭/F, and their numerals in any key), graded on the bass and the triad's tones. They are scheduled like the other voicing items and used in the comp runs over progressions that have them.
 - **Automated:** grading through the simulated source. No manual check.
 
-### P8-T5: Numerals and chord names together
+### P8-T5: Numerals and chord names together [done 2026-12-07]
 **Depends on:** none. **Model:** Sonnet.
 
 First list every place that shows only a numeral or only a chord name: the comp lane, the song chart's readout, Jam's line, drills. Then show the other alongside each, or add one shared toggle where both don't fit. ChordAlong already shows both and is the model. Record the list in the `Built:` line.
 - **Automated:** Playwright on each place. No manual check.
+
+**Built:** Each chord name now has its numeral after it, muted and smaller, as ChordAlong's head row writes it; every place fits both, so there is no toggle. One `numeralText` in `music/spelling.ts` writes them (♭VII9), replacing three copies (ChordAlong, the `rn:` drill prompt, Learn's key chords), so P8-T1's slash numerals flow through one place. The list:
+- **Name only, now both:**
+  - Jam's readout, the groove chord and the next. Its fixed box grew from 16.5em to 19.5em, taken from Held notes, which already ellipsizes; `groove.spec` holds the longest pair ("D♭maj7 ♭VImaj7 → E♭9 ♭VII9", and in sharps) at both fit sizes, and checks the numerals as it plays.
+  - Comp's Next (`along-next-rn`, in `comp.spec`), and its lane's canvas labels, a numeral drawn only where it fits whole.
+  - The song chart's readout ("Bar 2 · F IV → Dm7 ii7", in `song.spec`).
+  - The take roll's chord strip, a numeral drawn only where it fits after the symbol.
+  - The canvas numerals were checked by screenshot, not Playwright.
+- **Numeral only, kept:** the `rn:` drill prompt ("The vi chord in G"), because the chord's name is its answer; the drill shows the name beside the numeral once answered, as before.
+- **Already both:** ChordAlong's now, the live chord label (LiveInput, its numeral left out in a drill's other key), Learn's key chips and its "Fm, the iv chord in C minor".
+- **Left as sentences:** Licks' "over Dm7 then G7", the comp run's one suggestion and the exercise tip name chords inside a sentence. Feedback stays one short line (checklist rules 4 and 11), and the readout beside each shows both.
+- **No chord:** Jam's line names the groove, the key and the progression's title.
 
 ### P8-T6: Progressions with this chord
 **Depends on:** P8-T3. **Model:** Opus.

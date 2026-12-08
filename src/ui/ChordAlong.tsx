@@ -4,7 +4,7 @@ import { harmonyAt, PPQ, STEPS_PER_BEAT, type Groove } from '../grooves/groove.t
 import { laneAt, laneBlocks, laneEnd, laneOnsets } from '../grooves/lane.ts'
 import { RHYTHMS, rhythmOf } from '../grooves/rhythms.ts'
 import { nextProgKey, PROGRESSIONS, progOf } from '../music/progressions.ts'
-import { chordSymbol, keyName, noteNames } from '../music/spelling.ts'
+import { chordSymbol, keyName, noteNames, numeralText } from '../music/spelling.ts'
 import { RUN } from '../practice/comprun.ts'
 import { useAudioStore } from '../state/audio.ts'
 import { useCompRunStore, type CompRunState } from '../state/comprun.ts'
@@ -25,14 +25,13 @@ const WIDTH = 16
 /** The rhythm strip under the blocks, CSS px: an 18px accent with room around it. */
 const FOOT = 30
 
-/** A Roman numeral as the screen writes it: bVII9 → ♭VII9. */
-const numeral = (rn: string) => rn.replace(/^b/, '♭').replace(/^#/, '♯')
-
 interface Loop {
   at: string
   groove: Groove
   spans: ChordSpan[]
   symbols: string[]
+  /** Each span's numeral as written (♭VII9), beside its symbol (P8-T5). */
+  numerals: string[]
   rhythm: RhythmPattern | null
   /** Each rhythm onset's length in ticks, by its tick in the bar. */
   lengths: Map<number, number>
@@ -49,13 +48,15 @@ function loopOf(): Loop {
   const names = noteNames(groove.key, scale)
   const length = groove.progression.reduce((sum, s) => sum + s.beats, 0) * PPQ
   const spans = spansOf(groove.progression, groove.key.tonic, length)
-  const symbols = spans.map((s) => chordSymbol(harmonyAt(groove, s.start, scale), names))
+  const chords = spans.map((s) => harmonyAt(groove, s.start, scale))
+  const symbols = chords.map((h) => chordSymbol(h, names))
+  const numerals = chords.map((h) => numeralText(h.rn))
   const rhythm = shownRhythm()
   const hits = RHYTHMS.find((r) => r.id === id)?.hits ?? []
   const lengths = new Map(
     rhythm?.onsets.map((o, i) => [o.tick, (hits[i]!.length * PPQ) / STEPS_PER_BEAT]),
   )
-  return { at: loopKey(), groove, spans, symbols, rhythm, lengths }
+  return { at: loopKey(), groove, spans, symbols, numerals, rhythm, lengths }
 }
 
 /**
@@ -77,6 +78,7 @@ export function ChordAlong() {
   const nowRef = useRef<HTMLSpanElement>(null)
   const rnRef = useRef<HTMLSpanElement>(null)
   const nextRef = useRef<HTMLSpanElement>(null)
+  const nextRnRef = useRef<HTMLSpanElement>(null)
   const beatsRef = useRef<HTMLSpanElement>(null)
 
   useEffect(() => {
@@ -119,8 +121,9 @@ export function ChordAlong() {
         text = changed
         write(nowRef.current, lane.now === null ? 'Count-in' : now)
         nowRef.current!.toggleAttribute('data-quiet', lane.now === null)
-        write(rnRef.current, lane.now === null ? '' : numeral(run.groove.progression[lane.now]!.rn))
+        write(rnRef.current, lane.now === null ? '' : run.numerals[lane.now]!)
         write(nextRef.current, next)
+        write(nextRnRef.current, lane.next === null ? '' : run.numerals[lane.next]!)
         write(
           beatsRef.current,
           lane.next === null ? '' : `in ${lane.beats} ${lane.beats === 1 ? 'beat' : 'beats'}`,
@@ -172,8 +175,18 @@ export function ChordAlong() {
         // a block marked wrong keeps its symbol in bone, so the chord to check reads first (P3-T16)
         ctx.fillStyle = current || mark === 'wrong' ? bone : muted
         // squeezed to its block, and left out where it would be a sliver
-        if (right - label > 48)
-          ctx.fillText(run.symbols[b.index]!, label, top / 2 - 4, right - label - 8)
+        if (right - label > 48) {
+          const symbol = run.symbols[b.index]!
+          ctx.fillText(symbol, label, top / 2 - 4, right - label - 8)
+          // its numeral after it, 18px muted as the head row's, only where it fits whole (P8-T5)
+          const after = label + ctx.measureText(symbol).width + 10
+          ctx.font = font(18, 600)
+          const rn = run.numerals[b.index]!
+          if (after + ctx.measureText(rn).width <= right - 8) {
+            ctx.fillStyle = muted
+            ctx.fillText(rn, after, top / 2 - 4)
+          }
+        }
         // The run's mark (P3-T16), a 24px sticker under the symbol in the house's bone, by shape
         // as well as tone (never red): right on the change a filled disc with the Right check cut
         // out of it, right but early, late or off the rhythm a hollow ring, not the chord a
@@ -279,6 +292,7 @@ export function ChordAlong() {
         <p className="along-next" hidden={!!result}>
           <span className="along-label">Next</span>
           <span ref={nextRef} className="along-next-chord" data-testid="along-next" />
+          <span ref={nextRnRef} className="along-rn" data-testid="along-next-rn" />
           <span ref={beatsRef} className="along-beats" data-testid="along-beats" />
         </p>
         <RunResult result={result} />

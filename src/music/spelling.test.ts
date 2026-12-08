@@ -1,6 +1,6 @@
 import { Note } from 'tonal'
 import { describe, expect, it } from 'vitest'
-import { chordSymbol, keyName, noteNames, spellNote } from './spelling.ts'
+import { chordSymbol, keyName, noteNames, numeralText, spellNote } from './spelling.ts'
 
 const minor = (tonic: number) => ({ tonic, mode: 'minor' as const })
 const major = (tonic: number) => ({ tonic, mode: 'major' as const })
@@ -73,6 +73,17 @@ describe('chordSymbol', () => {
     expect(chordSymbol(h(1, 'maj7'), names)).toBe('D♭maj7')
     expect(chordSymbol(h(7, 'm7b5'), names)).toBe('Gm7♭5')
     expect(chordSymbol(h(3, 'M'), names)).toBe('E♭')
+  })
+})
+
+describe('numeralText', () => {
+  it('writes a leading flat or sharp as its sign, the rest as typed', () => {
+    expect(['bVII9', '#ivø7', 'ii7', 'V7b9'].map(numeralText)).toEqual([
+      '♭VII9',
+      '♯ivø7',
+      'ii7',
+      'V7b9',
+    ])
   })
 })
 

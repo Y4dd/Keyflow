@@ -631,10 +631,11 @@ strong {
 }
 
 /* The groove's chord and the next (P2-T29) in the readout's middle, at the readout chord's size.
-   A fixed width, so a chord change moves nothing; the label shows only while it plays. */
+   A fixed width, so a chord change moves nothing; the label shows only while it plays. 19.5em
+   holds the grooves' longest pair with their numerals (P8-T5), "D♭maj7 ♭VImaj7 → E♭9 ♭VII9". */
 .groove-chord {
   flex: none;
-  width: 16.5em;
+  width: 19.5em;
   margin: 0;
   white-space: nowrap;
   overflow: hidden;
@@ -654,11 +655,16 @@ strong {
   line-height: 1.2;
 }
 
-.groove-chord-now {
-  margin-right: 10px;
+/* Each chord's numeral after it, small and muted as Comp's head row writes it (P8-T5). */
+.groove-chord-rn {
+  margin-left: 6px;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--bone-muted);
 }
 
 .groove-chord-next {
+  margin-left: 10px;
   color: var(--bone-muted);
 }
 
@@ -3115,6 +3121,12 @@ button kbd {
   font-weight: 650;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+
+/* Each chord's numeral after it, muted (P8-T5). */
+.chart-rn {
+  font-weight: 600;
+  color: var(--bone-muted);
 }
 
 /* Licks (P6-T4): Jam's third panel. The lick's row, a line of what it is and where it fits, the

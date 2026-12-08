@@ -132,7 +132,8 @@ async function checkSong(page: Page, c: SongCase, input: Input): Promise<string[
   const start = c.firstBeat === undefined ? grid.offset : c.firstBeat % bar
   const last = Math.floor(((await info(page)).duration - start) / bar) - 1
   const now = page.getByTestId('song-chart-now')
-  const shownChord = async () => (await now.textContent())?.split(' · ')[1]?.split(' → ')[0] ?? ''
+  // the chord, then its numeral (P8-T5)
+  const shownChord = async () => (await now.textContent())?.split(' · ')[1]?.split(' ')[0] ?? ''
   for (const n of [...new Set([0, Math.floor(last / 2), last])]) {
     await seek(page, start + (n + 0.5) * bar)
     await expect.soft(now, `bar ${n + 1}`).toHaveText(new RegExp(`^Bar ${n + 1} · `))

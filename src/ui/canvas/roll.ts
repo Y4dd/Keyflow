@@ -20,7 +20,7 @@ import type { Chart } from '../../grooves/chart.ts'
 import { BEATS_PER_BAR, harmonyAt, PPQ, stepIndexAt } from '../../grooves/groove.ts'
 import { BAR_TICKS } from '../../grooves/schedule.ts'
 import { scalePcs, type ScaleId } from '../../music/harmony.ts'
-import { chordSymbol } from '../../music/spelling.ts'
+import { chordSymbol, numeralText } from '../../music/spelling.ts'
 import { css, palette } from './palette.ts'
 
 /** The chord strip's height and the left gutter for octave names, CSS px. */
@@ -230,8 +230,16 @@ export function drawRoll(ctx: CanvasRenderingContext2D, v: RollView) {
       ctx.fillRect(left, 0, right - left, ROLL_STRIP)
       ctx.fillStyle = BONE
       ctx.font = LABEL_FONT
-      const symbol = chordSymbol(harmonyAt(chart, c.start, v.scale), v.names)
+      const h = harmonyAt(chart, c.start, v.scale)
+      const symbol = chordSymbol(h, v.names)
       fitText(ctx, symbol, left + 6, ROLL_STRIP / 2, right - left - 8)
+      // its numeral after it, muted, where both fit (P8-T5)
+      const rn = numeralText(h.rn)
+      const after = ctx.measureText(`${symbol} `).width
+      if (after + ctx.measureText(rn).width <= right - left - 8) {
+        ctx.fillStyle = BONE_MUTED
+        ctx.fillText(rn, left + 6 + after, ROLL_STRIP / 2)
+      }
     })
 
   // A hairline under each root, so the scale's octaves read without counting rows.

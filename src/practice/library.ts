@@ -6,7 +6,7 @@ import { ChordType, Interval, Note, Scale } from 'tonal'
 import { chord, sequence, type SimEvent } from '../input/sim/script.ts'
 import type { Degree } from '../music/degrees.ts'
 import { chordOf, pc, type Key, type KeyMode } from '../music/harmony.ts'
-import { keyName, pretty } from '../music/spelling.ts'
+import { keyName, numeralText, pretty } from '../music/spelling.ts'
 import { CURRICULUM } from './curriculum.ts'
 import { CHORDS, drillOf, formulaOf, SCALES } from './drills.ts'
 import { keysUp, WHITE_KEYS } from './why.ts'
@@ -171,7 +171,7 @@ function chordsInKey(key: Key, numerals: readonly string[]): Omit<Entry['key'], 
       const c = chordOf(numeral, key.tonic)
       const name = d.names[c.root]!
       return {
-        numeral: numeral.replace(/^b/, '♭'),
+        numeral: numeralText(numeral),
         symbol: name + (SUFFIX[c.quality] ?? pretty(c.quality)),
         // the key's spelling, so the chip shows what it said (C♭ in E♭ minor, not B)
         pick: { root: plain(name), type: 'chord', quality: QUALITY_ID[c.quality]!, inversion: 0 },

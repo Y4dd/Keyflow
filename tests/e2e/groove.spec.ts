@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { expectViewFits } from './fit.ts'
+import { expectTextFont, expectViewFits, FIT_SIZES } from './fit.ts'
 
 // The groove player (P1-T2). Its event list is unit-tested as data (src/grooves/schedule.test.ts);
 // here: the transport runs and counts in, the controls reach it while it plays, and no groove
@@ -113,6 +113,36 @@ test('Loop and Count-in say what they do, and why a scored run holds them', asyn
 
 // P2-T29: Enter takes Jam's yellow step (D1), and while the groove plays the readout names its
 // chord and the next, written once per chord change (D2).
+// P8-T5: the readout's fixed box holds the longest pair the grooves play, numerals and all, in a
+// key spelled with sharps too.
+test('the groove chord box holds the longest chord pair with its numerals', async ({ page }) => {
+  await open(page)
+  await expectTextFont(page)
+  for (const size of FIT_SIZES) {
+    await page.setViewportSize(size)
+    const over = await page.locator('.groove-chord').evaluate((p) => {
+      const set = (id: string, t: string) =>
+        (p.querySelector(`[data-testid="${id}"]`)!.textContent = t)
+      const ids = ['groove-chord', 'groove-chord-rn', 'groove-chord-next', 'groove-chord-next-rn']
+      const pairs = [
+        ['D♭maj7', '♭VImaj7', 'E♭9', '♭VII9'], // Neo-soul drift in F minor
+        ['C♯maj7', '♭VImaj7', 'D♯9', '♭VII9'], // the same in A♯ minor, spelled with sharps
+        ['G♭maj7', 'IVmaj7', 'Fm7', 'iii7'], // Slow jam in D♭
+      ]
+      return pairs.map((pair) => {
+        pair.forEach((t, i) => set(ids[i]!, t))
+        const r = document.createRange()
+        r.selectNodeContents(p)
+        return Math.ceil(r.getBoundingClientRect().width) - p.clientWidth
+      })
+    })
+    expect(
+      Math.max(...over),
+      `the groove chord box overflows at ${size.width}`,
+    ).toBeLessThanOrEqual(0)
+  }
+})
+
 test('Enter plays and stops, and the readout names the groove chord once per chord', async ({
   page,
 }) => {
@@ -133,9 +163,14 @@ test('Enter plays and stops, and the readout names the groove chord once per cho
     const w = window as Window & { chords?: string[] }
     w.chords = []
     new MutationObserver(() => {
-      const now = el.querySelector('[data-testid="groove-chord"]')!.textContent
-      const next = el.querySelector('[data-testid="groove-chord-next"]')!.textContent
-      w.chords!.push(`${now} ${next}`)
+      const text = (id: string) => el.querySelector(`[data-testid="${id}"]`)!.textContent
+      const chords = [
+        'groove-chord',
+        'groove-chord-rn',
+        'groove-chord-next',
+        'groove-chord-next-rn',
+      ]
+      w.chords!.push(chords.map(text).join(' '))
     }).observe(el, { subtree: true, childList: true, characterData: true })
   })
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
@@ -143,12 +178,15 @@ test('Enter plays and stops, and the readout names the groove chord once per cho
   await expect(play).toHaveAttribute('data-on', 'true')
   await expect(play).not.toHaveClass(/primary/)
   await expect(chord.locator('.groove-chord-label')).toBeVisible()
-  // Each chord is written once (both names in one frame), in order, wrapping round.
+  // Each chord is written once (both names and their numerals in one frame, P8-T5), in order,
+  // wrapping round.
   const log = () =>
-    page.evaluate(() => (window as Window & { chords?: string[] }).chords!.filter((c) => c !== ' '))
+    page.evaluate(() =>
+      (window as Window & { chords?: string[] }).chords!.filter((c) => c.trim() !== ''),
+    )
   await expect.poll(async () => (await log()).length, { timeout: 15_000 }).toBeGreaterThanOrEqual(3)
   const seen = await log()
-  const order = ['E♭maj7 Cm7', 'Cm7 Fm7', 'Fm7 B♭7', 'B♭7 E♭maj7']
+  const order = ['E♭maj7 Imaj7 Cm7 vi7', 'Cm7 vi7 Fm7 ii7', 'Fm7 ii7 B♭7 V7', 'B♭7 V7 E♭maj7 Imaj7']
   const first = order.indexOf(seen[0]!)
   expect(first).toBe(0)
   expect(seen).toEqual(seen.map((_, i) => order[(first + i) % 4]))
@@ -157,6 +195,7 @@ test('Enter plays and stops, and the readout names the groove chord once per cho
   await expect(play).toHaveAttribute('data-on', 'false')
   await expect(chord.locator('.groove-chord-label')).toBeHidden()
   await expect(page.getByTestId('groove-chord')).toHaveText('')
+  await expect(page.getByTestId('groove-chord-rn')).toHaveText('')
   expect(await held(page)).toBe(0)
 })
 

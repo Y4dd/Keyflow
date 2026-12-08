@@ -10,6 +10,7 @@ import { checkChord, checkScale, type ChordMode, type PlayedNote } from '../anal
 import type { InputEvent } from '../input/types.ts'
 import { degreesOf, type Degree } from '../music/degrees.ts'
 import { chordOf, pc } from '../music/harmony.ts'
+import { numeralText } from '../music/spelling.ts'
 import { chordDrill } from './ear/chord.ts'
 import { degreeDrill } from './ear/degree.ts'
 import { phraseDrill } from './ear/phrase.ts'
@@ -364,7 +365,7 @@ export function drillOf(item: string, opts: DrillOptions = {}): Drill {
     return {
       kind: 'chordInKey',
       item,
-      prompt: `The ${seg[2]!.replace(/^b/, '♭').replace(/^#/, '♯')} chord in ${keyShown}`,
+      prompt: `The ${numeralText(seg[2]!)} chord in ${keyShown}`,
       detail: null,
       hintStart: 1,
       names,
