@@ -169,6 +169,27 @@ One Impeccable audit of the Song view with the editor. At most three fix tasks; 
 - **Four smaller findings** went to `docs/backlog.md`.
 - **Not covered:** no separate-context critique, no touch or screen-reader pass; the songs were synthetic.
 
+### P9-T7: Bar 1 keeps a song's first bar (P9-T6 fix 1)
+**Depends on:** P9-T5. **Model:** Opus.
+
+On a song that starts on its downbeat at 0:00, P9-T5 places bar 1 at 1.996 s, 4 ms short of the second bar line, and `tidy` in `songTempo.ts` keeps it there, so a chart typed from the start plays a bar late. Allow about 50 ms of tolerance before 0:00 so the first bar line stays bar 1. Pickups of 0.25 s and 1 s must still place correctly.
+- **Automated:** a synthetic song starting on its downbeat at 0:00 keeps bar 1 at 0; the pickup cases still pass.
+- **Manual:** none.
+
+### P9-T8: A guess reads as unconfirmed at a glance (P9-T6 fix 2)
+**Depends on:** P9-T2, P9-T4. **Model:** Opus.
+
+A guess's fill is lighter than a written bar's for any confidence above about 0.05, so only colour separates them, and the confidence tint barely shows. Make a guess plainly unconfirmed at a glance, by more than colour (the audit's numbers are in `docs/design/audit-2026-12-08-p9.md`), and keep the confidence readable.
+- **Automated:** a guess cell and a written cell differ by more than colour, measured in the e2e spec.
+- **Manual:** one taste step: look at a half-written chart from the stand.
+
+### P9-T9: The chord model says what happened on the chart's line (P9-T6 fix 3)
+**Depends on:** P9-T4, P9-T8 (both edit the chart's cells). **Model:** Sonnet.
+
+Nothing marks that the model answered; an error's reason and the download size live only in a tooltip, and the tooltip's "32 MB" is about 18 MB over the wire. The chart's line says when the model's guesses are in, or why they aren't, and the size shown is the real transfer.
+- **Automated:** the line after the model answers, after a forced failure, and the size text.
+- **Manual:** none.
+
 ---
 
 ## Open questions
