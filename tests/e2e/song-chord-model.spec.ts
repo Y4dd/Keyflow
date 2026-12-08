@@ -74,8 +74,16 @@ test('the editor asks for the chord model, loaded then from our own site, and sh
   const ask = page.getByRole('button', { name: 'Sharper guesses' })
   // its cost as Pages sends it, gzipped (P9-T9)
   await expect(ask).toHaveAttribute('title', /an 18 MB download the first time/)
+  // the cells keep their width through every state of the ask
+  const width = () =>
+    page
+      .locator('.chart-cell')
+      .first()
+      .evaluate((c) => c.getBoundingClientRect().width)
+  const wide = await width()
   await ask.click()
   await expect(page.getByRole('button', { name: 'Listening…' })).toBeDisabled()
+  expect(await width()).toBe(wide)
   // the chart's line says what the model is doing, then that it answered, until the chart changes
   const line = page.locator('#song-chart-line')
   await expect(line).toHaveText(
@@ -86,6 +94,8 @@ test('the editor asks for the chord model, loaded then from our own site, and sh
   await expect.poll(() => dev(page), { timeout: 90_000 }).toBe('done')
   await expect(ask).toBeHidden()
   await expect(line).toHaveText('The chord model’s guesses are in the cells.')
+  await expect(page.locator('.chart-model')).toHaveText('The model’s guesses')
+  expect(await width()).toBe(wide)
   const field = page.getByRole('textbox', { name: 'Chords' })
   await field.fill('| Am |')
   await expect(line).not.toContainText('chord model')
@@ -125,9 +135,16 @@ test('without the model, the in-house suggestions stand', async ({ page }) => {
     JSON.stringify((window as DevWindow).__keyflow!.chords()),
   )
   await page.getByTestId('song-chart').locator('summary').click()
+  const width = () =>
+    page
+      .locator('.chart-cell')
+      .first()
+      .evaluate((c) => c.getBoundingClientRect().width)
+  const wide = await width()
   await page.getByRole('button', { name: 'Sharper guesses' }).click()
   await expect.poll(() => dev(page), { timeout: 30_000 }).toBe('error')
   await expect(page.getByRole('button', { name: 'Sharper guesses: try again' })).toBeEnabled()
+  expect(await width()).toBe(wide) // the longest label fits the ask's width
   await expect(page.locator('#song-chart-line')).toHaveText(
     'The chord model couldn’t run, so these guesses stay; Sharper guesses tries again.',
   )

@@ -3458,15 +3458,21 @@ button kbd {
   margin-left: auto;
 }
 
-/* the chord model's ask ends the cells' row, whose cells give it the room; one line always */
+/* the chord model's ask ends the cells' row, whose cells give it the room; one line always, and
+   as wide in every state (its longest label, "Sharper guesses: try again"), so the cells never
+   move when it changes or answers */
 .chart-model {
   flex: none;
+  box-sizing: border-box;
+  min-width: 15em;
+  align-self: center;
   white-space: nowrap;
+  text-align: center;
 }
 
 .song-chart textarea {
   flex: 1 1 0;
-  min-width: 14em;
+  min-width: 15em;
   font: inherit;
   padding-inline: 10px;
   border: 1px solid var(--line);
@@ -3613,7 +3619,7 @@ button kbd {
 
 .jam-chart textarea {
   flex: 1 1 0;
-  min-width: 14em;
+  min-width: 15em;
   font: inherit;
   padding: 6px 10px;
   border: 1px solid var(--line);

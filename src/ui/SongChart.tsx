@@ -304,8 +304,9 @@ function ChartCells({ open }: { open: boolean }) {
         >
           ›
         </button>
-        {/* the chord model (P9-T4): asked for, never loaded unasked; gone once it has answered */}
-        {suggestions && model !== 'done' && (
+        {/* the chord model (P9-T4): asked for, never loaded unasked; once it has answered, its slot
+            says whose the guesses are, so the cells keep their width */}
+        {suggestions && model !== 'done' ? (
           <button
             type="button"
             className="chart-model"
@@ -324,6 +325,8 @@ function ChartCells({ open }: { open: boolean }) {
                 ? 'Sharper guesses: try again'
                 : 'Sharper guesses'}
           </button>
+        ) : (
+          <span className="chart-model muted">{model === 'done' ? 'The model’s guesses' : ''}</span>
         )}
       </div>
       <div className="chart-edit">
