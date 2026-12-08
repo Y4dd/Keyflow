@@ -6,7 +6,7 @@
 import { create } from 'zustand'
 import { GROOVES } from '../grooves/library.ts'
 import type { Drill } from '../practice/drills.ts'
-import type { Fresh, Jam, Plan } from '../practice/session.ts'
+import type { comeBack, Fresh, Jam, Plan } from '../practice/session.ts'
 import { PHRASE } from '../practice/ear/phrase.ts'
 import { loadItems, loadRecentRatings, loadReviewLogsFrom } from '../storage/db.ts'
 import { drills, useDrillStore } from './drills.ts'
@@ -89,6 +89,8 @@ async function plan(previous: string | null, more = false): Promise<StartPlan> {
 
 let queue: Drill[] = []
 let fresh: Fresh[] = [] // the session's new items
+let tries = new Map<string, number>() // each item's tries this session (P11-T2)
+let back: typeof comeBack | null = null // the builder's repeat rule, once loaded
 let learned: Fresh[] = [] // the ones answered, right or after the answer was shown
 let run = 0 // the session a pending build belongs to
 let endedAt = 0 // when the last drill was moved on from
@@ -111,8 +113,10 @@ export const session = {
       learned: [],
     })
     learned = []
+    tries = new Map()
     try {
       const p = await plan(useDrillStore.getState().drill?.item ?? null, more)
+      back = (await import('../practice/session.ts')).comeBack
       if (r !== run) return
       queue = p.drills
       fresh = p.fresh
@@ -135,6 +139,14 @@ export const session = {
       // a new item given up on wasn't learned: the end names only what was answered
       const f = key !== 'skipped' && fresh.find((f) => f.item === d.drill?.item)
       if (f && !learned.includes(f)) learned.push(f)
+      // not played unaided: it comes back later in the session (P11-T2)
+      const was = d.drill
+      if (was && back) {
+        const n = queue.length
+        const isNew = fresh.some((f) => f.item === was.item)
+        queue = back(queue, was, drills.settle(), tries.get(was.item) ?? 1, isNew)
+        if (queue.length > n) useSessionStore.setState((s) => ({ total: s.total + 1 }))
+      }
     }
     const d = queue.shift()
     if (!d) {
@@ -150,12 +162,16 @@ export const session = {
       }))
     }
     useSessionStore.setState((s) => ({ status: 'on', at: s.at + 1 }))
-    drills.start(d, session.next)
+    const n = (tries.get(d.item) ?? 0) + 1
+    tries.set(d.item, n)
+    // only the first try is rated: a repeat is logged as practice (P11-T2)
+    drills.start(d, session.next, n > 1 ? 'repeat' : 'rate')
   },
   /** Leaves the session; the drill showing, if any, stays. */
   leave() {
     run++
     queue = []
+    tries = new Map()
     useSessionStore.setState({
       status: 'off',
       at: 0,

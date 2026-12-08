@@ -121,6 +121,8 @@ const RIGHT_AT = 1.25
 let onNext: (() => void) | null = null
 // a drill opened to try it (route.ts's #try=): graded on screen, recorded nowhere
 let dry = false
+// a session's repeat of an item tried earlier in it (P11-T2): logged as practice, no card moved
+let repeat = false
 let advance = 0 // the beat's timer
 let tapAt: number | null = null // when the pedal went down, once the answer was right
 // while Practice is hidden: the store as it was, and since when
@@ -179,9 +181,13 @@ function grade(drill: Drill, a: AttemptState): Grade {
     marked ? RATING.hard : RATING.easy,
   ) as Grade
   // on demand: state/items.ts loads the FSRS scheduler, which the app doesn't need at start
+  // read now: on a skip the next drill starts, setting its own mode, before the import resolves
+  const record = repeat ? 'recordRepeat' : 'recordAttempt'
   if (!dry)
     import('./items.ts')
-      .then((m) => m.recordAttempt(drill.item, rating, result))
+      .then(async (m) => {
+        await m[record](drill.item, rating, result)
+      })
       .catch((err: unknown) => console.error('Keyflow: could not save the attempt', err))
   return rating
 }
@@ -285,14 +291,16 @@ export const drills = {
   /**
    * Shows a drill and starts timing it now; the one before, if left unanswered, is recorded.
    * `next` follows it once right (a session's next drill, which also comes by itself); without
-   * one the drill is a one-off from Learn, and Next goes back there. `tryOnly`: its attempts
-   * change no schedule and no log (a manual check's #try= link).
+   * one the drill is a one-off from Learn, and Next goes back there. `'try'`: its attempts
+   * change no schedule and no log (a manual check's #try= link). `repeat`: a session's later try
+   * at an item (P11-T2), logged as practice with no change to its schedule.
    */
-  start(drill: Drill, next: (() => void) | null = null, tryOnly = false) {
+  start(drill: Drill, next: (() => void) | null = null, mode: 'rate' | 'try' | 'repeat' = 'rate') {
     end()
     const r = run
     onNext = next
-    dry = tryOnly
+    dry = mode === 'try'
+    repeat = mode === 'repeat'
     // an ear drill is timed from its question (P4-T4)
     attempt = createAttempt(
       drill,
@@ -319,6 +327,14 @@ export const drills = {
         stability = item?.card.stability ?? 0
         schedule()
       })
+  },
+  /**
+   * The drill showing, rated now if it was left unanswered after a try or a hint (as moving on
+   * would), and its rating: null when nothing was tried. A session reads it on Next (P11-T2).
+   */
+  settle(): Grade | null {
+    giveUp()
+    return useDrillStore.getState().rating
   },
   /** Next or Skip: the session's next drill, or back to Learn for a one-off. */
   next() {

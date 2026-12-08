@@ -167,6 +167,11 @@ export async function saveReview(
   })
 }
 
+/** Adds one log with no card change: a repeat in the same session (P11-T2). */
+export async function addReviewLog(log: ReviewLog): Promise<void> {
+  await db.reviewLogs.add(log)
+}
+
 /** An item's logged attempts, oldest first. */
 export async function loadReviewLogs(item: string): Promise<ReviewLog[]> {
   return db.reviewLogs.where('item').equals(item).sortBy('at')
@@ -177,12 +182,21 @@ export async function loadReviewLogs(item: string): Promise<ReviewLog[]> {
  * lengths). shortcut: all of them, one a day for years is still small; cap it if it ever isn't.
  */
 export async function loadReviewLogsFrom(prefix: string): Promise<ReviewLog[]> {
-  return db.reviewLogs.where('item').startsWith(prefix).sortBy('at')
+  // a repeat (P11-T2) is practice: a phrase's length moves on rated tries only
+  return db.reviewLogs
+    .where('item')
+    .startsWith(prefix)
+    .filter((l) => !l.repeat)
+    .sortBy('at')
 }
 
-/** Every attempt logged since `since`, any item (P7-T2's plan for today). */
+/** Every rated attempt logged since `since`, any item (P7-T2's plan for today): no repeats. */
 export async function loadReviewLogsSince(since: Date): Promise<ReviewLog[]> {
-  return db.reviewLogs.where('at').aboveOrEqual(since).toArray()
+  return db.reviewLogs
+    .where('at')
+    .aboveOrEqual(since)
+    .filter((l) => !l.repeat)
+    .toArray()
 }
 
 /**
@@ -203,11 +217,12 @@ export function watchProgress(
 /** The ratings of the latest `n` attempts at any item, oldest first (P2-T6's success rate). */
 export async function loadRecentRatings(n: number): Promise<Grade[]> {
   // ear items (P4-T4), soloing exercises (P4-T2), licks (P6-T4) and sound matches (P6-T7) are
-  // left out: they pace the drills' new items, the ear track opens its own and the rest are opt-in
+  // left out: they pace the drills' new items, the ear track opens its own and the rest are opt-in;
+  // so are a session's repeats (P11-T2), which only the first try rates
   const logs = await db.reviewLogs
     .orderBy('at')
     .reverse()
-    .filter((l) => !/^(ear|solo|lick|sound):/.test(l.item))
+    .filter((l) => !l.repeat && !/^(ear|solo|lick|sound):/.test(l.item))
     .limit(n)
     .toArray()
   return logs.reverse().map((l) => l.rating)

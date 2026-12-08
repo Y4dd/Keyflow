@@ -8,6 +8,7 @@ import type { Groove } from '../grooves/groove.ts'
 import { chordOf, pc, type ScaleId } from '../music/harmony.ts'
 import { CURRICULUM, UNLOCK, unlockNext } from './curriculum.ts'
 import { drillOf, SCALE_BPM, type Drill } from './drills.ts'
+import { RATING } from './grading.ts'
 import { phraseLength, type Tried } from './ear/phrase.ts'
 import type { Item } from './items.ts'
 
@@ -35,6 +36,15 @@ export const SESSION = {
   earMin: 2,
   /** New ear items per session, on top of the drills' new items. */
   earNew: 1,
+  /** Other drills between a try not played unaided and the item's next try (P11-T2). */
+  gap: 2,
+  /** Tries an item gets in one session, the first (the rated one) included. */
+  tries: 3,
+  /**
+   * Repeats Today's Core minutes expect for each new item.
+   * shortcut: one is a guess; tune it from the logs' repeat rows once days have run.
+   */
+  newRepeats: 1,
 }
 
 /**
@@ -153,6 +163,33 @@ export function buildSession(
       return drillFor(id, true, phrases, intro)!
     }),
   ]
+}
+
+/**
+ * The rest of the session's queue after a try at `drill` (P11-T2; learning-design.md, "Session
+ * structure"): a try below Good comes back after SESSION.gap other drills when the item is new
+ * today, the try is Again, or it's already a repeat, until a try is Good or Easy (played
+ * unaided) or the item has had SESSION.tries. `tries` counts this one; a skip with nothing tried
+ * (`rating` null) doesn't come back. With fewer than SESSION.gap left the repeat comes last, so
+ * a missed last item comes straight back: reaching the criterion beats the gap.
+ */
+export function comeBack(
+  rest: readonly Drill[],
+  drill: Drill,
+  rating: Grade | null,
+  tries: number,
+  isNew: boolean,
+): Drill[] {
+  const back =
+    rating !== null &&
+    rating < RATING.good &&
+    tries < SESSION.tries &&
+    (isNew || tries > 1 || rating === RATING.again)
+  if (!back) return [...rest]
+  // a new chord's repeat drops its first-time intro (P4-T16): built again, it shows the formula
+  const again = (typeOf(drill.item) === 'chord' && drillFor(drill.item, isNew)) || drill
+  const at = Math.min(SESSION.gap, rest.length)
+  return [...rest.slice(0, at), again, ...rest.slice(at)]
 }
 
 export interface Plan {

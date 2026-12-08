@@ -145,10 +145,11 @@ test('one tap moves on one drill, with the beat around it', async ({ page }) => 
   await page.clock.runFor(3000)
   await expect(count).toHaveText('Session: 2 of 3')
 
-  // the beat comes first, mid-tap: it moves on, and the lift on the next drill is nothing
+  // the beat comes first, mid-tap: it moves on, and the lift on the next drill is nothing. D,
+  // answered after the 3 s wait above, is slow for a new item, so it comes back (P11-T2): 4 now
   await replay([on(0, 62), off(100, 62), ...press(150), ...lift(900)])
   await page.clock.runFor(1200)
-  await expect(count).toHaveText('Session: 3 of 3')
+  await expect(count).toHaveText('Session: 3 of 4')
   await page.clock.runFor(3000)
-  await expect(count).toHaveText('Session: 3 of 3')
+  await expect(count).toHaveText('Session: 3 of 4')
 })

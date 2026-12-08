@@ -104,6 +104,7 @@ Using a hint caps the rating (see the table). The goal is that the learner can *
 ## Session structure
 
 - **Core (about 5 min):** due reviews first, then 2–4 new items. This is the daily habit.
+- **A new item reaches one unaided success before the session ends** (P11-T2: retrieval to a criterion, then spaced relearning). A new item not played unaided (below Good), or any item rated Again, comes back after two other drills, up to three tries a session. Only the first try is rated; repeats are logged as practice and move no schedule.
 - **Apply (optional):** jam or comp with today's material, for example soloing with the scale just reviewed. Apply uses only what the learner has opened (P11-T1): no comping before a groove's chords or a progression are open, and a slot nothing open fills is an ungraded jam.
 - **Free play (optional, open-ended):** jam mode, sound lab, songs.
 - Keep streaks gentle: show consistency, but never punish a missed day.

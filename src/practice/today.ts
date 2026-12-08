@@ -13,7 +13,7 @@ import { EXERCISES, exerciseItem, type ExerciseId } from './exercises.ts'
 import { drillOf, SCALE_BPM } from './drills.ts'
 import { RATING } from './grading.ts'
 import type { Item, ReviewLog } from './items.ts'
-import { chordJam, jamOf, type Jam, type Plan } from './session.ts'
+import { chordJam, jamOf, SESSION, type Jam, type Plan } from './session.ts'
 
 export const MINUTES = [5, 15, 30, 60] as const
 export type Minutes = (typeof MINUTES)[number]
@@ -369,7 +369,11 @@ function coreBlock(core: Plan, items: readonly Item[]): Block {
   return {
     kind: 'core',
     pillar: 'core',
-    minutes: Math.max(1, Math.ceil((core.drills.length * TODAY.drillS) / 60)),
+    // a new item missed comes back in the session (P11-T2): its expected repeats take time too
+    minutes: Math.max(
+      1,
+      Math.ceil(((core.drills.length + fresh * SESSION.newRepeats) * TODAY.drillS) / 60),
+    ),
     title: core.kind === 'core' ? 'Today’s session' : 'Practice more',
     why:
       core.kind === 'more'

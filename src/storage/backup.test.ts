@@ -229,4 +229,13 @@ describe('backup', () => {
     const data = parseBackup({ ...file(), reviewLogs: [{ ...log(), ms: null }] }, 4)
     expect(typeof data !== 'string' && data.reviewLogs[0]!.ms).toBeNull()
   })
+
+  it('keeps a session repeat’s flag, and adds none to a rated log (P11-T2)', () => {
+    const data = parseBackup({ ...file(), reviewLogs: [{ ...log(), repeat: true }, log()] }, 4)
+    expect(typeof data !== 'string' && data.reviewLogs.map((l) => l.repeat)).toEqual([
+      true,
+      undefined,
+    ])
+    expect(typeof data !== 'string' && 'repeat' in data.reviewLogs[1]!).toBe(false)
+  })
 })

@@ -161,3 +161,114 @@ test('two sessions in a row: once nothing is due, the second is Practice more', 
   await expect(page.getByTestId('session-count')).toHaveText(/^Session: 1 of [1-9]/)
   await expect(item(page)).toHaveAttribute('data-item', /^geo:/)
 })
+
+// P11-T2: a new chord answered wrong comes back after two other drills, only its first try rated
+test('a new chord missed comes back later in the session until it’s played right', async ({
+  page,
+}) => {
+  // the note names and the scales stages known, so the triads stage opens its first chords
+  const roots = ['D', 'Eb', 'Db', 'F', 'A', 'E', 'G', 'C', 'Bb', 'Ab', 'B', 'F#']
+  const known = [
+    ...['C', 'D', 'E', 'F', 'G', 'A', 'B', 'C#', 'Db', 'D#', 'Eb', 'F#', 'Gb', 'G#', 'Ab', 'A#']
+      .concat('Bb')
+      .map((n) => `geo:${n}`),
+    ...['major', 'minor', 'minPent', 'blues', 'dorian', 'majPent', 'mixolydian'].flatMap((q) =>
+      roots.map((r) => `scale:${r}:${q}:asc1`),
+    ),
+  ]
+  await page.evaluate(async (ids) => {
+    const api = (window as DevWindow).__keyflow!.items
+    for (const id of ids) await api.record(id, 4, { ms: 300, hintLevel: 0, wrongNotes: 0 })
+  }, known)
+  await page.reload()
+  await card(page).getByRole('button', { name: 'Start today’s session' }).click()
+
+  const count = page.getByTestId('session-count')
+  const skip = () => card(page).getByRole('button', { name: 'Skip this one' }).click()
+  const shown: string[] = []
+  let missed: string | null = null
+  let total = 0
+  const done = page.getByTestId('session-done')
+  // the next drill, or the end: a right answer moves on by itself after a beat
+  const moved = () =>
+    expect(done.or(count.filter({ hasText: `Session: ${shown.length + 1} of` }))).toBeVisible()
+  for (await moved(); !(await done.isVisible()); await moved()) {
+    const id = (await item(page).getAttribute('data-item'))!
+    total = Number((await count.textContent())!.split(' of ')[1])
+    shown.push(id)
+    if (!missed && id.startsWith('chord:')) {
+      missed = id
+      await tap(page, 61) // a wrong key, then Skip: rated Again
+      await skip()
+      await expect(count).toHaveText(`Session: ${shown.length + 1} of ${total + 1}`)
+      continue
+    } else if (id === missed) {
+      // back after at least two others; now played right, so it doesn't come back again
+      expect(shown.lastIndexOf(id) - shown.indexOf(id)).toBeGreaterThanOrEqual(3)
+      const root =
+        60 +
+        ['C', 'Db', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'].indexOf(id.split(':')[1]!)
+      const notes = [root, root + 3, root + 7] // the stage's first chords are minor triads
+      await page.evaluate(
+        (notes) =>
+          (window as DevWindow).__keyflow!.inject([
+            ...notes.map((note) => ({ kind: 'noteOn', note, velocity: 0.8 })),
+            ...notes.map((note) => ({ kind: 'noteOff', note, at: 50 })),
+          ]),
+        notes,
+      )
+      await expect(page.getByTestId('drill-result')).toContainText('Right')
+    } else await skip() // nothing tried: it doesn't come back
+  }
+  expect(missed).not.toBeNull()
+  expect(shown.filter((id) => id === missed)).toHaveLength(2)
+  expect(shown).toHaveLength(total)
+  // the first try is the rated one; the repeat is logged as practice and moved no card
+  const logs = (await page.evaluate(
+    (id) => (window as DevWindow).__keyflow!.items.logs(id),
+    missed!,
+  )) as { rating: number; repeat?: boolean }[]
+  expect(logs.map((l) => [l.rating, l.repeat ?? false])).toEqual([
+    [1, false],
+    [expect.any(Number), true],
+  ])
+  const stored = (await page.evaluate(
+    (id) => (window as DevWindow).__keyflow!.items.get(id),
+    missed!,
+  )) as { card: { reps: number; lapses: number } }
+  expect(stored.card.reps).toBe(1)
+})
+
+// P11-T2 review: a skip starts the repeat at once, and the skipped try is still the rated one
+test('a missed last item comes straight back, its skipped first try still rated', async ({
+  page,
+}) => {
+  await card(page).getByRole('button', { name: 'Start today’s session' }).click()
+  const count = page.getByTestId('session-count')
+  for (const [i, note] of [60, 62].entries()) {
+    await expect(count).toHaveText(`Session: ${i + 1} of 3`)
+    await tap(page, note)
+    await expect(page.getByTestId('drill-result')).toContainText('Right')
+  }
+  await expect(count).toHaveText('Session: 3 of 3')
+  await expect(item(page)).toHaveAttribute('data-item', 'geo:E')
+  await tap(page, 61) // a wrong key, then Skip
+  await card(page).getByRole('button', { name: 'Skip this one' }).click()
+  await expect(count).toHaveText('Session: 4 of 4')
+  await expect(item(page)).toHaveAttribute('data-item', 'geo:E')
+  await tap(page, 64)
+  await expect(page.getByTestId('session-done')).toBeVisible()
+  const logs = () =>
+    page.evaluate(() => (window as DevWindow).__keyflow!.items.logs('geo:E')) as Promise<
+      { rating: number; repeat?: boolean }[]
+    >
+  await expect.poll(async () => (await logs()).length).toBe(2)
+  expect((await logs()).map((l) => [l.rating, l.repeat ?? false])).toEqual([
+    [1, false],
+    [expect.any(Number), true],
+  ])
+  const stored = (await page.evaluate(() =>
+    (window as DevWindow).__keyflow!.items.get('geo:E'),
+  )) as { card: { reps: number } }
+  expect(stored.card.reps).toBe(1)
+})

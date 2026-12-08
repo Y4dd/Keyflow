@@ -65,7 +65,7 @@ function tryDrill(hash: string): boolean {
   try {
     const drill = drillOf(decodeURIComponent(item), { bpm: SCALE_BPM })
     session.leave()
-    drills.start(drill, null, true)
+    drills.start(drill, null, 'try')
   } catch {
     // an unknown item: Practice as it is, a session left running
   }

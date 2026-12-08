@@ -4,7 +4,7 @@ import { GROOVES } from '../grooves/library.ts'
 import { LICKS } from '../grooves/licks.ts'
 import { drillOf, SCALE_BPM } from './drills.ts'
 import { newItem, review, type Item, type ReviewLog } from './items.ts'
-import { planSession, type Plan } from './session.ts'
+import { planSession, SESSION, type Plan } from './session.ts'
 import { MINUTES, planToday, rankPillars, TODAY, type Block, type TodayInput } from './today.ts'
 
 const NOW = new Date('2026-12-05T12:00:00Z')
@@ -22,6 +22,8 @@ const tried = (id: string, due: number): Item => {
 const log = (item: string, rating: Grade, d = 1) =>
   ({ item, rating, at: daysAgo(d), ms: null, hintLevel: 0, wrongNotes: 0 }) as unknown as ReviewLog
 const scaleDrill = drillOf('scale:E:minPent:asc1', { bpm: SCALE_BPM })
+/** The scale coreOf drills, opened before today: its drills are due reviews, not new. */
+const known = [{ ...tried('scale:E:minPent:asc1', -1), unlocked: daysAgo(30) }]
 /** A core session of `n` drills of one scale, as planSession would hand it over. */
 const coreOf = (n: number): Plan => ({
   kind: 'core',
@@ -29,6 +31,11 @@ const coreOf = (n: number): Plan => ({
   due: n,
   nextDue: null,
 })
+/** The longest core session as P11-T2 counts it: 31 due, then 5 new, each expected back once. */
+const longest: Plan = {
+  ...coreOf(31),
+  drills: [...coreOf(31).drills, ...Array(5).fill(drillOf('scale:D:minPent:asc1', { bpm: 60 }))],
+}
 const input = (over: Partial<TodayInput> = {}): TodayInput => ({
   minutes: 30,
   core: coreOf(12),
@@ -46,9 +53,12 @@ describe('planToday', () => {
   it('fits each budget by its blocks’ estimates, up to the longest core session', () => {
     // planSession's longest: 20 due, 4 new and their ear items, a third of the session
     for (const minutes of [15, 30, 60] as const)
-      for (const n of [1, 4, 12, 24, 36]) {
-        const blocks = planToday(input({ minutes, core: coreOf(n) }))
-        expect(total(blocks), `${minutes} min, ${n} drills`).toBeLessThanOrEqual(minutes)
+      for (const n of [1, 4, 12, 24, 36, longest] as const) {
+        const core = typeof n === 'number' ? coreOf(n) : n
+        const blocks = planToday(input({ minutes, core, items: known }))
+        expect(total(blocks), `${minutes} min, ${core.drills.length} drills`).toBeLessThanOrEqual(
+          minutes,
+        )
         for (const b of blocks.filter((b) => b.kind === 'apply')) {
           expect(b.minutes).toBeGreaterThanOrEqual(TODAY.apply.min)
           expect(b.minutes).toBeLessThanOrEqual(TODAY.apply.max)
@@ -65,11 +75,19 @@ describe('planToday', () => {
   })
 
   it('keeps Core as planSession plans it, and 5 minutes is all of it however long', () => {
-    const blocks = planToday(input({ minutes: 5, core: coreOf(36) }))
+    const blocks = planToday(input({ minutes: 5, core: coreOf(36), items: known }))
     expect(blocks).toHaveLength(1)
     expect(blocks[0]).toMatchObject({ kind: 'core', minutes: 9, opens: { route: 'practice' } })
     const more = planToday(input({ core: { ...coreOf(8), kind: 'more' } }))[0]!
     expect(more.title).toBe('Practice more')
+  })
+
+  it('counts the repeats a new item is expected to need (P11-T2)', () => {
+    // 8 drills, all new: each expected back SESSION.newRepeats times, at TODAY.drillS each
+    const [core] = planToday(input({ minutes: 5, core: coreOf(8) }))
+    const s = (8 + 8 * SESSION.newRepeats) * TODAY.drillS
+    expect(core!.minutes).toBe(Math.ceil(s / 60))
+    expect(planToday(input({ minutes: 5, core: coreOf(8), items: known }))[0]!.minutes).toBe(2)
   })
 
   it('never puts the same pillar twice in a row', () => {

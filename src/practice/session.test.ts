@@ -7,6 +7,7 @@ import { CURRICULUM, stagesOf } from './curriculum.ts'
 import { newItem, review, type Item } from './items.ts'
 import {
   buildSession,
+  comeBack,
   chordJam,
   freshOf,
   nameOf,
@@ -393,5 +394,52 @@ describe('the new items at the end', () => {
         jam: expect.objectContaining({ scale: 'minor pentatonic', tonic: 2 }),
       },
     ])
+  })
+})
+
+describe('comeBack (P11-T2)', () => {
+  const d = (id: string) => drillOf(id, { bpm: 60 })
+  const ids = (q: readonly { item: string }[]) => q.map((x) => x.item)
+  const rest = ['geo:D', 'geo:E', 'geo:F'].map(d)
+  const chord = drillOf('chord:E:min:root', { build: true, intro: true })
+
+  it('brings a missed new item back after two other drills', () => {
+    expect(ids(comeBack(rest, d('geo:C'), 1, 1, true))).toEqual([
+      'geo:D',
+      'geo:E',
+      'geo:C',
+      'geo:F',
+    ])
+    // slow or helped (Hard) isn't unaided either, for a new item
+    expect(ids(comeBack(rest, d('geo:C'), 2, 1, true))).toContain('geo:C')
+  })
+
+  it('stops once a try is Good or Easy, or after three tries', () => {
+    expect(ids(comeBack(rest, d('geo:C'), 3, 2, true))).toEqual(ids(rest))
+    expect(ids(comeBack(rest, d('geo:C'), 4, 1, true))).toEqual(ids(rest))
+    expect(ids(comeBack(rest, d('geo:C'), 1, 2, true))).toContain('geo:C')
+    expect(ids(comeBack(rest, d('geo:C'), 1, SESSION.tries, true))).toEqual(ids(rest))
+  })
+
+  it('brings a due item back only when its first try is Again; a repeat until unaided', () => {
+    expect(ids(comeBack(rest, d('geo:C'), 2, 1, false))).toEqual(ids(rest))
+    expect(ids(comeBack(rest, d('geo:C'), 1, 1, false))).toContain('geo:C')
+    expect(ids(comeBack(rest, d('geo:C'), 2, 2, false))).toContain('geo:C')
+  })
+
+  it('leaves a skip with nothing tried alone', () => {
+    expect(ids(comeBack(rest, d('geo:C'), null, 1, true))).toEqual(ids(rest))
+  })
+
+  it('comes last when fewer than two are left, straight back when none are', () => {
+    expect(ids(comeBack(rest.slice(0, 1), d('geo:C'), 1, 1, true))).toEqual(['geo:D', 'geo:C'])
+    expect(ids(comeBack([], d('geo:C'), 1, 1, true))).toEqual(['geo:C'])
+  })
+
+  it('builds a new chord again without its first-time intro', () => {
+    const [, , again] = comeBack(rest, chord, 1, 1, true)
+    expect(again).toMatchObject({ kind: 'build', item: 'chord:E:min:root' })
+    expect(again!.detail).toBe(drillOf('chord:E:min:root', { build: true }).detail)
+    expect(again!.detail).not.toBe(chord.detail)
   })
 })

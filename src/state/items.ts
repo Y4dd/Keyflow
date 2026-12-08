@@ -3,7 +3,7 @@
 
 import type { Grade } from 'ts-fsrs'
 import { newItem, review, type AttemptResult, type Item } from '../practice/items.ts'
-import { saveReview } from '../storage/db.ts'
+import { addReviewLog, loadItem, saveReview } from '../storage/db.ts'
 
 /**
  * Resolves to the item as rescheduled. A practised item counts as unlocked from now if it
@@ -20,4 +20,18 @@ export async function recordAttempt(
     const item = stored ?? newItem(id, now)
     return review({ ...item, unlocked: item.unlocked ?? now }, rating, attempt, now)
   })
+}
+
+/**
+ * Logs a repeat later in the same session (P11-T2): practice, not a review, so the item's card
+ * stays as its first try left it. The log carries what FSRS would have logged, marked `repeat`.
+ */
+export async function recordRepeat(
+  id: string,
+  rating: Grade,
+  attempt: AttemptResult,
+  now = new Date(),
+): Promise<void> {
+  const item = (await loadItem(id)) ?? newItem(id, now)
+  await addReviewLog({ ...review(item, rating, attempt, now).log, repeat: true })
 }

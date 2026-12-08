@@ -35,6 +35,11 @@ export interface ReviewLog extends AttemptResult {
   rating: Grade
   /** ts-fsrs's own log, kept for a later optimizer or rollback. */
   revlog: Revlog
+  /**
+   * A repeat later in the same session (P11-T2): practice, which moved no card. Rates, success
+   * rates and optimizers leave these out; the revlog is what FSRS would have logged.
+   */
+  repeat?: true
 }
 
 // segment counts per item type, from learning-design.md's examples
@@ -150,5 +155,6 @@ export function parseReviewLog(raw: unknown): ReviewLog | null {
     hintLevel: r.hintLevel as number,
     wrongNotes: r.wrongNotes as number,
     revlog,
+    ...(r.repeat === true && { repeat: true as const }),
   }
 }
