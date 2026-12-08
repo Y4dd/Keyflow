@@ -215,7 +215,15 @@ test('an unscored block offers the next one in its mode, and the day can end the
   page,
 }) => {
   test.setTimeout(90_000)
-  await minutes(page, 60) // a new learner's hour: Core, Three-note solo, Comp on its own chords, a jam
+  // D minor and G major open, so the vamp in D (Dm7, G7) is a comp block (P11-T1: only what's open)
+  await page.evaluate(async () => {
+    const good = { ms: 800, hintLevel: 0, wrongNotes: 0 }
+    for (const id of ['chord:D:min:root', 'chord:G:maj:root'])
+      await (window as DevWindow).__keyflow!.items.record(id, 3, good)
+  })
+  await page.reload()
+  await page.waitForFunction(() => (window as DevWindow).__keyflow !== undefined)
+  await minutes(page, 60) // an hour: Core, Three-note solo, Comp on its own chords, a jam
   await expect(blocks(page).nth(2)).toContainText(/^.*Comp /)
   await card(page).getByRole('button', { name: 'Start today’s session' }).click()
   await expect(page.getByTestId('drill-prompt')).toBeVisible()

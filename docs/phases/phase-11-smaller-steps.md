@@ -28,7 +28,7 @@ The user's first real 15-minute day (2026-12-08) went from note drills straight 
 
 **Order** (planned 2026-12-08): P11-T1, P11-T2 and P11-T3 touch different files (`today.ts`; the session queue; Comp), so they build in parallel. P11-T4 follows P11-T2, whose repeat tries it words. P11-T5 last. Every learner-facing line follows the Instructional-design checklist.
 
-### P11-T1: Today uses only what's open
+### P11-T1: Today uses only what's open [done 2026-12-08]
 **Depends on:** P7-T1. **Model:** Opus.
 
 `planToday` (`src/practice/today.ts`) offers an Apply pillar only when the learner has opened its material:
@@ -39,6 +39,13 @@ The user's first real 15-minute day (2026-12-08) went from note drills straight 
 When no pillar qualifies for a block, a short day's Apply is a free jam in today's scale, ungraded. `learning-design.md`'s "Session structure" gets one line saying Apply uses only opened material.
 - **Automated:** unit tests: a learner in the note-name and scale stages gets no comping block on a 15- or 30-minute day and gets Jam with a drilled scale; a learner with triads open and no progression gets comping only on a groove whose chords are all open; the existing `today.test` cases stay green.
 - **Manual:** none.
+
+**Built:** `planToday` reads what's open. A chord or progression a learner hasn't opened never reaches an Apply block.
+- **What counts as open:** an unlocked item, or a drill in today's Core (a new item opens in that session). For a groove's chords, an open `chord:` or `rn:` drill with the chord's root and only its tones counts, which is `chordJam`'s fit, so D minor or Dm7 opens the vamp's Dm7. Every shipped groove is in 7ths, so an exact-quality match would never let a triads learner comp. A slash voicing (`over2`) doesn't count.
+- **Comping:** the progression paths are unchanged (a due one, or one in the key of today's `rn:` drill). The no-progression fallback takes the first fully open groove and key: one playing a chord from today's session first, else each groove in its own key, then in the progressions' key order. With none, `comping()` returns null and the pillar isn't offered. Its why for the second case is "Its chords are all ones you've opened: one voicing on each change." So "a chord unit open (stage 3 or later)" is checked as the groove's chords being open, which needs a chord unit anyway.
+- **Solo:** today's key and scale come from today's session scale, else an open scale a groove solos in (due first, then the least settled, by `pick`), else a groove playing today's chord, else the first groove's own. The open-scale case says "in a scale you've opened", true however settled it is. One resolver (`todayKey`) serves the solo block, the fill jam and Free play's jam.
+- **A slot no pillar fills:** solo always qualifies, so this is the second Apply slot on a 30- or 60-minute day when only solo is open. It becomes an ungraded jam in today's key and scale (`kind: 'apply'`, a new pillar `jam`, exercise and lick null), which ends when played as other unscored blocks do. It has its own pillar so it isn't a second solo block, and P7-T1's no-repeat rule holds by that label. Free play after a jam is the Sound lab, not a second jam.
+- **Tests:** in `today.test`, the brief's two cases, plus a day drilling only note names soloing in an open scale. Four existing cases changed. The empty-history day was rewritten, since its expected comp block is the bug this phase names: it is now core, solo, jam, Sound lab. Three fixtures gained the open items the old planner never looked at: a due progression for the ranking case, D minor for the today's-chord case, and the knob case's no-Match check narrowed to Match itself. In `today.spec`, the hour with a Comp block first opens D minor and G major.
 
 ### P11-T2: New items come back until right
 **Depends on:** P2-T6. **Model:** Opus.

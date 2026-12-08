@@ -88,11 +88,12 @@ describe('planToday', () => {
         }
   })
 
-  it('gives an empty history a solo first, then comping on the first groove', () => {
+  // P11-T1: no chord is open on a first day, so no comping: an ungraded jam fills the slot
+  it('gives an empty history a solo first, then a free jam, and no comping', () => {
     const core = planSession([], [], NOW)
     const blocks = planToday(input({ minutes: 60, core, items: [] }))
-    expect(blocks.map((b) => b.pillar)).toEqual(['core', 'solo', 'comping', 'solo'])
-    const [, soloBlock, comp, free] = blocks
+    expect(blocks.map((b) => b.pillar)).toEqual(['core', 'solo', 'jam', 'sound'])
+    const [, soloBlock, jam, free] = blocks
     const vamp = GROOVES[0]!
     expect(soloBlock!.opens).toEqual({
       route: 'jam',
@@ -103,15 +104,11 @@ describe('planToday', () => {
       lick: null,
     })
     expect(soloBlock!.why).toBe(`New to you, over ${vamp.name}, in its own scale.`)
-    // no progression is open yet, so the groove's own chords, unscored
-    expect(comp!.opens).toEqual({
-      route: 'comp',
-      grooveId: vamp.id,
-      tonic: vamp.key.tonic,
-      prog: null,
-    })
-    // after comping, a free jam
-    expect(free!.opens).toMatchObject({ route: 'jam', exercise: null, lick: null })
+    // an Apply slot only solo could fill: a jam in the same key, ungraded
+    expect(jam!).toMatchObject({ kind: 'apply', title: 'Jam: D minor pentatonic' })
+    expect(jam!.opens).toEqual({ ...soloBlock!.opens, exercise: null })
+    // after a jam, not another: the Sound lab
+    expect(free!.opens).toEqual({ route: 'lab', step: null })
   })
 
   it('gives the same plan for the same inputs, as plain data', () => {
@@ -151,7 +148,9 @@ describe('planToday', () => {
   it('with no progression open, comps a groove that plays a chord from today, and says only that', () => {
     // G7 is the vamp's IV, not its home: the line mustn't claim home
     const core = { ...coreOf(0), drills: [drillOf('chord:E:min:root'), drillOf('chord:G:7:any')] }
-    const comp = planToday(input({ core })).find((b) => b.pillar === 'comping')!
+    // the vamp in D is Dm7 and G7: D minor open (P11-T1), G7 from today
+    const items = [{ ...tried('chord:D:min:root', 5), unlocked: daysAgo(30) }]
+    const comp = planToday(input({ core, items })).find((b) => b.pillar === 'comping')!
     expect(comp.opens).toMatchObject({ route: 'comp', prog: null })
     expect(comp.why).toMatch(/^G7 is in today’s session, and this groove plays it\.$/)
   })
@@ -163,6 +162,42 @@ describe('planToday', () => {
     expect(s!.opens).toMatchObject({ route: 'jam', tonic: 4 })
     expect(comp!.opens).toMatchObject({ tonic: 4 })
     expect(s!.why).toBe('New to you, over a groove that plays E minor, from today’s session.')
+  })
+})
+
+// P11-T1: Apply uses only what the learner has opened
+describe('only what’s open', () => {
+  const open = (...ids: string[]) => ids.map((id) => ({ ...tried(id, 5), unlocked: daysAgo(30) }))
+  const notes = open('geo:C', 'geo:D', 'geo:E', 'geo:F', 'geo:G', 'geo:A', 'geo:B')
+
+  it('gives a learner in the note and scale stages no comping, and Jam in a drilled scale', () => {
+    const items = [...notes, ...open('scale:E:minPent:asc1')]
+    for (const minutes of [15, 30] as const) {
+      const blocks = planToday(input({ minutes, items }))
+      expect(blocks.map((b) => b.pillar)).not.toContain('comping')
+      expect(blocks[1]).toMatchObject({
+        pillar: 'solo',
+        opens: { route: 'jam', tonic: 4, scale: 'minor pentatonic' },
+      })
+    }
+    // a day drilling only note names solos in the scale they've opened, not a groove's own
+    const geoDrill = drillOf('geo:C')
+    const core = { ...coreOf(0), drills: [geoDrill] }
+    const items2 = [...notes, ...open('scale:A:minPent:asc1')]
+    const [, s] = planToday(input({ minutes: 15, core, items: items2 }))
+    expect(s!.opens).toMatchObject({ tonic: 9, scale: 'minor pentatonic' })
+    expect(s!.why).toBe('New to you, in a scale you’ve opened.')
+  })
+
+  it('with triads open and no progression, comps only a groove whose chords are all open', () => {
+    // D minor alone: the vamp in D also plays G7, so no comping
+    const dm = planToday(input({ items: [...notes, ...open('chord:D:min:root')] }))
+    expect(dm.map((b) => b.pillar)).not.toContain('comping')
+    // E minor and A major: the vamp in E is Em7 and A7, each with its triad open
+    const items = [...notes, ...open('chord:E:min:root', 'chord:A:maj:root')]
+    const comp = planToday(input({ items })).find((b) => b.pillar === 'comping')!
+    expect(comp.opens).toEqual({ route: 'comp', grooveId: GROOVES[0]!.id, tonic: 4, prog: null })
+    expect(comp.why).toBe('Its chords are all ones you’ve opened: one voicing on each change.')
   })
 })
 
@@ -192,7 +227,7 @@ describe('opt-in items', () => {
 
   it('suggests Match a sound only when a knob you’ve matched is due', () => {
     const free = (items: Item[]) => planToday(input({ minutes: 60, items })).at(-1)!
-    expect(free([]).opens.route).not.toBe('lab')
+    expect(free([]).opens).not.toEqual({ route: 'lab', step: 'match' })
     expect(free([tried('sound:cutoff', 3)]).opens).not.toEqual({ route: 'lab', step: 'match' })
     // due but never matched: not opted in
     expect(free([newItem('sound:cutoff', daysAgo(3))]).opens).not.toEqual({
@@ -214,7 +249,8 @@ describe('rankPillars', () => {
       ...Array.from({ length: 4 }, () => log('solo:three', 3)),
     ]
     expect(rankPillars(logs, NOW)).toEqual(['comping', 'solo', 'leads'])
-    const [, first, second] = planToday(input({ logs }))
+    const items = [{ ...tried('prog:ii-V-I:G', -1), unlocked: daysAgo(30) }] // open, due (P11-T1)
+    const [, first, second] = planToday(input({ logs, items }))
     expect(first!.pillar).toBe('comping')
     expect(first!.why).toBe('Your hardest lately, so it comes first.')
     expect(second!.why).not.toMatch(/hardest/)

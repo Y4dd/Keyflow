@@ -6,13 +6,14 @@
 import { Note } from 'tonal'
 import type { Groove } from '../grooves/groove.ts'
 import type { Lick } from '../grooves/lick.ts'
-import type { ScaleId } from '../music/harmony.ts'
+import { chordOf, pc, type ScaleId } from '../music/harmony.ts'
 import { progOf, PROG_KEYS } from '../music/progressions.ts'
 import { pretty } from '../music/spelling.ts'
 import { EXERCISES, exerciseItem, type ExerciseId } from './exercises.ts'
+import { drillOf, SCALE_BPM } from './drills.ts'
 import { RATING } from './grading.ts'
 import type { Item, ReviewLog } from './items.ts'
-import { chordJam, jamOf, type Plan } from './session.ts'
+import { chordJam, jamOf, type Jam, type Plan } from './session.ts'
 
 export const MINUTES = [5, 15, 30, 60] as const
 export type Minutes = (typeof MINUTES)[number]
@@ -35,8 +36,11 @@ export const TODAY = {
   minLogs: 3,
 }
 
-/** What a block practises; learning-design.md's priorities, solo first. */
-export type Pillar = 'core' | 'solo' | 'comping' | 'leads' | 'sound'
+/**
+ * What a block practises; learning-design.md's priorities, solo first. `jam` is an ungraded jam
+ * filling an Apply slot no pillar could (P11-T1), its own pillar so it isn't a second solo.
+ */
+export type Pillar = 'core' | 'solo' | 'comping' | 'leads' | 'sound' | 'jam'
 const APPLY_ORDER = ['solo', 'comping', 'leads'] as const
 type ApplyPillar = (typeof APPLY_ORDER)[number]
 
@@ -109,33 +113,95 @@ const isProg = (id: string) => {
   }
 }
 
+const scaleJam = (id: string, grooves: readonly Groove[]) => {
+  try {
+    return jamOf([drillOf(id, { bpm: SCALE_BPM })], grooves)
+  } catch {
+    return null // a row no drill reads (an old import)
+  }
+}
+
 /**
- * Where today's session sits: the last scale it drills that a groove solos in, else a groove
- * playing the last chord it drills (session.ts's own jam offers), or null.
+ * Where today's Apply sits (P11-T1: only in what's open): the last scale today's session drills
+ * that a groove solos in, else an open scale a groove solos in (due first, then the least
+ * settled), else a groove playing the last chord the session drills, or null. `open` marks the
+ * open scale, for the why.
  */
-const todayJam = (core: Plan, grooves: readonly Groove[]) =>
-  jamOf(core.drills, grooves) ??
-  [...core.drills]
-    .reverse()
-    .map((d) => chordJam(d, grooves))
-    .find((j) => j) ??
-  null
+function todayJam(input: TodayInput): (Jam & { open?: true }) | null {
+  const { core, items, now, grooves } = input
+  const session = jamOf(core.drills, grooves)
+  if (session) return session
+  const jams = new Map(
+    items.flatMap((i) => {
+      const j = i.unlocked && typeOf(i.id) === 'scale' ? scaleJam(i.id, grooves) : null
+      return j ? [[i, j] as const] : []
+    }),
+  )
+  const scale = pick([...jams.keys()], now)
+  return (
+    (scale ? { ...jams.get(scale)!, open: true as const } : null) ??
+    [...core.drills]
+      .reverse()
+      .map((d) => chordJam(d, grooves))
+      .find((j) => j) ??
+    null
+  )
+}
+
+/** Today's groove, key and scale: todayJam's, else the first groove's own. */
+function todayKey(input: TodayInput) {
+  const jam = todayJam(input)
+  const groove = input.grooves.find((g) => g.id === jam?.grooveId) ?? input.grooves[0]!
+  return {
+    jam,
+    groove,
+    tonic: jam?.tonic ?? groove.key.tonic,
+    scale: jam?.scale ?? groove.soloScale,
+  }
+}
+
+/**
+ * The chords open as drills, today's new ones included, each by its root and pitch classes: a
+ * groove's chord counts as open when one has its root and only its tones (Dm or Dm7 for Dm7), the
+ * fit chordJam uses. A slash chord's place is the runs over its progressions, so it's left out.
+ */
+function openChords(input: TodayInput) {
+  const ids = new Set([
+    ...input.items.filter((i) => i.unlocked).map((i) => i.id),
+    ...input.core.drills.map((d) => d.item),
+  ])
+  return [...ids].flatMap((id) => {
+    if ((typeOf(id) !== 'chord' && typeOf(id) !== 'rn') || id.endsWith(':over2')) return []
+    try {
+      const d = drillOf(id)
+      return d.kind === 'chord' || d.kind === 'build' || d.kind === 'chordInKey'
+        ? [{ root: pc(d.tones[0]!), pcs: d.tones.map(pc) }]
+        : []
+    } catch {
+      return []
+    }
+  })
+}
+
+/** Whether every chord of a groove in a key is open. */
+const opensGroove = (g: Groove, tonic: number, open: ReturnType<typeof openChords>) =>
+  g.progression.every(({ rn }) => {
+    const c = chordOf(rn, tonic)
+    return open.some((o) => o.root === c.root && o.pcs.every((p) => c.tones.includes(p)))
+  })
 
 // ---- Apply candidates ----
 
 interface Candidate {
-  pillar: ApplyPillar
+  pillar: ApplyPillar | 'jam'
   title: string
   why: string
   opens: Opens
 }
 
 function solo(input: TodayInput): Candidate {
-  const { core, items, now, grooves } = input
-  const jam = todayJam(core, grooves)
-  const groove = grooves.find((g) => g.id === jam?.grooveId) ?? grooves[0]!
-  const tonic = jam?.tonic ?? groove.key.tonic
-  const scale = jam?.scale ?? groove.soloScale
+  const { items, now } = input
+  const { jam, groove, tonic, scale } = todayKey(input)
   // a soloing exercise is opt-in (P4-T2), but this block is the offer: running it opts in
   const tried = items.filter(
     (i) => i.card.reps > 0 && EXERCISES.some((e) => exerciseItem(e.id) === i.id),
@@ -156,7 +222,9 @@ function solo(input: TodayInput): Candidate {
     ? `over ${groove.name}, in its own scale`
     : jam.chord
       ? `over a groove that plays ${jam.chord}, from today’s session`
-      : 'in a scale from today’s session'
+      : jam.open
+        ? 'in a scale you’ve opened'
+        : 'in a scale from today’s session'
   return {
     pillar: 'solo',
     title: `${ex.name}: ${keyName(tonic)} ${scale}`,
@@ -165,7 +233,7 @@ function solo(input: TodayInput): Candidate {
   }
 }
 
-function comping(input: TodayInput): Candidate {
+function comping(input: TodayInput): Candidate | null {
   const { core, items, now, grooves } = input
   // a row whose progression is gone (renamed, an old backup) is passed over
   const progs = items.filter((i) => typeOf(i.id) === 'prog' && i.unlocked && isProg(i.id))
@@ -188,19 +256,28 @@ function comping(input: TodayInput): Candidate {
       opens: { route: 'comp', grooveId: groove.id, tonic: p.tonic, prog: p.progression.id },
     }
   }
-  // no progression open yet: a groove that plays one of today's chords, on its own chords
+  // no progression open yet: a groove on its own chords, only once they're all open (P11-T1),
+  // one that plays a chord from today first; with none, no comping today
+  const open = openChords(input)
+  const grooveOf = (id: string) => grooves.find((g) => g.id === id)!
   const chord = [...core.drills]
     .reverse()
     .map((d) => chordJam(d, grooves))
-    .find((j) => j)
-  const groove = grooves.find((g) => g.id === chord?.grooveId) ?? grooves[0]!
-  const tonic = chord?.tonic ?? groove.key.tonic
+    .find((j) => j && opensGroove(grooveOf(j.grooveId), j.tonic, open))
+  const other = chord
+    ? null
+    : grooves
+        .flatMap((g) => [g.key.tonic, ...PROG_KEYS.map(noteOf)].map((tonic) => ({ g, tonic })))
+        .find(({ g, tonic }) => opensGroove(g, tonic, open))
+  if (!chord && !other) return null
+  const groove = chord ? grooveOf(chord.grooveId) : other!.g
+  const tonic = chord?.tonic ?? other!.tonic
   return {
     pillar: 'comping',
     title: `Comp ${groove.name} in ${keyName(tonic)} ${groove.key.mode}`,
     why: chord
       ? `${chord.chord} is in today’s session, and this groove plays it.`
-      : 'Its own chords: one voicing on each change.',
+      : 'Its chords are all ones you’ve opened: one voicing on each change.',
     opens: { route: 'comp', grooveId: groove.id, tonic, prog: null },
   }
 }
@@ -234,6 +311,17 @@ function leads(input: TodayInput): Candidate | null {
       exercise: null,
       lick: u.lick.id,
     },
+  }
+}
+
+/** An ungraded jam in today's key and scale: no exercise, no lick. */
+function jam(input: TodayInput) {
+  const { groove, tonic, scale } = todayKey(input)
+  return {
+    pillar: 'jam' as const,
+    title: `Jam: ${keyName(tonic)} ${scale}`,
+    why: 'No goal and no grading: play what you like over the groove.',
+    opens: { route: 'jam', grooveId: groove.id, tonic, scale, exercise: null, lick: null } as Opens,
   }
 }
 
@@ -307,17 +395,24 @@ export function planToday(input: TodayInput): Block[] {
   const used = blocks.reduce((s, b) => s + b.minutes, 0)
   const free = minutes === 60 ? TODAY.free : 0
 
-  const all = { solo: solo(input), comping: comping(input), leads: leads(input) }
+  const all = { solo: solo(input), comping: comping(input), leads: leads(input), jam: jam(input) }
   const ranked = rankPillars(logs, now).filter((p) => all[p])
-  let count = Math.min(TODAY.applies[minutes], ranked.length)
+  // a slot no pillar fills is an ungraded jam in today's scale (P11-T1): solo always qualifies,
+  // so it's a day's second slot, when nothing but solo is open
+  const slots = [
+    ...ranked,
+    ...Array<'jam'>(Math.max(0, TODAY.applies[minutes] - ranked.length)).fill('jam'),
+  ]
+  let count = Math.min(TODAY.applies[minutes], slots.length)
   const each = () => Math.min(TODAY.apply.max, Math.floor((minutes - used - free) / count))
   while (count && each() < TODAY.apply.min) count--
-  ranked.slice(0, count).forEach((p, i) => {
+  slots.slice(0, count).forEach((p, i) => {
     const c = all[p]!
     // cite the logs only when they put this pillar first, ahead of one the priorities put
     // first: ranked by score, the first is then the hardest
     const moved =
-      i === 0 && ranked.slice(1).some((q) => APPLY_ORDER.indexOf(q) < APPLY_ORDER.indexOf(p))
+      i === 0 &&
+      ranked.slice(1).some((q) => APPLY_ORDER.indexOf(q) < APPLY_ORDER.indexOf(ranked[0]!))
     blocks.push({
       kind: 'apply',
       pillar: p,
@@ -343,7 +438,7 @@ export function planToday(input: TodayInput): Block[] {
  * once the Song view keeps one.
  */
 function freePlay(input: TodayInput, last: Pillar | null, minutes: number): Block {
-  const { items, now, core, grooves } = input
+  const { items, now } = input
   const knobs = items.filter((i) => typeOf(i.id) === 'sound' && i.card.reps > 0 && isDue(i, now))
   const free = (pillar: Pillar, title: string, why: string, opens: Opens): Block => ({
     kind: 'free',
@@ -360,17 +455,10 @@ function freePlay(input: TodayInput, last: Pillar | null, minutes: number): Bloc
       `${knobs.length} knob${knobs.length === 1 ? ' is' : 's are'} due.`,
       { route: 'lab', step: 'match' },
     )
-  if (last !== 'solo') {
-    const jam = todayJam(core, grooves)
-    const groove = grooves.find((g) => g.id === jam?.grooveId) ?? grooves[0]!
-    const tonic = jam?.tonic ?? groove.key.tonic
-    const scale = jam?.scale ?? groove.soloScale
-    return free(
-      'solo',
-      `Jam: ${keyName(tonic)} ${scale}`,
-      'No goal and no grading: play what you like over the groove.',
-      { route: 'jam', grooveId: groove.id, tonic, scale, exercise: null, lick: null },
-    )
+  // after a solo block or a jam, not a jam again
+  if (last !== 'solo' && last !== 'jam') {
+    const j = jam(input)
+    return free('solo', j.title, j.why, j.opens)
   }
   return free('sound', 'Sound lab', 'Shape a sound of your own, a knob at a time.', {
     route: 'lab',
