@@ -2970,7 +2970,7 @@ button kbd {
 .song.card {
   display: grid;
   gap: 12px;
-  padding-top: 16px;
+  padding-top: 12px; /* 12, not 16: the readout's big chord carries its own air (P5-T12) */
 }
 
 .song-drop {
@@ -3005,11 +3005,27 @@ button kbd {
   outline-offset: 2px;
 }
 
+/* The head row (P5-T12): the name at the left, the time at the right, and the chart readout big
+   over the waveform's centre, readable from the stand: the chord now at the centre column, the
+   bar right before it, the next chord after it, smaller. Three columns, two equal, so the chord now
+   stays centred whatever the others hold. */
 .song-head {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: baseline;
-  gap: 16px;
+  column-gap: 12px;
   min-width: 0;
+}
+
+.song-head > * {
+  grid-row: 1;
+}
+
+/* in the head row, at the left and clear of the bar at its right (also the drop area's heading) */
+.song-head > .song-name {
+  grid-column: 1;
+  justify-self: start;
+  max-width: calc(100% - 5em);
 }
 
 .song-name {
@@ -3023,8 +3039,9 @@ button kbd {
   white-space: nowrap;
 }
 
-/* the chart's bar and chord (P5-T5) stand right before it, at the row's right end */
 .song-time {
+  grid-column: 3;
+  justify-self: end;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -3032,7 +3049,7 @@ button kbd {
 .song-wave {
   display: block;
   width: 100%;
-  height: 110px;
+  height: 96px; /* 96, not 110: the readout over it took the room (P5-T12) */
   border-radius: 4px;
   background: var(--well);
   cursor: pointer;
@@ -3163,11 +3180,47 @@ button kbd {
   resize: none;
 }
 
+/* its spans are the head row's cells; the row keeps the chord's height with no chart, so adding
+   one moves nothing */
 .song-chart-now {
-  margin-left: auto;
-  font-weight: 650;
+  display: contents;
+}
+
+.song-chart-now > * {
+  grid-row: 1;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+
+.chart-bar {
+  grid-column: 1;
+  justify-self: end;
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--bone-muted);
+}
+
+.chart-chord {
+  grid-column: 2;
+  font-size: clamp(32px, 5vh, 48px);
+  font-weight: 650;
+  line-height: 1.1;
+}
+
+.chart-chord:empty::before {
+  content: '\200b';
+}
+
+.chart-chord > .chart-rn {
+  font-size: 18px;
+}
+
+.chart-next {
+  grid-column: 3;
+  justify-self: start;
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--bone-muted);
 }
 
 /* Each chord's numeral after it, muted (P8-T5). */

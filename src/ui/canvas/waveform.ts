@@ -17,6 +17,15 @@ export const xAt = (time: number, duration: number, width: number): number =>
 export const timeAt = (x: number, duration: number, width: number): number =>
   width > 0 ? Math.min(Math.max(x / width, 0), 1) * duration : 0
 
+/** The loop band: bone this strong over the well. */
+export const BAND_ALPHA = 0.12
+/** A grid mark off the bars: bone-muted this strong, 3:1 or more on the well and on the band. Over
+ *  a bar the mark is cut into it in the well colour instead, so it shows on any bar (P5-T12). */
+export const GRID_ALPHA = 0.6
+/** The playhead, the strongest mark: bone, this wide (a grid mark is 1px), with a 1px well keyline
+ *  each side, so it stands clear of bone bars too. */
+export const PLAYHEAD_WIDTH = 2
+
 /** Grid marks closer than this, CSS px, are thinned to bars, then every 2nd, 4th… bar. */
 const GRID_GAP = 6
 /** Every this many bars a bar line runs full height; the bars between are edge ticks, so a long song doesn't read as a barcode. */
@@ -49,7 +58,7 @@ export function drawWaveform(
   if (loop) {
     const a = xAt(loop.start, duration, width)
     const b = xAt(loop.end, duration, width)
-    ctx.fillStyle = css(palette.bone, 0.12)
+    ctx.fillStyle = css(palette.bone, BAND_ALPHA)
     ctx.fillRect(a, 0, b - a, height)
     ctx.fillStyle = css(palette['bone-muted'])
     ctx.fillRect(a, 0, 2, height)
@@ -74,8 +83,27 @@ export function drawWaveform(
     ctx.fillRect(x, top, Math.max(1, step - 1), Math.max(1, bottom - top))
   }
   // the beat grid (P5-T4), over the bars so a loud master can't hide it: every 4th bar a line full
-  // height, the other bars and the beats ticks at each edge
-  if (grid && duration > 0) {
+  // height, the other bars and the beats ticks at each edge; light off the bars, cut dark into them
+  const mark = (x: number, y0: number, y1: number) => {
+    ctx.fillStyle = css(palette['bone-muted'], GRID_ALPHA)
+    ctx.fillRect(x, y0, 1, y1 - y0)
+    // every slice touching this pixel column (under 1px each when the song has more than the width)
+    let hi = -Infinity
+    let lo = Infinity
+    const last = Math.min(bars - 1, Math.ceil((x + 1) / step) - 1)
+    for (let b = Math.max(0, Math.floor(x / step)); b <= last; b++) {
+      hi = Math.max(hi, peaks[b * 2 + 1]!)
+      lo = Math.min(lo, peaks[b * 2]!)
+    }
+    if (hi < lo) return
+    const barTop = mid - hi * scale
+    const top = Math.max(y0, barTop)
+    const bottom = Math.min(y1, Math.max(mid - lo * scale, barTop + 1))
+    if (bottom <= top) return
+    ctx.fillStyle = css(palette.well)
+    ctx.fillRect(x, top, 1, bottom - top)
+  }
+  if (grid && duration > 0 && bars > 0) {
     const beatPx = (60 / grid.bpm / duration) * width
     let every = 1
     while (every * beatPx < GRID_GAP) every *= every === 1 ? BEATS_PER_BAR : 2
@@ -83,14 +111,16 @@ export function drawWaveform(
       const h = markHeight(Math.round(beatAt(grid, t)), every, height)
       if (!h) continue
       const x = Math.round(xAt(t, duration, width))
-      ctx.fillStyle = css(palette['bone-muted'], h === height ? 0.5 : 0.6)
-      if (h === height) ctx.fillRect(x, 0, 1, height)
+      if (h === height) mark(x, 0, height)
       else {
-        ctx.fillRect(x, 0, 1, h)
-        ctx.fillRect(x, height - h, 1, h)
+        mark(x, 0, h)
+        mark(x, height - h, height)
       }
     }
   }
+  const at = Math.min(head, width - PLAYHEAD_WIDTH)
+  ctx.fillStyle = css(palette.well)
+  ctx.fillRect(at - 1, 0, PLAYHEAD_WIDTH + 2, height)
   ctx.fillStyle = css(palette.bone)
-  ctx.fillRect(Math.min(head, width - 2), 0, 2, height)
+  ctx.fillRect(at, 0, PLAYHEAD_WIDTH, height)
 }

@@ -661,6 +661,77 @@ test('a chart’s slash chord lights its bass, and F over G is named F/G', async
   )
 })
 
+// P5-T12: the chart readout is big over the waveform's centre, readable from the stand: the chord
+// now centred on the waveform just above it, the bar and the next chord either side and smaller,
+// none of it running into the name or the time, and the view still fits, at both sizes.
+test('the chart readout stands big over the waveform’s centre', async ({ page }) => {
+  await open(page)
+  // the head row's placing leaves the drop area's heading centred
+  const centreOf = (s: string) =>
+    page.locator(s).evaluate((e) => {
+      const b = e.getBoundingClientRect()
+      return b.left + b.width / 2
+    })
+  expect(
+    Math.abs((await centreOf('.song-drop .song-name')) - (await centreOf('.song-drop'))),
+  ).toBeLessThanOrEqual(2)
+  await page.getByTestId('song-file').setInputFiles({
+    name: 'a song with a rather long name for its row.wav',
+    mimeType: 'audio/wav',
+    buffer: clicksWav(100, 0.4, 32),
+  })
+  await expect(page.getByTestId('song-tempo').getByRole('spinbutton')).toHaveValue('100.0')
+  await page.getByRole('combobox', { name: 'Another key' }).selectOption({ label: 'C major' })
+  const chart = page.getByTestId('song-chart')
+  await chart.locator('summary').click()
+  const field = chart.getByRole('textbox', { name: 'Chords' })
+  await field.fill(
+    '| Cmaj7 | Am7 | Dm7 | G7 | Cmaj7 | Am7 | Dm7 | G7 | Cmaj7 | Am7 | Bm7b5 | Em7 |',
+  )
+  await field.press('Escape')
+  // 25 s is bar 11 (a bar is 2.4 s from 0.4 s): the widest readout this chart has
+  const wave = page.getByTestId('song-wave')
+  await wave.focus()
+  for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowRight')
+  const now = page.getByTestId('song-chart-now')
+  await expect(now).toHaveText('Bar 11 · Bm7♭5 viiø7 → Em7 iii7')
+  for (const size of FIT_SIZES) {
+    await page.setViewportSize(size)
+    await expectTextFont(page)
+    const m = await page.evaluate(() => {
+      const box = (s: string) => document.querySelector(s)!.getBoundingClientRect()
+      const size = (s: string) => parseFloat(getComputedStyle(document.querySelector(s)!).fontSize)
+      return {
+        wave: box('.song-wave').toJSON() as DOMRect,
+        chord: box('.chart-chord').toJSON() as DOMRect,
+        bar: box('.chart-bar').toJSON() as DOMRect,
+        next: box('.chart-next').toJSON() as DOMRect,
+        name: box('.song-name').toJSON() as DOMRect,
+        time: box('.song-time').toJSON() as DOMRect,
+        sizes: [size('.chart-chord'), size('.chart-bar'), size('.chart-next')],
+      }
+    })
+    const at = `at ${size.width}`
+    const [chord, bar, next] = m.sizes as [number, number, number]
+    expect(chord, `the chord now is big ${at}`).toBeGreaterThanOrEqual(32)
+    expect(Math.max(bar, next), `the bar and the next chord are smaller ${at}`).toBeLessThanOrEqual(
+      chord * 0.6,
+    )
+    const centre = (b: DOMRect) => b.left + b.width / 2
+    expect(
+      Math.abs(centre(m.chord) - centre(m.wave)),
+      `centred on the waveform ${at}`,
+    ).toBeLessThanOrEqual(2)
+    expect(m.chord.bottom, `just over the waveform ${at}`).toBeLessThanOrEqual(m.wave.top)
+    expect(m.wave.top - m.chord.bottom, at).toBeLessThanOrEqual(16)
+    expect(m.bar.right, `the bar before the chord ${at}`).toBeLessThanOrEqual(m.chord.left)
+    expect(m.next.left, `the next chord after it ${at}`).toBeGreaterThanOrEqual(m.chord.right)
+    expect(m.name.right, `the name clear of the bar ${at}`).toBeLessThanOrEqual(m.bar.left)
+    expect(m.next.right, `the next chord clear of the time ${at}`).toBeLessThanOrEqual(m.time.left)
+  }
+  await expectViewFitsEverywhere(page, 'with the chart readout')
+})
+
 // P5-T8 (from P5-T7's audit): the controls row stays one line in its widest state, recording a loop
 // past 10:00, and the Tempo field wears the house input look, not the browser's.
 test('the controls row holds one line while recording a long loop, and Tempo is a house field', async ({

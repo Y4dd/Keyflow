@@ -28,7 +28,9 @@ export function SongChartNow() {
       const { grid } = useSongTempoStore.getState()
       const { chart } = songChart.read()
       const t = grid && chart ? chartTick(grid, song.time()) : -1
-      const parts: string[] = [] // a chord's text, then its numeral, in turn
+      // the bar, the chord now and the next chord, each a chord's text then its numeral; the spaces
+      // stay in the text, so it reads "Bar 2 · F IV → Dm7 ii7" to a screen reader
+      let parts: string[] = []
       if (chart && t >= 0) {
         const names = noteNames(chart.key, chart.soloScale)
         const now = harmonyAt(chart, t)
@@ -37,26 +39,38 @@ export function SongChartNow() {
         if (harmonyAt(chart, at).rn === now.rn) at = nextChangeAt(chart, at)
         const next = harmonyAt(chart, at)
         const bar = Math.floor(t / (BEATS_PER_BAR * PPQ)) + 1
-        parts.push(`Bar ${bar} · ${chordSymbol(now, names)} `, numeralText(now.rn))
-        if (next.rn !== now.rn) parts.push(` → ${chordSymbol(next, names)} `, numeralText(next.rn))
+        parts = [`Bar ${bar} · `, `${chordSymbol(now, names)} `, numeralText(now.rn)]
+        if (next.rn !== now.rn)
+          parts = [...parts, ` → ${chordSymbol(next, names)} `, numeralText(next.rn)]
       }
       const text = parts.join('|')
       if (text === shown) return
       shown = text
-      ref.current!.replaceChildren(
-        ...parts.map((p, i) =>
-          i % 2
-            ? Object.assign(document.createElement('span'), {
+      const rn = (s: string | undefined) =>
+        s
+          ? [
+              Object.assign(document.createElement('span'), {
                 className: 'chart-rn',
-                textContent: p,
-              })
-            : p,
-        ),
-      )
+                textContent: s,
+              }),
+            ]
+          : []
+      const [bar, chord, next] = ref.current!.children
+      bar!.textContent = parts[0] ?? ''
+      // no empty text node, so :empty keeps the row's height with no chart
+      chord!.replaceChildren(...parts.slice(1, 2), ...rn(parts[2]))
+      next!.replaceChildren(...parts.slice(3, 4), ...rn(parts[4]))
     })
     return () => cancelAnimationFrame(frame)
   }, [])
-  return <span className="song-chart-now" ref={ref} data-testid="song-chart-now" />
+  // three fixed spans: the chord now sits at the waveform's centre whatever the others hold (P5-T12)
+  return (
+    <span className="song-chart-now" ref={ref} data-testid="song-chart-now">
+      <span className="chart-bar" />
+      <span className="chart-chord" />
+      <span className="chart-next" />
+    </span>
+  )
 }
 
 export function SongChart() {
