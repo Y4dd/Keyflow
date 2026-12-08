@@ -167,6 +167,7 @@ Two or three kits from P7-T4's target, each groove playing its own by default an
 - **Levels:**
   - Each kit's snare, clap, hats and rim now sit within `TARGET.kitUnderKick` of its own kick, about 4–7 dB under for snare and clap (the old kit: 10 and 31).
   - Each groove's drums stem holds the RMS P7-T4 measured, now `TARGET.drums` (±1 dB). Every sound's level over the grooves and its pumping stays what P7-T6 tunes against.
+  - `TARGET.drums` sits 6 dB under P7-T4's numbers because P7-T6 moved the master from −3 to −9 dB, so the drums stay where they were beside the bass and chords.
   - A louder snare at the same RMS would raise the mix's peak, since it's mostly transient. So each kit ends in a tanh soft clip (unity for quiet hits). It holds the mix peaks at the old kit's (0.49–0.73 against 0.60–0.72).
 - **Taste round:** three candidate sets, each voicing all three kits, picked under Groove options → **Kit set**:
   - **Dry Room:** dry, noise hats but the machine's.

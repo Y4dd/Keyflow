@@ -100,13 +100,14 @@ export const TARGET = {
   /**
    * P7-T5: each groove's drums stem (with its own kit) stays at the level P7-T4 measured, RMS dBFS
    * within `spread`, so the kits change the drums' sound and not the mix every sound is set to.
+   * P7-T4 measured at a master of −3 dB; these are 6 dB under, with P7-T6's master at −9.
    */
   drums: {
     at: {
-      'electro-funk-vamp': -25.5,
-      'soul-groove': -27.3,
-      'slow-jam': -28.5,
-      'neo-soul-drift': -28.1,
+      'electro-funk-vamp': -31.5,
+      'soul-groove': -33.3,
+      'slow-jam': -34.5,
+      'neo-soul-drift': -34.1,
     } as Record<string, number>,
     spread: 1,
   },
