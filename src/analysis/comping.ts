@@ -44,7 +44,60 @@ export interface ChordSpan {
   tones: number[]
   /** A slash chord's bass (G in F/G, P8-T4): played lowest, or by the left hand with two. */
   bass?: number
+  /** A jazz shape the chord must be played in (P10-T5). */
+  shape?: SpanShape
 }
+
+/**
+ * A jazz shape a span must be played in (P10-T5), by pitch class: a shell (the root at the bottom,
+ * its 3rd and 7th) or rootless (3rd, 5th, 7th and 9th, from the 3rd, A, or the 7th, B). A dominant's
+ * rootless shape may take its 13th in the 5th's place (3-13-7-9, 7-9-3-13), as jazz pianists voice it.
+ */
+export interface SpanShape {
+  kind: 'shell' | 'rootless'
+  root: number
+  third: number
+  fifth: number
+  seventh: number
+  ninth: number
+  /** A dominant's 13th, which may stand in for its 5th in a rootless shape. */
+  thirteenth?: number
+}
+
+/**
+ * Whether a voicing is its span's shape: exactly the shape's keys (doublings allowed), its lowest
+ * the root (a shell) or the 3rd or 7th (rootless). With two hands the root is the left hand's, so a
+ * shell's right hand is its 3rd and 7th, the root over them allowed.
+ */
+export function shapeOk(voicing: readonly number[], s: SpanShape, leftBass = false): boolean {
+  if (!voicing.length) return false
+  const played = new Set(voicing.map(pc))
+  const low = pc(Math.min(...voicing))
+  const want =
+    s.kind === 'rootless'
+      ? [
+          s.third,
+          s.thirteenth !== undefined && played.has(s.thirteenth) ? s.thirteenth : s.fifth,
+          s.seventh,
+          s.ninth,
+        ]
+      : leftBass
+        ? [s.third, s.seventh]
+        : [s.root, s.third, s.seventh]
+  const same =
+    want.every((p) => played.has(p)) &&
+    [...played].every((p) => want.includes(p) || (leftBass && s.kind === 'shell' && p === s.root))
+  if (!same) return false
+  if (s.kind === 'rootless') return low === s.third || low === s.seventh
+  return leftBass || low === s.root
+}
+
+/**
+ * The tones a shaped span must have for its chord, before its shape is checked: the 3rd and 7th,
+ * and a shell's root with one hand. A half-diminished shell has no ♭5, so requiredTones won't do.
+ */
+export const shapeNeeds = (s: SpanShape, leftBass = false): number[] =>
+  s.kind === 'shell' && !leftBass ? [s.root, s.third, s.seventh] : [s.third, s.seventh]
 
 /** The note a span wants in the bass: a slash chord's own, else its root. */
 export const bassOf = (s: ChordSpan): number => s.bass ?? s.tones[0]!
@@ -83,8 +136,11 @@ export type Verdict = 'early' | 'onTime' | 'late'
 export interface SpanScore {
   /** The hits that belong to this span, in time order. */
   hits: CompHit[]
-  /** Every hit's voicing against the chord: ok when each has the required tones; null if no hit. */
-  chord: { ok: boolean; missing: number[]; extra: number[] } | null
+  /**
+   * Every hit's voicing against the chord: ok when each has the required tones (and, with a jazz
+   * shape, is that shape); null if no hit. `shape`: some hit had every tone but not the shape.
+   */
+  chord: { ok: boolean; missing: number[]; extra: number[]; shape?: SpanShape } | null
   /**
    * The first hit against the nearest expected onset (the span's start without a pattern). With a
    * pattern, the first hit that matched an onset, if any: a hit off the pattern, such as one on the
@@ -141,9 +197,15 @@ export function requiredTones(tones: readonly number[]): number[] {
  * A voicing (MIDI notes) against a chord. Extra tones (a 9th, say) don't fail it. Over a slash
  * chord's `bass` (P8-T4) the voicing needs it as its lowest note, else it counts as missing.
  */
-export function checkVoicing(voicing: readonly number[], tones: readonly number[], bass?: number) {
+export function checkVoicing(
+  voicing: readonly number[],
+  tones: readonly number[],
+  bass?: number,
+  /** In place of requiredTones: a jazz shape's own (shapeNeeds). */
+  required: readonly number[] = requiredTones(tones),
+) {
   const played = new Set(voicing.map(pc))
-  const missing = requiredTones(tones).filter((t) => !played.has(t))
+  const missing = required.filter((t) => !played.has(t))
   if (bass !== undefined && (!voicing.length || pc(Math.min(...voicing)) !== bass))
     missing.unshift(bass)
   const extra = [...played].filter((p) => !tones.includes(p) && p !== bass).sort((a, b) => a - b)
@@ -304,6 +366,8 @@ export function scoreComping(
   leftBass = false,
 ): SpanScore[] {
   const bassIn = (s: ChordSpan) => (leftBass ? undefined : s.bass)
+  const check = (v: readonly number[], s: ChordSpan) =>
+    checkVoicing(v, s.tones, bassIn(s), s.shape && shapeNeeds(s.shape, leftBass))
   const msPerTick = 60_000 / (take.bpm * PPQ)
   const tolTicks = COMPING.toleranceMs / msPerTick
   const hits = compHits(take)
@@ -350,8 +414,7 @@ export function scoreComping(
 
   const bySpan = spans.map((): CompHit[] => [])
   for (const h of hits) {
-    const okIn = (i: number) =>
-      i >= 0 && checkVoicing(h.voicing, spans[i]!.tones, bassIn(spans[i]!)).ok
+    const okIn = (i: number) => i >= 0 && check(h.voicing, spans[i]!).ok
     // A slash chord whose triad also fits the old chord (F/G after Dm7) is a push when its bass is
     // lowest and new, or with two hands (the bass unseen here) once the old chord was struck.
     const slashPush = (cur: number, next: number) => {
@@ -382,7 +445,12 @@ export function scoreComping(
     const timed = own.find((h) => matchOf.has(h)) ?? first
     const mine = onsets.filter((o) => o.span === i)
     const expected = mine.map((o) => o.tick)
-    const checks = own.map((h) => checkVoicing(h.voicing, s.tones, bassIn(s)))
+    const checks = own.map((h) => check(h.voicing, s))
+    // the shape counts for the chord, not for which span a hit belongs to (okIn): a pushed hit
+    // in the wrong shape still belongs to the chord it was for
+    const misshapen = s.shape
+      ? own.some((h, k) => checks[k]!.ok && !shapeOk(h.voicing, s.shape!, leftBass))
+      : false
     const union = (xs: number[][]) => [...new Set(xs.flat())].sort((a, b) => a - b)
 
     let timing: SpanScore['timing'] = null
@@ -397,7 +465,11 @@ export function scoreComping(
 
     const prev = bySpan[i - 1]?.at(-1)
     // a slash bass, on either side (a pedal under both), is the bass's, not a voice that leaps
-    const basses = [spans[i - 1], s].map((x) => x && bassIn(x))
+    // and a shell's root with one hand (P10-T5): the bass under its guide tones, moving by 4ths
+    const basses = [spans[i - 1], s].map(
+      (x) =>
+        x && (bassIn(x) ?? (x.shape?.kind === 'shell' && !leftBass ? x.shape.root : undefined)),
+    )
     const upper = (h: CompHit) =>
       h.voicing.length > 1 && basses.includes(pc(h.voicing[0]!)) ? h.voicing.slice(1) : h.voicing
     const steps = prev && first ? moves(upper(prev), upper(first)) : null
@@ -408,9 +480,10 @@ export function scoreComping(
       hits: own,
       chord: own.length
         ? {
-            ok: checks.every((c) => c.ok),
+            ok: checks.every((c) => c.ok) && !misshapen,
             missing: union(checks.map((c) => c.missing)),
             extra: union(checks.map((c) => c.extra)),
+            ...(misshapen && { shape: s.shape }),
           }
         : null,
       timing,

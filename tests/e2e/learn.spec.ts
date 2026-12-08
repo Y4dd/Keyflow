@@ -716,3 +716,79 @@ test('only the button whose sound plays reads Stop', async ({ page }) => {
   await stop.click()
   await expect(stop).toHaveCount(0)
 })
+
+// P10-T5: the jazz shapes, a set of their own, each named as played and its keys marked by their
+// own degrees: a shell's root, 3rd and 7th, rootless A from the 3rd and B from the 7th
+test('a shell and rootless A and B are named as played, their degrees marked', async ({ page }) => {
+  const c = card(page)
+  await c.getByRole('radio', { name: 'C', exact: true }).check()
+  await c.getByRole('radio', { name: 'Major' }).check()
+  await c.getByRole('radio', { name: 'ii Dm' }).check()
+  await c.getByRole('combobox', { name: 'Chord or scale' }).selectOption({ label: 'Minor 7th' })
+  await expect(c.getByRole('checkbox', { name: 'Jazz shapes' })).toHaveCount(0) // the compare's own
+  await c.getByRole('button', { name: 'Voicings' }).click()
+  await c.getByRole('checkbox', { name: 'Jazz shapes' }).check()
+  const pins = c.getByRole('group', { name: 'Pin up to 3' })
+  await expect(pins.getByRole('checkbox')).toHaveCount(3)
+  for (const name of ['Dm7 shell', 'Dm9, rootless A', 'Dm9, rootless B'])
+    await expect(pins.getByRole('checkbox', { name, exact: true })).toBeChecked()
+  const keys = page.locator('canvas.piano-canvas')
+  const said = page.getByTestId('voicing-said')
+  const hold = async (notes: number[], name: string, marks: string) => {
+    const inject = (kind: string) =>
+      page.evaluate(
+        ([k, n]) =>
+          (window as DevWindow).__keyflow!.inject(
+            (n as number[]).map((note) => ({ kind: k, note })),
+          ),
+        [kind, notes] as const,
+      )
+    await inject('noteOn')
+    await expect(said).toHaveText(name)
+    await expect(keys).toHaveAttribute('data-marked', marks)
+    await inject('noteOff')
+  }
+  await hold([50, 53, 60], 'Dm7 shell', '50:R 53:♭3 60:♭7')
+  await hold([53, 57, 60, 64], 'Dm9, rootless A', '53:♭3 57:5 60:♭7 64:9')
+  await hold([60, 64, 65, 69], 'Dm9, rootless B', '60:♭7 64:9 65:♭3 69:5')
+  // a dominant's 13th in its 5th's place: G9 rootless A as B E F A
+  await c.getByRole('radio', { name: 'V7 G7', exact: true }).check()
+  await hold([59, 64, 65, 69], 'G9, rootless A', '59:3 64:13 65:♭7 69:9')
+})
+
+// P10-T5: the jazz set fits each layout at both sizes, under a 7th's two-line title in 3rd
+// inversion, with a shape played, and with the widest labels: a ø7's and a dominant's
+test('the jazz shapes fit the view in every compare layout', async ({ page }) => {
+  const c = card(page)
+  await c.getByRole('radio', { name: 'F♯', exact: true }).check()
+  await c.getByRole('radio', { name: 'Major' }).check()
+  await c.getByRole('radio', { name: 'ii G♯m' }).check()
+  await c.getByRole('combobox', { name: 'Chord or scale' }).selectOption({ label: 'Minor 7th' })
+  await c.getByRole('radio', { name: '3rd' }).check()
+  await c.getByRole('button', { name: 'Voicings' }).click()
+  await c.getByRole('checkbox', { name: 'Jazz shapes' }).check()
+  const layout = c.getByRole('combobox', { name: 'Compare layout' })
+  const b = [66, 70, 71, 75] // rootless B: F♯ A♯ B D♯
+  for (const name of ['Line', 'Slots', 'Big name']) {
+    await layout.selectOption({ label: name })
+    await expectViewFitsEverywhere(page, `with the jazz shapes in 3rd inversion, ${name}`)
+    await page.evaluate(
+      (n) => (window as DevWindow).__keyflow!.inject(n.map((note) => ({ kind: 'noteOn', note }))),
+      b,
+    )
+    await expect(page.getByTestId('voicing-said')).toHaveText('G♯m9, rootless B')
+    await expectViewFitsEverywhere(page, `with rootless B played, ${name}`)
+    await page.evaluate(
+      (n) => (window as DevWindow).__keyflow!.inject(n.map((note) => ({ kind: 'noteOff', note }))),
+      b,
+    )
+  }
+  for (const chord of ['viiø7 E♯m7♭5', 'V7 C♯7']) {
+    await c.getByRole('radio', { name: chord }).check()
+    await expect(c.getByRole('group', { name: 'Pin up to 3' }).getByRole('checkbox')).toHaveCount(3)
+    for (const name of ['Line', 'Slots', 'Big name']) {
+      await layout.selectOption({ label: name })
+      await expectViewFitsEverywhere(page, `with ${chord}'s jazz shapes, ${name}`)
+    }
+  }
+})

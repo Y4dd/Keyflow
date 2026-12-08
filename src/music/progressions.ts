@@ -13,7 +13,13 @@ export interface Progression {
   numerals: readonly string[]
   /** The key the item's key segment names: a minor progression reads D as D minor. */
   mode: 'major' | 'minor'
+  /** A jazz shape every chord must be played in (P10-T5): a shell, or rootless A or B. */
+  voicing?: VoicingShape
 }
+
+/** A shell is the root under its 3rd and 7th; rootless is the A (from the 3rd) or B (from the 7th)
+ *  shape of 3rd, 5th, 7th and 9th (music/voicing.ts). */
+export type VoicingShape = 'shell' | 'rootless'
 
 export const PROGRESSIONS: readonly Progression[] = [
   { id: 'dorian-vamp', title: 'Dorian funk vamp', numerals: ['i7', 'IV7'], mode: 'minor' },
@@ -69,6 +75,35 @@ export const PROGRESSIONS: readonly Progression[] = [
     title: 'I–♭VII/1 vamp',
     numerals: ['Imaj7', 'bVII/1'],
     mode: 'major',
+  },
+  // P10-T5: the ii–V–I in major and minor, each chord in one jazz shape (scored as that shape)
+  {
+    id: 'ii-V-I-shells',
+    title: 'ii–V–I in shells',
+    numerals: ['ii7', 'V7', 'Imaj7'],
+    mode: 'major',
+    voicing: 'shell',
+  },
+  {
+    id: 'minor-ii-V-i-shells',
+    title: 'Minor ii–V–i in shells',
+    numerals: ['iiø7', 'V7b9', 'i7'],
+    mode: 'minor',
+    voicing: 'shell',
+  },
+  {
+    id: 'ii-V-I-rootless',
+    title: 'ii–V–I rootless',
+    numerals: ['ii9', 'V9', 'Imaj9'],
+    mode: 'major',
+    voicing: 'rootless',
+  },
+  {
+    id: 'minor-ii-V-i-rootless',
+    title: 'Minor ii–V–i rootless',
+    numerals: ['iiø7', 'V7b9', 'i9'],
+    mode: 'minor',
+    voicing: 'rootless',
   },
 ]
 

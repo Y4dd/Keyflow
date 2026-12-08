@@ -7,6 +7,7 @@ import { ChordType, Interval } from 'tonal'
 import { moves, requiredTones } from '../analysis/comping.ts'
 import type { Wheels } from './highlight.ts'
 import { pc, type Chord } from './harmony.ts'
+import type { VoicingShape } from './progressions.ts'
 
 /** The suggestions' register: every note in [low, low + span], F3 to F5 by default. */
 export const VOICING = { low: 53, span: 24 }
@@ -108,7 +109,7 @@ function stacks(root: number, steps: readonly number[], low: number, high: numbe
  * shortcut: a sus chord has no 3rd (throws) and an aug triad gets a 6th; voice them when a groove
  * uses them.
  */
-function partsOf(c: Pick<Chord, 'quality'>) {
+export function partsOf(c: Pick<Chord, 'quality'>) {
   const intervals = ChordType.get(c.quality).intervals
   const at = (...nums: number[]) => {
     const i = intervals.find((x) => nums.includes(Interval.get(x).num ?? 0))
@@ -161,6 +162,23 @@ export function rootless(
     ]
   })
   return leadAround(options, (low + high) / 2)
+}
+
+/**
+ * Voicings for a looping progression from `low`: close position (voiceLead), or a jazz shape's
+ * (P10-T5), shells or rootless A and B, as a run in that shape scores them.
+ */
+export function voicingsFor(
+  chords: readonly Pick<Chord, 'root' | 'quality' | 'tones'>[],
+  shape: VoicingShape | undefined,
+  low: number,
+): number[][] {
+  if (shape === 'shell') return shells(chords, low)
+  if (shape === 'rootless') return rootless(chords, low, low + ROOTLESS.span)
+  return voiceLead(
+    chords.map((c) => c.tones),
+    low,
+  )
 }
 
 /**

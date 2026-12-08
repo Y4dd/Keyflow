@@ -435,7 +435,7 @@ test('the whole Practice start fits: 16 items, every triad and scale, every type
   for (const [i, id] of rest.entries()) await record(id, i % 9)
   await expect(row('chord:C:min:inv2')).toBeVisible()
   await expect(page.getByTestId('progress-days')).toContainText('9 in a row')
-  await expect(page.getByTestId('progress-more')).toHaveText('15 more types open as you go.')
+  await expect(page.getByTestId('progress-more')).toHaveText('29 more types open as you go.')
   await expectStartFits(page, 'with every triad and scale open')
   // past two short tracks, one shows at a time (the P3-T10 audit's full grid): the newest open
   // here, since note names are what's next, its ten rows over two tables at nearly full size
@@ -449,8 +449,8 @@ test('the whole Practice start fits: 16 items, every triad and scale, every type
   await expect(page.locator('table.heatmap')).toHaveCount(2)
   await expectStartFits(page, 'showing the scales')
 
-  // one item of each of the 31 types: four tracks, every row (P3-T3 added the voicings, P4-T17
-  // the contrast drill, P8-T4 the triad over a bass)
+  // one item of each of the 45 types: five tracks, every row (P3-T3 added the voicings, P4-T17
+  // the contrast drill, P8-T4 the triad over a bass, P10-T5 the jazz shapes' own track)
   const sevenths = ['m7', '7', 'maj7']
   for (const id of [
     ...sevenths.flatMap((q) => [`chord:C:${q}:any`, `chord:C:${q}:inv2`, `chord:C:${q}:guide`]),
@@ -458,13 +458,24 @@ test('the whole Practice start fits: 16 items, every triad and scale, every type
     'chord:C:7sus4:any',
     'chord:C:min:contrast',
     'chord:C:maj:over2',
+    ...[...sevenths, 'm7b5'].map((q) => `chord:C:${q}:shell`),
+    ...['m9', '9', 'maj9', 'm7b5', '7b9'].flatMap((q) => [
+      `chord:C:${q}:rootA`,
+      `chord:C:${q}:rootB`,
+    ]),
   ])
     await record(id)
   await tracks.getByText('Voicings').click()
   await expect(row('chord:C:7sus4:any')).toBeVisible()
-  await expect(tracks.getByRole('radio')).toHaveCount(4)
+  await expect(tracks.getByRole('radio')).toHaveCount(5)
   await expect(page.getByRole('table', { name: /^Voicings/ })).toHaveCount(2)
   expect(await cell()).toBeGreaterThanOrEqual(24)
+  await expectStartFits(page, 'showing the voicings')
+  await tracks.getByText('Jazz shapes').click()
+  await expect(row('chord:C:7b9:rootB')).toBeVisible()
+  await expect(page.getByRole('table', { name: /^Jazz shapes/ })).toHaveCount(2)
+  // its 14 rows, seven a table, the tallest track: the cells give way a little
+  expect(await cell()).toBeGreaterThanOrEqual(22)
   await page.screenshot({ path: test.info().outputPath('practice-full-grid.png') })
   await expect(page.getByTestId('progress-more')).toHaveCount(0) // nothing left to open
   await expectStartFits(page, 'with every type open')

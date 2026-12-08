@@ -20,7 +20,9 @@ import {
 } from '../analysis/comping.ts'
 import { BEATS_PER_BAR, PPQ, type Groove } from '../grooves/groove.ts'
 import { countName } from '../grooves/rhythms.ts'
+import { chordOf } from '../music/harmony.ts'
 import { progOf } from '../music/progressions.ts'
+import { partsOf, voicingsFor } from '../music/voicing.ts'
 import { RATING } from './grading.ts'
 import type { AttemptResult } from './items.ts'
 
@@ -79,15 +81,55 @@ export function runGroove(base: Groove, item: string): Groove {
   return {
     ...base,
     id: `${base.id} ${item}`,
+    ...(progression.voicing && { shape: progression.voicing }),
     key: { tonic, mode: progression.mode },
     bars: (steps.length * RUN.beatsPerChord) / BEATS_PER_BAR,
     progression: steps,
   }
 }
 
-/** The whole run's spans, from the first chord after the count-in to the run's end. */
-export const runSpans = (g: Groove): ChordSpan[] =>
-  spansOf(g.progression, g.key.tonic, g.bars * BEATS_PER_BAR * PPQ)
+/**
+ * The voicings Comp's ghost shows for a groove's chords from `low`: voice-led close position, or
+ * for a run in a jazz shape (P10-T5) that shape's, shells or rootless A and B, as it's scored.
+ */
+export const runVoicings = (
+  g: Pick<Groove, 'progression' | 'key' | 'shape'>,
+  low: number,
+): number[][] =>
+  voicingsFor(
+    g.progression.map((s) => chordOf(s.rn, g.key.tonic)),
+    g.shape,
+    low,
+  )
+
+/**
+ * The whole run's spans, from the first chord after the count-in to the run's end; with a jazz
+ * shape (P10-T5), each chord's shell or rootless tones (music/voicing.ts's parts, as the ghost's).
+ */
+export function runSpans(g: Groove): ChordSpan[] {
+  const spans = spansOf(g.progression, g.key.tonic, g.bars * BEATS_PER_BAR * PPQ)
+  if (!g.shape) return spans
+  const kind = g.shape
+  const steps = g.progression.length
+  return spans.map((s, i) => {
+    const c = chordOf(g.progression[i % steps]!.rn, g.key.tonic)
+    const p = partsOf(c)
+    const at = (x: number) => (c.root + x) % 12
+    return {
+      ...s,
+      shape: {
+        kind,
+        root: c.root,
+        third: at(p.third),
+        fifth: at(p.fifth),
+        seventh: at(p.seventh),
+        ninth: at(p.ninth),
+        // a dominant (major 3rd, ♭7): its 13th may take the 5th's place
+        ...(p.third === 4 && p.seventh === 10 && { thirteenth: at(9) }),
+      },
+    }
+  })
+}
 
 /**
  * A span as the lane marks it: the chord right on the change, right but early or late, or not.
@@ -239,9 +281,18 @@ export function runResult(
       // a slash chord's bass is missing until it is the lowest note (P8-T4)
       const under = slashBass(worst)
       const needs = missing.map((p) => (names[p] === under ? `${under} at the bottom` : names[p]!))
+      // every tone there but not the jazz shape asked (P10-T5): the shape's keys, in its order
+      const shape = scores.find((s, i) => symbols[i] === worst && s.chord?.shape)?.chord?.shape
+      const keys = (...ps: number[]) => ps.map((p) => names[p]!).join(' ')
       text = missing.length
         ? `Check ${worst}${bars}: it needs ${list(needs)}.`
-        : `Play ${worst}${bars} too: it went by with no chord.`
+        : shape?.kind === 'shell'
+          ? bass
+            ? `Play ${worst}${bars} as a shell: ${list([names[shape.third]!, names[shape.seventh]!])} over ${names[shape.root]} in your left hand.`
+            : `Play ${worst}${bars} as a shell: ${names[shape.root]} at the bottom, then ${list([names[shape.third]!, names[shape.seventh]!])}, nothing else.`
+          : shape
+            ? `Play ${worst}${bars} rootless: ${keys(shape.third, shape.fifth, shape.seventh, shape.ninth)} from the 3rd, or ${keys(shape.seventh, shape.ninth, shape.third, shape.fifth)} from the 7th.`
+            : `Play ${worst}${bars} too: it went by with no chord.`
     }
   } else if (weakest === 'bass' && n - roots >= bassOff.length) {
     // the chord most often without its root, the first to come on a tie; a symbol starts with
@@ -316,9 +367,13 @@ export function runResult(
         ? OFF_WORDS[m]
         : !chord
           ? 'not played'
-          : !chord.ok
-            ? 'not the chord'
-            : 'no root under it'
+          : !chord.ok && chord.shape && !chord.missing.length
+            ? chord.shape.kind === 'shell'
+              ? 'not a shell'
+              : 'not rootless'
+            : !chord.ok
+              ? 'not the chord'
+              : 'no root under it'
     return [`Bar ${bar(i)}, ${symbols[i]}: ${word}.`]
   })
 

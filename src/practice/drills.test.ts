@@ -561,3 +561,83 @@ describe('a triad over a bass (over2)', () => {
     if (played) expect(s.played).toBe(played)
   })
 })
+
+// P10-T5: shells and rootless A and B shapes
+describe('jazz voicings (shell, rootA, rootB)', () => {
+  it('asks for a shell as the root under its 3rd and 7th', () => {
+    const d = drillOf('chord:D:m7:shell')
+    expect(d).toMatchObject({
+      prompt: 'Dm7 shell',
+      detail: 'A shell: the root at the bottom, then the 3rd and 7th, no 5th.',
+      tones: [2, 5, 0],
+      mode: { kind: 'inversion', inversion: 0 },
+    })
+    expect(chordNotes(d)).toEqual([62, 65, 72]) // D4 F4 C5
+    expect(drillOf('chord:B:m7b5:shell')).toMatchObject({ tones: [11, 2, 9] }) // no F: a shell has no 5th
+    expect(() => drillOf('chord:D:m9:shell')).toThrow()
+  })
+
+  it('passes either shell order, and a close-position chord leaves out its 5th', () => {
+    expect(play(createAttempt(drillOf('chord:D:m7:shell'), 0), [on(50), on(53), on(60)]).done).toBe(
+      true,
+    )
+    expect(play(createAttempt(drillOf('chord:D:m7:shell'), 0), [on(50), on(60), on(65)]).done).toBe(
+      true,
+    )
+    const close = play(
+      createAttempt(drillOf('chord:D:m7:shell'), 0),
+      [50, 53, 57, 60].map((n) => on(n)),
+    )
+    expect(close.done).toBe(false)
+    expect(close.say).toBe('Leave out A.')
+    // the root must be the bass
+    const high = play(
+      createAttempt(drillOf('chord:D:m7:shell'), 0),
+      [53, 60, 62].map((n) => on(n)),
+    )
+    expect(high.say).toBe('Put D at the bottom.')
+  })
+
+  it('asks for rootless A from the 3rd and B from the 7th, the root left out', () => {
+    const a = drillOf('chord:D:m9:rootA')
+    expect(a).toMatchObject({
+      prompt: 'Dm9, rootless A',
+      detail:
+        'Rootless A: the 3rd at the bottom, then the 5th, 7th and 9th. Leave the root to the bass.',
+      tones: [2, 5, 9, 0, 4],
+      mode: { kind: 'rootless', lowest: 1 },
+    })
+    expect(chordNotes(a)).toEqual([53, 57, 60, 64]) // F A C E
+    const b = drillOf('chord:G:9:rootB')
+    expect(b.prompt).toBe('G9, rootless B')
+    expect(chordNotes(b)).toEqual([53, 57, 59, 62]) // F A B D
+    // a half-diminished takes the ♮9; the minor ii–V–i's V its ♭9
+    expect(drillOf('chord:B:m7b5:rootA')).toMatchObject({ tones: [11, 2, 5, 9, 1] })
+    expect(drillOf('chord:G:7b9:rootA')).toMatchObject({ tones: [7, 11, 2, 5, 8] })
+  })
+
+  it('passes the shape in any octave, and puts the 3rd or 7th at the bottom when it isn’t', () => {
+    const a = () => createAttempt(drillOf('chord:D:m9:rootA'), 0)
+    expect(
+      play(
+        a(),
+        [65, 69, 72, 76].map((n) => on(n)),
+      ).done,
+    ).toBe(true)
+    // the B shape is right notes in the wrong order for A
+    const b = play(
+      a(),
+      [60, 64, 65, 69].map((n) => on(n)),
+    )
+    expect(b.done).toBe(false)
+    expect(b.say).toBe('Put F at the bottom.')
+    // B passes from the 7th
+    const bShape = createAttempt(drillOf('chord:D:m9:rootB'), 0)
+    expect(
+      play(
+        bShape,
+        [60, 64, 65, 69].map((n) => on(n)),
+      ).done,
+    ).toBe(true)
+  })
+})

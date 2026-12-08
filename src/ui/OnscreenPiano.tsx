@@ -7,9 +7,9 @@ import { harmonyAt, stepIndexAt, type Groove } from '../grooves/groove.ts'
 import type { KeyboardLayout } from '../audio/zones.ts'
 import { ChordType } from 'tonal'
 import { degreesOf, type Degree } from '../music/degrees.ts'
-import { chordOf } from '../music/harmony.ts'
 import type { Wheels } from '../music/highlight.ts'
-import { ghostNotes, voiceLead, VOICING } from '../music/voicing.ts'
+import { ghostNotes, VOICING } from '../music/voicing.ts'
+import { runVoicings } from '../practice/comprun.ts'
 import { noteNames } from '../music/spelling.ts'
 import { useAudioStore } from '../state/audio.ts'
 import { useDrillStore } from '../state/drills.ts'
@@ -99,13 +99,15 @@ export function OnscreenPiano({
         HIGH_NOTE - VOICING.span,
       )
       if (voicedFor !== `${g.id} ${g.key.tonic} ${low}`) {
-        voicings = voiceLead(
-          g.progression.map((s) => chordOf(s.rn, g.key.tonic).tones),
-          low,
-        )
+        // a run in a jazz shape (P10-T5) shows that shape, as it's scored
+        voicings = runVoicings(g, low)
         voicedFor = `${g.id} ${g.key.tonic} ${low}`
       }
-      const notes = ghostNotes(voicings[step]!, tones, wheels)
+      // a shell's root is the left hand's with two (shown as the bass). A jazz shape is graded
+      // whole, so help's guide tones (1) show all of it: its 3rd and 7th alone would be wrong
+      const voicing =
+        g.shape === 'shell' && twoHanded() ? voicings[step]!.slice(1) : voicings[step]!
+      const notes = g.shape && wheels === 1 ? [...voicing] : ghostNotes(voicing, tones, wheels)
       const under = twoHanded() ? layout.splitNote : low
       const bass = under - 1 - ((under - 1 - (slash ?? tones[0]!) + 120) % 12)
       if (wheels > 0 && (twoHanded() || slash !== undefined) && bass >= LOW_NOTE)
@@ -155,9 +157,13 @@ export function OnscreenPiano({
       // Jam's own scale: each chord's on a groove that follows its chords (P10-T6)
       const harmony = harmonyAt(g, tick, over ? scale : jamScale())
       const { chordRoot, chordQuality } = harmony
-      if (degreesFor !== `${chordRoot} ${chordQuality}`) {
-        degrees = degreesOf(chordRoot, ChordType.get(chordQuality).intervals)
-        degreesFor = `${chordRoot} ${chordQuality}`
+      const shaped = over ? undefined : own.shape
+      if (degreesFor !== `${chordRoot} ${chordQuality} ${shaped}`) {
+        const intervals = ChordType.get(chordQuality).intervals
+        // a rootless run's ø7 is played with the ♮9 it doesn't name, so mark it 9 (P10-T5)
+        const ninth = shaped === 'rootless' && !intervals.some((i) => i.startsWith('9'))
+        degrees = degreesOf(chordRoot, ninth ? [...intervals, '9M'] : intervals)
+        degreesFor = `${chordRoot} ${chordQuality} ${shaped}`
       }
       const jam = { harmony, wheels: shown, names, degrees, look }
       // a miss's action marks its keys (P4-T18) until a hint step or the answer replaces them

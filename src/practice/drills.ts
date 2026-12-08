@@ -36,6 +36,8 @@ export const CHORDS = {
   m9: { tonal: 'm9', word: 'Minor 9th' },
   '9': { tonal: '9', word: 'Dominant 9th' },
   '7sus4': { tonal: '7sus4', word: '7sus4' },
+  // P10-T5: the minor ii–V–i's V
+  '7b9': { tonal: '7b9', word: 'Dominant 7th ♭9' },
 } as const
 
 export const SCALES = {
@@ -56,24 +58,69 @@ export const qualityWord = (type: 'chord' | 'scale', quality: string): string | 
 
 const INVERSIONS: Record<string, number | null> = { any: null, root: 0, inv1: 1, inv2: 2, inv3: 3 }
 const INVERSION_WORDS = ['root position', '1st inversion', '2nd inversion', '3rd inversion']
-/** Soul voicings (P3-T3): the chord tones a variant plays, by step above the root; root optional. */
+/**
+ * Soul voicings (P3-T3): the chord tones a variant plays, by step above the root; root optional.
+ * Jazz voicings (P10-T5): a shell (the root at the bottom, its 3rd and 7th) and rootless A and B,
+ * the 3rd's or the 7th's shape at the bottom (`lowest`, an index into the tones, root first), with
+ * the ♮9 added to a chord that has none (m7♭5, as P10-T1's voicings do).
+ */
 const VOICINGS: Record<
   string,
-  { qualities: string[]; suffix: string; words: string; pick: (step: number) => boolean }
+  {
+    qualities: string[]
+    suffix: string
+    words: string
+    pick: (step: number) => boolean
+    /** After the words: what to do with the root. */
+    root: string
+    lowest?: number
+  }
 > = {
   guide: {
     qualities: ['m7', '7', 'maj7'],
     suffix: ' guide tones',
     words: 'The 3rd and 7th',
     pick: (s) => [3, 4, 10, 11].includes(s),
+    root: ' The root is optional.',
   },
   rootless: {
     qualities: ['m9', 'maj9', '9'],
     suffix: ', rootless',
     words: 'The 3rd, 5th, 7th and 9th',
     pick: (s) => s > 0,
+    root: ' The root is optional.',
+  },
+  shell: {
+    qualities: ['m7', '7', 'maj7', 'm7b5'],
+    suffix: ' shell',
+    words: 'A shell: the root at the bottom, then the 3rd and 7th, no 5th',
+    pick: (s) => [3, 4, 10, 11].includes(s),
+    root: '',
+    lowest: 0,
+  },
+  rootA: {
+    qualities: ['m9', '9', 'maj9', 'm7b5', '7b9'],
+    suffix: ', rootless A',
+    words: 'Rootless A: the 3rd at the bottom, then the 5th, 7th and 9th',
+    pick: (s) => s > 0,
+    root: ' Leave the root to the bass.',
+    lowest: 1,
+  },
+  rootB: {
+    qualities: ['m9', '9', 'maj9', 'm7b5', '7b9'],
+    suffix: ', rootless B',
+    words: 'Rootless B: the 7th at the bottom, then the 9th, 3rd and 5th',
+    pick: (s) => s > 0,
+    root: ' Leave the root to the bass.',
+    lowest: 3,
   },
 }
+/** A rootless A or B voicing's chord has a 9th: the ♮9 when its quality has none (m7♭5). */
+/** A rootless A or B shape's intervals: the chord's, with the ♮9 when it names no 9th (a ø7). */
+export const withNinth = (intervals: readonly string[], variant: string) =>
+  (variant === 'rootA' || variant === 'rootB') && !intervals.some((i) => i.startsWith('9'))
+    ? [...intervals, '9M']
+    : [...intervals]
 const RUNS = { asc1: 'up one octave', desc1: 'down one octave', updown1: 'up and down one octave' }
 
 // ---- Drills ----
@@ -285,7 +332,7 @@ export function drillOf(item: string, opts: DrillOptions = {}): Drill {
     )
       throw bad()
     const q = CHORDS[seg[1] as keyof typeof CHORDS]
-    const intervals = ChordType.get(q.tonal).intervals
+    const intervals = withNinth(ChordType.get(q.tonal).intervals, seg[2]!)
     const steps = semis(intervals)
     const degrees = degreesOf(r.pc, intervals)
     const names = namesFrom([
@@ -295,18 +342,23 @@ export function drillOf(item: string, opts: DrillOptions = {}): Drill {
     if (voicing) {
       const tones = steps.filter((s) => s === 0 || voicing.pick(s)).map((s) => pc(r.pc + s))
       const name = chordLabel(pretty(r.name), q.tonal) + voicing.suffix
+      const { lowest } = voicing
       return {
         kind: 'chord',
         item,
         prompt: name,
-        detail: `${opts.intro ? `${introLine(q.word, q.tonal)} ` : ''}${voicing.words}. The root is optional.`,
+        detail: `${opts.intro ? `${introLine(q.word, q.tonal)} ` : ''}${voicing.words}.${voicing.root}`,
         hintStart: 1,
         names,
         tones,
         degrees,
-        mode: { kind: 'rootless' },
+        // a shell's root is its bass; a rootless shape's lowest tone is the 3rd (A) or the 7th (B)
+        mode:
+          lowest === 0
+            ? { kind: 'inversion', inversion: 0 }
+            : { kind: 'rootless', ...(lowest !== undefined && { lowest }) },
         chordName: name,
-        answer: stack(tones.slice(1), 0),
+        answer: lowest === 0 ? stack(tones, 0) : stack(tones.slice(1), (lowest ?? 1) - 1),
         quality: q.tonal,
       }
     }

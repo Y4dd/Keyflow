@@ -17,6 +17,8 @@ export type TrackId =
   | 'chordsInKey'
   | 'voicings'
   | 'progressions'
+  /** P10-T5: shells and rootless A and B, a heatmap of their own after the voicings */
+  | 'jazz'
   | 'ear'
 
 /**
@@ -91,6 +93,29 @@ const u = (
 const variation = (unit: Unit): Unit => ({ ...unit, stage: 'variations' })
 /** A unit in another track that opens with the voicings (P3-T3: the 7ths' 2nd inversions). */
 const voicing = (unit: Unit): Unit => ({ ...unit, stage: 'voicings' })
+/** P10-T5: a unit in the jazz stage, after the progressions (so it holds none back). */
+const jazz = (unit: Unit): Unit => ({ ...unit, stage: 'jazz' })
+/** The curriculum's root spelling a number of semitones above a key in PROG_KEYS. */
+const rootAbove = (key: string, semis: number) =>
+  ROOTS.find((r) => Note.chroma(r) === (Note.chroma(key)! + semis) % 12)!
+/**
+ * P10-T5: each key's ii, V and I (or i) together, in the order the progressions' keys open (the
+ * grooves' keys first), as `<quality>:<variant>` at 2, 7 and 0 semitones above the tonic.
+ */
+const iiVI = (...chords: [ii: string, v: string, i?: string][]) =>
+  PROG_KEYS.flatMap((k) =>
+    chords.flatMap(([ii, v, i]) => [
+      `chord:${rootAbove(k, 2)}:${ii}`,
+      `chord:${rootAbove(k, 7)}:${v}`,
+      ...(i ? [`chord:${rootAbove(k, 0)}:${i}`] : []),
+    ]),
+  )
+
+/** P10-T5: the units a jazz-shape progression waits for, by shape and mode. */
+const SHAPE_UNITS = {
+  shell: { major: ['jazz-shells'], minor: ['jazz-shells-minor'] },
+  rootless: { major: ['jazz-rootless-b'], minor: ['jazz-rootless-minor'] },
+}
 
 // shortcut: scales are the ascending-octave item only; add desc1 and updown1 units once those
 // feel worth drilling separately.
@@ -256,16 +281,79 @@ export const CURRICULUM: readonly Unit[] = [
   // P8-T4: one over a bass (IV/5) waits for the triads over a bass, which name the slash.
   // shortcut: Learn has no diminished 7th entry, so only the run's ghosted keys show its notes; add a
   // dim7 entry to Learn if the °7 needs its own explanation.
+  // P10-T5: one in a jazz shape waits for that shape's units, in the jazz stage.
   ...PROGRESSIONS.map((p) =>
+    (p.voicing ? jazz : (x: Unit) => x)(
+      u(
+        `prog-${p.id}`,
+        'progressions',
+        p.title,
+        progItemsOf(p),
+        'rn-sevenths',
+        ...(p.numerals.some((n) => n.includes('°')) ? ['triads-dim'] : []),
+        // P8-T4: one over a bass (IV/5) waits for the triads over a bass
+        ...(p.numerals.some((n) => /\/\d$/.test(n)) ? ['slash-over2'] : []),
+        ...(p.voicing ? SHAPE_UNITS[p.voicing][p.mode] : []),
+      ),
+    ),
+  ),
+
+  // P10-T5: jazz voicings for the ii–V–I, after the guide tones and rootless 9ths they build on.
+  // Listed after the shaped runs above, so a shape's Comp run opens as soon as the shape is half
+  // known, before the next shape's units.
+  // A key's minor i is another key's ii (m7, m9), so the minor units add only the iiø7 and V7♭9.
+  jazz(
     u(
-      `prog-${p.id}`,
-      'progressions',
-      p.title,
-      progItemsOf(p),
-      'rn-sevenths',
-      ...(p.numerals.some((n) => n.includes('°')) ? ['triads-dim'] : []),
-      // P8-T4: one over a bass (IV/5) waits for the triads over a bass
-      ...(p.numerals.some((n) => /\/\d$/.test(n)) ? ['slash-over2'] : []),
+      'jazz-shells',
+      'jazz',
+      'Shells for the ii–V–I',
+      iiVI(['m7:shell', '7:shell', 'maj7:shell']),
+      'guide-m7',
+      'guide-dom7',
+      'guide-maj7',
+      'slash-over2',
+    ),
+  ),
+  jazz(
+    u(
+      'jazz-shells-minor',
+      'jazz',
+      'Half-diminished shells for the minor ii–V–i',
+      iiVI(['m7b5:shell', '7:shell']).filter((id) => id.includes(':m7b5:')),
+      'jazz-shells',
+      'triads-dim',
+    ),
+  ),
+  // A–B–A then B–A–B: each chord's 7th falls to the next one's 3rd, so the shapes alternate
+  jazz(
+    u(
+      'jazz-rootless-a',
+      'jazz',
+      'Rootless ii–V–I from A',
+      iiVI(['m9:rootA', '9:rootB', 'maj9:rootA']),
+      'm9',
+      'dom9',
+      'maj9',
+      'jazz-shells',
+    ),
+  ),
+  jazz(
+    u(
+      'jazz-rootless-b',
+      'jazz',
+      'Rootless ii–V–I from B',
+      iiVI(['m9:rootB', '9:rootA', 'maj9:rootB']),
+      'jazz-rootless-a',
+    ),
+  ),
+  jazz(
+    u(
+      'jazz-rootless-minor',
+      'jazz',
+      'Rootless minor ii–V–i',
+      iiVI(['m7b5:rootA', '7b9:rootB'], ['m7b5:rootB', '7b9:rootA']),
+      'jazz-rootless-b',
+      'jazz-shells-minor',
     ),
   ),
 
@@ -362,6 +450,7 @@ export const STAGES: readonly StageId[] = [
   'variations',
   'voicings',
   'progressions',
+  'jazz',
 ]
 
 /** Each unit's stage, as an index into STAGES. Assumes a valid graph (validateCurriculum). */

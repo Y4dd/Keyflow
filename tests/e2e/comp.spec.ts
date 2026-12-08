@@ -165,6 +165,7 @@ async function playRun(
   beats = [0],
   bass = false,
   voicing = (i: number) => (i % 2 ? [59, 65, 67, 74] : [60, 65, 69, 74]),
+  bars = 8,
 ) {
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
   await page.keyboard.press('Enter')
@@ -173,7 +174,7 @@ async function playRun(
     .then((h) => h.jsonValue())
   const beat = 60_000 / bpm
   // each bar's hits at `beats` into it, each held to just before the next
-  const events = Array.from({ length: 8 }, (_, i) => {
+  const events = Array.from({ length: bars }, (_, i) => {
     const notes = voicing(i)
     return beats.flatMap((b, j) => {
       const at = (4 + 4 * i + b) * beat + shiftMs
@@ -320,6 +321,52 @@ test('a run over a slash chord wants its bass lowest, and says so', async ({ pag
   await expect(result).toHaveText('4 of 8 changes clean. Check C/D: it needs D at the bottom.', {
     timeout: 25_000,
   })
+})
+
+// P10-T5: a run in shells wants each chord as its root under its 3rd and 7th; a close-position
+// chord has every tone but not the shape, and the line says which keys make it one.
+test('a run in shells takes shells and names the shape when a chord isn’t one', async ({
+  page,
+}) => {
+  test.setTimeout(90_000)
+  await open(page)
+  await page.keyboard.press('Enter') // starts sound
+  await expect(page.getByTestId('audio-status')).toHaveAttribute('data-status', 'running')
+  await help(page, 'Off')
+  await card(page).getByLabel('Tempo').fill('140')
+  await page.getByRole('combobox', { name: 'Chords' }).selectOption({ label: 'ii–V–I in shells' })
+  await expect(page.getByTestId('along-now')).toHaveText(/^Em7/)
+  const result = page.getByTestId('along-result')
+  // Em7 E G D, A7 A G C♯ (root, 7th, 3rd), Dmaj7 D F♯ C♯: three passes, nine bars
+  const shells = [
+    [52, 55, 62],
+    [45, 55, 61],
+    [50, 54, 61],
+  ]
+  await playRun(page, 140, 0, [0], false, (i) => shells[i % 3]!, 9)
+  await expect(result).toHaveText('All 9 changes clean. Try it a few BPM faster.', {
+    timeout: 20_000,
+  })
+  // Em7 in close position, E G B D: its tones, not a shell
+  await playRun(page, 140, 0, [0], false, (i) => (i % 3 ? shells[i % 3]! : [52, 55, 59, 62]), 9)
+  await expect(result).toHaveText(
+    '6 of 9 changes clean. Play Em7 in bars 1, 4 and 7 as a shell: E at the bottom, then G and D, nothing else.',
+    { timeout: 25_000 },
+  )
+})
+
+// P10-T5: a jazz shape is graded whole, so Chord tones only ghosts all of it, not its 3rd and 7th
+test('a rootless run ghosts the whole shape at Chord tones only', async ({ page }) => {
+  await open(page)
+  await page.getByRole('combobox', { name: 'Chords' }).selectOption({ label: 'ii–V–I rootless' })
+  await expect(page.getByTestId('along-now')).toHaveText(/^Em9/)
+  await help(page, 'Chord tones only')
+  const notes = async () =>
+    ((await ghost(page).getAttribute('data-ghost')) ?? '').split(' ').filter(Boolean).map(Number)
+  // Em9 rootless: G B D F♯
+  await expect
+    .poll(async () => (await notes()).map((n) => n % 12).sort((a, b) => a - b))
+    .toEqual([2, 6, 7, 11])
 })
 
 // P3-T5: a run to a rhythm pattern. Soul hold strikes on 1 and the and of 3 (both 8ths, so the

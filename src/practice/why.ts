@@ -74,6 +74,7 @@ const SOUNDS: Record<string, string> = {
   m9: 'smooth and lush',
   '9': 'bright and bluesy',
   '7sus4': 'open and funky',
+  '7b9': 'dark and urgent, pulling hard to a minor chord',
 }
 
 /**
@@ -135,6 +136,7 @@ const PAIRS: [a: string, b: string, shared: string, moves: string, tone: number]
   ['maj9', '9', 'the root, 3rd, 5th and 9th', 'the 7th', 3],
   ['m9', '9', 'the root, 5th, 7th and 9th', 'the 3rd', 1],
   ['7sus4', '7', 'the root, 5th and 7th', 'the note above the root', 1],
+  ['9', '7b9', 'the root, 3rd, 5th and 7th', 'the 9th', 4],
 ]
 const WORDS: Record<string, string> = {
   M: 'major',
@@ -151,6 +153,7 @@ const WORDS: Record<string, string> = {
   '9': 'dominant 9th',
   m9: 'minor 9th',
   '7sus4': '7sus4',
+  '7b9': 'dominant 7th ♭9',
 }
 
 /**
@@ -280,9 +283,14 @@ function stepOf(drill: ChordDrill, played: readonly number[]): Step | null {
   const want = missing[0]
   if (want === undefined) {
     if (extra.length) return { verb: 'leave out', want: extra[0]! }
-    return drill.mode.kind === 'inversion'
-      ? { verb: 'bass', want: drill.tones[drill.mode.inversion]! }
-      : null
+    // an inversion's bass, or a rootless A or B shape's lowest tone (P10-T5)
+    const lowest =
+      drill.mode.kind === 'inversion'
+        ? drill.mode.inversion
+        : drill.mode.kind === 'rootless'
+          ? drill.mode.lowest
+          : undefined
+    return lowest === undefined ? null : { verb: 'bass', want: drill.tones[lowest]! }
   }
   const dist = (p: number) => Math.min(pc(want - p), pc(p - want))
   const from = [...extra].sort((a, b) => dist(a) - dist(b))[0]

@@ -2531,13 +2531,14 @@ button kbd {
   --gap: 32px;
   --head: 22px;
   --more-line: 24px;
-  --chip-h: 36px;
+  --chip-h: 30px; /* five tracks beside five rows of 30px cells (P10-T5 added Jazz shapes) */
+  --chip-gap: 4px;
   --side-w: 124px;
   flex: 0 1 auto;
   min-height: 0;
   height: max(
     calc(var(--head) + var(--rows) * 30px + var(--more) * var(--more-line)),
-    calc(var(--side) * (var(--chips) * (var(--chip-h) + 8px) - 8px))
+    calc(var(--side) * (var(--chips) * (var(--chip-h) + var(--chip-gap)) - var(--chip-gap)))
   );
   margin-top: 12px;
   container-type: size;
@@ -2562,16 +2563,17 @@ button kbd {
 }
 
 /* One track at a time (the backlog's full grid of about 300 marks): its chips stacked at the left,
-   the one shown filled bone, each its row's height so four sit beside five rows of 30px cells. */
+   the one shown filled bone, slim so five sit beside five rows of 30px cells. */
 .heatmap-tracks {
   flex: none;
+  gap: var(--chip-gap);
   flex-direction: column;
   width: var(--side-w);
 }
 
 .heatmap-tracks .chip {
   height: var(--chip-h);
-  padding-block: 5px;
+  padding-block: 2px;
   white-space: nowrap;
 }
 
@@ -2747,6 +2749,11 @@ button kbd {
   margin-top: 8px;
 }
 
+/* the compare's set (P10-T5), at the inversions' row end, apart from them */
+.learn-jazz {
+  margin-left: auto;
+}
+
 .learn-tones {
   margin: 0;
   padding: 0;
@@ -2872,8 +2879,10 @@ button kbd {
   line-height: 1.25;
 }
 
+/* two lines, as Line's played words, so a jazz shape's words fit under its name (P10-T5) */
 .learn-readout-detail {
   color: var(--bone-muted);
+  line-height: 1.25;
 }
 
 /* A chip row's own name, inline before its chips so it adds no height (P2-T36). */

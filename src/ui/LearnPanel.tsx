@@ -18,6 +18,7 @@ import {
   progressionsWith,
   secondaryOf,
   soundingIn,
+  shapesOf,
   voicingsOf,
   ROOTS,
   type Labels,
@@ -106,8 +107,12 @@ export function LearnPanel() {
   const progs = useMemo(() => progressionsWith(pick, key), [pick, key])
   const picked = progs.find((g) => g.id === chosen) ?? progs[0]
   const voicings = useMemo(() => voicingsOf(pick, key), [pick, key])
+  // P10-T5: the jazz shapes, a set of their own so each set's chips stay one row; a ø7 has only them
+  const shapes = useMemo(() => shapesOf(pick, key), [pick, key])
+  const [jazz, setJazz] = useState(false)
+  const compared = jazz || !voicings.length ? shapes : voicings
   const showList = panel === 'progs' && pick.type === 'chord'
-  const showVoicings = panel === 'voicings' && voicings.length > 0
+  const showVoicings = panel === 'voicings' && compared.length > 0
   const [layout, setLayout] = useState<CompareLayout>('line')
   // above the split, so the main sound voices it and the bass zone takes the bass
   const playing = useRef<Labels[]>([])
@@ -376,27 +381,41 @@ export function LearnPanel() {
           {entry.title}
         </p>
         {entry.inversions > 0 && (
-          <div className="chips" role="radiogroup" aria-labelledby="learn-inversion-label">
-            <span className="chips-label" id="learn-inversion-label">
-              Inversion
+          <div className="chips">
+            {/* the radios their own group, so Jazz shapes after them isn't one of them */}
+            <span
+              className="learn-progs-group"
+              role="radiogroup"
+              aria-labelledby="learn-inversion-label"
+            >
+              <span className="chips-label" id="learn-inversion-label">
+                Inversion
+              </span>
+              {INVERSIONS.slice(0, entry.inversions).map((label, i) => (
+                <label key={label} className="chip">
+                  <input
+                    type="radio"
+                    name="learn-inversion"
+                    checked={pick.inversion === i}
+                    onChange={() => set({ inversion: i })}
+                  />
+                  {label}
+                </label>
+              ))}
             </span>
-            {INVERSIONS.slice(0, entry.inversions).map((label, i) => (
-              <label key={label} className="chip">
-                <input
-                  type="radio"
-                  name="learn-inversion"
-                  checked={pick.inversion === i}
-                  onChange={() => set({ inversion: i })}
-                />
-                {label}
+            {/* at the row's end, where a 7th's four inversions leave room (P10-T5) */}
+            {showVoicings && voicings.length > 0 && shapes.length > 0 && (
+              <label className="chip learn-jazz">
+                <input type="checkbox" checked={jazz} onChange={() => setJazz(!jazz)} />
+                Jazz shapes
               </label>
-            ))}
+            )}
           </div>
         )}
         {/* the list takes the notes' place too: the keys still mark them, names and degrees, and a
             7th's title in 3rd inversion takes two lines (P8-T6) */}
         {showVoicings ? (
-          <LearnVoicings items={voicings} layout={layout} />
+          <LearnVoicings items={compared} layout={layout} />
         ) : !showList ? (
           <>
             <ul className="learn-tones" aria-label="Notes, low to high">
@@ -483,7 +502,7 @@ export function LearnPanel() {
                 : `In ${progs.length} progression${progs.length === 1 ? '' : 's'}`}
             </button>
           )}
-          {voicings.length > 0 && (
+          {compared.length > 0 && (
             <button type="button" onClick={() => setPanel(showVoicings ? null : 'voicings')}>
               {showVoicings ? 'How it’s built' : 'Voicings'}
             </button>

@@ -18,7 +18,7 @@ import { PROGRESSIONS, type Progression } from '../music/progressions.ts'
 import { keyName, numeralText, pretty } from '../music/spelling.ts'
 import { voiceLead } from '../music/voicing.ts'
 import { CURRICULUM } from './curriculum.ts'
-import { CHORDS, drillOf, formulaOf, liftOver, SCALES } from './drills.ts'
+import { CHORDS, drillOf, formulaOf, liftOver, SCALES, withNinth } from './drills.ts'
 import { keysUp, WHITE_KEYS } from './why.ts'
 
 /** The curriculum's root spellings, so a library item is the curriculum's own item ID. */
@@ -238,9 +238,11 @@ export function progressionsWith(p: Pick, k: LibraryKey): Progression[] {
   const tones = ChordType.get(CHORDS[p.quality as keyof typeof CHORDS].tonal).intervals.map((i) =>
     pc(root + Interval.semitones(i)!),
   )
+  // P10-T5's shaped runs repeat ii–V–I's chords in a voicing: the plain one stands for them here
   return PROGRESSIONS.filter(
     (g) =>
       g.mode === k.mode &&
+      !g.voicing &&
       g.numerals.some((rn) => {
         const c = chordOf(rn, Note.chroma(k.tonic)!)
         return c.root === root && tones.every((t) => c.tones.includes(t))
@@ -275,6 +277,8 @@ const SEVENTH: Record<string, string> = {
   maj9: 'maj7',
 }
 const NINTH: Record<string, string> = { m7: 'm9', '7': '9', maj7: 'maj9' }
+/** Chords whose shapes are their own, not a 7th's and its 9th's: [the shell's, rootless A and B's]. */
+const OWN_SHAPES: Record<string, [string, string]> = { m7b5: ['m7b5', 'm7b5'], '7b9': ['7', '7b9'] }
 
 /**
  * The voicings Learn offers to compare for a chord (P8-T7), as items, the ways comping plays it:
@@ -283,26 +287,53 @@ const NINTH: Record<string, string> = { m7: 'm9', '7': '9', maj7: 'maj9' }
  * 7th as a triad over the 4th, F/G for Dm7), and the 7th's guide tones. None for other chords.
  */
 export function voicingsOf(p: Pick, k: LibraryKey): string[] {
-  if (p.type !== 'chord') return []
+  const s = seventhOf(p, k)
+  if (!s) return []
+  // spelled as the chord is (G♯m7 in F♯, its slash B/C♯), never a double flat or sharp
+  const id = p.root
+  const over = Note.transpose(id, s.minor ? '3m' : '-2M')
+  const slash = Math.abs(Note.get(over).alt) > 1 ? Note.simplify(over) : over
+  return [
+    `chord:${id}:${s.seventh}:any`,
+    `chord:${id}:${NINTH[s.seventh]}:rootless`,
+    `chord:${slash}:maj:over2`,
+    `chord:${id}:${s.seventh}:guide`,
+  ]
+}
+
+/**
+ * The jazz shapes Learn compares as a set of their own (P10-T5): the 7th's shell, then its rootless
+ * 9th from the 3rd (A) and from the 7th (B); a half-diminished 7th's own, with its ♮9. Three, so all
+ * are pinned. None for other chords.
+ */
+export function shapesOf(p: Pick, k: LibraryKey): string[] {
+  const id = p.root
+  const [shell, rootless] =
+    p.type === 'chord' && p.quality in OWN_SHAPES
+      ? OWN_SHAPES[p.quality]!
+      : ((s) => (s ? [s.seventh, NINTH[s.seventh]!] : []))(seventhOf(p, k))
+  return shell
+    ? [
+        `chord:${id}:${shell}:shell`,
+        `chord:${id}:${rootless}:rootA`,
+        `chord:${id}:${rootless}:rootB`,
+      ]
+    : []
+}
+
+/** A major or minor chord's 7th (a triad's in the key, a 7 out of it); null for other chords. */
+function seventhOf(p: Pick, k: LibraryKey) {
+  // a 7♭9's 9th is its own: G9's voicings aren't G7♭9's
+  if (p.type !== 'chord' || p.quality in OWN_SHAPES) return null
   const r = Note.chroma(p.root)!
   const [, third, fifth] = ChordType.get(CHORDS[p.quality as keyof typeof CHORDS].tonal).intervals
   const minor = third === '3m'
-  if (fifth !== '5P' || (third !== '3M' && !minor)) return []
+  if (fifth !== '5P' || (third !== '3M' && !minor)) return null
   // a major triad's 7th in the key: maj7 on I and IV, 7 on V
   const inKey = keyOf(k.tonic, k.mode, true).chords.find(
     (c) => Note.chroma(c.pick.root) === r && (c.pick.quality === 'maj7' || c.pick.quality === '7'),
   )?.pick.quality
-  const seventh = SEVENTH[p.quality] ?? (minor ? 'm7' : (inKey ?? '7'))
-  // spelled as the chord is (G♯m7 in F♯, its slash B/C♯), never a double flat or sharp
-  const id = p.root
-  const over = Note.transpose(id, minor ? '3m' : '-2M')
-  const slash = Math.abs(Note.get(over).alt) > 1 ? Note.simplify(over) : over
-  return [
-    `chord:${id}:${seventh}:any`,
-    `chord:${id}:${NINTH[seventh]}:rootless`,
-    `chord:${slash}:maj:over2`,
-    `chord:${id}:${seventh}:guide`,
-  ]
+  return { minor, seventh: SEVENTH[p.quality] ?? (minor ? 'm7' : (inKey ?? '7')) }
 }
 
 /** A voicing's name, its drill's words (what "rootless" leaves out) and its notes, the right hand
@@ -314,6 +345,9 @@ export function voicingOf(item: string, split: number | null, seventh = '') {
   const bass = item.endsWith(':over2') ? d.answer.slice(0, 1) : []
   const hand = d.answer.slice(bass.length)
   const lift = split === null ? 0 : liftOver(hand[0]!, split)
+  const quality = item.split(':')[2] as keyof typeof CHORDS
+  // P10-T5: a dominant's rootless A or B with its 13th in the 5th's place, as Comp takes it
+  const thirteen = /:root[AB]$/.test(item) && (quality === '9' || quality === '7b9')
   return {
     item,
     label: d.prompt.replace(', root position', ''),
@@ -333,13 +367,18 @@ export function voicingOf(item: string, split: number | null, seventh = '') {
     names: d.answer.map((n) => d.names[pc(n)]!),
     /** As its drill checks it: a rootless or guide-tone root optional, a slash chord's bass lowest. */
     tones: d.tones,
+    /** The same shape with another tone in one's place: a dominant's 13th for its 5th. */
+    alt: thirteen ? d.tones.map((t, i) => (i === 2 ? pc(d.tones[0]! + 9) : t)) : undefined,
     mode: d.mode,
     /** Its tones' names and degrees, for the keys to mark while it sounds (P8-T9); F/G's G is F's 9th, as its drill reads it. */
-    labels: labelsOf(
-      plain(d.names[d.tones[0]!]!),
-      ChordType.get(bass.length ? 'Madd9' : CHORDS[item.split(':')[2] as keyof typeof CHORDS].tonal)
-        .intervals,
-    ),
+    labels: labelsOf(plain(d.names[d.tones[0]!]!), [
+      // a ø7's rootless shape takes the ♮9, marked 9 as its drill reads it
+      ...withNinth(
+        ChordType.get(bass.length ? 'Madd9' : CHORDS[quality].tonal).intervals,
+        item.split(':')[3]!,
+      ),
+      ...(thirteen ? ['13M'] : []),
+    ]),
   }
 }
 
@@ -432,10 +471,15 @@ export const hearEach = (voicings: readonly (readonly number[])[]): SimEvent[] =
   voicings.flatMap((notes, i) => chord(notes, { at: i * STEP * 6, holdMs: STEP * 4 }))
 
 /** The first of the voicings the notes held are, as its drill would pass them, in any octave. */
-export const heldVoicing = <V extends { tones: readonly number[]; mode: ChordMode }>(
+export const heldVoicing = <
+  V extends { tones: readonly number[]; alt?: readonly number[]; mode: ChordMode },
+>(
   held: readonly number[],
   voicings: readonly V[],
-): V | undefined => voicings.find((v) => checkChord(held, v.tones, v.mode).ok)
+): V | undefined =>
+  voicings.find(
+    (v) => checkChord(held, v.tones, v.mode).ok || (!!v.alt && checkChord(held, v.alt, v.mode).ok),
+  )
 
 /**
  * A groove's own chords (P3-T9), each once, in its key (pass the transposed tonic). Jam's chart

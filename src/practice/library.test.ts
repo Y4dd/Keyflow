@@ -20,6 +20,7 @@ import {
   progressionsWith,
   ROOTS,
   voicingOf,
+  shapesOf,
   voicingsOf,
   type LibraryKey,
   type Pick,
@@ -563,7 +564,7 @@ describe('progressions with a chord (P8-T6)', () => {
       'slash-V',
     ])
     expect(ids('D', 'min', 'D', 'minor')).toEqual(['dorian-vamp', 'minor-iv'])
-    expect(ids('C', 'maj', 'C', 'major')).toHaveLength(9) // the longest list
+    expect(ids('C', 'maj', 'C', 'major')).toHaveLength(9) // the longest list; P10-T5's shaped runs aren't listed
     expect(ids('B', 'dim', 'C', 'major')).toEqual([])
     const scale: Pick = { root: 'C', type: 'scale', quality: 'major', inversion: 0 }
     expect(progressionsWith(scale, { tonic: 'C', mode: 'major' })).toEqual([])
@@ -802,5 +803,65 @@ describe('a slash voicing says why it’s offered (P8-T10)', () => {
     expect(voicingOf('chord:D:m9:rootless', null, 'chord:D:m7:any').detail).toBe(
       voicingOf('chord:D:m9:rootless', null).detail,
     )
+  })
+})
+
+// P10-T5: the jazz shapes in Learn
+describe('jazz shapes in Learn', () => {
+  it('offers a 7th’s shell and rootless A and B as a set, a ø7’s too, none for a dim', () => {
+    const k = { tonic: 'C', mode: 'major' } as const
+    const of = (root: string, quality: string) =>
+      shapesOf({ root, type: 'chord', quality, inversion: 0 }, k)
+    expect(of('D', 'm7')).toEqual(['chord:D:m7:shell', 'chord:D:m9:rootA', 'chord:D:m9:rootB'])
+    // a triad's 7th in the key: V is G7, a 9 rootless
+    expect(of('G', 'maj')).toEqual(['chord:G:7:shell', 'chord:G:9:rootA', 'chord:G:9:rootB'])
+    expect(of('B', 'm7b5')).toEqual([
+      'chord:B:m7b5:shell',
+      'chord:B:m7b5:rootA',
+      'chord:B:m7b5:rootB',
+    ])
+    expect(of('B', 'dim')).toEqual([])
+    // each held shape is named as itself: they never pass for one another
+    const offered = of('D', 'm7').map((i) => voicingOf(i, null))
+    expect(heldVoicing([50, 53, 60], offered)?.label).toBe('Dm7 shell')
+    expect(heldVoicing([53, 57, 60, 64], offered)?.label).toBe('Dm9, rootless A')
+    expect(heldVoicing([60, 64, 65, 69], offered)?.label).toBe('Dm9, rootless B')
+    expect(heldVoicing([57, 60, 64, 65], offered)).toBeUndefined() // from the 5th: neither
+  })
+
+  it('marks each shape’s degrees: the shell’s 3rd and 7th, rootless A’s 9th', () => {
+    const marks = (item: string) =>
+      [...marksOf(voicingOf(item, null).notes, voicingOf(item, null).labels).values()].map(
+        (m) => m.label.split('\n')[1],
+      )
+    expect(marks('chord:D:m7:shell')).toEqual(['R', '♭3', '♭7'])
+    expect(marks('chord:G:9:rootA')).toEqual(['3', '5', '♭7', '9'])
+    expect(marks('chord:G:9:rootB')).toEqual(['♭7', '9', '3', '5'])
+    // a dominant's 13th in its 5th's place is still the shape, and marked 13 (B E F A, F A B E)
+    const g9 = shapesOf(
+      { root: 'G', type: 'chord', quality: 'maj', inversion: 0 },
+      { tonic: 'C', mode: 'major' },
+    ).map((i) => voicingOf(i, null))
+    for (const [held, name] of [
+      [[59, 64, 65, 69], 'G9, rootless A'],
+      [[53, 57, 59, 64], 'G9, rootless B'],
+    ] as const) {
+      const v = heldVoicing(held, g9)!
+      expect(v.label).toBe(name)
+      expect([...marksOf(held, v.labels).values()].map((m) => m.label.split('\n')[1])).toContain(
+        '13',
+      )
+    }
+    // not on a minor 9th: Dm9 has no 13th in its shape (F B C E)
+    expect(heldVoicing([53, 59, 60, 64], [voicingOf('chord:D:m9:rootA', null)])).toBeUndefined()
+    // a ø7's rootless shape marks the ♮9 it doesn't name: F A♭ C E over D
+    expect(marks('chord:D:m7b5:rootA')).toEqual(['♭3', '♭5', '♭7', '9'])
+  })
+
+  it('offers a 7♭9 its own shapes: G7’s shell, then rootless with the ♭9, and no G9 voicings', () => {
+    const g7b9 = { root: 'G', type: 'chord', quality: '7b9', inversion: 0 } as const
+    const k = { tonic: 'C', mode: 'minor' } as const
+    expect(shapesOf(g7b9, k)).toEqual(['chord:G:7:shell', 'chord:G:7b9:rootA', 'chord:G:7b9:rootB'])
+    expect(voicingsOf(g7b9, k)).toEqual([])
   })
 })

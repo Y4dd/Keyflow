@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   CURRICULUM,
   currentStage,
+  STAGES,
   stagesOf,
   UNLOCK,
   unitProgress,
@@ -49,7 +50,7 @@ describe('the shipped curriculum', () => {
   })
 
   it('has every track, and 7th chords need minor triads', () => {
-    expect(new Set(CURRICULUM.map((x) => x.track)).size).toBe(8)
+    expect(new Set(CURRICULUM.map((x) => x.track)).size).toBe(9) // P10-T5's jazz
     expect(unitOf('m7').after).toContain('triads-min')
   })
 })
@@ -286,10 +287,18 @@ describe('unlockNext', () => {
       )
       // P8-T4: one over a bass waits for the triads over a bass
       const slash = x.id.startsWith('prog-slash-')
+      // P10-T5: one in a jazz shape waits for that shape's units
+      const shape: Record<string, string> = {
+        'prog-ii-V-I-shells': 'jazz-shells',
+        'prog-minor-ii-V-i-shells': 'jazz-shells-minor',
+        'prog-ii-V-I-rootless': 'jazz-rootless-b',
+        'prog-minor-ii-V-i-rootless': 'jazz-rootless-minor',
+      }
       expect(x.after).toEqual([
         'rn-sevenths',
         ...(dim ? ['triads-dim'] : []),
         ...(slash ? ['slash-over2'] : []),
+        ...(shape[x.id] ? [shape[x.id]] : []),
       ])
     }
     expect(progs.filter((x) => x.after.includes('triads-dim')).map((x) => x.id)).toEqual([
@@ -424,4 +433,61 @@ it('opens the triads over a bass by the keys the slash progressions open in', ()
   expect(new Set(unit.items.map((id) => (drillOf(id) as { tones: number[] }).tones[3])).size).toBe(
     12,
   )
+})
+
+// P10-T5: jazz voicings in their own stage, after the progressions
+describe('the jazz voicings', () => {
+  const JAZZ = STAGES.indexOf('jazz')
+
+  it('come last, so they hold no progression back', () => {
+    expect(JAZZ).toBe(STAGES.length - 1)
+    const jazz = CURRICULUM.filter((x) => stage.get(x.id) === JAZZ).map((x) => x.id)
+    // the shaped runs first, so each opens once its shapes are half known, before the next shapes
+    expect(jazz).toEqual([
+      'prog-ii-V-I-shells',
+      'prog-minor-ii-V-i-shells',
+      'prog-ii-V-I-rootless',
+      'prog-minor-ii-V-i-rootless',
+      'jazz-shells',
+      'jazz-shells-minor',
+      'jazz-rootless-a',
+      'jazz-rootless-b',
+      'jazz-rootless-minor',
+    ])
+    // every earlier stage stable: the shells open, the grooves' key first, its ii, V and I together
+    expect(unlockNext(stableAll(stageItems(JAZZ)), 4)).toEqual([
+      'chord:E:m7:shell',
+      'chord:A:7:shell',
+      'chord:D:maj7:shell',
+      'chord:F:m7:shell',
+    ])
+    // the shells known: their Comp run is next, ahead of the half-diminished shells
+    const shells = stableAll([...stageItems(JAZZ), ...unitOf('jazz-shells').items])
+    expect(unlockNext(shells, 1)[0]).toMatch(/^prog:ii-V-I-shells:/)
+  })
+
+  it('each pair a ii–V–I alternates A and B, the minor units only the iiø7 and V7♭9', () => {
+    expect(unitOf('jazz-rootless-a').items.slice(0, 3)).toEqual([
+      'chord:E:m9:rootA',
+      'chord:A:9:rootB',
+      'chord:D:maj9:rootA',
+    ])
+    expect(unitOf('jazz-rootless-b').items.slice(0, 3)).toEqual([
+      'chord:E:m9:rootB',
+      'chord:A:9:rootA',
+      'chord:D:maj9:rootB',
+    ])
+    expect(unitOf('jazz-shells-minor').items.slice(0, 2)).toEqual([
+      'chord:E:m7b5:shell',
+      'chord:F:m7b5:shell',
+    ])
+    expect(unitOf('jazz-rootless-minor').items.slice(0, 4)).toEqual([
+      'chord:E:m7b5:rootA',
+      'chord:A:7b9:rootB',
+      'chord:E:m7b5:rootB',
+      'chord:A:7b9:rootA',
+    ])
+    for (const id of ['jazz-shells-minor', 'jazz-rootless-minor'])
+      expect(unitOf(id).items).toHaveLength(id.includes('shells') ? 12 : 48)
+  })
 })

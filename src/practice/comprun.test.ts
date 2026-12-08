@@ -5,11 +5,20 @@ import { BEATS_PER_BAR, harmonyAt, PPQ, stepTick, type Groove } from '../grooves
 import { laneOnsets } from '../grooves/lane.ts'
 import { countName, RHYTHMS, rhythmOf, rhythmPattern } from '../grooves/rhythms.ts'
 import { BAR_TICKS } from '../grooves/schedule.ts'
-import { voiceLead, VOICING } from '../music/voicing.ts'
+import { VOICING } from '../music/voicing.ts'
 import { ELECTRO_FUNK_VAMP, GROOVES, SOUL_GROOVE } from '../grooves/library.ts'
 import { PROGRESSIONS, progItem, progItemsOf } from '../music/progressions.ts'
 import { chordSymbol, noteNames } from '../music/spelling.ts'
-import { markOf, rampStart, rampStep, RUN, runGroove, runResult, runSpans } from './comprun.ts'
+import {
+  markOf,
+  rampStart,
+  rampStep,
+  RUN,
+  runGroove,
+  runResult,
+  runSpans,
+  runVoicings,
+} from './comprun.ts'
 import { RATING } from './grading.ts'
 
 describe('runGroove', () => {
@@ -464,7 +473,7 @@ describe('runResult with a rhythm pattern', () => {
     const pattern = rhythmPattern(rhythmOf(rhythm)!, g.swing)
     const end = spans.at(-1)!.end
     // as the ghost shows it: a slash chord's bass just under the voicing (P8-T4)
-    const voiced = voiceLead(spans.map((s) => s.tones)).map((v, i) => {
+    const voiced = runVoicings(g, VOICING.low).map((v, i) => {
       const b = spans[i]!.bass
       return b === undefined ? v : [VOICING.low - 1 - ((VOICING.low - 1 - b + 120) % 12), ...v]
     })
@@ -702,5 +711,192 @@ describe('runResult over a slash chord', () => {
       scoreBass(t, spans, SPLIT),
     )
     expect(result.text).toBe('Put G under F/G in bar 2 with your left hand, on the change.')
+  })
+})
+
+// P10-T5: a run in a jazz shape scores each chord as that shape
+describe('runs in shells and rootless', () => {
+  const setup = (item: string) => {
+    const g = runGroove(SOUL_GROOVE, item)
+    const spans = runSpans(g).slice(0, 3)
+    const names = noteNames(g.key, g.key.mode === 'major' ? 'major' : 'minor pentatonic')
+    return { g, spans, names, symbols: spans.map((s) => chordSymbol(harmonyAt(g, s.start), names)) }
+  }
+  const events = (voicings: number[][]) =>
+    voicings.flatMap((notes, i) =>
+      notes.flatMap((note): TakeEvent[] => [
+        { kind: 'noteOn', note, velocity: 0.6, at: BAR * (i + 1) },
+        { kind: 'noteOff', note, at: BAR * (i + 2) - 60 },
+      ]),
+    )
+
+  it('carries the shape from the progression to every span', () => {
+    const { g, spans } = setup('prog:ii-V-I-shells:C')
+    expect(g.shape).toBe('shell')
+    expect(spans[0]!.shape).toEqual({
+      kind: 'shell',
+      root: 2,
+      third: 5,
+      fifth: 9,
+      seventh: 0,
+      ninth: 4,
+    })
+    expect(runSpans(runGroove(SOUL_GROOVE, 'prog:ii-V-I:C'))[0]!.shape).toBeUndefined()
+  })
+
+  it('passes shells in either order, and a close-position chord is the wrong shape with one line', () => {
+    const { spans, names, symbols } = setup('prog:ii-V-I-shells:C')
+    expect(symbols).toEqual(['Dm7', 'G7', 'Cmaj7'])
+    // D F C, G F B (root-7th-3rd), C E B
+    const shells = scoreComping(
+      take(
+        events([
+          [50, 53, 60],
+          [43, 53, 59],
+          [48, 52, 59],
+        ]),
+      ),
+      spans,
+    )
+    expect(shells.every((s) => s.chord?.ok)).toBe(true)
+    // Dm7 played D F A C: every tone, not a shell
+    const close = scoreComping(
+      take(
+        events([
+          [50, 53, 57, 60],
+          [43, 53, 59],
+          [48, 52, 59],
+        ]),
+      ),
+      spans,
+    )
+    expect(close[0]!.chord).toMatchObject({ ok: false, missing: [] })
+    const result = runResult(close, symbols, names, 0)
+    expect(result.text).toBe(
+      'Play Dm7 in bar 1 as a shell: D at the bottom, then F and C, nothing else.',
+    )
+    expect(result.misses).toEqual(['Bar 1, Dm7: not a shell.'])
+  })
+
+  it('with two hands, a shell is the 3rd and 7th over the left hand’s root', () => {
+    const { spans, names, symbols } = setup('prog:ii-V-I-shells:C')
+    const SPLIT = 55
+    const t = take(
+      events([
+        [38, 65, 72],
+        [43, 65, 71],
+        [36, 64, 71],
+      ]),
+    )
+    expect(scoreComping(rightHand(t, SPLIT), spans, null, true).every((s) => s.chord?.ok)).toBe(
+      true,
+    )
+    const close = take(
+      events([
+        [38, 65, 69, 72],
+        [43, 65, 71],
+        [36, 64, 71],
+      ]),
+    )
+    const result = runResult(
+      scoreComping(rightHand(close, SPLIT), spans, null, true),
+      symbols,
+      names,
+      0,
+      false,
+      scoreBass(close, spans, SPLIT),
+    )
+    expect(result.text).toBe('Play Dm7 in bar 1 as a shell: F and C over D in your left hand.')
+  })
+
+  it('takes rootless A or B on any chord, and names both when neither was played', () => {
+    const { spans, names, symbols } = setup('prog:ii-V-I-rootless:C')
+    expect(symbols).toEqual(['Dm9', 'G9', 'Cmaj9'])
+    // A, B, A: F A C E → F A B D → E G B D
+    const ab = scoreComping(
+      take(
+        events([
+          [53, 57, 60, 64],
+          [53, 57, 59, 62],
+          [52, 55, 59, 62],
+        ]),
+      ),
+      spans,
+    )
+    expect(ab.every((s) => s.chord?.ok)).toBe(true)
+    // B, A, B: C E F A → B D F A → B D E G
+    const ba = scoreComping(
+      take(
+        events([
+          [60, 64, 65, 69],
+          [59, 62, 65, 69],
+          [59, 62, 64, 67],
+        ]),
+      ),
+      spans,
+    )
+    expect(ba.every((s) => s.chord?.ok)).toBe(true)
+    // Dm9 with its root at the bottom
+    const rooted = scoreComping(
+      take(
+        events([
+          [50, 53, 57, 60, 64],
+          [53, 57, 59, 62],
+          [52, 55, 59, 62],
+        ]),
+      ),
+      spans,
+    )
+    expect(runResult(rooted, symbols, names, 0).text).toBe(
+      'Play Dm9 in bar 1 rootless: F A C E from the 3rd, or C E F A from the 7th.',
+    )
+  })
+
+  it('scores the minor ii–V–i’s shapes: Dø7’s ♮9, G7♭9’s ♭9', () => {
+    const { spans, symbols } = setup('prog:minor-ii-V-i-rootless:C')
+    expect(symbols).toEqual(['Dm7♭5', 'G7♭9', 'Cm9'])
+    // F A♭ C E, F A♭ B D (B shape of G7♭9: F A♭ B D), E♭ G B♭ D
+    const s = scoreComping(
+      take(
+        events([
+          [53, 56, 60, 64],
+          [53, 56, 59, 62],
+          [51, 55, 58, 62],
+        ]),
+      ),
+      spans,
+    )
+    expect(s.map((x) => x.chord?.ok)).toEqual([true, true, true])
+  })
+
+  it('takes a dominant’s 13th in its 5th’s place, from the 3rd or the 7th', () => {
+    const rootless = setup('prog:ii-V-I-rootless:C')
+    expect(rootless.spans[1]!.shape?.thirteenth).toBe(4) // G9's E
+    expect(rootless.spans[0]!.shape?.thirteenth).toBeUndefined() // Dm9 has none
+    // F A C E, then G13 as B E F A and F A B E, then E G B D
+    for (const g13 of [
+      [59, 64, 65, 69],
+      [53, 57, 59, 64],
+    ])
+      expect(
+        scoreComping(take(events([[53, 57, 60, 64], g13, [52, 55, 59, 62]])), rootless.spans).map(
+          (x) => x.chord?.ok,
+        ),
+      ).toEqual([true, true, true])
+    // not on a minor chord: Dm9 with B (its 13th) for A is no shape
+    expect(scoreComping(take(events([[53, 59, 60, 64]])), rootless.spans)[0]!.chord?.ok).toBe(false)
+    // G7♭9 as B E F A♭
+    const minor = setup('prog:minor-ii-V-i-rootless:C')
+    expect(
+      scoreComping(
+        take(
+          events([
+            [53, 56, 60, 64],
+            [59, 64, 65, 68],
+          ]),
+        ),
+        minor.spans,
+      )[1]!.chord?.ok,
+    ).toBe(true)
   })
 })

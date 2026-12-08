@@ -47,7 +47,7 @@ describe('heatmap', () => {
   const groups = heatmap([])
 
   test('groups the scale, triad and 7th rows, every cell a curriculum item in its key column', () => {
-    expect(groups.map((g) => g.track)).toEqual(['scales', 'triads', 'sevenths', 'voicings'])
+    expect(groups.map((g) => g.track)).toEqual(['scales', 'triads', 'sevenths', 'voicings', 'jazz'])
     const ids = new Set(CURRICULUM.flatMap((u) => u.items))
     for (const row of groups.flatMap((g) => g.rows)) {
       expect(row.label).not.toBe('')

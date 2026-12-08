@@ -22,6 +22,7 @@ const TRACKS: Record<string, string> = {
   triads: 'Triads',
   sevenths: '7th chords',
   voicings: 'Voicings',
+  jazz: 'Jazz shapes',
 }
 
 const LEVELS: { level: Level; word: string }[] = [

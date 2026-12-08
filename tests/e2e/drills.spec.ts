@@ -73,6 +73,42 @@ test('play a triad over a bass: F/G', async ({ page }) => {
   await expect(result(page)).toContainText('Right,')
 })
 
+// P10-T5: the jazz shapes, every quality each is drilled on, graded through the simulated source
+test('play a shell, and rootless A and B', async ({ page }) => {
+  await drill(page, 'chord:D:m7:shell')
+  await expect(prompt(page)).toHaveText('Dm7 shell')
+  await play(page, [50, 53, 57, 60]) // close position: its 5th, A, is one too many
+  await expect(act(page)).toHaveText('Leave out A.')
+  await play(page, [50, 53, 60])
+  await expect(result(page)).toContainText('Right,')
+  // on D: each shape's keys, low to high
+  const shapes: [string, number[]][] = [
+    ['chord:D:7:shell', [50, 54, 60]],
+    ['chord:D:maj7:shell', [50, 61, 66]], // root, 7th, 3rd
+    ['chord:D:m7b5:shell', [50, 53, 60]],
+    ['chord:D:m9:rootA', [53, 57, 60, 64]],
+    ['chord:D:m9:rootB', [60, 64, 65, 69]],
+    ['chord:D:9:rootA', [54, 57, 60, 64]],
+    ['chord:D:9:rootB', [60, 64, 66, 69]],
+    ['chord:D:maj9:rootA', [54, 57, 61, 64]],
+    ['chord:D:maj9:rootB', [61, 64, 66, 69]],
+    ['chord:D:m7b5:rootA', [53, 56, 60, 64]],
+    ['chord:D:m7b5:rootB', [60, 64, 65, 68]],
+    ['chord:D:7b9:rootA', [54, 57, 60, 63]],
+    ['chord:D:7b9:rootB', [60, 63, 66, 69]],
+  ]
+  for (const [item, notes] of shapes) {
+    await drill(page, item)
+    await play(page, notes)
+    await expect(result(page), item).toContainText('Right,')
+  }
+  // rootless A's keys from the 7th are B, not A
+  await drill(page, 'chord:D:m9:rootA')
+  await expect(prompt(page)).toHaveText('Dm9, rootless A')
+  await play(page, [60, 64, 65, 69])
+  await expect(act(page)).toHaveText('Put F at the bottom.')
+})
+
 test('play the scale, in time', async ({ page }) => {
   await drill(page, 'scale:A:minPent:asc1', { bpm: 240 })
   await expect(prompt(page)).toHaveText('A minor pentatonic, up one octave, at 240 BPM')
