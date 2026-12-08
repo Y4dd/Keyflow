@@ -155,6 +155,7 @@ The user wants a typed chart to play by itself in a chosen style (2026-12-07). T
 **Depends on:** P7-T9, P7-T5 (both touch the groove panel), P5-T5, P5-T6. **Model:** Opus.
 
 Jam gets a source: a built-in groove, or **your chart**. Typing chords (symbols, or numerals in a chosen key), a tempo and a style (P7-T9) makes the chart play by itself. Drums and bass come from a chosen groove's patterns and follow the chart, or are off so only the chords play. Jam's highlighting, soloing and comping read the chart as they read a groove, through `chartOf` (`src/grooves/chart.ts`), as P5-T6's jam over a song does. This takes the backlog's "chord-chart-only song".
+- **Chord buttons:** the key's chords (diatonic, plus secondary dominants once P8-T3 lands) as buttons that add a bar to the chart, as well as typing (from the oolimo spike, 2026-12-07).
 - **Storage:** the chart text, key, tempo and style are kept in settings, with no Dexie change. A library of saved charts is out of scope.
 - **Automated:** typing a chart plays its chords in the chosen style, through the offline render. Bars, changes and highlighting follow the chart (Playwright, simulated source). Drums and bass go on and off.
 - **Manual:** one taste step from the stand. Look at the new source and field, then hear the four styles over one chart and pick the default.

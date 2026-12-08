@@ -1,0 +1,79 @@
+# Phase 8: Harmony for Comping
+
+**Status:** see `PLAN.md`. **Depends on:** Phase 2 (Learn, chord recognition), Phase 3 (comping, the progression library), Phase 5 (song charts), Phase 7 (P7-T10's chart in Jam). **Read first:** `CLAUDE.md`, [`../architecture.md`](../architecture.md), [`../learning-design.md`](../learning-design.md) (the Instructional-design checklist).
+
+## Goal
+
+The harmony soul and funk comping actually uses, taken from a spike of a guitar chord app (oolimo, 2026-12-07, chosen by the user):
+- **Slash chords:** F/G and B♭/C as voicings, and charts that light `C/E` correctly.
+- **Secondary dominants and passing diminished chords.**
+- **A second name** for a chord that has two.
+- **Numerals and chord names** side by side.
+- **Two ways to explore:** the progressions that use a chord, and voicings compared by ear.
+
+## In scope
+A bass note in the harmony model; slash-chord comping items; secondary dominants and passing diminished chords in progressions and Learn; a second chord name in the live label; a numeral or name toggle; "progressions with this chord"; compare slots; the phase's design round.
+
+## Out of scope
+Staves or any notation; a chord encyclopedia (oolimo's 1,700-chord list); settings for how symbols are written (one house style); guitar views; red warnings.
+
+---
+
+## Tasks
+
+**Order** (planned 2026-12-07): P8-T1 first, since it gives the harmony model its bass. P8-T2 and P8-T3 follow T1; they touch different files: chord recognition, and the numerals and library. P8-T4 after T1 and T3. P8-T5 at any time. P8-T1 to T5 add no manual check, so they build within the cap. P8-T6 and P8-T7 add taste steps, so they start once the cap allows. P8-T8 last. Every learner-facing line follows `learning-design.md`'s Instructional-design checklist.
+
+### P8-T1: Slash chords in the harmony model
+**Depends on:** none. **Model:** Opus.
+
+`HarmonyAt` and `Chord` get an optional bass pitch class. `chartOf` (`src/grooves/chart.ts`) reads `C/E`, `F/G` and `B♭/C`, and numerals over a bass, which removes its `shortcut:` comment. Jam's highlighting treats the bass as a chord tone. The groove player's bass plays it on the chord's first hit. Recognition (`src/analysis/recognize.ts`) names a triad over a foreign bass as a slash chord.
+- **Automated:** unit tests for parsing, harmony and recognition; Playwright with the simulated source for a chart with `C/E`. No manual check.
+
+### P8-T2: A chord's second name
+**Depends on:** P8-T1 (recognition). **Model:** Sonnet.
+
+When recognition finds two fitting names (Am7/C and C6), the live chord label shows both, the more likely first (`Am7/C · C6`). Today every caller takes only the first. Add one short "why both" tip in plain words, following the checklist.
+- **Automated:** recognition tests, and the label through the simulated source. No manual check.
+
+### P8-T3: Secondary dominants and passing diminished chords
+**Depends on:** P8-T1 (`music/harmony.ts`). **Model:** Opus.
+
+Numerals for secondary dominants (V7/ii, written VI7 in a major key) and passing diminished chords (♯i°7, ♯iv°7), read everywhere numerals are read. Add 3–4 soul progressions that use them (such as I–VI7–ii–V and I–♯i°7–ii–V) to the progression library (P3-T4), with comp runs over them. Learn's key row shows each key's secondary dominants as a second line, each with a one-line why.
+- **Automated:** unit tests for the numerals and progressions; Playwright for Learn's row. No manual check.
+
+### P8-T4: Slash-chord soul voicings as comping items
+**Depends on:** P8-T1, P8-T3. **Model:** Opus.
+
+Comping items with a triad in the right hand over a bass note in the left (F/G, B♭/C, E♭/F, and their numerals in any key), graded on the bass and the triad's tones. They are scheduled like the other voicing items and used in the comp runs over progressions that have them.
+- **Automated:** grading through the simulated source. No manual check.
+
+### P8-T5: Numerals and chord names together
+**Depends on:** none. **Model:** Sonnet.
+
+First list every place that shows only a numeral or only a chord name: the comp lane, the song chart's readout, Jam's line, drills. Then show the other alongside each, or add one shared toggle where both don't fit. ChordAlong already shows both and is the model. Record the list in the `Built:` line.
+- **Automated:** Playwright on each place. No manual check.
+
+### P8-T6: Progressions with this chord
+**Depends on:** P8-T3. **Model:** Opus.
+
+In Learn, tapping a numeral in the key row lists the library progressions that use it: OR logic only, not oolimo's matrix. Each one plays, and opens as a comp run. This links a chord to how it is used.
+- **Manual:** a taste step from the stand: the list at a glance.
+
+### P8-T7: Compare voicings by ear
+**Depends on:** P8-T4. **Model:** Opus.
+
+Pin two or three voicings of one chord (such as Dm7, rootless Dm9 and F/G) and hear each in turn. Then play each on the keys, with the chord label showing which one you played. A taste round sets the default layout.
+- **Manual:** a taste step from the stand.
+
+### P8-T8: Design round (phase end)
+**Depends on:** P8-T1 to P8-T7. **Model:** Opus.
+
+One Impeccable audit of the phase's screens: Learn's rows, the chord label, compare slots and the toggles. Check every new learner-facing line against the Instructional-design checklist. At most three fix tasks, written in the report for the Main Agent to add; everything else goes to `docs/backlog.md`.
+
+---
+
+## Open questions
+- None yet.
+
+## Done when
+A chart with slash chords and secondary dominants lights and plays correctly. The learner can comp soul slash voicings, graded. Any chord they play shows its names. And from any chord in Learn, they can reach the progressions that use it and hear its voicings side by side.
