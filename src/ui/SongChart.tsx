@@ -447,13 +447,18 @@ export function SongChart() {
     setModelAt(useSongChartStore.getState().text)
   }, [model])
   const news = model !== 'idle' && modelAt === text ? MODEL_LINE[model] : null
+  useSongChordsStore((s) => s.frames) // the empty chart's line names the guesses once they're in
+  const guessed = chordSuggestions() !== null
   const { bars, problems } = songChart.read()
   const bad = problems.findIndex((p) => p !== null)
   const songBars = grid ? Math.ceil(((duration - grid.offset) * grid.bpm) / 60 / BEATS_PER_BAR) : 0
   const counted = `${bars} ${bars === 1 ? 'bar' : 'bars'} from the grid’s first bar line`
   const line =
     bars === 0
-      ? (news ?? 'Type the chords bar by bar, a | between bars.')
+      ? (news ??
+        (guessed
+          ? 'Click a dashed guess to write it, or type the bar’s chord to replace it.'
+          : 'Type the chords bar by bar, a | between bars.'))
       : !key
         ? 'Close this and confirm the key first: the chords are read in it.'
         : bad >= 0

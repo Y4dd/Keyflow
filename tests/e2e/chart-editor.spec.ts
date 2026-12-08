@@ -82,6 +82,11 @@ test('the cells write the chart: accept, replace, split and apply to similar bar
   for (const [i, name] of ['C', 'Am', 'F', 'G'].entries())
     await expect(cell(page, i + 1).locator('.chart-cell-chord')).toHaveText(name)
   await expect(field).toHaveValue('')
+  // the empty chart's one line names the quicker path, the guesses
+  await expect(chart.locator('#song-chart-line')).toHaveText(
+    'Click a dashed guess to write it, or type the bar’s chord to replace it.',
+  )
+  expect((await page.locator('.chart-text').boundingBox())!.height).toBeLessThan(44)
 
   // Enter accepts bar 1's guess and moves on; its repeat, bar 5, is offered
   await bar.press('Enter')
