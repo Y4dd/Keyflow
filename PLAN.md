@@ -62,7 +62,7 @@ Each phase file stands alone: goal, scope, tasks with IDs and acceptance criteri
 | 4 | Solo coaching and ear training | Built (2026-12-05), P4-T15–T22 from the user's checks and the P4-T19 audit; 8 taste checks pending | [phase-4-solo-coaching-ear-training.md](docs/phases/phase-4-solo-coaching-ear-training.md) |
 | 5 | Song import | Checked (2026-12-08): every must-pass passed; P5-T12 open (readability, from the taste steps) | [phase-5-song-import.md](docs/phases/phase-5-song-import.md) |
 | 6 | Sound lab and leads | Checked (2026-12-08) except P6-T7's must-pass; P6-T12 open (where you are in a lick) | [phase-6-sound-lab-leads.md](docs/phases/phase-6-sound-lab-leads.md) |
-| 7 | Practice coach and sound set | In progress (P7-T1, T3, T4 done; T9 next; T2, T5–T8, T10 after Phase 5's must-pass checks) | [phase-7-practice-coach-sound-set.md](docs/phases/phase-7-practice-coach-sound-set.md) |
+| 7 | Practice coach and sound set | In progress (T1, T3, T4, T9 done; T2, T5, T6 built, checks queued; T7, T10 building; T8 last) | [phase-7-practice-coach-sound-set.md](docs/phases/phase-7-practice-coach-sound-set.md) |
 | 8 | Harmony for comping | Planned (2026-12-07); P8-T1–T5 check-free, so they build within the cap | [phase-8-harmony-for-comping.md](docs/phases/phase-8-harmony-for-comping.md) |
 | 9 | Charts from the song | Planned (2026-12-08); P9-T1 and T3 check-free, so they build within the cap | [phase-9-charts-from-the-song.md](docs/phases/phase-9-charts-from-the-song.md) |
 
@@ -91,6 +91,7 @@ Phase 2's entries up to its close are in [`docs/decisions/phase-2.md`](docs/deci
 - 2026-12-08: **Phase 9, charts from the song (the user, after a recognition spike).** The bar-cell editor with in-house chord suggestions first; then ChordMini (MIT, ONNX) measured on the user's songs and adopted only with the user's yes; Beat This! for bar 1 later. Weights are served from our own site, never fetched from a third party. Essentia.js (AGPL) and madmom's weights (non-commercial) are ruled out.
 - 2026-12-08: **ChordMini adopted (the user, after P9-T3).** On the user's songs: top-1 62% vs the in-house 58%, top-3 84% vs 75%. P9-T4 loads it on demand as single-thread WASM in a worker, served from our own site; the in-house suggester stays the instant guess and the fallback. Its weights are MIT, but its training audio partly isn't (MAESTRO is non-commercial; DALI comes from YouTube): the user accepted that open question.
 - 2026-12-08: **The master is -9 dB, and the groove parts have their own levels (P7-T6).** It was -3, and the grooves alone pumped the limiter. The groove's bass and chords take `GROOVE_PART_DB`, so re-levelling a preset no longer moves the groove. Levels are set against the sound audit. Once the user picks a sound set, a follow-up deletes the other sets (`SET_VOICINGS`) and the Sound set field.
+- 2026-12-08: **Drum kits are synthesized, held at P7-T4's drums level (P7-T5).** `TARGET.drums` keeps each groove's stem where P7-T4 set it, now 6 dB under with the master at -9, so later sound work can't drift the drums. P7-T4's two CC0 sample kits weren't built: fetching them needs the user's OK in chat, so ask only if the kits still sound cheap after the taste step.
 
 ---
 
