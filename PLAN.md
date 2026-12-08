@@ -64,6 +64,7 @@ Each phase file stands alone: goal, scope, tasks with IDs and acceptance criteri
 | 6 | Sound lab and leads library | Built (2026-12-05), P6-T9–T11 from the P6-T8 audit; 5 manual checks pending | [phase-6-sound-lab-leads.md](docs/phases/phase-6-sound-lab-leads.md) |
 | 7 | Practice coach and sound set | In progress (P7-T1, T3, T4 done; T9 next; T2, T5–T8, T10 after Phase 5's must-pass checks) | [phase-7-practice-coach-sound-set.md](docs/phases/phase-7-practice-coach-sound-set.md) |
 | 8 | Harmony for comping | Planned (2026-12-07); P8-T1–T5 check-free, so they build within the cap | [phase-8-harmony-for-comping.md](docs/phases/phase-8-harmony-for-comping.md) |
+| 9 | Charts from the song | Planned (2026-12-08); P9-T1 and T3 check-free, so they build within the cap | [phase-9-charts-from-the-song.md](docs/phases/phase-9-charts-from-the-song.md) |
 
 Status values: `Not started`, `In progress (task X)`, `Done`, `Revised (see log)`.
 
@@ -90,6 +91,7 @@ Phase 2's entries up to its close are in [`docs/decisions/phase-2.md`](docs/deci
 - 2026-12-07: **A numeral's bass is a key degree in digits (P8-T1).** `IV/5` is F/G in C and `I/3` is C/E, as the Nashville numbers write it. A numeral after the slash (`V7/ii`) keeps tonal's meaning, the chord that leads to that degree, so P8-T3's secondary dominants use that form and P8-T4's slash voicings use the digit form.
 - 2026-12-07: **A slash voicing is an item of its own (P8-T4).** `chord:<triad root>:maj:over<n>` (`over2` = F/G); progressions `slash-V` (ii–IV/5–I) and `slash-vamp` (I–♭VII/1) wait for unit `slash-over2`. `scoreComping` takes `leftBass` for two hands, so a slash chord's bass is scored only in the left hand.
 - 2026-12-08: **Phase 5's must-pass checks passed (the user).** Phase 7's checked tasks start; Phase 8's checked tasks wait for Phase 6's checks. P5-T12 makes the grid show inside a loop and the chart readout large and central. Writing chords on the waveform, with the app recognizing the rest, waits on a research spike (tempo and chord recognition) and the user's go-ahead.
+- 2026-12-08: **Phase 9, charts from the song (the user, after a recognition spike).** The bar-cell editor with in-house chord suggestions first; then ChordMini (MIT, ONNX) measured on the user's songs and adopted only with the user's yes; Beat This! for bar 1 later. Weights are served from our own site, never fetched from a third party. Essentia.js (AGPL) and madmom's weights (non-commercial) are ruled out.
 
 ---
 
