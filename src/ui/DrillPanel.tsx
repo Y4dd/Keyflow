@@ -92,7 +92,9 @@ function onKey(e: KeyboardEvent) {
             : session.leave
   else if (s.status === 'off') {
     const t = useTodayStore.getState().status
-    act = t === 'planning' ? null : t === 'on' ? today.run : () => void today.start()
+    // a finished day has no step for Enter to take (its Practice more is a choice, not the next step)
+    act =
+      t === 'planning' || t === 'done' ? null : t === 'on' ? today.run : () => void today.start()
   } else if (s.status === 'failed') act = () => location.reload()
   if (!act) return
   e.preventDefault()
@@ -202,6 +204,16 @@ export function DrillPanel() {
                 Skip it
               </button>
             </>
+          ) : day.status === 'done' ? (
+            // the day is over, so no yellow step: more of what you know, never a new day's new things
+            // (P7-T8's backlog: "That's today" beside a yellow Start said stop and go at once)
+            <button
+              type="button"
+              disabled={status === 'building'}
+              onClick={() => void session.start(true)}
+            >
+              Practice more
+            </button>
           ) : (
             <button
               type="button"

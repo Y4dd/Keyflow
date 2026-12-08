@@ -70,7 +70,7 @@ export type StartPlan = Plan & {
 }
 
 /** What Start would play now (the start row reads it), with the builder loaded on demand. */
-async function plan(previous: string | null): Promise<StartPlan> {
+async function plan(previous: string | null, more = false): Promise<StartPlan> {
   const { planSession, jamOf, freshOf, dueWhen, SESSION } = await import('../practice/session.ts')
   const [items, ratings, phrases] = await Promise.all([
     loadItems().catch(() => []), // database unavailable: a new learner's session
@@ -78,7 +78,7 @@ async function plan(previous: string | null): Promise<StartPlan> {
     loadReviewLogsFrom(PHRASE).catch(() => []), // a phrase then starts at its shortest
   ])
   const now = new Date()
-  const p = planSession(items, ratings, now, previous, phrases)
+  const p = planSession(items, ratings, now, previous, phrases, more)
   return {
     ...p,
     jam: jamOf(p.drills, GROOVES),
@@ -98,8 +98,8 @@ export const session = {
   endedAt: () => endedAt,
   /** What Start would play now: today's session, or Practice more once that is empty. */
   plan: () => plan(null),
-  /** Builds today's session (or Practice more) and shows its first drill. */
-  async start() {
+  /** Builds today's session (or Practice more, always when `more`) and shows its first drill. */
+  async start(more = false) {
     const r = ++run
     useSessionStore.setState({
       status: 'building',
@@ -112,7 +112,7 @@ export const session = {
     })
     learned = []
     try {
-      const p = await plan(useDrillStore.getState().drill?.item ?? null)
+      const p = await plan(useDrillStore.getState().drill?.item ?? null, more)
       if (r !== run) return
       queue = p.drills
       fresh = p.fresh

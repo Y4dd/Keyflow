@@ -167,7 +167,9 @@ export interface Plan {
 /**
  * What Start plays: today's core session, or, once nothing is due and no new item opens, a
  * Practice more session of the least-known items (lowest FSRS stability first, at most
- * SESSION.extra), interleaved. It never adds new items, so the core's cap stands.
+ * SESSION.extra), interleaved. It never adds new items, so the core's cap stands. `more` asks for
+ * Practice more outright, as a finished Today does (P7-T8's backlog): no new items after the day,
+ * unless nothing is open yet.
  */
 export function planSession(
   items: readonly Item[],
@@ -175,12 +177,14 @@ export function planSession(
   now: Date,
   previous: string | null = null,
   phrases: readonly Tried[] = [],
+  more = false,
 ): Plan {
   const open = items.filter((i) => i.unlocked && drillFor(i.id, false))
   const later = open.filter((i) => i.card.dueAt > now).map((i) => i.card.dueAt.getTime())
   const due = open.length - later.length
   const nextDue = later.length ? new Date(Math.min(...later)) : null
-  const core = buildSession(items, ratings, now, previous, phrases)
+  // with nothing open yet there is nothing to practise more of: today's session it is
+  const core = more && open.length ? [] : buildSession(items, ratings, now, previous, phrases)
   if (core.length) return { kind: 'core', drills: core, due, nextDue }
   const least = open.sort((a, b) => a.card.stability - b.card.stability).map((i) => i.id)
   // shortcut: with ear items open this runs up to half again as long (8 drills plus 4 ear items);

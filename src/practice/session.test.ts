@@ -233,6 +233,14 @@ describe('planSession', () => {
     expect(plan.nextDue!.getTime()).toBeGreaterThan(NOW.getTime())
   })
 
+  it('plays Practice more when asked, even with drills due or new items waiting (P7-T8 backlog)', () => {
+    const plan = planSession([...white.slice(1), due('geo:C')], [], NOW, null, [], true)
+    expect(plan.kind).toBe('more')
+    expect(plan.drills.some((d) => d.kind === 'build')).toBe(false) // nothing new
+    // with nothing open, today's session: a new learner has nothing to practise more of
+    expect(planSession([], [], NOW, null, [], true).kind).toBe('core')
+  })
+
   it('never opens a Practice more session with the item just shown', () => {
     const plan = planSession(white, [], NOW, 'geo:C')
     expect(plan.kind).toBe('more')
