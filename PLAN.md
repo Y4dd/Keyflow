@@ -60,7 +60,7 @@ Each phase file stands alone: goal, scope, tasks with IDs and acceptance criteri
 | 2 | Drills and curriculum: spaced review, soloing scales, chords | Done (2026-12-04) | [phase-2-drills-curriculum.md](docs/phases/phase-2-drills-curriculum.md) |
 | 3 | Comping mode | Done (2026-12-04); P3-T16, T17 taste checks deferred | [phase-3-comping.md](docs/phases/phase-3-comping.md) |
 | 4 | Solo coaching and ear training | Built (2026-12-05), P4-T15–T22 from the user's checks and the P4-T19 audit; 8 taste checks pending | [phase-4-solo-coaching-ear-training.md](docs/phases/phase-4-solo-coaching-ear-training.md) |
-| 5 | Song import | Built (2026-12-04); P5-T3, T11 done; 5 manual checks pending | [phase-5-song-import.md](docs/phases/phase-5-song-import.md) |
+| 5 | Song import | Checked (2026-12-08): every must-pass passed; P5-T12 open (readability, from the taste steps) | [phase-5-song-import.md](docs/phases/phase-5-song-import.md) |
 | 6 | Sound lab and leads library | Built (2026-12-05), P6-T9–T11 from the P6-T8 audit; 5 manual checks pending | [phase-6-sound-lab-leads.md](docs/phases/phase-6-sound-lab-leads.md) |
 | 7 | Practice coach and sound set | In progress (P7-T1, T3, T4 done; T9 next; T2, T5–T8, T10 after Phase 5's must-pass checks) | [phase-7-practice-coach-sound-set.md](docs/phases/phase-7-practice-coach-sound-set.md) |
 | 8 | Harmony for comping | Planned (2026-12-07); P8-T1–T5 check-free, so they build within the cap | [phase-8-harmony-for-comping.md](docs/phases/phase-8-harmony-for-comping.md) |
@@ -89,6 +89,7 @@ Phase 2's entries up to its close are in [`docs/decisions/phase-2.md`](docs/deci
 - 2026-12-07: **Phase 8, harmony for comping (the user, from the oolimo spike).** Slash chords in the harmony model, secondary dominants and passing diminished chords, a second chord name, numerals and names together, progressions with a chord, and voicings compared by ear. P7-T10 gets chord buttons. Not taken from oolimo: staves, a chord encyclopedia, symbol-style settings, red warnings.
 - 2026-12-07: **A numeral's bass is a key degree in digits (P8-T1).** `IV/5` is F/G in C and `I/3` is C/E, as the Nashville numbers write it. A numeral after the slash (`V7/ii`) keeps tonal's meaning, the chord that leads to that degree, so P8-T3's secondary dominants use that form and P8-T4's slash voicings use the digit form.
 - 2026-12-07: **A slash voicing is an item of its own (P8-T4).** `chord:<triad root>:maj:over<n>` (`over2` = F/G); progressions `slash-V` (ii–IV/5–I) and `slash-vamp` (I–♭VII/1) wait for unit `slash-over2`. `scoreComping` takes `leftBass` for two hands, so a slash chord's bass is scored only in the left hand.
+- 2026-12-08: **Phase 5's must-pass checks passed (the user).** Phase 7's checked tasks start; Phase 8's checked tasks wait for Phase 6's checks. P5-T12 makes the grid show inside a loop and the chart readout large and central. Writing chords on the waveform, with the app recognizing the rest, waits on a research spike (tempo and chord recognition) and the user's go-ahead.
 
 ---
 
