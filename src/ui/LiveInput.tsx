@@ -109,8 +109,13 @@ export function LiveInput() {
       sounding.apply(event)
       if (frame === 0) frame = requestAnimationFrame(render)
     })
+    // a pin named or let go without a key moving (P8-T7: the compare closed, a pin changed)
+    const unPlayed = useLibraryStore.subscribe((s, prev) => {
+      if (s.played !== prev.played && frame === 0) frame = requestAnimationFrame(render)
+    })
     return () => {
       unsubscribe()
+      unPlayed()
       cancelAnimationFrame(frame)
     }
   }, [])

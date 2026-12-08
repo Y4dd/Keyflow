@@ -534,6 +534,10 @@ test('voicings of a chord are pinned, heard in turn and named as played', async 
 
   // Dm9 rootless, F/G (G under F A C), the guide tones: in the order offered
   await c.getByRole('button', { name: 'Hear each' }).click()
+  // each is named as it sounds, but not as yours
+  const line = page.getByTestId('voicing-played')
+  await expect(line).toContainText('Dm9, rootless.')
+  expect(await line.textContent()).not.toContain('You played')
   await expect
     .poll(() => page.evaluate(() => (window as DevWindow).__heard!), { timeout: 10000 })
     .toEqual([65, 69, 72, 76, 43, 65, 69, 72, 65, 72])
@@ -550,6 +554,10 @@ test('voicings of a chord are pinned, heard in turn and named as played', async 
   await expect(page.getByTestId('voicing-played')).toContainText('You played Dm9, rootless.')
   await inject(off(53, 57, 60, 64))
   await expect(label).toHaveText('–')
+  // the root is optional, as its words say: D under it is still the rootless pin
+  await inject(on(38, 53, 57, 60, 64))
+  await expect(label).toHaveText('Dm9, rootless')
+  await inject(off(38, 53, 57, 60, 64))
   await inject(on(43, 53, 57, 60))
   await expect(label).toHaveText('F/G')
   await inject(off(43, 53, 57, 60))

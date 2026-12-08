@@ -3,6 +3,7 @@
 // from the drills (so "Drill this" opens exactly the item shown), and the degrees from tonal.
 
 import { ChordType, Interval, Note, Scale } from 'tonal'
+import { checkChord, type ChordMode } from '../analysis/recognize.ts'
 import { chord, sequence, type SimEvent } from '../input/sim/script.ts'
 import type { Degree } from '../music/degrees.ts'
 import { chordOf, pc, type Key, type KeyMode } from '../music/harmony.ts'
@@ -326,6 +327,9 @@ export function voicingOf(item: string, split: number | null) {
     notes: [...bass, ...hand.map((n) => n + lift)],
     /** Its notes' names, low to high, in the drill's spelling. */
     names: d.answer.map((n) => d.names[pc(n)]!),
+    /** As its drill checks it: a rootless or guide-tone root optional, a slash chord's bass lowest. */
+    tones: d.tones,
+    mode: d.mode,
   }
 }
 
@@ -333,12 +337,11 @@ export function voicingOf(item: string, split: number | null) {
 export const hearEach = (voicings: readonly (readonly number[])[]): SimEvent[] =>
   voicings.flatMap((notes, i) => chord(notes, { at: i * STEP * 6, holdMs: STEP * 4 }))
 
-/** Whether the notes held are a voicing's in any octave: the same notes, the same one lowest. */
-export const matches = (held: readonly number[], notes: readonly number[]): boolean =>
-  held.length > 0 &&
-  pc(Math.min(...held)) === pc(notes[0]!) &&
-  new Set(held.map(pc)).size === new Set(notes.map(pc)).size &&
-  held.every((n) => notes.some((m) => pc(m) === pc(n)))
+/** The first of the voicings the notes held are, as its drill would pass them, in any octave. */
+export const heldVoicing = <V extends { tones: readonly number[]; mode: ChordMode }>(
+  held: readonly number[],
+  voicings: readonly V[],
+): V | undefined => voicings.find((v) => checkChord(held, v.tones, v.mode).ok)
 
 /** A groove's own chords (P3-T9), each once, in its key (pass the transposed tonic). */
 export const grooveChords = (key: Key, rns: readonly string[]) =>

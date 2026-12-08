@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { createHeldNotes } from '../analysis/recognize.ts'
+import { createHeldNotes, type HeldNotes } from '../analysis/recognize.ts'
 import { inputBus } from '../input/bus.ts'
-import { hearEach, matches, voicingOf } from '../practice/library.ts'
+import { hearEach, heldVoicing, voicingOf } from '../practice/library.ts'
 import { useAudioStore } from '../state/audio.ts'
 import { library, useLibraryStore } from '../state/library.ts'
 
@@ -10,6 +10,13 @@ import { library, useLibraryStore } from '../state/library.ts'
 export type CompareLayout = 'line' | 'slots' | 'readout'
 
 const MAX_PINS = 3
+
+/** Sets the pin the keys hold, only when it changes, so nothing renders per note. */
+function name(held: HeldNotes, pins: ReturnType<typeof voicingOf>[]) {
+  const v = heldVoicing(held.notes(), pins)
+  if ((v?.item ?? null) !== (useLibraryStore.getState().played?.item ?? null))
+    useLibraryStore.setState({ played: v ? { item: v.item, label: v.label } : null })
+}
 
 /**
  * Voicings of one chord compared by ear (P8-T7), in Learn's notes' and explanation's place: pin up
@@ -31,17 +38,17 @@ export function LearnVoicings({ items, layout }: { items: string[]; layout: Comp
   const hearing = useLibraryStore((s) => s.hearing)
   const now = shown.find((v) => v.item === played?.item)
 
+  // what the keys hold, kept across pin changes so a new pin is checked against it at once
+  const held = useRef(createHeldNotes(() => useAudioStore.getState().expression.pedalMode))
   const live = useRef(shown)
   useEffect(() => {
     live.current = shown
+    name(held.current, shown)
   })
   useEffect(() => {
-    const held = createHeldNotes(() => useAudioStore.getState().expression.pedalMode)
     const off = inputBus.subscribe((e) => {
-      held.apply(e)
-      const v = live.current.find((x) => matches(held.notes(), x.notes))
-      if ((v?.item ?? null) !== (useLibraryStore.getState().played?.item ?? null))
-        useLibraryStore.setState({ played: v ? { item: v.item, label: v.label } : null })
+      held.current.apply(e)
+      name(held.current, live.current)
     })
     return () => {
       off()
@@ -88,7 +95,9 @@ export function LearnVoicings({ items, layout }: { items: string[]; layout: Comp
           <p className="learn-explain learn-played" data-testid="voicing-played">
             {now ? (
               <>
-                You played <strong>{now.label}</strong>.{now.detail && ` ${now.detail}`}
+                {/* Hear each sounds through the same bus: it isn't you playing (review) */}
+                {!hearing && 'You played '}
+                <strong>{now.label}</strong>.{now.detail && ` ${now.detail}`}
               </>
             ) : (
               'Then play each on the keys.'

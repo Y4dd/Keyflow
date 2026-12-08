@@ -12,7 +12,7 @@ import {
   hearEach,
   libraryEntry,
   progressionHear,
-  matches,
+  heldVoicing,
   progressionsWith,
   ROOTS,
   voicingOf,
@@ -664,13 +664,21 @@ describe('voicings to compare (P8-T7)', () => {
     expect(voicingOf('chord:F:maj:over2', null).notes).toEqual([43, 53, 57, 60])
   })
 
-  it('matches what is held by its notes and its lowest, in any octave', () => {
-    const rootless = [53, 57, 60, 64]
-    expect(matches([65, 69, 72, 76], rootless)).toBe(true)
-    expect(matches([50, 65, 69, 72, 76], rootless)).toBe(false) // with the root it's Dm9
-    expect(matches([57, 60, 64, 65], rootless)).toBe(false) // another inversion
-    expect(matches([43, 53, 57, 60], [43, 53, 57, 60])).toBe(true)
-    expect(matches([], rootless)).toBe(false)
+  it('knows what is held as its drill would pass it, in any octave', () => {
+    const [m7, rootless, slash, guide] = voicingsOf(
+      { root: 'D', type: 'chord', quality: 'm7', inversion: 0 },
+      { tonic: 'C', mode: 'major' },
+    ).map((i) => voicingOf(i, null))
+    const all = [m7!, rootless!, slash!, guide!]
+    const label = (held: number[]) => heldVoicing(held, all)?.label
+    expect(label([65, 69, 72, 76])).toBe('Dm9, rootless')
+    expect(label([50, 65, 69, 72, 76])).toBe('Dm9, rootless') // its root is optional, as it says
+    expect(label([60, 62, 65, 69])).toBe('Dm7') // any inversion
+    expect(label([43, 53, 57, 60])).toBe('F/G')
+    expect(label([53, 55, 57, 60])).toBeUndefined() // F/G needs G lowest
+    expect(label([50, 53, 60])).toBe('Dm7 guide tones') // with the optional root
+    expect(label([53, 57, 60])).toBeUndefined() // F, no pin
+    expect(label([])).toBeUndefined()
   })
 
   it('hears each in turn, every note let go before the next', () => {

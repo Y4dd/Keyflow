@@ -374,22 +374,29 @@ export function LearnPanel() {
             </p>
           </>
         ) : progs.length ? (
-          <div className="chips learn-progs" role="radiogroup" aria-labelledby="learn-progs-label">
-            <span className="chips-label" id="learn-progs-label">
-              Used in
+          <div className="chips learn-progs">
+            {/* the radios their own group, so Comp it after them isn't one of them */}
+            <span
+              className="learn-progs-group"
+              role="radiogroup"
+              aria-labelledby="learn-progs-label"
+            >
+              <span className="chips-label" id="learn-progs-label">
+                Used in
+              </span>
+              {progs.map((g) => (
+                <label key={g.id} className="chip">
+                  <input
+                    type="radio"
+                    name="learn-prog"
+                    checked={picked === g}
+                    onChange={() => setChosen(g.id)}
+                    onClick={() => play(g)} // a click on the chosen one plays it again
+                  />
+                  {g.title}
+                </label>
+              ))}
             </span>
-            {progs.map((g) => (
-              <label key={g.id} className="chip">
-                <input
-                  type="radio"
-                  name="learn-prog"
-                  checked={picked === g}
-                  onChange={() => setChosen(g.id)}
-                  onClick={() => play(g)} // a click on the chosen one plays it again
-                />
-                {g.title}
-              </label>
-            ))}
             {picked && (
               <button
                 type="button"

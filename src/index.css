@@ -2699,6 +2699,16 @@ button kbd {
   padding: 2px 10px;
 }
 
+.learn-progs-group {
+  display: contents;
+}
+
+/* a 4th voicing while three are pinned (P8-T7) */
+.learn-voicings .chip:has(input:disabled) {
+  opacity: 0.45;
+  cursor: default;
+}
+
 /* Comp it ends the list (P8-T7 moved it there from Learn's actions) and Hear each starts the
    compare: a chip's height, so their rows are no taller */
 .learn-progs > button,
