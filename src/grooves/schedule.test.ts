@@ -9,6 +9,7 @@ import {
   voicingNotes,
   type GrooveEvent,
 } from './schedule.ts'
+import { CHORD_STYLES, type ChordStyleId } from './styles.ts'
 
 const STEP = PPQ / 4
 
@@ -197,5 +198,129 @@ describe('bassNote', () => {
     expect(bassNote(5, '7', 1, 0, 36)).toBe(41)
     expect(bassNote(0, 'm7', 3, 0, 36)).toBe(39)
     expect(bassNote(0, 'm7', 8, -1, 36)).toBe(36)
+  })
+})
+
+describe('barEvents: chord styles', () => {
+  const styled = (style: ChordStyleId, g: Groove = groove): Groove => ({
+    ...g,
+    drums: {},
+    bass: { ...g.bass, notes: [] },
+    chords: { ...g.chords, style },
+  })
+  const chords = (g: Groove, bar: number) => brief(barEvents(g, bar).filter((e) => 'part' in e))
+
+  it('plays every shipped groove exactly as before with no style or funk stabs', () => {
+    for (const g of GROOVES)
+      for (let bar = 0; bar < g.bars * 2; bar++)
+        expect(barEvents({ ...g, chords: { ...g.chords, style: 'stabs' } }, bar)).toEqual(
+          barEvents(g, bar),
+        )
+  })
+
+  it('pad: one held chord a bar, ending as the next bar starts over the next chord', () => {
+    const g = styled('pad')
+    expect(chords(g, 0)).toEqual([
+      '0 chords on 63 0.55',
+      '0 chords on 70 0.55',
+      '0 chords on 72 0.55',
+    ])
+    expect(chords(g, 1)).toEqual([
+      `${BAR_TICKS} chords off 63`,
+      `${BAR_TICKS} chords off 70`,
+      `${BAR_TICKS} chords off 72`,
+      `${BAR_TICKS} chords on 57 0.55`, // A3 / Eb4 / F4 over IV7
+      `${BAR_TICKS} chords on 63 0.55`,
+      `${BAR_TICKS} chords on 65 0.55`,
+    ])
+  })
+
+  it('broken: the root just below the voicing on 1, the chord on the "and"', () => {
+    expect(chords(styled('broken'), 0).slice(0, 5)).toEqual([
+      '0 chords on 60 0.75', // C4, below the Eb4 the voicing starts on
+      `${2 * STEP} chords on 63 0.6`,
+      `${2 * STEP} chords on 70 0.6`,
+      `${2 * STEP} chords on 72 0.6`,
+      `${8 * STEP} chords off 60`,
+    ])
+  })
+
+  it('changes chord inside a bar: a pad strikes again, an arpeggio starts over', () => {
+    const half: Groove = {
+      ...groove,
+      progression: [
+        { rn: 'i7', beats: 2 },
+        { rn: 'IV7', beats: 2 },
+      ],
+    }
+    expect(chords(styled('pad', half), 0)).toEqual([
+      '0 chords on 63 0.55',
+      '0 chords on 70 0.55',
+      '0 chords on 72 0.55',
+      `${8 * STEP} chords off 63`,
+      `${8 * STEP} chords off 70`,
+      `${8 * STEP} chords off 72`,
+      `${8 * STEP} chords on 57 0.55`,
+      `${8 * STEP} chords on 63 0.55`,
+      `${8 * STEP} chords on 65 0.55`,
+    ])
+    const ons = barEvents(styled('arp-updown-8', half), 0).filter((e) => e.kind === 'on')
+    // 3rd, 7th, root, 7th of Cm7, then the same of F7 from its first note
+    expect(ons.map((e) => e.kind === 'on' && e.note)).toEqual([63, 70, 72, 70, 57, 63, 65, 63])
+  })
+
+  it('splits a bar of three chords on the 16ths after each change', () => {
+    const three: Groove = {
+      ...groove,
+      progression: [
+        { rn: 'i7', beats: 4 / 3 },
+        { rn: 'IV7', beats: 4 / 3 },
+        { rn: 'v7', beats: 4 / 3 },
+      ],
+      bars: 1,
+    }
+    const ons = barEvents(styled('pad', three), 0).filter((e) => e.kind === 'on')
+    expect(ons.map((e) => e.tick / STEP)).toEqual([0, 0, 0, 6, 6, 6, 11, 11, 11])
+    expect(ons.map((e) => e.kind === 'on' && e.note)).toEqual([63, 70, 72, 57, 63, 65, 58, 65, 67])
+  })
+
+  it('swings a 16th arpeggio, ons and offs alike', () => {
+    const g = { ...styled('arp-up-16'), swing: 1 }
+    expect(
+      barEvents(g, 0)
+        .slice(0, 4)
+        .map((e) => `${e.tick} ${e.kind}`),
+    ).toEqual(['0 on', '64 off', '64 on', '96 off'])
+  })
+
+  it('stays silent with no hits (you play the chords), whatever the style', () => {
+    for (const { id } of CHORD_STYLES) {
+      const g = styled(id)
+      expect(chords({ ...g, chords: { ...g.chords, hits: [] } }, 1)).toEqual([])
+    }
+  })
+
+  it('pairs every on with one off by id in every style, over several loops of every groove', () => {
+    for (const { id } of CHORD_STYLES)
+      for (const g0 of GROOVES) {
+        const g = { ...g0, chords: { ...g0.chords, style: id } }
+        const events = Array.from({ length: g.bars * 3 }, (_, bar) => barEvents(g, bar)).flat()
+        const open = new Map<string, number>()
+        for (const e of events) {
+          if (e.kind === 'on') {
+            expect(open.has(e.id)).toBe(false)
+            open.set(e.id, e.note)
+          } else if (e.kind === 'off') {
+            expect(open.get(e.id)).toBe(e.note)
+            open.delete(e.id)
+          }
+        }
+        for (const key of open.keys()) {
+          const start = Number(key.split(':')[1])
+          expect(start).toBeGreaterThanOrEqual(g.bars * 3 * 16 - 16)
+        }
+        const ticks = events.map((e) => e.tick)
+        expect(ticks).toEqual([...ticks].sort((a, b) => a - b))
+      }
   })
 })

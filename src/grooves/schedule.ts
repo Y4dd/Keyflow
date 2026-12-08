@@ -9,6 +9,7 @@ import { degreeSemitones, pc } from '../music/harmony.ts'
 import {
   BEATS_PER_BAR,
   harmonyAt,
+  nextChangeAt,
   PPQ,
   stepTick,
   STEPS_PER_BEAT,
@@ -16,6 +17,7 @@ import {
   type Groove,
   type Hit,
 } from './groove.ts'
+import { LOW_ROOT, styleHits } from './styles.ts'
 
 export const BAR_TICKS = BEATS_PER_BAR * PPQ
 const STEP_TICKS = PPQ / STEPS_PER_BEAT
@@ -125,10 +127,49 @@ export function barEvents(groove: Groove, bar: number): GrooveEvent[] {
     const h = chordAt(s)
     return [bassNote(h.chordRoot, h.chordQuality, n.degree, n.octave ?? 0, bass.register)]
   })
-  pitched('chords', chords.steps, chords.hits, (_, s) => {
+  const voiced = (s: number) => {
     const h = chordAt(s)
     return voicingNotes(h.chordRoot, h.chordTones, chords.voicing, chords.register)
-  })
+  }
+  const { style } = chords
+  if (style === undefined || style === 'stabs')
+    pitched('chords', chords.steps, chords.hits, (_, s) => voiced(s))
+  // No hits is a muted part (you play the chords), whatever the style.
+  else if (chords.hits.length > 0)
+    // A style's notes end by their span's end, so only this bar's and the last one's sound in it.
+    for (const b of [bar - 1, bar]) {
+      if (b < 0) continue
+      const barEnd = (b + 1) * STEPS_PER_BAR
+      for (let s = b * STEPS_PER_BAR; s < barEnd;) {
+        // a chart's chord can change between 16ths (three to a bar): the span ends on the next one
+        const spanEnd = Math.min(
+          barEnd,
+          Math.ceil(nextChangeAt(groove, s * STEP_TICKS) / STEP_TICKS),
+        )
+        const notes = voiced(s)
+        const low = notes[0]! - (pc(notes[0]! - chordAt(s).chordRoot) || 12) // the root just below
+        styleHits(style, s - b * STEPS_PER_BAR, spanEnd - s, notes.length).forEach((hit, i) => {
+          const at = s + hit.step
+          const stop = at + hit.length
+          hit.notes.forEach((k, n) => {
+            const note = k === LOW_ROOT ? low : notes[k]!
+            const id = `chords:${at}:${i}:${n}`
+            if (inBar(at))
+              events.push({
+                tick: tick(at),
+                kind: 'on',
+                part: 'chords',
+                id,
+                note,
+                velocity: hit.velocity,
+              })
+            if (inBar(stop))
+              events.push({ tick: tick(stop), kind: 'off', part: 'chords', id, note })
+          })
+        })
+        s = spanEnd
+      }
+    }
 
   return events.sort((a, b) => a.tick - b.tick || ORDER[a.kind] - ORDER[b.kind])
 }

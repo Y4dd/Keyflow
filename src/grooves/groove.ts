@@ -6,6 +6,7 @@
 // field when a groove needs triplets or another time signature.
 
 import { chordOf, pc, scalePcs, type HarmonyAt, type Key, type ScaleId } from '../music/harmony.ts'
+import type { ChordStyleId } from './styles.ts'
 
 /** Ticks per beat. Tone's Transport defaults to 192; the player (P1-T2) must assert it matches. */
 export const PPQ = 192
@@ -66,7 +67,10 @@ export interface Groove {
     voicing: number[]
     /** MIDI note the voicing's lowest note sits at or above. */
     register: number
+    /** The funk stabs style: where the whole voicing strikes. Empty, the part is silent in every style. */
     hits: Hit[]
+    /** How the chords play (P7-T9); none plays `hits`, as 'stabs' does. */
+    style?: ChordStyleId
   }
   soloScale: ScaleId
   /** The other scales the solo-scale picker offers. */
