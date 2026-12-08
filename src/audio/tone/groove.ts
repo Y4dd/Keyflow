@@ -67,12 +67,13 @@ export interface GroovePlayer {
   kit(): string | null
   /**
    * Comp's ladder (P11-T3), after `play`: at each groove tick of `ticks` the backing waits, its
-   * transport paused there, if `wait(i)` says so half a beat before; `resume` goes on. Notes
+   * transport paused there, if `wait(i, canHold)` says so half a beat before (`canHold` false when
+   * a stalled page checks too late to pause in time); `resume` goes on. Notes
    * sounding then ring on through the wait (their offs come after it); the drums stop.
    */
-  holdAt(ticks: readonly number[], wait: (index: number) => boolean): void
-  /** Goes on from a wait, or cancels one about to start; nothing otherwise. */
-  resume(): void
+  holdAt(ticks: readonly number[], wait: (index: number, canHold: boolean) => boolean): void
+  /** Goes on from a wait, or cancels one about to start: true if the backing had stopped. */
+  resume(): boolean
 }
 
 export function createGroovePlayer(options: {
@@ -277,19 +278,26 @@ export function createGroovePlayer(options: {
       ticks.forEach((tick, i) =>
         once(
           (time) => {
-            if (!wait(i)) return
-            pausedAt = time + (60 / transport.bpm.value) * (lead / PPQ)
-            transport.pause(pausedAt)
+            const at = time + (60 / transport.bpm.value) * (lead / PPQ)
+            // a page stalled past the check can't pause in time: the pass goes on (`canHold`)
+            if (!wait(i, at > Tone.immediate() + context.lookAhead)) return
+            pausedAt = at
+            transport.pause(at)
           },
           tick - lead + offset,
         ),
       )
     },
     resume() {
-      if (pausedAt === null) return
+      if (pausedAt === null) return false
+      const now = Tone.immediate()
+      const stopped = pausedAt <= now
       // never before the pause itself: a start that early would leave the pause after it
-      transport.start(Math.max(Tone.immediate() + context.lookAhead, pausedAt + 0.001))
+      const start = Math.max(now + context.lookAhead, pausedAt + 0.001)
+      transport.start(start)
+      options.onStart(start) // tempo-synced LFOs back on the beat
       pausedAt = null
+      return stopped
     },
   }
 }

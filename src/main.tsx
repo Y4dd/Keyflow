@@ -10,6 +10,7 @@ import { computerKeyboard, laptopBend } from './state/input.ts'
 import { midi } from './state/midi.ts'
 import { startRoute } from './state/route.ts'
 import { startSettings } from './state/settings.ts'
+import { compRun } from './state/comprun.ts'
 import { takes } from './state/takes.ts'
 import { useViewStore, view } from './state/view.ts'
 
@@ -20,6 +21,7 @@ view.setDegrees(useViewStore.getState().degrees, false)
 // The audio controller subscribes first, so notes reach the engine before anything else.
 inputBus.subscribe(audio.handle)
 inputBus.subscribe(drills.handle)
+inputBus.subscribe(compRun.handle)
 attachAudioUnlock(window)
 void startSettings().then(startRoute) // an empty hash waits for the saved settings
 void takes.load()

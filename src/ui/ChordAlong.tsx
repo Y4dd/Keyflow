@@ -127,10 +127,10 @@ export function ChordAlong() {
         write(nextRnRef.current, lane.next === null ? '' : run.numerals[lane.next]!)
         write(
           beatsRef.current,
-          lane.next === null
-            ? ''
-            : waiting // a waiting step's backing holds on the chord now (P11-T3)
-              ? `once you play ${now}${s.step === 'roots' ? '’s root' : s.step === 'shells' ? '’s shell' : ''}`
+          waiting // a waiting step's backing holds on the chord now (P11-T3), the last one too
+            ? `once you play ${now}${s.step === 'roots' ? '’s root' : s.step === 'shells' ? '’s shell' : ''}`
+            : lane.next === null
+              ? ''
               : `in ${lane.beats} ${lane.beats === 1 ? 'beat' : 'beats'}`,
         )
       }

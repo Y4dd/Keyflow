@@ -121,7 +121,7 @@ const ABOUT = {
   countIn: 'A bar of four clicks before the groove starts.',
 }
 const RUN_HOLDS = {
-  prog: 'A scored run plays once, counted in.',
+  prog: 'A run plays once, counted in.',
   solo: 'An exercise plays once, counted in.',
 }
 

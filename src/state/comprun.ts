@@ -3,7 +3,8 @@
 // applies as for the Takes card; a timer scores the take so far and marks each span on the lane
 // once its score is final (src/analysis/comping.ts), and the run's end scores the whole take,
 // picks one suggestion, and rates and logs the attempt on the `prog:` item. The store changes
-// when a span's mark or the result does, never per note: the bus subscriber only appends.
+// when a span's mark or the result does, never per note: the bus subscriber only appends, and the ladder's handler only checks the keys
+// down against the chord it waits for.
 //
 // With two hands (P3-T7), the keys below the split are the bass: scored for the root under each
 // change (scoreBass), and left out of the voicing, so a bass note is no leap.
@@ -37,6 +38,7 @@ import { harmonyAt, PPQ } from '../grooves/groove.ts'
 import { BAR_TICKS } from '../grooves/schedule.ts'
 import { createHeldNotes } from '../analysis/recognize.ts'
 import { inputBus } from '../input/bus.ts'
+import type { InputEvent } from '../input/types.ts'
 import { loadItems } from '../storage/db.ts'
 import { chordSymbol, noteNames } from '../music/spelling.ts'
 import {
@@ -125,12 +127,9 @@ let ladder: {
   waits: boolean[]
 } | null = null
 
-// The keys down, tracked from load so a key already down when a pass starts counts.
-const held = createHeldNotes(() => useAudioStore.getState().expression.pedalMode)
-inputBus.subscribe((e) => {
-  held.apply(e)
-  if (ladder && e.kind === 'noteOn') played(ladder)
-})
+// The keys down, tracked from load (compRun.handle) so a key already down when a pass starts
+// counts. Keys only: notes the sustain pedal holds would play every later chord they're in.
+const held = createHeldNotes(() => 'bend')
 
 /**
  * A key went down: the next chord counts once its keys are down, from half a beat before its
@@ -142,9 +141,10 @@ function played(l: NonNullable<typeof ladder>) {
   const tick = playTick()
   if (!s || tick === null || tick + PPQ / 2 < s.start) return
   if (!stepPlayed(l.step, s, held.notes(), l.split)) return
+  // a wait decided but not yet begun isn't one: the backing never stopped
+  if (!audio.engine()?.groove().resume()) l.waits[l.next] = false
   l.next++
   if (useCompRunStore.getState().waiting) set({ waiting: false })
-  audio.engine()?.groove().resume()
 }
 
 function beginLadder(step: CompStep) {
@@ -161,14 +161,15 @@ function beginLadder(step: CompStep) {
     waits: spans.map(() => false),
   }
   ladder = l
-  engine.groove().holdAt(spans.map(holdTick), (i) => {
+  engine.groove().holdAt(spans.map(holdTick), (i, canHold) => {
     if (ladder !== l || l.next > i) return false
+    l.next = i + 1 // unless it waits, the backing moves past this chord
     // keys held down through the chord play it too: a press a little early, or a bass held on
-    if (stepPlayed(l.step, l.spans[i]!, held.notes(), l.split)) {
-      l.next++
-      return false
-    }
+    if (stepPlayed(l.step, l.spans[i]!, held.notes(), l.split)) return false
+    // not played: a wait, even one a stalled page checked too late to hold
     l.waits[i] = true
+    if (!canHold) return false
+    l.next = i
     set({ waiting: true })
     return true
   })
@@ -337,6 +338,11 @@ export const compRun = {
     if (useGrooveStore.getState().prog !== null) groove.setProg(null)
     if (useGrooveStore.getState().rhythm !== null) groove.setRhythm(null)
     if (useGrooveStore.getState().twoHand) groove.setTwoHand(false)
+  },
+  /** Every input event, after the audio engine's (main.tsx): the ladder's keys down. */
+  handle(e: InputEvent) {
+    held.apply(e)
+    if (ladder && e.kind === 'noteOn') played(ladder)
   },
   /** A step chosen (Comp's chips): it wins over the one a progression opens at. */
   choose(step: CompStep) {

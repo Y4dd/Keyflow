@@ -113,8 +113,8 @@ test('Loop and Count-in say what they do, and why a scored run holds them', asyn
   await page.getByRole('combobox', { name: 'Chords' }).selectOption({ label: 'Dorian funk vamp' })
   await options(page)
   await expect(card(page).getByLabel('Loop', { exact: true })).toBeDisabled()
-  await expect(loop).toHaveAccessibleDescription(/^A scored run plays once, counted in. On,/)
-  await expect(countIn).toHaveAccessibleDescription(/^A scored run plays once, counted in. A bar/)
+  await expect(loop).toHaveAccessibleDescription(/^A run plays once, counted in. On,/)
+  await expect(countIn).toHaveAccessibleDescription(/^A run plays once, counted in. A bar/)
 })
 
 // P2-T29: Enter takes Jam's yellow step (D1), and while the groove plays the readout names its

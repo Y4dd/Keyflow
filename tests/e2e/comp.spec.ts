@@ -637,6 +637,18 @@ test('the ladder waits on each chord until it’s played, then offers the next s
     .toBe(0)
   await expect(result).toHaveText('')
 
+  // Seven roots on time, the last missed: it waits on the last chord too, then says where it
+  // waited and stays at Roots.
+  await playRun(page, 140, 0, [0], false, (i) => [i % 2 ? 43 : 50], 7)
+  await expect.poll(ticks, { timeout: 20_000 }).toBe(31 * 192)
+  await expect(page.getByTestId('along-beats')).toHaveText('once you play G7’s root')
+  await press([43])
+  await expect(result).toHaveText(
+    '7 of 8 chords with no wait. The backing waited most on G7: play its root, G, on the change.',
+    { timeout: 10_000 },
+  )
+  await expect(step('Roots')).toBeChecked()
+
   // A pass with every root on its change: no wait, so it offers Shells. Nothing is recorded.
   await playRun(page, 140, 0, [0], false, (i) => [i % 2 ? 43 : 50])
   await expect(result).toHaveText(
