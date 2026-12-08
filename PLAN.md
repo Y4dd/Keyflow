@@ -93,6 +93,7 @@ Phase 2's entries up to its close are in [`docs/decisions/phase-2.md`](docs/deci
 - 2026-12-08: **An unscored Today block's end offers the next block (P7-T8, ruling on P7-T2).** P7-T2's brief asked for it, so its Built line's "stay in the mode" is overruled. P7-T12 fixes it.
 - 2026-12-08: **Phase 10, cool jazz (the user).** Jazz voicings (shells, rootless A/B) and three swing and ballad grooves with walking bass, brushes and a jazz comp style; Jam's scale follows each chord. A lead sound and licks in the style are out for now. Nothing is named after a real musician.
 - 2026-12-08: **Grooves name their parts' sounds (P10-T3).** `Groove.parts` (funk, jazz-ep, jazz-grand); jazz grooves set it with `kit: 'brushes'`, whose ride and swirl reuse the open-hat and clap voices. P10-T4 removes the audition backing (`grooves/jazzAudition.ts`); a chart saved with it falls back to the default backing.
+- 2026-12-08: **Licks stay on 16th swing (P10-T4).** Swing-8 grooves (the jazz set) get no licks or phrase drills until licks written in that style arrive.
 
 ---
 
