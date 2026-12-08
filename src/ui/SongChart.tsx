@@ -393,7 +393,7 @@ function ChartCells({ open }: { open: boolean }) {
             aria-busy={model === 'loading'}
             title={
               model === 'error'
-                ? 'The chord model didn’t load (offline?), so these guesses stay. Press to try again.'
+                ? 'The chord model couldn’t run, so these guesses stay. Press to try again.'
                 : 'Listens to the whole song with a chord model: a 32 MB download the first time, then about 10 seconds a song. Its guesses replace these.'
             }
             onClick={songChordModel.request}

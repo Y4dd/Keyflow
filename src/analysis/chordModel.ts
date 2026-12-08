@@ -56,7 +56,8 @@ const same = (a: ChordGuess | undefined, b: ChordGuess | undefined) =>
 
 /**
  * The model's bars over the in-house bars (their starts and repeats), on a grid of `bpm`. A bar
- * where the model hears no chord keeps the in-house bar.
+ * where the model hears no chord keeps the in-house bar; a part where it offers fewer than three
+ * chords takes the in-house runners-up.
  */
 export function modelBars(
   tops: FrameTops,
@@ -74,8 +75,18 @@ export function modelBars(
       // P9-T1's read: mid-beat, at or just before the part's middle
       const at = b + Math.ceil((end - b + 1) / 2) - 0.5
       const chords = guessesAt(tops, bar.start + at * beat)
-      if (chords.length) segments.push({ beat: b, chords })
+      if (!chords.length) continue
+      // three chords, as BarSuggestion promises: the in-house ones there fill a short list
+      const seen = new Set(chords.map(rootAndThird))
+      for (const c of bar.segments.findLast((x) => x.beat <= b)?.chords ?? [])
+        if (chords.length < OFFERED && !seen.has(rootAndThird(c))) {
+          seen.add(rootAndThird(c))
+          chords.push(c)
+        }
+      segments.push({ beat: b, chords })
     }
-    return segments.length && segments[0]!.beat === 0 ? { ...bar, segments } : bar
+    // a bar that starts without a chord (a rest before a pickup) takes its first from beat 1
+    if (segments[0]) segments[0].beat = 0
+    return segments.length ? { ...bar, segments } : bar
   })
 }

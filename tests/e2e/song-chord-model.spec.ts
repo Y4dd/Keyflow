@@ -90,6 +90,17 @@ test('the editor asks for the chord model, loaded then from our own site, and sh
   )
   expect(cached.some((p) => MODEL.test(p))).toBe(true)
   expect(cached.every((p) => p.startsWith('/models/'))).toBe(true)
+
+  // another song starts without the model's answer: the in-house guesses, and the ask again
+  await page.getByTestId('song-chart').locator('summary').click() // closed, as a song is loaded
+  await page
+    .getByTestId('song-file')
+    .setInputFiles({ name: 'again.wav', mimeType: 'audio/wav', buffer: synthetic() })
+  await expect.poll(() => dev(page)).toBe('idle')
+  await page.waitForFunction(() => (window as DevWindow).__keyflow!.chords() !== null)
+  expect(await page.evaluate(() => JSON.stringify((window as DevWindow).__keyflow!.chords()))).toBe(
+    inHouse,
+  )
 })
 
 test('without the model, the in-house suggestions stand', async ({ page }) => {

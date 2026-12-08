@@ -67,6 +67,33 @@ describe('the chord model as bars (P9-T4)', () => {
     ])
   })
 
+  it('fills a short list from the in-house chords, and starts every bar on beat 1', () => {
+    // only E then no chord; and nothing at all on beat 1
+    const t = tops(2, (s) => (s < 0.5 ? [] : [L(4, 1)]))
+    const inHouse: BarSuggestion = {
+      start: 0,
+      segments: [
+        {
+          beat: 0,
+          chords: [
+            { root: 4, quality: '7', confidence: 0.4 }, // E's root and third: already offered
+            { root: 1, quality: 'm', confidence: 0.3 },
+            { root: 9, quality: 'M', confidence: 0.2 },
+          ],
+        },
+      ],
+      repeatOf: 0,
+    }
+    const [b] = modelBars(t, [inHouse], 120)
+    expect(b!.segments).toHaveLength(1)
+    expect(b!.segments[0]!.beat).toBe(0)
+    expect(b!.segments[0]!.chords.map((c) => [c.root, c.quality])).toEqual([
+      [4, 'M'],
+      [1, 'm'],
+      [9, 'M'],
+    ])
+  })
+
   it('keeps the in-house bar where the model hears no chord', () => {
     const t = tops(2, () => [169, 168])
     expect(modelBars(t, [bar(0)], 120)).toEqual([bar(0)])
