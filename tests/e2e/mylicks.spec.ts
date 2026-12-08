@@ -26,13 +26,16 @@ const at = (step: number, bar = 0) => ms(tick(step) + bar * 768)
 
 const dump = (page: Page) => page.evaluate(() => (window as DevWindow).__keyflow!.dump())
 
+// Pinned to the label CI failed on as 1px short; on Windows Firefox it is 0.00003px (selectClips).
+const CREATED = new Date(2026, 11, 8, 2, 33).getTime() // "Tue 02:33 AM", local time
+
 async function seedTake(page: Page) {
   const events = KEYS.flatMap((note, i) => [
     { kind: 'noteOn', note, velocity: 0.7, at: at(STEPS[i]!, 1) + 4 },
     { kind: 'noteOff', note, at: at(STEPS[i]! + 1, 1) - 30 },
   ])
   await page.evaluate(
-    (events) =>
+    ({ events, createdAt }) =>
       new Promise<void>((resolve, reject) => {
         const req = indexedDB.open('keyflow')
         req.onerror = () => reject(req.error)
@@ -40,7 +43,7 @@ async function seedTake(page: Page) {
           const tx = req.result.transaction('takes', 'readwrite')
           tx.objectStore('takes').add({
             format: 1,
-            createdAt: Date.now(),
+            createdAt,
             grooveId: 'electro-funk-vamp',
             tonic: 2,
             bpm: 108,
@@ -59,12 +62,14 @@ async function seedTake(page: Page) {
           tx.onerror = () => reject(tx.error)
         }
       }),
-    events,
+    { events, createdAt: CREATED },
   )
 }
 
 /** How many pixels the take's select is short of showing its chosen label whole: its width beside
- *  a copy holding only that label at its natural width, in the same place and font. */
+ *  a copy holding only that label at its natural width, in the same place and font. Whole pixels,
+ *  after a 0.01px allowance: on "Tue 02:33 AM" Windows Firefox puts the copy 0.00003px wider than
+ *  the select it matches, which rounded up to a 1px clip. */
 const selectClips = (page: Page) =>
   page
     .getByTestId('takes')
@@ -74,7 +79,9 @@ const selectClips = (page: Page) =>
       one.append(new Option(s.selectedOptions[0]!.text))
       Object.assign(one.style, { position: 'absolute', maxWidth: 'none', visibility: 'hidden' })
       s.parentElement!.append(one)
-      const short = Math.ceil(one.getBoundingClientRect().width - s.getBoundingClientRect().width)
+      const short = Math.ceil(
+        one.getBoundingClientRect().width - s.getBoundingClientRect().width - 0.01,
+      )
       one.remove()
       return short
     })
