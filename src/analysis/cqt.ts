@@ -153,8 +153,8 @@ export function runsOf(features: Float32Array, frames: number): Float32Array[] {
 }
 
 /**
- * Each frame's `k` best labels, best first (frames × k): logits (frames × LABELS) summed over 9
- * frames within the frame's window, as ChordMini smooths before its argmax.
+ * Each frame's `k` best labels, best first (frames × k): logits (whole runs × LABELS, padding
+ * included) summed over 9 frames within the frame's window, as musetric's smoothArgmax shader does.
  */
 export function smoothTop(logits: Float32Array, frames: number, k = 1): Int32Array {
   const out = new Int32Array(frames * k)
@@ -164,7 +164,8 @@ export function smoothTop(logits: Float32Array, frames: number, k = 1): Int32Arr
     const w = f - (f % SEQ)
     sums.fill(0)
     for (let g = Math.max(w, f - SMOOTH_RADIUS); g <= Math.min(w + SEQ - 1, f + SMOOTH_RADIUS); g++)
-      if (g < frames) for (let l = 0; l < LABELS; l++) sums[l]! += logits[g * LABELS + l]!
+      if (g * LABELS < logits.length)
+        for (let l = 0; l < LABELS; l++) sums[l]! += logits[g * LABELS + l]!
     // stable: a tie keeps the lower label, as an argmax does
     order.sort((x, y) => sums[y]! - sums[x]! || x - y)
     out.set(order.slice(0, k), f * k)

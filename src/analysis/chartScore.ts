@@ -37,13 +37,13 @@ function read(symbol: string | null): Read | null {
   return { root, third, pcs }
 }
 
-/** Each beat's chord in a looped chart: a bar's chords share it evenly, "%" or empty holds. */
+/** Each beat's chord in a looped chart, read mid-beat: a bar's chords share it evenly, "%" or empty holds. */
 function chartBeats(chart: string): (string | null)[] {
   const beats: (string | null)[] = []
   for (const bar of barsOf(chart)) {
     const tokens = bar.trim().split(/\s+/).filter(Boolean)
     for (let b = 0; b < 4; b++) {
-      const token = tokens[Math.floor((b * tokens.length) / 4)]
+      const token = tokens[Math.floor(((b + 0.5) * tokens.length) / 4)]
       beats.push(token === undefined || token === '%' ? (beats.at(-1) ?? null) : token)
     }
   }

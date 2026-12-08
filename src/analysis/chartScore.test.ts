@@ -17,6 +17,8 @@ describe('scoring heard chords against a chart (P9-T3)', () => {
     expect(s.third).toBeCloseTo(5 / 8) // A7 and Gsus4 miss the third
     expect(s.exact).toBeCloseTo(4 / 8)
     expect(scoreChart(beats('Dbmaj7'), '| C#maj7 |', grid, 1.5).exact).toBe(1)
+    // three chords split a bar in thirds: beat 2's middle is already the second
+    expect(scoreChart(beats('C', 'F', 'F', 'G'), '| C F G |', grid, 3).root).toBe(1)
   })
 
   it('loops the chart, holds "%", and counts nothing before the downbeat or a no-chord as right', () => {

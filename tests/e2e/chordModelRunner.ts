@@ -67,7 +67,7 @@ export async function runChordModel(
 ): Promise<RunResult> {
   const { cqt, tempo, ort } = deps
   const now = () => performance.now()
-  const song = await (await fetch(`/__spike/song/${o.song}`)).arrayBuffer()
+  const song = await (await fetch(`/__spike/song/${encodeURIComponent(o.song)}`)).arrayBuffer()
   const plan = cqt.decodePlan(await (await fetch('/__spike/model/cqt-plan.bin')).arrayBuffer())
   let t = now()
   const model = new Uint8Array(await (await fetch('/__spike/model/chordnet.onnx')).arrayBuffer())
@@ -115,17 +115,19 @@ export async function runChordModel(
       t = now()
       const session = await ort.InferenceSession.create(model, { executionProviders: [ep] })
       const createMs = now() - t
-      const logits = new Float32Array(frames * cqt.LABELS)
+      // every run whole, padding too: the smoothing reads the padded frames at the song's end
+      const batches = cqt.runsOf(features, frames)
+      const logits = new Float32Array(batches.length * cqt.WINDOWS * cqt.SEQ * cqt.LABELS)
       const times: number[] = []
       const all = now()
-      for (const [r, run] of cqt.runsOf(features, frames).entries()) {
+      for (const [r, run] of batches.entries()) {
         t = now()
         const input = new ort.Tensor('float32', run, [cqt.WINDOWS, cqt.SEQ, cqt.BINS])
         const out = (await session.run({ features: input })).logits!
         const data = (await out.getData()) as Float32Array
         times.push(now() - t)
         const at = r * cqt.WINDOWS * cqt.SEQ * cqt.LABELS
-        logits.set(data.subarray(0, Math.max(0, Math.min(data.length, logits.length - at))), at)
+        logits.set(data, at)
       }
       const totalMs = now() - all
       t = now()

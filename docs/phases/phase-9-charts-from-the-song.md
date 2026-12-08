@@ -91,7 +91,7 @@ Design with the `impeccable` skill.
 - **Automated:** Playwright with the simulated source and a synthetic song: accept, replace, split, apply to similar bars, and the chart text the cells write.
 - **Manual:** one taste step from the stand: chart a song of yours with the editor, then say how long it took and what got in the way.
 
-### P9-T3: Measure a chord model on your songs (spike)
+### P9-T3: Measure a chord model on your songs (spike) [done 2026-12-08]
 **Depends on:** P9-T1 (the same accuracy report). **Model:** Opus.
 
 Run ChordMini's ONNX model (MIT, about 17 MB) with onnxruntime-web (MIT) in a worker. Build the CQT input to match the model's training: hop 2048, 144 bins, and the same mono downmix. Check that match against a reference made locally; nothing from it is committed.
@@ -99,6 +99,21 @@ Run ChordMini's ONNX model (MIT, about 17 MB) with onnxruntime-web (MIT) in a wo
 - **Hosting:** note what GitHub Pages' missing cross-origin headers cost.
 - **Report:** numbers, plus a recommendation on whether to adopt it. Record the weights' licence and the training-data question for the user. Nothing ships to users.
 - **Manual:** none.
+
+**Built:**
+- **Everything runs on a page of its own, in tests only.** `tests/e2e/chord-model-local.spec.ts` serves its modules (types stripped), onnxruntime-web and the local weights and songs through `page.route`. It skips without `KEYFLOW_CHORDMINI` (default `local/chordmini`) and `KEYFLOW_SONGS`, so CI never runs it. Nothing in the app imports `src/analysis/cqt.ts` or `chartScore.ts`, and a production build has no ORT, wasm or model. It ran on the page's main thread, not a worker: the timings are the same work, and P9-T4 moves it into one.
+- **The CQT comes from the model's own plan.** `cqt-plan.bin` (baked from librosa 0.11: the resampling FIR and each octave's sparse FFT basis) is read in `cqt.ts`, whose format follows musetric's MIT decoder, with the same 9-frame smoothing as musetric's shader (within a window, padding included). On librosa's own 22050 Hz PCM it matches `librosa.cqt` to a mean |Δ| of about 1e-5 on the log features. The reference is `scripts/chordmini-ref.py` (uv, librosa 0.11, ORT CPU), whose output goes to `local/` only.
+- **Input path: the app's 44.1 kHz decode, mean downmix, halved by the plan's FIR at unity gain.** It beats letting the browser resample to 22050 (Chromium: mean |Δ| 1.5–8.7e-5 against 0.7–1.4e-4). Firefox's MP3 decode differs more (7e-4–3.6e-3), but its labels still agree with librosa's on ≥ 99.96% of frames, and Chromium agrees on 100%.
+- **Scored with P9-T1's `chordAccuracy.ts`**, as the same line. Candidates are the model's smoothed top labels, one per root and third, up to three. `chartScore.ts` adds a beat-level score for the exact chord, sevenths included.
+- **Numbers (2026-12-08, Chromium and Firefox alike):** P9-T1's line, model against P9-T1: 104 bars 67% / 84% against 65% / 87%; 160 bars 54% / 81% against 48% / 63%; 22 bars 100% / 100% for both. Pooled over 286 bars: top-1 about 62% against 58%, top-3 about 84% against 75%. The model wasn't tuned on these songs, while P9-T1 was. Beat by beat, the exact chord (sevenths included) is right on 33%, 47% and 85% of beats. Caveat: 3 songs, and 4-bar loop charts tiled over songs with intros and variations.
+- **Timing (this laptop, a 6.4-minute song, one worker; the model's runs are 16 windows of about 10 s; a later run with other sessions busy was up to about half slower):**
+  - **Chromium, NVIDIA adapter:** WebGPU loads in 1.1 s and infers in 0.33 s (0.04 s warm). Its logits match WASM's within 7e-6, with identical labels. Single-thread WASM loads in 0.2 s and infers in 1.65 s.
+  - **Firefox:** Playwright's Firefox offers no WebGPU adapter (even with `dom.webgpu.enabled`), so it was untimed there. Single-thread WASM loads in 1.3 s and infers in 2.7 s.
+  - **The feature work dominates in both:** the JS CQT takes 4.1–4.3 s, plus 1.2 s (Chromium) or 2.8 s (Firefox) for the downmix and halving FIR, on the main thread.
+- **Hosting:** GitHub Pages sends no COOP/COEP (checked with `curl -I`, also `Cache-Control: max-age=600`), so there is no SharedArrayBuffer and WASM runs on 1 thread. On the 6.4-minute song, 4 threads on an isolated page would save 0.7 s of inference in Chromium (0.95 s against 1.65 s) and 1 s in Firefox (1.65 s against 2.7 s), though threaded WASM took 3.1 s to load there. That is small beside the CQT, and WebGPU doesn't need the headers. Payload: model 17.1 MB (14.4 MB gzipped); ORT's WASM-only binary 14.8 MB (3.8 MB gzipped), or the WebGPU build's 28.7 MB (7.1 MB gzipped); the JS loader is about 70 KB.
+- **Licences:** onnxruntime-web 1.31.1 MIT (deps MIT, Apache-2.0, BSD-3-Clause, ISC), a devDependency only. Weights MIT (upstream ptnghia-j/ChordMini; HF card musetric/chordmini-onnx, files' SHA-256 match the card).
+- **Training data, the user's question:** upstream pseudo-labels unlabeled FMA, DALI and MAESTRO audio with a BTC teacher, and its labeled set is "restricted due to copyright". MAESTRO is CC BY-NC-SA and DALI's audio comes from YouTube. The weights are released MIT, but whether NC training data constrains them is unsettled.
+- **Recommendation: adopt it in P9-T4, as single-thread WASM in a worker, loaded only when the user asks for suggestions.** It matches or beats P9-T1 on every song, by the most on the hardest one, and it isn't tuned to them. WASM is fast enough in both browsers, needs no headers and loads half the bytes of the WebGPU build. P9-T1 stays as the instant, offline first guess.
 
 ### P9-T4: The chord model behind the editor (only with the user's yes after P9-T3)
 **Depends on:** P9-T3, P9-T2. **Model:** Opus.

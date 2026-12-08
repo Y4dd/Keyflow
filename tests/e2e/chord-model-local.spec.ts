@@ -11,22 +11,25 @@ import { TOP, type RunOptions, type RunResult } from './chordModelRunner.ts'
 // P9-T3's spike: ChordMini's chord model (MIT) on the user's own songs, in each browser, on WebGPU
 // and single-thread WASM, scored against the charts they typed with P9-T1's accuracy line. LOCAL
 // ONLY and app-free: a page of its own, its modules served from the worktree with types stripped,
-// onnxruntime-web from node_modules, the weights from KEYFLOW_CHORDMINI (default local/chordmini:
-// chordnet.onnx and cqt-plan.bin from huggingface musetric/chordmini-onnx) and the songs from
-// KEYFLOW_SONGS (as songs-local.spec.ts). Without both it skips, so CI never runs it and nothing
-// ships. librosa's reference (scripts/chordmini-ref.py into <weights>/ref) adds the parity checks
+// onnxruntime-web from node_modules, the weights from KEYFLOW_CHORDMINI (chordnet.onnx and
+// cqt-plan.bin from huggingface musetric/chordmini-onnx) and the songs from KEYFLOW_SONGS (default
+// local/songs). It runs only with KEYFLOW_CHORDMINI set, so CI never runs it and nothing ships. librosa's reference (scripts/chordmini-ref.py into <weights>/ref) adds the parity checks
 // when present. Results go to <weights>/results-<browser>.json; nothing from the songs is committed.
 
 const weights = process.env.KEYFLOW_CHORDMINI ?? join(process.cwd(), 'local', 'chordmini')
 const songsDir = process.env.KEYFLOW_SONGS ?? join(process.cwd(), 'local', 'songs')
 const list = join(songsDir, 'songs.json')
-const ready = existsSync(join(weights, 'chordnet.onnx')) && existsSync(list)
+// only when asked for by name: a full e2e run in the main checkout (which has local/) stays fast
+const ready =
+  process.env.KEYFLOW_CHORDMINI !== undefined &&
+  ['chordnet.onnx', 'cqt-plan.bin'].every((f) => existsSync(join(weights, f))) &&
+  existsSync(list)
 const songs: { file: string; bpm: number; chords: string }[] = ready
   ? JSON.parse(readFileSync(list, 'utf8'))
   : []
 const stemOf = (file: string) => file.replace(/\.[^.]+$/, '')
 
-// WebGPU on: Chromium's headless shell has none, so the full browser's new headless runs instead
+// WebGPU on, Chromium in the full browser's new headless mode rather than the headless shell
 test.use({
   channel: async ({ browserName }, provide) =>
     provide(browserName === 'chromium' ? 'chromium' : undefined),
@@ -53,6 +56,7 @@ async function open(page: Page, isolated: boolean) {
     )
     const [root, ...rest] = path.split('/')
     const file = rest.join('/')
+    if (rest.includes('..')) return route.abort()
     if (path === 'index.html')
       return route.fulfill({
         contentType: 'text/html',
@@ -76,7 +80,7 @@ async function open(page: Page, isolated: boolean) {
       model: weights,
       song: songsDir,
     }[root!]
-    if (!dir || file.includes('..')) return route.abort()
+    if (!dir) return route.abort()
     return route.fulfill({
       contentType: TYPES[file.split('.').pop()!] ?? 'application/octet-stream',
       headers,
@@ -163,7 +167,7 @@ test.describe('a chord model on your songs (local only)', () => {
         Array.from(
           r.top.filter((_, i) => i % TOP === 0),
           (l, f) => ({
-            t: (f * MODEL_HOP) / MODEL_RATE,
+            t: ((f - 0.5) * MODEL_HOP) / MODEL_RATE, // a frame from half a hop before its centre
             chord: chordOfLabel(l),
           }),
         ),
@@ -199,7 +203,7 @@ test.describe('a chord model on your songs (local only)', () => {
 
   // the port alone: librosa's own 22050 Hz PCM through cqt.ts (in Node), against librosa's CQT
   test('the CQT matches librosa on the same audio', ({ browserName }) => {
-    test.skip(browserName !== 'chromium' || !ref(stemOf(songs[0]!.file), 'pcm.f32'))
+    test.skip(browserName !== 'chromium' || songs.some((c) => !ref(stemOf(c.file), 'pcm.f32')))
     const plan = decodePlan(
       floats(readFileSync(join(weights, 'cqt-plan.bin'))).buffer as ArrayBuffer,
     )
