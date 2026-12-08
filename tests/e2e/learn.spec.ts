@@ -442,3 +442,64 @@ test('Learn fits with each triad and each V7 shown, in every key and mode', asyn
   }
   expect(over, 'Learn overflows at 1280×720').toEqual([])
 })
+
+// P8-T6: a chord's progressions, listed in its explanation's place: one plays on a tap, and
+// Comp it opens it as a comp run in Learn's key.
+test('a chord lists the progressions that use it, plays one and opens it in Comp', async ({
+  page,
+}) => {
+  await page.evaluate(() => {
+    const w = window as DevWindow
+    w.__heard = []
+    w.__keyflow!.subscribe((e) => {
+      if (e.kind === 'noteOn') w.__heard!.push(e.note!)
+    })
+  })
+  const c = card(page)
+  await c.getByRole('radio', { name: 'E', exact: true }).check()
+  await c.getByRole('radio', { name: 'Major' }).check()
+  await c.getByRole('radio', { name: 'V B', exact: true }).check()
+  await c.getByRole('button', { name: 'In 5 progressions' }).click()
+  const list = c.getByRole('radiogroup', { name: 'Used in' })
+  await expect(list.getByRole('radio')).toHaveCount(5)
+  await expect(page.getByTestId('learn-explain')).toHaveCount(0)
+  // another chord keeps the list: ii is in seven
+  await c.getByRole('radio', { name: 'ii F♯m' }).check()
+  await expect(list.getByRole('radio')).toHaveCount(7)
+  await list.getByRole('radio', { name: 'ii–V–I' }).click() // chosen already: a tap plays it
+  // F♯m7 B7 Emaj7, each over its root
+  await expect
+    .poll(() => page.evaluate(() => (window as DevWindow).__heard!.length), { timeout: 10000 })
+    .toBe(15)
+  const heard = await page.evaluate(() => (window as DevWindow).__heard!)
+  expect([heard[0], heard[5], heard[10]].map((n) => n % 12)).toEqual([6, 11, 4])
+  await c.getByRole('button', { name: 'Comp ii–V–I in E major' }).click()
+  await expect(page).toHaveURL(/#\/comp$/)
+  await expect(page.getByRole('combobox', { name: 'Chords' })).toHaveValue('ii-V-I')
+  await expect(page.getByTestId('groove').getByRole('combobox', { name: /^Key/ })).toHaveValue('4')
+  // back in Learn, the chord shows as it's built again, its list a tap away
+  await page.goto('/#/learn')
+  await expect(page.getByTestId('learn-explain')).toBeVisible()
+  await c.getByRole('button', { name: 'In 7 progressions' }).click()
+  await c.getByRole('button', { name: 'How it’s built' }).click()
+  await expect(page.getByTestId('learn-explain')).toBeVisible()
+})
+
+// P8-T6: the longest list (a major key's I, nine progressions) fits at both sizes, with the
+// longest title (a 7th in 3rd inversion) and a V7's.
+test('the longest progression list fits the view', async ({ page }) => {
+  const c = card(page)
+  await c.getByRole('radio', { name: 'F♯', exact: true }).check()
+  await c.getByRole('radio', { name: 'Major' }).check()
+  await c.getByRole('radio', { name: 'I F♯', exact: true }).check()
+  await c.getByRole('button', { name: 'In 9 progressions' }).click()
+  await expectViewFitsEverywhere(page, 'with nine progressions')
+  await c.getByRole('combobox', { name: 'Chord or scale' }).selectOption({ label: 'Major 7th' })
+  await c.getByRole('radio', { name: '3rd' }).check()
+  await expect(c.getByRole('radiogroup', { name: 'Used in' }).getByRole('radio')).toHaveCount(9)
+  await expectViewFitsEverywhere(page, 'with nine progressions and a 7th in 3rd inversion')
+  await c.getByRole('combobox', { name: 'Chord or scale' }).selectOption({ label: 'Major triad' })
+  await c.getByRole('radio', { name: 'VI7 D♯7' }).check()
+  await c.getByRole('radio', { name: '3rd' }).check()
+  await expectViewFitsEverywhere(page, 'with a V7’s progressions in 3rd inversion')
+})

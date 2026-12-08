@@ -135,11 +135,18 @@ First list every place that shows only a numeral or only a chord name: the comp 
 - **Left as sentences:** Licks' "over Dm7 then G7", the comp run's one suggestion and the exercise tip name chords inside a sentence. Feedback stays one short line (checklist rules 4 and 11), and the readout beside each shows both.
 - **No chord:** Jam's line names the groove, the key and the progression's title.
 
-### P8-T6: Progressions with this chord
+### P8-T6: Progressions with this chord [built 2026-12-08, manual check pending]
 **Depends on:** P8-T3. **Model:** Opus.
 
 In Learn, tapping a numeral in the key row lists the library progressions that use it: OR logic only, not oolimo's matrix. Each one plays, and opens as a comp run. This links a chord to how it is used.
 - **Manual:** a taste step from the stand: the list at a glance.
+
+**Built:**
+- **Matching:** `progressionsWith(pick, key)` in `practice/library.ts` lists the progressions of the key's mode with a chord on the shown chord's root that holds all its notes. The key row's triad ii finds every ii7, while a 7th finds only itself (I7 lists I–I7–IV–♯iv°7, not the Imaj7 ones). A slash chord counts by its chord: F/G is IV, not V. It works for any chord Learn shows, so a groove chip's G7 in D minor lists the Dorian vamp, the V7s row works too, and a scale lists nothing.
+- **Where:** Learn can't scroll, and with a 7th's title in 3rd inversion even one more row overflowed. So the list is on demand: an outlined **In N progressions** after Drill this (none shown when N is 0) swaps the notes and the explanation for a chip row, **Used in**, and turns into **How it's built** to go back. The keys still mark the notes, names and degrees (checklist 8). Another chord keeps the list; leaving Learn resets it.
+- **Chips:** slimmer, as Your sound's (2px 10px), so a major key's I, with nine progressions, takes three lines and still fits at 1280×720 and 1536×730. A tap plays one (the chosen one again too) through `library.hear`, so Hear it's Stop stops it.
+- **Playing:** `progressionHear` voice-leads the chords (`voiceLead`) from the split when it's on, so the main sound voices them. Each sounds over its bass (a slash chord's own) in the octave under the voicing, so it stays in the bass zone under any split, two beats at Hear it's tempo. The keys keep the shown chord's marks while it plays, and light what sounds as for Hear it.
+- **Comp it** opens the chosen chip through `apply.open`, as Today's Comp block does: Learn's key, and the current groove if its mode matches, else the first groove of the progression's mode. It is disabled while a run or a take holds the groove.
 
 ### P8-T7: Compare voicings by ear
 **Depends on:** P8-T4. **Model:** Opus.

@@ -1,17 +1,22 @@
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { GROOVES } from '../grooves/library.ts'
+import type { Progression } from '../music/progressions.ts'
 import { pretty } from '../music/spelling.ts'
+import { VOICING } from '../music/voicing.ts'
 import { drillOf, qualityWord, SCALE_BPM } from '../practice/drills.ts'
 import {
   grooveChords,
   idRoot,
   LIBRARY,
   libraryEntry,
+  progressionHear,
+  progressionsWith,
   secondaryOf,
   ROOTS,
   type LibraryKey,
   type Pick,
 } from '../practice/library.ts'
+import { apply } from '../state/apply.ts'
 import { drills } from '../state/drills.ts'
 import { useAudioStore } from '../state/audio.ts'
 import { useCompRunStore } from '../state/comprun.ts'
@@ -78,6 +83,25 @@ export function LearnPanel() {
   }, [pick, key, split, splitNote])
   const listed = LIBRARY.some((g) => g.type === pick.type && g.qualities.includes(pick.quality))
   const hearing = useLibraryStore((s) => s.hearing)
+  // P8-T6: the progressions that use the chord, listed in its explanation's place while asked for
+  const [listing, setListing] = useState(false)
+  const [chosen, setChosen] = useState<string | null>(null)
+  const progs = useMemo(() => progressionsWith(pick, key), [pick, key])
+  const picked = progs.find((g) => g.id === chosen) ?? progs[0]
+  const showList = listing && pick.type === 'chord'
+  // above the split, so the main sound voices it and the bass zone takes the bass
+  const play = (g: Progression) =>
+    library.hear(
+      progressionHear(g, key.tonic, split ? Math.max(VOICING.low, splitNote) : VOICING.low),
+    )
+  // as Today's Comp block: a groove of the progression's mode, the current one if it is
+  const comp = (g: Progression) =>
+    apply.open({
+      route: 'comp',
+      grooveId: grooveMode === g.mode ? grooveId : GROOVES.find((x) => x.key.mode === g.mode)!.id,
+      tonic: ROOTS.indexOf(idRoot(key.tonic)),
+      prog: g.id,
+    })
   const set = (patch: Partial<Pick>) => show({ ...pick, ...patch })
   // a new key keeps the degree shown (iv stays iv, a 7th a 7th, VI7 VI7, inversion too); anything else
   // takes `other`
@@ -299,18 +323,46 @@ export function LearnPanel() {
             ))}
           </div>
         )}
-        <ul className="learn-tones" aria-label="Notes, low to high">
-          {entry.tones.map((t, i) => (
-            <li key={i} data-note={t.note}>
-              <strong>{t.name}</strong>{' '}
-              {/* in its tag's colour, so the list is the keys' colour key */}
-              <span data-degree={t.tag}>{t.degree}</span>
-            </li>
-          ))}
-        </ul>
-        <p className="learn-explain" data-testid="learn-explain">
-          {entry.explain}
-        </p>
+        {/* the list takes the notes' place too: the keys still mark them, names and degrees, and a
+            7th's title in 3rd inversion takes two lines (P8-T6) */}
+        {!showList ? (
+          <>
+            <ul className="learn-tones" aria-label="Notes, low to high">
+              {entry.tones.map((t, i) => (
+                <li key={i} data-note={t.note}>
+                  <strong>{t.name}</strong>{' '}
+                  {/* in its tag's colour, so the list is the keys' colour key */}
+                  <span data-degree={t.tag}>{t.degree}</span>
+                </li>
+              ))}
+            </ul>
+            <p className="learn-explain" data-testid="learn-explain">
+              {entry.explain}
+            </p>
+          </>
+        ) : progs.length ? (
+          <div className="chips learn-progs" role="radiogroup" aria-labelledby="learn-progs-label">
+            <span className="chips-label" id="learn-progs-label">
+              Used in
+            </span>
+            {progs.map((g) => (
+              <label key={g.id} className="chip">
+                <input
+                  type="radio"
+                  name="learn-prog"
+                  checked={picked === g}
+                  onChange={() => setChosen(g.id)}
+                  onClick={() => play(g)} // a click on the chosen one plays it again
+                />
+                {g.title}
+              </label>
+            ))}
+          </div>
+        ) : (
+          <p className="learn-explain">
+            No progression in the library uses it in {entry.key.name}.
+          </p>
+        )}
         <div className="actions">
           <button
             type="button"
@@ -328,6 +380,23 @@ export function LearnPanel() {
           >
             Drill this
           </button>
+          {showList && picked && (
+            <button
+              type="button"
+              aria-label={`Comp ${picked.title} in ${entry.key.name}`}
+              disabled={grooveLocked}
+              onClick={() => comp(picked)}
+            >
+              Comp it
+            </button>
+          )}
+          {pick.type === 'chord' && (showList || progs.length > 0) && (
+            <button type="button" onClick={() => setListing(!showList)}>
+              {showList
+                ? 'How it’s built'
+                : `In ${progs.length} progression${progs.length === 1 ? '' : 's'}`}
+            </button>
+          )}
         </div>
       </div>
     </section>

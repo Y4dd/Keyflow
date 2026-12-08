@@ -6,7 +6,9 @@ import { ChordType, Interval, Note, Scale } from 'tonal'
 import { chord, sequence, type SimEvent } from '../input/sim/script.ts'
 import type { Degree } from '../music/degrees.ts'
 import { chordOf, pc, type Key, type KeyMode } from '../music/harmony.ts'
+import { PROGRESSIONS, type Progression } from '../music/progressions.ts'
 import { keyName, numeralText, pretty } from '../music/spelling.ts'
+import { voiceLead } from '../music/voicing.ts'
 import { CURRICULUM } from './curriculum.ts'
 import { CHORDS, drillOf, formulaOf, SCALES } from './drills.ts'
 import { keysUp, WHITE_KEYS } from './why.ts'
@@ -229,6 +231,44 @@ function resolution(played: readonly number[], root: number, to: Diatonic): numb
   const from = played.find((n) => pc(n) === root)! - 7 // every inversion still plays the root
   const q = CHORDS[to.pick.quality as keyof typeof CHORDS]
   return ChordType.get(q.tonal).intervals.map((i) => from + Interval.semitones(i)!)
+}
+
+/**
+ * The library progressions that use a chord in a key (P8-T6): those of the key's mode with a chord
+ * on its root holding all its notes, so the key row's triad ii finds ii7, and a 7th only itself
+ * (I7 isn't Imaj7). A slash chord counts by its chord (F/G is F's).
+ */
+export function progressionsWith(p: Pick, k: LibraryKey): Progression[] {
+  if (p.type !== 'chord') return []
+  const root = Note.chroma(p.root)!
+  const tones = ChordType.get(CHORDS[p.quality as keyof typeof CHORDS].tonal).intervals.map((i) =>
+    pc(root + Interval.semitones(i)!),
+  )
+  return PROGRESSIONS.filter(
+    (g) =>
+      g.mode === k.mode &&
+      g.numerals.some((rn) => {
+        const c = chordOf(rn, Note.chroma(k.tonic)!)
+        return c.root === root && tones.every((t) => c.tones.includes(t))
+      }),
+  )
+}
+
+/**
+ * A progression played once in a key, a chord to two beats at Hear it's tempo: each voice-led from
+ * `low` (the split, with one) over its bass, a slash chord's own, in the octave under `low`.
+ */
+export function progressionHear(g: Progression, tonic: string, low: number): SimEvent[] {
+  const chords = g.numerals.map((rn) => chordOf(rn, Note.chroma(tonic)!))
+  return voiceLead(
+    chords.map((c) => c.tones),
+    low,
+  ).flatMap((v, i) =>
+    chord([low - 12 + pc((chords[i]!.bass ?? chords[i]!.root) - low), ...v], {
+      at: i * STEP * 4,
+      holdMs: STEP * 3.8,
+    }),
+  )
 }
 
 /** A groove's own chords (P3-T9), each once, in its key (pass the transposed tonic). */

@@ -2613,6 +2613,16 @@ button kbd {
   text-wrap: pretty;
 }
 
+/* The progressions that use the chord (P8-T6), in its notes' and explanation's place; slimmer chips, as Your
+   sound's, so a home chord's nine fit three lines where the explanation's three or four went. */
+.learn-progs {
+  margin-top: 12px;
+}
+
+.learn-progs .chip {
+  padding: 2px 10px;
+}
+
 /* A chip row's own name, inline before its chips so it adds no height (P2-T36). */
 .chips-label {
   align-self: center;

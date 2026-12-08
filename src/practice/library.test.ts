@@ -1,6 +1,7 @@
 import { Chord, Note, Scale } from 'tonal'
 import { describe, expect, it } from 'vitest'
 import { CURRICULUM } from './curriculum.ts'
+import { PROGRESSIONS } from '../music/progressions.ts'
 import { CHORDS, drillOf, SCALES } from './drills.ts'
 import { ELECTRO_FUNK_VAMP, GROOVES, NEO_SOUL_DRIFT, SOUL_GROOVE } from '../grooves/library.ts'
 import {
@@ -9,6 +10,8 @@ import {
   secondaryOf,
   LIBRARY,
   libraryEntry,
+  progressionHear,
+  progressionsWith,
   ROOTS,
   type LibraryKey,
   type Pick,
@@ -509,5 +512,81 @@ describe('secondary dominants (P8-T3)', () => {
     expect(
       entry({ root: 'C', type: 'scale', quality: 'major', inversion: 0 }, c).key.secondary,
     ).toEqual([])
+  })
+})
+
+describe('progressions with a chord (P8-T6)', () => {
+  const ids = (root: string, quality: string, tonic: string, mode: 'major' | 'minor') =>
+    progressionsWith({ root, type: 'chord', quality, inversion: 0 }, { tonic, mode }).map(
+      (p) => p.id,
+    )
+
+  it('lists a triad in any chord on its root that holds it, in the key’s mode only', () => {
+    expect(ids('G', 'maj', 'C', 'major')).toEqual([
+      'ii-V-I',
+      'turnaround',
+      'soul-VI7',
+      'passing-dim',
+      'soul-chain',
+    ])
+    // ii is Dm7 in every progression that has it; F/G's chord is F, so it isn't a V
+    expect(ids('D', 'min', 'C', 'major')).toEqual([
+      'ii-V-I',
+      'turnaround',
+      'neo-descent',
+      'soul-VI7',
+      'passing-dim',
+      'soul-chain',
+      'slash-V',
+    ])
+    expect(ids('D', 'min', 'D', 'minor')).toEqual(['dorian-vamp', 'minor-iv'])
+    expect(ids('C', 'maj', 'C', 'major')).toHaveLength(9) // the longest list
+    expect(ids('B', 'dim', 'C', 'major')).toEqual([])
+    const scale: Pick = { root: 'C', type: 'scale', quality: 'major', inversion: 0 }
+    expect(progressionsWith(scale, { tonic: 'C', mode: 'major' })).toEqual([])
+  })
+
+  it('lists a 7th only where that 7th is, in the key as spelled', () => {
+    expect(ids('C', '7', 'C', 'major')).toEqual(['rising-dim']) // I7, not Imaj7
+    expect(ids('A', '7', 'C', 'major')).toEqual(['soul-VI7', 'soul-chain'])
+    expect(ids('D#', '7', 'F#', 'major')).toEqual(['soul-VI7', 'soul-chain'])
+    expect(ids('Eb', '7', 'Gb', 'major')).toEqual(['soul-VI7', 'soul-chain'])
+    // a groove's chord outside the key: G7 is the Dorian vamp's IV7 in D minor
+    expect(ids('G', '7', 'D', 'minor')).toEqual(['dorian-vamp'])
+  })
+
+  it('plays each chord voice-led over its bass, a slash chord’s own bass', () => {
+    const slash = PROGRESSIONS.find((p) => p.id === 'slash-V')!
+    const noteOns = (low: number) =>
+      progressionHear(slash, 'C', low).flatMap((e) =>
+        e.kind === 'noteOn' ? [{ at: e.at ?? 0, note: e.note }] : [],
+      )
+    const events = progressionHear(slash, 'C', 53)
+    const ons = noteOns(53)
+    const at = [...new Set(ons.map((e) => e.at))]
+    expect(at).toHaveLength(3)
+    const onAt = (t: number) => ons.filter((e) => e.at === t).map((e) => e.note)
+    // Dm7 over D, F over G (F/G), Cmaj7 over C
+    expect(at.map((t) => onAt(t)[0]! % 12)).toEqual([2, 7, 0])
+    expect(
+      onAt(at[1]!)
+        .slice(1)
+        .map((n) => n % 12)
+        .sort((a, b) => a - b),
+    ).toEqual([0, 5, 9])
+    for (const t of at) {
+      const [bass, ...voicing] = onAt(t)
+      expect(bass).toBeGreaterThanOrEqual(41)
+      expect(bass).toBeLessThan(53)
+      expect(Math.min(...voicing)).toBeGreaterThanOrEqual(53)
+    }
+    expect(events.filter((e) => e.kind === 'noteOff')).toHaveLength(ons.length) // all let go
+    // with a split, the voicing starts at it and the bass stays under it
+    const split = noteOns(48)
+    for (const t of at) {
+      const [bass, ...voicing] = split.filter((e) => e.at === t).map((e) => e.note)
+      expect(bass).toBeLessThan(48)
+      expect(Math.min(...voicing)).toBeGreaterThanOrEqual(48)
+    }
   })
 })
