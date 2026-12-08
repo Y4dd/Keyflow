@@ -322,7 +322,7 @@ One Impeccable audit of the phase's screens (Today and its blocks, the groove pa
 - **Three fix tasks** were given to the Main Agent. Each breaks whatever the pending taste rounds pick:
   - Jam's top line says "Press Play" while Play is disabled for a chart that doesn't read (rule 3).
   - An unscored block (Comp on the groove's chords, a free jam, Match, the lab) ends in its mode with nothing offering the next block, against P7-T2's brief.
-  - Jam's chord row says "Secondary dominants" where Learn says "Their own V7s" (rules 10 and 1).
+  - Jam's chord row says "Secondary dominants" where Learn says "Their own V7s" (rule 1).
 - **Four smaller findings** went to `docs/backlog.md`.
 - **Left to taste rounds:** Kit set (P7-T5), Sound set (P7-T6), Lead feel (P7-T7), the chart's default style (P7-T10), and Today's flow, whys and length (P7-T2).
 - **Doctor:** the design sidecar is stale (`/impeccable document` refreshes it), and DESIGN.md is 73 KB (compacting it needs the user's consent). Neither was run.
