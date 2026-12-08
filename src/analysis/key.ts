@@ -94,6 +94,67 @@ export function fft(re: Float64Array, im: Float64Array): void {
   }
 }
 
+/** Each FFT bin's pitch class for a `size`-sample FFT at `rate`, or -1 outside `low` to `high` Hz. */
+export function pitchClassBins(
+  size: number,
+  rate: number,
+  low = LOW_HZ,
+  high = HIGH_HZ,
+): Int8Array {
+  const pcs = new Int8Array(size / 2).fill(-1)
+  for (let k = 1; k < size / 2; k++) {
+    const hz = (k * rate) / size
+    if (hz >= low && hz <= high)
+      pcs[k] = ((Math.round(69 + 12 * Math.log2(hz / 440)) % 12) + 12) % 12
+  }
+  return pcs
+}
+
+/**
+ * The FFT magnitudes of `re.length` samples of `signal` from `start`, Hann-windowed, into `mags`
+ * (`re` and `im` are scratch, the FFT's length).
+ */
+export function spectrum(
+  signal: Float32Array,
+  start: number,
+  re: Float64Array,
+  im: Float64Array,
+  mags: Float64Array,
+): void {
+  const n = re.length
+  for (let i = 0; i < n; i++) {
+    // a Hann window keeps a note's energy near its own bin
+    re[i] = signal[start + i]! * (0.5 - 0.5 * Math.cos((2 * Math.PI * i) / n))
+    im[i] = 0
+  }
+  fft(re, im)
+  for (let k = 1; k < n / 2; k++) mags[k] = Math.hypot(re[k]!, im[k]!)
+}
+
+/**
+ * One frame's pitch-class energy from its magnitudes: the bins `pcs` names, log-compressed
+ * (`COMPRESS` unless given) against the loudest of them and scaled to total 1; null for a silent frame.
+ */
+export function foldChroma(
+  mags: Float64Array,
+  pcs: Int8Array,
+  compress = COMPRESS,
+): number[] | null {
+  let loudest = 0
+  for (let k = 1; k < pcs.length; k++) if (pcs[k]! >= 0) loudest = Math.max(loudest, mags[k]!)
+  if (loudest <= 1e-9) return null
+  const frame = new Array<number>(12).fill(0)
+  let total = 0
+  for (let k = 1; k < pcs.length; k++) {
+    const pc = pcs[k]!
+    if (pc < 0) continue
+    const mag = Math.log1p((compress * mags[k]!) / loudest)
+    frame[pc]! += mag
+    total += mag
+  }
+  return frame.map((f) => f / total)
+}
+
 /**
  * The pitch-class energy of joined frames (see `sampleFrames`): each frame's FFT magnitudes from
  * 100 Hz to 2 kHz, log-compressed (`COMPRESS`), summed per pitch class and scaled to total 1 so a
@@ -104,43 +165,17 @@ export function chromagram(frames: Float32Array, rate: number): number[] {
   const re = new Float64Array(FRAME)
   const im = new Float64Array(FRAME)
   const mags = new Float64Array(FRAME / 2)
-  // the bin to pitch class map is the same for every frame
-  const pcs = new Int8Array(FRAME / 2).fill(-1)
-  for (let k = 1; k < FRAME / 2; k++) {
-    const hz = (k * rate) / FRAME
-    if (hz >= LOW_HZ && hz <= HIGH_HZ)
-      pcs[k] = ((Math.round(69 + 12 * Math.log2(hz / 440)) % 12) + 12) % 12
-  }
+  const pcs = pitchClassBins(FRAME, rate) // the same for every frame
   for (let f = 0; f < frames.length / FRAME; f++) {
-    for (let i = 0; i < FRAME; i++) {
-      // a Hann window keeps a note's energy near its own bin
-      re[i] = frames[f * FRAME + i]! * (0.5 - 0.5 * Math.cos((2 * Math.PI * i) / FRAME))
-      im[i] = 0
-    }
-    fft(re, im)
-    let loudest = 0
-    for (let k = 1; k < FRAME / 2; k++) {
-      if (pcs[k]! < 0) continue
-      mags[k] = Math.hypot(re[k]!, im[k]!)
-      loudest = Math.max(loudest, mags[k]!)
-    }
-    if (loudest <= 1e-9) continue
-    const frame = new Array<number>(12).fill(0)
-    let total = 0
-    for (let k = 1; k < FRAME / 2; k++) {
-      const pc = pcs[k]!
-      if (pc < 0) continue
-      const mag = Math.log1p((COMPRESS * mags[k]!) / loudest)
-      frame[pc]! += mag
-      total += mag
-    }
-    for (let p = 0; p < 12; p++) chroma[p]! += frame[p]! / total
+    spectrum(frames, f * FRAME, re, im, mags)
+    const frame = foldChroma(mags, pcs)
+    if (frame) for (let p = 0; p < 12; p++) chroma[p]! += frame[p]!
   }
   const sum = chroma.reduce((a, b) => a + b, 0)
   return sum > 0 ? chroma.map((c) => c / sum) : chroma
 }
 
-const correlation = (a: readonly number[], b: readonly number[]) => {
+export const correlation = (a: readonly number[], b: readonly number[]) => {
   const mean = (v: readonly number[]) => v.reduce((x, y) => x + y, 0) / v.length
   const [ma, mb] = [mean(a), mean(b)]
   let ab = 0

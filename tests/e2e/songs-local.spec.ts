@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
+import { accuracyLine, chordAccuracy, type Candidate } from './chordAccuracy.ts'
 import { wavOf } from './wav.ts'
 
 // The user's own songs through the Song view (P5-T3, T4, T5's manual steps on real recordings):
@@ -17,6 +18,8 @@ import { wavOf } from './wav.ts'
 // P5-T4's or P5-T5's step. The chart check is to the bar (a seek mid-bar), not the beat.
 // variations (optional) are the user's notes: a timed one ({ time "m:ss", chord }) is reported
 // beside the chord the chart shows there, never asserted; any other entry (a section) is ignored.
+// The chord suggestions (P9-T1) print one accuracy line per song (chordAccuracy.ts has the rule),
+// numbers only: the chart and the chords stay out of the log.
 // Browsers are muted.
 
 interface SongCase {
@@ -26,12 +29,18 @@ interface SongCase {
   chords: string
   firstBeat?: number
   variations?: { time?: string; chord?: string }[]
+  /** A synthetic song's top-1 chord hit rate, asserted. */
+  top1?: number
 }
 interface SongInfo {
   duration: number
   grid: { bpm: number; offset: number } | null
 }
-type DevWindow = Window & { __keyflow?: { song(): SongInfo | null } }
+interface BarChords {
+  start: number
+  segments: { beat: number; chords: Candidate[] }[]
+}
+type DevWindow = Window & { __keyflow?: { song(): SongInfo | null; chords(): BarChords[] | null } }
 type Input = string | { name: string; mimeType: string; buffer: Buffer }
 
 const info = (page: Page) => page.evaluate(() => (window as DevWindow).__keyflow!.song()!)
@@ -117,6 +126,28 @@ async function checkSong(page: Page, c: SongCase, input: Input): Promise<string[
     }
   }
 
+  // P9-T1: the chord suggestions on the grid in use, scored against the chart
+  await page.waitForFunction(() => (window as DevWindow).__keyflow!.chords() !== null, null, {
+    timeout: 60_000,
+  })
+  notes.push(`chords heard in ${((Date.now() - started) / 1000).toFixed(1)} s`)
+  const suggested = await page.evaluate(() => (window as DevWindow).__keyflow!.chords()!)
+  const barLength = (4 * 60) / grid.bpm
+  const suggestAt = (t: number) => {
+    const b = suggested[Math.floor((t - grid.offset) / barLength)]
+    const beat = b ? Math.floor((t - b.start) / (barLength / 4)) : 0
+    return b?.segments.findLast((s) => s.beat <= beat)?.chords ?? []
+  }
+  const duration = (await info(page)).duration
+  const scored = chordAccuracy(
+    c.chords,
+    { bpm: grid.bpm, start: grid.offset, duration, align: c.firstBeat === undefined },
+    suggestAt,
+  )
+  console.log(`[songs] chords ${c.file}: ${accuracyLine(scored)}`)
+  if (c.top1 !== undefined)
+    expect.soft(scored.top1, `chords: ${accuracyLine(scored)}`).toBeGreaterThanOrEqual(c.top1)
+
   // P5-T5: the chart, typed bar by bar, reads the right bar at the first, a middle and the last
   // full bar, timed from the song's own tempo (and first downbeat, if given): a grid that drifts
   // from the music reads the wrong bar by the end. Then the chord, where named by symbol.
@@ -194,7 +225,14 @@ function synthetic(): Buffer {
 
 // The second as if it were at half what's heard (Half fixes it), its first downbeat a bar in.
 for (const c of [
-  { file: 'a.wav', key: 'A minor', bpm: 100, chords: '| Am | Dm | E | Am |', firstBeat: 0.4 },
+  {
+    file: 'a.wav',
+    key: 'A minor',
+    bpm: 100,
+    chords: '| Am | Dm | E | Am |',
+    firstBeat: 0.4,
+    top1: 1,
+  },
   { file: 'b.wav', key: 'A minor', bpm: 50, chords: '| E Am | Am Dm |', firstBeat: 5.2 },
 ])
   test(`the song checks pass on a synthetic song at ${c.bpm} BPM`, async ({ page }, info) => {
