@@ -163,6 +163,18 @@ describe('planToday', () => {
     expect(() => planToday(input({ minutes: 5, items: [gone] }))).not.toThrow()
   })
 
+  it('calls a progression never rated in any key new, starting at Roots, not due again (P11-T7)', () => {
+    // open since its unlock, so due, but never played: Comp opens it at Roots
+    const fresh = newItem('prog:ii-V-I:G', daysAgo(30), daysAgo(30))
+    const comp = planToday(input({ items: [fresh] })).find((b) => b.pillar === 'comping')!
+    expect(comp.opens).toMatchObject({ route: 'comp', prog: 'ii-V-I' })
+    expect(comp.why).toBe('New to you: it starts at Roots, the backing waiting on each chord.')
+    // rated in another key, it's known: Comp opens it at In time, and this key is due again
+    const other = { ...tried('prog:ii-V-I:C', 5), unlocked: daysAgo(30) }
+    const known = planToday(input({ items: [fresh, other] })).find((b) => b.pillar === 'comping')!
+    expect(known.why).toBe('Due again.')
+  })
+
   it('with no progression open, comps a groove that plays a chord from today, and says only that', () => {
     // G7 is the vamp's IV, not its home: the line mustn't claim home
     const core = { ...coreOf(0), drills: [drillOf('chord:E:min:root'), drillOf('chord:G:7:any')] }

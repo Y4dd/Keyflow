@@ -89,6 +89,8 @@ export interface CompRunState {
   } | null
   /** Runs logged this visit: bumped once each attempt is saved, so a due list can re-read. */
   saved: number
+  /** Waiting-step passes played to their end this visit (P11-T7: one ends a Today block). */
+  passes: number
 }
 
 export const useCompRunStore = create<CompRunState>(() => ({
@@ -97,6 +99,7 @@ export const useCompRunStore = create<CompRunState>(() => ({
   marks: [],
   result: null,
   saved: 0,
+  passes: 0,
 }))
 
 const set = useCompRunStore.setState
@@ -190,11 +193,12 @@ function endLadder(l: NonNullable<typeof ladder>) {
   // the next step offered, before the result: a new step clears the last one's
   if (r.next === 'time' && !ramp) groove.setRamp(true)
   if (r.next) groove.setStep(r.next)
-  set({
+  set((s) => ({
     running: false,
     waiting: false,
     result: { rating: null, count: r.count, text: r.text, verdict: r.text, misses: [] },
-  })
+    passes: s.passes + 1,
+  }))
 }
 
 // Which step a progression opens at, read from storage; a step chosen meanwhile wins (`asked`).

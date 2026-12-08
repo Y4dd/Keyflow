@@ -3,7 +3,8 @@
 // - 'recorded': the mode logged an attempt: an exercise run checked (P4-T2), a comp run rated
 //   (P3-T11), a lick's from-memory pass rated (P6-T4);
 // - 'played': a free jam, or Comp on a groove's own chords (unscored, so nothing is logged),
-//   stopped after it played;
+//   stopped after it played; or a Comp ladder's waiting step (Roots, Shells, Full voicing)
+//   played to its end, so a new progression's smaller steps count for the day (P11-T7);
 // - 'left': the view was left first.
 // The modes record attempts as they always do; this only sets them up and listens. Practice and
 // the lab end only by leaving: Today runs Core itself (P7-T2), and the lab is Free play.
@@ -64,8 +65,10 @@ export const apply = {
       subs.push(subscribe((s, prev) => s.saved > prev.saved && end('recorded')))
     if (opens.route === 'jam' && opens.exercise) logged(useTakesStore.subscribe)
     else if (opens.route === 'jam' && opens.lick) logged(useLickStore.subscribe)
-    else if (opens.route === 'comp' && opens.prog) logged(useCompRunStore.subscribe)
-    else if (opens.route === 'jam' || opens.route === 'comp')
+    else if (opens.route === 'comp' && opens.prog) {
+      logged(useCompRunStore.subscribe)
+      subs.push(useCompRunStore.subscribe((s, prev) => s.passes > prev.passes && end('played')))
+    } else if (opens.route === 'jam' || opens.route === 'comp')
       subs.push(useGrooveStore.subscribe((s, prev) => prev.playing && !s.playing && end('played')))
     if (location.hash !== here) location.hash = here
   },

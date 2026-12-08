@@ -249,10 +249,16 @@ function comping(input: TodayInput): Candidate | null {
   if (prog) {
     const p = progOf(prog.id)
     const groove = grooves.find((g) => g.key.mode === p.progression.mode) ?? grooves[0]!
+    // never rated in any key: Comp opens it at Roots (P11-T3), and it was never due "again"
+    const rated = items.some((i) => i.id.startsWith(`prog:${p.progression.id}:`) && i.card.reps > 0)
     return {
       pillar: 'comping',
       title: `Comp the ${p.progression.title} in ${pretty(p.key)}`,
-      why: isDue(prog, now) ? 'Due again.' : 'In the key of today’s session.',
+      why: !rated
+        ? 'New to you: it starts at Roots, the backing waiting on each chord.'
+        : isDue(prog, now)
+          ? 'Due again.'
+          : 'In the key of today’s session.',
       opens: { route: 'comp', grooveId: groove.id, tonic: p.tonic, prog: p.progression.id },
     }
   }

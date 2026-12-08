@@ -130,13 +130,17 @@ One Impeccable audit of the phase's screens (Today, the drill stage with its cue
 - **Automated:** `session.spec` reads the repeat's line, and the result line on a right-after-a-miss repeat that comes back; a first try and a Good repeat show neither; the two-line rule holds.
 - **Manual:** none.
 
-### P11-T7: Today's Comp block on a new progression starts it honestly (P11-T5's fix task 2)
+### P11-T7: Today's Comp block on a new progression starts it honestly (P11-T5's fix task 2) [done 2026-12-08]
 **Depends on:** P11-T1, P11-T3. **Model:** Opus.
 
 - A progression never rated isn't "Due again.": its why says it's new and starts at Roots.
 - The block ends on a ladder pass as well as an In time run, so the smaller steps count for the day.
 - **Automated:** a `today.test` case for an unlocked, unrated progression's why; an `apply`/`today` e2e where a Roots pass in a Today Comp block ends the block.
 - **Manual:** none.
+- **Built:** 2026-12-08.
+  - **The why:** `comping()` (`src/practice/today.ts`) calls a progression new when no key of it has a rated card. That's the same test Comp uses to open at In time (`prog:<id>:*`, `reps > 0`), so the why and the step Comp opens at always agree. Its why is "New to you: it starts at Roots, the backing waiting on each chord." in place of "Due again." or "In the key of today’s session.". A progression rated in another key is known, keeping "Due again.".
+  - **The block's end:** the comp run store counts `passes`, bumped when a waiting step (Roots, Shells, Full voicing) plays to its end, with or without waits. `apply.ts` ends a Comp block with a progression on a pass as `'played'`, as well as on a logged In time run as `'recorded'`. A pass with waits counts too, since the day asks for practice, not a clean pass, and its result already names the next thing to play. A pass stopped part way doesn't count: stopping is starting again.
+  - **Tests:** `today.test` (a never-rated progression's why, and a key rated elsewhere keeping "Due again."). `apply.spec` (a new progression opens at Roots, a stopped pass leaves the block open, and a Roots pass played to its end ends it as `'played'` with nothing logged), in Chromium and Firefox. The e2e fails without the store's subscription.
 
 ---
 

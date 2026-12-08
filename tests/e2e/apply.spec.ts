@@ -125,6 +125,32 @@ test('a comp run opens on today’s progression in its key, records, and returns
   expect(await logs(page, 'prog:dorian-vamp:E')).toHaveLength(1)
 })
 
+// P11-T7: a new progression's block counts a ladder pass, so the smaller steps count for the day
+test('a new progression opens at Roots, and a Roots pass played to its end ends the block', async ({
+  page,
+}) => {
+  test.setTimeout(90_000)
+  await applyFromPractice(page, { route: 'comp', grooveId: VAMP, tonic: 4, prog: 'dorian-vamp' })
+  await expect(page).toHaveURL(/#\/comp$/)
+  await expect(page.getByRole('radio', { name: 'Roots', exact: true })).toBeChecked()
+  await startSound(page)
+  await page.getByTestId('groove').getByLabel('Tempo').fill('140')
+  const play = page.getByTestId('groove').locator('.transport-play')
+  // a pass stopped part way is starting again, not the block's end
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+  await page.keyboard.press('Enter')
+  await expect(play).toHaveAttribute('data-on', 'true')
+  await page.keyboard.press('Enter')
+  await expect(play).toHaveAttribute('data-on', 'false')
+  expect(await ended(page)).toBeNull()
+  // each chord's root on its change, Em7 then A7: the pass plays to its end with no wait
+  await page.keyboard.press('Enter')
+  await playBars(page, 140, 8, [[64], [57]])
+  await expect(page).toHaveURL(/#\/practice$/, { timeout: 30_000 })
+  expect(await ended(page)).toBe('played')
+  expect(await logs(page, 'prog:dorian-vamp:E')).toHaveLength(0) // practice: nothing rated
+})
+
 test('with no progression, Comp opens on the groove’s own chords, unscored, and returns', async ({
   page,
 }) => {
