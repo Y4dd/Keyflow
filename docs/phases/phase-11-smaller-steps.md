@@ -109,10 +109,17 @@ Saying the note names aloud while playing a new chord or scale helps it stick. E
   - **Docs:** `learning-design.md` has a "Production (say it aloud)" row in Principles → features.
   - **Tests:** `session.spec` (a new chord's first try with no cue, its retry line, its repeats' cue with no names and the two lines on a miss; a due scale's first try and repeat with no cue), and `learn.spec` (the lead-in with Fm in C minor and E♭ major's names, none in the compare). Learn's fit tests hold the lead-in at both sizes.
 
-### P11-T5: Design round (phase end)
+### P11-T5: Design round (phase end) [done 2026-12-08]
 **Depends on:** P11-T1 to P11-T4. **Model:** Opus.
 
 One Impeccable audit of the phase's screens (Today, the drill stage with its cue, Comp's ladder), at most three fix tasks, the rest to `docs/backlog.md`.
+
+**Built:** The audit is [`design/audit-2026-12-08-p11.md`](../design/audit-2026-12-08-p11.md), with its cited shots. It scored 16/20 (Good): on-theme, no red, no notation, every state fits at both sizes (Chromium; Firefox at 1280×720) with no visible text clipped, and no new detector finding.
+- **Two fix tasks** were given to the Main Agent, both about the learner not being told why:
+  - A repeat never says it's back or why. A right answer that still brings it back (after a marked key) says nothing, so "Session: 1 of 5" becoming "4 of 6" reads as more work for no reason. P11-T2's report flagged it for this round.
+  - Today's Comp block calls a progression never played "Due again." It opens at Roots, and the block counts only an In time run.
+- **Four smaller findings** went to `docs/backlog.md`.
+- **Not covered:** no separate-context critique, no touch or screen-reader pass, no real keyboard; the ladder's end lines were read from `comp.spec`, not shot.
 
 ---
 
