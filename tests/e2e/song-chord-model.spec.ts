@@ -1,0 +1,89 @@
+import { expect, test, type Page } from '@playwright/test'
+import { wavOf } from './wav.ts'
+
+// P9-T4: the chord model loads only when asked, from Keyflow's own site, runs in its worker on a
+// song, and leaves the in-house suggestions standing when it can't load. A synthetic song of
+// harmonic tones (A minor, Dm, E, A minor at 100 BPM, a bar each, twice) over a bass root.
+
+interface Bar {
+  start: number
+  segments: { beat: number; chords: { root: number; quality: string; confidence: number }[] }[]
+}
+type DevWindow = Window & {
+  __keyflow?: {
+    chords(): Bar[] | null
+    chordModel: { request(): void; status(): string }
+  }
+}
+
+function synthetic(): Buffer {
+  const rate = 44100
+  const [bpm, bars] = [100, 8]
+  const bar = (4 * 60) / bpm
+  const chords = [
+    [57, 60, 64],
+    [62, 65, 69],
+    [64, 68, 71],
+    [57, 60, 64],
+  ]
+  const samples = new Float32Array(Math.ceil(bars * bar * rate))
+  const hz = (m: number) => 440 * 2 ** ((m - 69) / 12)
+  for (let i = 0; i < samples.length; i++) {
+    const t = i / rate
+    const notes = chords[Math.floor(t / bar) % 4]!
+    let v = 0
+    // a few harmonics, softer up the series, and the root two octaves down
+    for (const m of [...notes, notes[0]! - 24])
+      for (let h = 1; h <= 4; h++) v += Math.sin(2 * Math.PI * hz(m) * h * t) / (h * h)
+    samples[i] = 0.12 * v
+  }
+  return wavOf(samples, rate)
+}
+
+const dev = (page: Page) =>
+  page.evaluate(() => (window as DevWindow).__keyflow!.chordModel.status())
+
+async function loadSong(page: Page) {
+  await page.goto('/#/song')
+  await page.waitForFunction(() => (window as DevWindow).__keyflow !== undefined)
+  await page
+    .getByTestId('song-file')
+    .setInputFiles({ name: 'model.wav', mimeType: 'audio/wav', buffer: synthetic() })
+  await expect(page.getByTestId('song')).toHaveAttribute('data-status', 'ready')
+  await page.waitForFunction(() => (window as DevWindow).__keyflow!.chords() !== null)
+}
+
+const MODEL = /\/models\/chordmini-8ab85fc\/chordnet\.onnx$/
+
+test('the chord model loads only when asked, from our own site, and answers', async ({ page }) => {
+  test.setTimeout(120_000)
+  const fetched: string[] = []
+  page.on('request', (r) => fetched.push(new URL(r.url()).pathname))
+  await loadSong(page)
+  // nothing of the model before the ask: not its worker, ORT's wasm or the weights
+  expect(fetched.filter((p) => /songChordModel|\.wasm$|\.onnx$/.test(p))).toEqual([])
+  expect(await dev(page)).toBe('idle')
+
+  await page.evaluate(() => (window as DevWindow).__keyflow!.chordModel.request())
+  await expect.poll(() => dev(page), { timeout: 90_000 }).toBe('done')
+  // the weights from this site, kept for next time
+  const cached = await page.evaluate(async () =>
+    (await (await caches.open('keyflow-models')).keys()).map((r) => new URL(r.url).pathname),
+  )
+  expect(cached.some((p) => MODEL.test(p))).toBe(true)
+  expect(cached.every((p) => p.startsWith('/models/'))).toBe(true)
+})
+
+test('without the model, the in-house suggestions stand', async ({ page }) => {
+  test.setTimeout(60_000)
+  await page.route(MODEL, (r) => r.abort())
+  await loadSong(page)
+  const before = await page.evaluate(() =>
+    JSON.stringify((window as DevWindow).__keyflow!.chords()),
+  )
+  await page.evaluate(() => (window as DevWindow).__keyflow!.chordModel.request())
+  await expect.poll(() => dev(page), { timeout: 30_000 }).toBe('error')
+  expect(await page.evaluate(() => JSON.stringify((window as DevWindow).__keyflow!.chords()))).toBe(
+    before,
+  )
+})

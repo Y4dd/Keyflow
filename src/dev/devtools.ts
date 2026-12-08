@@ -31,6 +31,7 @@ import type { CueSound } from '../audio/tone/engine.ts'
 import { song, useSongStore } from '../state/song.ts'
 import { useSongTempoStore } from '../state/songTempo.ts'
 import { chordSuggestions } from '../state/songChords.ts'
+import { songChordModel, useSongChordModelStore } from '../state/songChordModel.ts'
 import type { BarSuggestion } from '../analysis/chords.ts'
 import { songHarmony } from '../state/songChart.ts'
 import type { LatencyReadout } from '../audio/latency.ts'
@@ -97,6 +98,8 @@ export interface KeyflowDevApi {
   } | null
   /** The song's chord suggestions per bar (P9-T1) on the grid in use; null until they're read. */
   chords(): BarSuggestion[] | null
+  /** The chord model (P9-T4): ask for it, as the user does, and read where it is. */
+  chordModel: { request(): void; status(): 'idle' | 'loading' | 'done' | 'error' }
   /** Opens a drill for an item ID (P2-T3), timed from now; returns it (an ear phrase's cue, P4-T3). */
   drill(item: string, opts?: DrillOptions): Drill
   /** Stored items (P2-T1): rate an attempt (schedules and saves it), read an item and its log. */
@@ -227,6 +230,10 @@ export function installDevTools() {
         : null
     },
     chords: chordSuggestions,
+    chordModel: {
+      request: songChordModel.request,
+      status: () => useSongChordModelStore.getState().status,
+    },
     drill: (item, opts) => {
       const d = drillOf(item, opts)
       drills.start(d)

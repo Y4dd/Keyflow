@@ -1,9 +1,9 @@
-// P9-T3's spike: the input ChordMini's chord model (MIT, huggingface musetric/chordmini-onnx) was
-// trained on, librosa 0.11's recursive constant-Q transform (hop 2048, 144 bins from C1, 24 to an
+// The input ChordMini's chord model (MIT, huggingface musetric/chordmini-onnx; P9-T3 measured it,
+// P9-T4 runs it in songChordModel.worker.ts) was trained on, librosa 0.11's recursive constant-Q transform (hop 2048, 144 bins from C1, 24 to an
 // octave at 22050 Hz) as log(|CQT| + 1e-6), and the model's 170 labels read back as chords. The
 // transform runs from the plan the model ships (cqt-plan.bin, baked from librosa: its resampling
 // filter and each octave's sparse FFT basis), its format read from musetric's MIT decoder. Pure:
-// no DOM, no Tone, no React. Nothing in the app imports it: the spike's specs do (no weights ship).
+// no DOM, no Tone, no React.
 
 import { fft } from './key.ts'
 
@@ -155,20 +155,34 @@ export function runsOf(features: Float32Array, frames: number): Float32Array[] {
 /**
  * Each frame's `k` best labels, best first (frames × k): logits (whole runs × LABELS, padding
  * included) summed over 9 frames within the frame's window, as musetric's smoothArgmax shader does.
+ * With `probs` (frames × k) it also gets their probabilities: a softmax of the mean logits.
  */
-export function smoothTop(logits: Float32Array, frames: number, k = 1): Int32Array {
+export function smoothTop(
+  logits: Float32Array,
+  frames: number,
+  k = 1,
+  probs?: Float32Array,
+): Int32Array {
   const out = new Int32Array(frames * k)
   const sums = new Float64Array(LABELS)
   const order = Array.from({ length: LABELS }, (_, l) => l)
   for (let f = 0; f < frames; f++) {
     const w = f - (f % SEQ)
     sums.fill(0)
+    let count = 0
     for (let g = Math.max(w, f - SMOOTH_RADIUS); g <= Math.min(w + SEQ - 1, f + SMOOTH_RADIUS); g++)
-      if (g * LABELS < logits.length)
+      if (g * LABELS < logits.length) {
+        count++
         for (let l = 0; l < LABELS; l++) sums[l]! += logits[g * LABELS + l]!
+      }
     // stable: a tie keeps the lower label, as an argmax does
     order.sort((x, y) => sums[y]! - sums[x]! || x - y)
     out.set(order.slice(0, k), f * k)
+    if (!probs) continue
+    const top = sums[order[0]!]! / count
+    let total = 0
+    for (let l = 0; l < LABELS; l++) total += Math.exp(sums[l]! / count - top)
+    for (let i = 0; i < k; i++) probs[f * k + i] = Math.exp(sums[order[i]!]! / count - top) / total
   }
   return out
 }
