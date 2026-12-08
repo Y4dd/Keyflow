@@ -348,6 +348,8 @@ export function voicingOf(item: string, split: number | null, seventh = '') {
   const quality = item.split(':')[2] as keyof typeof CHORDS
   // P10-T5: a dominant's rootless A or B with its 13th in the 5th's place, as Comp takes it
   const thirteen = /:root[AB]$/.test(item) && (quality === '9' || quality === '7b9')
+  // P10-T8: its 13th's name, a 6th above the root in the drill's spelling (G9's E)
+  const thirteenth = pretty(Note.pitchClass(Note.transpose(plain(d.names[d.tones[0]!]!), '6M')))
   return {
     item,
     label: d.prompt.replace(', root position', ''),
@@ -358,7 +360,9 @@ export function voicingOf(item: string, split: number | null, seventh = '') {
             d.answer.slice(1).map((n) => d.names[pc(n)]!),
             d.names[pc(bass[0]!)]!,
           )
-        : d.detail,
+        : thirteen
+          ? `${d.detail} ${THIRTEENTH}`
+          : d.detail,
     notes: [...bass, ...hand.map((n) => n + lift)],
     /** The whole chord, a rootless or guide-tone voicing's root under it, for the live label's numeral. */
     chord:
@@ -369,6 +373,10 @@ export function voicingOf(item: string, split: number | null, seventh = '') {
     tones: d.tones,
     /** The same shape with another tone in one's place: a dominant's 13th for its 5th. */
     alt: thirteen ? d.tones.map((t, i) => (i === 2 ? pc(d.tones[0]! + 9) : t)) : undefined,
+    /** The 13th form's names, low to high, for Slots to list when it's the one held (P10-T8). */
+    altNames: thirteen
+      ? d.answer.map((n) => (pc(n) === d.tones[2] ? thirteenth : d.names[pc(n)]!))
+      : undefined,
     mode: d.mode,
     /** Its tones' names and degrees, for the keys to mark while it sounds (P8-T9); F/G's G is F's 9th, as its drill reads it. */
     labels: labelsOf(plain(d.names[d.tones[0]!]!), [
@@ -381,6 +389,10 @@ export function voicingOf(item: string, split: number | null, seventh = '') {
     ]),
   }
 }
+
+/** A dominant's rootless shape, in Learn only: its drill keeps the 5th (P10-T5), so its words do too. */
+export const THIRTEENTH =
+  'On a dominant, the 13th (the 6th, an octave up) can take the 5th’s place.'
 
 /**
  * Why a slash chord is offered for a chord (P8-T10), naming the keys it marks, in place of the

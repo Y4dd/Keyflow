@@ -190,13 +190,19 @@ One Impeccable audit of the phase's screens, at most three fix tasks, the rest t
 - **Four smaller findings** went to `docs/backlog.md`.
 - **Not covered:** no separate-context critique, no touch or screen-reader pass, no real keyboard.
 
-### P10-T8: A dominant's rootless shape names its 13th (P10-T7's fix task 1)
+### P10-T8: A dominant's rootless shape names its 13th (P10-T7's fix task 1) [done 2026-12-08]
 **Depends on:** P10-T5. **Model:** Opus.
 
 - The rootless A and B words, on a dominant (9 and 7♭9), say in one clause that the 13th may take the 5th's place, and name the 13th once where the learner first meets it (`drills.ts`'s shape words, Learn).
 - Learn's Slots lists what's held when the learner plays the 13th form.
 - **Automated:** a unit test on the shape words for G9 and G7♭9 (rootless A and B); a Learn e2e check that holding B E F A shows E in the slot.
 - **Manual:** none.
+
+**Built:** Learn's dominant rootless shapes (9 and 7♭9, A and B) end their words with "On a dominant, the 13th (the 6th, an octave up) can take the 5th’s place." (`THIRTEENTH` in `library.ts`), and Slots lists the form held: G9 rootless A reads B E F A while the 13th form is held, B D F A otherwise.
+- **The clause is in Learn only, not in `drills.ts`'s words** (the brief named both): the drills still grade only the 5th form (P10-T5), so the clause there would be untrue. Learn is where the 13 is marked and accepted, so it's where the learner first meets the term.
+- **The 13th's name** is a major 6th above the drill-spelled root (G9's E, D♭9's B♭, C♯9's A♯).
+- **The held form** is a flag (`alt`) on the library store's `played`, written only when the pin or its form changes, so nothing renders per note.
+- **Tests:** `library.test` (the words for G9 and G7♭9, rootless A and B; the 13th form's names; none on a minor 9th or in the drill); `learn.spec` (the clause in Line, B E F A then B D F A in Slots, and C♯9's 13th form fitting all three layouts at both sizes).
 
 ### P10-T9: Comp's help line tells the truth on a shaped run (P10-T7's fix task 2)
 **Depends on:** P10-T5; after P11-T3, which reshapes Comp. **Model:** Opus.

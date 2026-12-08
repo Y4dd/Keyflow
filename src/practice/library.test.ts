@@ -19,6 +19,7 @@ import {
   soundingIn,
   progressionsWith,
   ROOTS,
+  THIRTEENTH,
   voicingOf,
   shapesOf,
   voicingsOf,
@@ -856,6 +857,23 @@ describe('jazz shapes in Learn', () => {
     expect(heldVoicing([53, 59, 60, 64], [voicingOf('chord:D:m9:rootA', null)])).toBeUndefined()
     // a ø7's rootless shape marks the ♮9 it doesn't name: F A♭ C E over D
     expect(marks('chord:D:m7b5:rootA')).toEqual(['♭3', '♭5', '♭7', '9'])
+  })
+
+  it('names a dominant’s 13th in its rootless words, and its names when held (P10-T8)', () => {
+    for (const item of [
+      'chord:G:9:rootA',
+      'chord:G:9:rootB',
+      'chord:G:7b9:rootA',
+      'chord:G:7b9:rootB',
+    ])
+      expect(voicingOf(item, null).detail).toBe(`${drillOf(item).detail} ${THIRTEENTH}`)
+    expect(voicingOf('chord:G:9:rootA', null).altNames).toEqual(['B', 'E', 'F', 'A'])
+    expect(voicingOf('chord:G:9:rootB', null).altNames).toEqual(['F', 'A', 'B', 'E'])
+    expect(voicingOf('chord:G:7b9:rootA', null).altNames).toEqual(['B', 'E', 'F', 'A♭'])
+    expect(voicingOf('chord:Db:9:rootA', null).altNames).toEqual(['F', 'B♭', 'C♭', 'E♭'])
+    // not a minor 9th's, and the drill keeps the 5th, so its words do too
+    expect(voicingOf('chord:D:m9:rootA', null).detail).not.toContain('13th')
+    expect(drillOf('chord:G:9:rootA').detail).not.toContain('13th')
   })
 
   it('offers a 7♭9 its own shapes: G7’s shell, then rootless with the ♭9, and no G9 voicings', () => {

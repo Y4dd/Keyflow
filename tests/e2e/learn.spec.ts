@@ -754,6 +754,24 @@ test('a shell and rootless A and B are named as played, their degrees marked', a
   // a dominant's 13th in its 5th's place: G9 rootless A as B E F A
   await c.getByRole('radio', { name: 'V7 G7', exact: true }).check()
   await hold([59, 64, 65, 69], 'G9, rootless A', '59:3 64:13 65:♭7 69:9')
+  // P10-T8: the words name the 13th, and Slots lists the form held: B E F A, then B D F A
+  const press = (kind: string, notes: number[]) =>
+    page.evaluate(
+      ([k, n]) =>
+        (window as DevWindow).__keyflow!.inject((n as number[]).map((note) => ({ kind: k, note }))),
+      [kind, notes] as const,
+    )
+  await press('noteOn', [59, 64, 65, 69])
+  await expect(page.getByTestId('voicing-played')).toContainText(
+    'On a dominant, the 13th (the 6th, an octave up) can take the 5th’s place.',
+  )
+  await c.getByRole('combobox', { name: 'Compare layout' }).selectOption('Slots')
+  const slot = c.locator('.learn-slots li[data-played] span')
+  await expect(slot).toHaveText('B E F A')
+  await press('noteOff', [64])
+  await press('noteOn', [62])
+  await expect(slot).toHaveText('B D F A')
+  await press('noteOff', [59, 62, 65, 69])
 })
 
 // P10-T5: the jazz set fits each layout at both sizes, under a 7th's two-line title in 3rd
@@ -789,6 +807,18 @@ test('the jazz shapes fit the view in every compare layout', async ({ page }) =>
     for (const name of ['Line', 'Slots', 'Big name']) {
       await layout.selectOption({ label: name })
       await expectViewFitsEverywhere(page, `with ${chord}'s jazz shapes, ${name}`)
+      if (chord !== 'V7 C♯7') continue
+      // P10-T8: the longest words, a dominant's rootless shape with its 13th: E♯ A♯ B D♯
+      const t = [65, 70, 71, 75]
+      const press = (kind: string) =>
+        page.evaluate(
+          ([k, n]) => (window as DevWindow).__keyflow!.inject(n.map((note) => ({ kind: k, note }))),
+          [kind, t] as const,
+        )
+      await press('noteOn')
+      await expect(page.getByTestId('voicing-said')).toHaveText('C♯9, rootless A')
+      await expectViewFitsEverywhere(page, `with C♯9's 13th form played, ${name}`)
+      await press('noteOff')
     }
   }
 })

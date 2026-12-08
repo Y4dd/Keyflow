@@ -22,8 +22,9 @@ export const useLibraryStore = create<{
   hearing: boolean
   /** Which button's Hear is playing, so only it reads Stop: Hear each's, or Hear it's (the default). */
   heard: 'each' | 'it'
-  /** The pinned voicing the keys hold now (P8-T7), for the live label; null outside the compare. */
-  played: { item: string; label: string; chord: readonly number[] } | null
+  /** The pinned voicing the keys hold now (P8-T7), for the live label; null outside the compare.
+   *  `alt`: held in its other form, a dominant's 13th for its 5th (P10-T8). */
+  played: { item: string; label: string; chord: readonly number[]; alt?: true } | null
 }>(() => ({
   key: null,
   pick: null,

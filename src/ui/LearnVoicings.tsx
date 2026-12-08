@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { createHeldNotes, type HeldNotes } from '../analysis/recognize.ts'
+import { checkChord, createHeldNotes, type HeldNotes } from '../analysis/recognize.ts'
 import { inputBus } from '../input/bus.ts'
 import { hearEach, heldVoicing, marksOf, voicingOf } from '../practice/library.ts'
 import { useAudioStore } from '../state/audio.ts'
@@ -16,9 +16,11 @@ const MAX_PINS = 3
 function name(held: HeldNotes, pins: ReturnType<typeof voicingOf>[]) {
   const notes = held.notes()
   const v = heldVoicing(notes, pins)
-  if ((v?.item ?? null) !== (useLibraryStore.getState().played?.item ?? null))
+  const alt = !!v?.alt && !checkChord(notes, v.tones, v.mode).ok
+  const was = useLibraryStore.getState().played
+  if ((v?.item ?? null) !== (was?.item ?? null) || alt !== !!was?.alt)
     useLibraryStore.setState({
-      played: v ? { item: v.item, label: v.label, chord: v.chord } : null,
+      played: v ? { item: v.item, label: v.label, chord: v.chord, ...(alt && { alt }) } : null,
     })
   sound(v && marksOf(notes, v.labels))
 }
@@ -116,7 +118,7 @@ export function LearnVoicings({ items, layout }: { items: string[]; layout: Comp
             {shown.map((v) => (
               <li key={v.item} data-played={v === now || undefined}>
                 <strong>{v.label}</strong>
-                <span>{v.names.join(' ')}</span>
+                <span>{(v === now && played?.alt ? v.altNames! : v.names).join(' ')}</span>
               </li>
             ))}
           </ul>
