@@ -173,10 +173,18 @@ Pin two or three voicings of one chord (such as Dm7, rootless Dm9 and F/G) and h
   
   The pick becomes the only one, and the menu and the other two go (a `shortcut:` in `LearnPanel.tsx` and `LearnVoicings.tsx`).
 
-### P8-T8: Design round (phase end)
+### P8-T8: Design round (phase end) [done 2026-12-08]
 **Depends on:** P8-T1 to P8-T7. **Model:** Opus.
 
 One Impeccable audit of the phase's screens: Learn's rows, the chord label, compare slots and the toggles. Check every new learner-facing line against the Instructional-design checklist. At most three fix tasks, written in the report for the Main Agent to add; everything else goes to `docs/backlog.md`.
+
+**Built:** The audit is [`design/audit-2026-12-08-p8.md`](../design/audit-2026-12-08-p8.md), with its cited shots. It scored 16/20 (Good): on-theme, no red, no notation, nothing under 14px, every state fits, and no new detector finding.
+- **Two fix tasks** were given to the Main Agent (P8-T9 and P8-T10). Both break a checklist rule whatever layout P8-T7's taste round picks:
+  - Learn's keys keep the shown chord's marks while a voicing or progression sounds (rule 6).
+  - A slash voicing is offered with no why, and its unit counts in steps (rules 10 and 1).
+- **Nine smaller findings** went to `docs/backlog.md`.
+- **Left to P8-T7's taste round:** the Compare layout menu and the Slots layout's gaps. If Slots is picked, its held slot needs a mark other than a pin's bone fill.
+- **Not covered:** the P8-T1, T4 and T5 screens were read from source, not shot. Firefox wasn't shot.
 
 ---
 
