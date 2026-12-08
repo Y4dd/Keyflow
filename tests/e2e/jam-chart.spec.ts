@@ -62,13 +62,25 @@ test('a chart typed and built from the buttons plays, the keys and the readout f
   await field(page).fill('| Dm7 | Xq |')
   await expect(line(page)).toHaveText('Bar 2: Not a chord or numeral: Xq.')
   await startSound(page)
-  await expect(transport(page).getByRole('button', { name: 'Play' })).toBeDisabled()
+  const play = transport(page).getByRole('button', { name: 'Play' })
+  await expect(play).toBeDisabled()
+  // the top line names the blocker, not Play, and Play isn't the yellow step (P7-T11)
+  const top = page.getByTestId('jam-line')
+  await expect(top).toHaveText('Fix bar 2 to play.')
+  await expect(play).not.toHaveClass(/primary/)
+  await field(page).fill('| Hm7 |')
+  await expect(top).toHaveText('Fix bar 1 to play.')
+  await field(page).fill('')
+  await expect(top).toHaveText('Type a chord to play.')
+  await expect(play).toBeDisabled()
 
   // a button adds a bar of the key's chord
   await field(page).fill('| Dm7 |')
   await panel(page).getByRole('button', { name: 'Add a bar of G7, V7' }).click()
   await expect(field(page)).toHaveValue('| Dm7 | G7 |')
   await expect(line(page)).toHaveText('2 bars in C major, then again from the top.')
+  await expect(top).toHaveText(/^Press Play, then solo in C major pentatonic/)
+  await expect(play).toHaveClass(/primary/)
   // its key offers both modes, a secondary dominant is a button too
   await expect(
     transport(page)

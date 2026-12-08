@@ -328,12 +328,18 @@ One Impeccable audit of the phase's screens (Today and its blocks, the groove pa
 - **Doctor:** the design sidecar is stale (`/impeccable document` refreshes it), and DESIGN.md is 73 KB (compacting it needs the user's consent). Neither was run.
 - **Not covered:** the lick, Match and lab blocks, the chart while it plays, and Firefox. The detector ran on source.
 
-### P7-T11: Jam's top line names what blocks Play (P7-T8 fix 1)
+### P7-T11: Jam's top line names what blocks Play (P7-T8 fix 1) [done 2026-12-08]
 **Depends on:** P7-T10. **Model:** Sonnet.
 
 With Your chart chosen and a bar that doesn't read (or an empty field), Play is disabled, yet Jam's top line still says "Press Play, then solo in …" (rule 3). While Play is disabled for the chart, the top line names the blocker instead: the chart panel's own reason ("Fix bar 2 to play."), or "Type a chord to play." for an empty chart. Fold in dimming the disabled Play's yellow if the backlog entry covers it.
 - **Automated:** in Jam's chart spec, `| Hm7 |` makes the top line name bar 1 and not say "Press Play"; an empty field says to type a chord; a good chart brings "Press Play" back.
 - **Manual:** none.
+
+**Built:**
+- **The blocker:** `chartBlocker()` (`state/groove.ts`) gives why Your chart can't play: "Fix bar N to play." for the first bar that doesn't read, "Type a chord to play." for an empty field, or null.
+- **Where it shows:** Jam's (and Comp's) top line says it in place of "Press Play", and before an exercise's "Press Record", but after "Start audio", so the steps still come one at a time. Play's tip says the same.
+- **Play's yellow:** Play loses its yellow while blocked, since fixing the chart is the step. This settles the backlog's "A disabled Play keeps its yellow".
+- **Automated:** `jamLine.test.ts` covers the order. `jam-chart.spec.ts` covers bar 2 and then `| Hm7 |` naming their bar, an empty field asking for a chord, Play not yellow, and a good chart bringing "Press Play" and the yellow back.
 
 ### P7-T12: an unscored Today block's end offers the next block (P7-T8 fix 2)
 **Depends on:** P7-T2. **Model:** Opus.

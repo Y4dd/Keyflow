@@ -133,6 +133,18 @@ const get = useGrooveStore.getState
 export const grooveOf = (id: string): Groove =>
   id === CHART_ID ? jamChart().groove : (GROOVES.find((g) => g.id === id) ?? first)
 
+/**
+ * Why Jam's chart can't play, said where "Press Play" would be (P7-T11), or null when it can (or
+ * isn't the groove).
+ */
+export function chartBlocker(): string | null {
+  if (get().grooveId !== CHART_ID) return null
+  const { chart, problems } = jamChart()
+  if (chart) return null
+  const bad = problems.findIndex((p) => p !== null)
+  return bad < 0 ? 'Type a chord to play.' : `Fix bar ${bad + 1} to play.`
+}
+
 /** Jam's chart read: its timeline, or null with each bar's problem; and as a groove. */
 export interface ReadJamChart {
   chart: Chart | null

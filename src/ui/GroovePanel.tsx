@@ -22,7 +22,7 @@ import { CHART_ID } from '../grooves/chart.ts'
 import {
   groove,
   grooveOf,
-  jamChart,
+  chartBlocker,
   scalesOf,
   shownGroove,
   shownTick,
@@ -267,6 +267,8 @@ export function GrooveNote() {
     route === 'jam' ? EXERCISES.find((e) => e.id === s.exercise) : undefined,
   )
   const mode = shownGroove().key.mode // a run's progression has its own
+  useGrooveStore((s) => s.chart) // its blocker follows the chart's text
+  const blocked = chartBlocker()
   const text = jamLine({
     route: route === 'comp' ? 'comp' : 'jam',
     groove: grooveOf(grooveId).name,
@@ -281,6 +283,7 @@ export function GrooveNote() {
     recording,
     replaying,
     bars: EXERCISE.bars,
+    blocked: blocked ?? undefined,
   })
   return (
     <p className="jam-line" data-testid="jam-line">
@@ -373,7 +376,8 @@ export function Transport() {
   // Jam's chart (P7-T10): its key offers both modes, and a bar that doesn't read can't play
   useGrooveStore((s) => s.chart)
   const charted = grooveId === CHART_ID
-  const unread = charted && jamChart().chart === null
+  const blocked = chartBlocker()
+  const unread = blocked !== null
   const options = useRef<HTMLDetailsElement>(null)
 
   // Like the sound drawer, open options close on Escape or a press outside them, and give way to
@@ -425,17 +429,14 @@ export function Transport() {
       <button
         type="button"
         // the Licks panel's step is the yellow one while it shows (P6-T4)
-        className={running && !playing && !licksOpen ? 'transport-play primary' : 'transport-play'}
+        // nor while the chart can't play: fixing it is the step, which the top line names (P7-T11)
+        className={
+          running && !playing && !licksOpen && !unread ? 'transport-play primary' : 'transport-play'
+        }
         data-on={playing}
         aria-keyshortcuts="Enter"
         disabled={!running || (unread && !playing)}
-        title={
-          unread
-            ? jamChart().problems.length > 0
-              ? 'A bar of your chart doesn’t read.'
-              : 'Your chart has no bars yet.'
-            : undefined
-        }
+        title={blocked ?? undefined}
         onClick={playing ? groove.stop : groove.play}
       >
         <TransportIcon playing={playing} />

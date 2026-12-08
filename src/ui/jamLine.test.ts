@@ -24,6 +24,13 @@ describe('jamLine', () => {
     )
   })
 
+  it('names what keeps Play from starting in place of Play (P7-T11)', () => {
+    const blocked = { ...base, playing: false, blocked: 'Fix bar 2 to play.' }
+    expect(jamLine(blocked)).toBe('Fix bar 2 to play.')
+    expect(jamLine({ ...blocked, exercise: 'Target the 3rd' })).toBe('Fix bar 2 to play.')
+    expect(jamLine({ ...blocked, running: false })).toMatch(/^Start audio/)
+  })
+
   it('gives one step at a time: sound, then Play', () => {
     expect(jamLine({ ...base, running: false, playing: false })).toBe(
       'Start audio to solo in F♯ minor pentatonic.',
