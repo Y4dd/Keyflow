@@ -34,13 +34,50 @@ The plan:
 
 **Order** (planned 2026-12-08): P9-T1 and P9-T3 are check-free and build within the cap. P9-T2 follows P9-T1 and P5-T12, which also reshapes the Song view. P9-T4 waits for P9-T3's numbers and the user's yes. P9-T5 after P9-T2. P9-T6 last. Every learner-facing line follows the Instructional-design checklist.
 
-### P9-T1: Chord suggestions from the song (pure)
+### P9-T1: Chord suggestions from the song (pure) [done 2026-12-08]
 **Depends on:** P5-T4, P8-T1. **Model:** Opus.
 
 A chroma per beat on the song's grid, in the key worker, reusing `src/analysis/key.ts`'s FFT and chromagram. The chroma is matched against chord templates: triads, sixths, sevenths and sus chords. Chords in the confirmed key rank higher. Smoothing across beats (an HMM, or an equivalent) keeps a chord from flickering.
 - **Output:** for each bar, the top chord and two alternates with a confidence, split at the beat where the chord changes.
 - **Repeats:** groups of similar bars, found by comparing their chromas.
 - **Automated:** synthetic songs in known chords, including a two-chord bar and a repeat. `songs-local.spec.ts` reports each bar's top suggestion against the user's own charts, as a local accuracy line; nothing is committed. No manual check.
+
+**Built:**
+- **Chroma once, bars on read:** `src/analysis/chords.ts` (pure).
+  - A worker (`key.worker.ts`'s new `chords` request, its own instance so the key answers first) takes the song mixed down to about 11 kHz (a box filter, a `shortcut`).
+  - Every 1024 samples (0.09 s) it reads a 4096-sample window: a chord band (100 Hz to 2 kHz) and a bass band (40 to 130 Hz).
+  - `src/state/songChords.ts` keeps those frames. `chordSuggestions()` pools them into the grid's beats and decodes them in the confirmed key when read, cached while the frames, grid, key and duration are the same objects. A grid nudge, Half or a key pick never re-runs the FFT.
+  - A four-minute song's frames take about 1 to 6 s in Chromium.
+- **key.ts:** `pitchClassBins`, `spectrum` and `foldChroma` are taken out of `chromagram`. Its output is bit-identical to before, checked against `main`'s on test data.
+- **Scoring:** `scoreBeats` is apart from `decodeChords`, so P9-T3's model can replace only the scores. A beat's score for each of 12 roots × 14 qualities is the chord band's correlation with the template, plus 0.5 × the bass's share on the root, which tells C6 from Am7.
+  - The qualities: triads, aug, sus2, sus4, 6, m6, 7, maj7, m7, m7♭5, dim7 and 7sus4. Every one writes as a numeral in every key, which the test checks, so P9-T2 can put any suggestion in the chart.
+- **Decoding:** Viterbi over beats.
+  - A change costs 1, 3, 2 or 3 (log) on beats 1 to 4. A chord in the key (its scale, or harmonic minor's) gets +1, and the rare qualities get log-odds against them (6 −1.5, sus4 −3, sus2 −4.5, aug −6…).
+  - Each bar splits where the path changes. A segment's top chord is the path's, and its two alternates come from the mean softmax over the segment's beats, which also gives each chord's confidence.
+- **Repeats:** each bar's `repeatOf` is the first earlier bar whose four beats' chromas correlate at 0.8 or more.
+- **Tuning (in-sample, a `shortcut`):** on the user's three songs:
+  - the chroma's compression went from 100 (the key's) to 10;
+  - the rare-quality priors were added (sus2 and 7sus4 had taken most bars);
+  - switches were made cheaper.
+  - Mean top-1 went from about 30% to 70% of bars.
+- **Dev hook:** `__keyflow.chords()`. `songChords.ts` is imported only by the dev tools until P9-T2's editor imports it, so the production app doesn't read chords yet.
+- **The accuracy line:** `tests/e2e/chordAccuracy.ts`, shared with P9-T3. The spec prints `[songs] chords <file>: N bars, top-1 x%, top-3 y% (shift r+b)`, numbers only.
+  - Every full bar on the grid in use is scored, the chart read as a loop.
+  - The scored chord is each bar's first, read mid-beat at or just before its slot's middle, never on a beat line, where rounding would pick a side of a change (review).
+  - A hit is the same root and third, bass ignored.
+  - With no `firstBeat` (none of the user's songs has one), the best of the chart's bar rotations × 4 beat shifts is taken.
+  - First line (2026-12-08, Chromium and Firefox alike): 104 bars 65% / 87%, 160 bars 48% / 63%, 22 bars 100% / 100%. The loop charts don't cover intros or variations, which caps it.
+- **Tests:** `chords.test.ts` uses synthetic songs with overtones, a bass and clicks, on a grid off the frame boundaries:
+  - a progression of sevenths and a triad;
+  - a two-chord bar split at beat 3;
+  - an out-of-key chord, with and without a key;
+  - C6 against Am7, and sus4;
+  - a repeated loop's groups;
+  - silence;
+  - the downmix;
+  - the numeral vocabulary.
+  - `songs-local.spec.ts`'s synthetic a.wav asserts top-1 100% in CI.
+  - `chordAccuracy.spec.ts` (no page) checks the scorer: a rotated, shifted chart with a two-chord bar, the `%` and numeral skips, and the root-and-third rule.
 
 ### P9-T2: Write the chart on the waveform
 **Depends on:** P9-T1, P5-T12. **Model:** Opus.

@@ -127,10 +127,11 @@ export function beatChroma(
     let [from, to] = [frameAt(start), frameAt(start + beat)]
     while (from < count && centre(from) < start) from++
     while (to >= 0 && centre(to) >= start + beat) to--
+    ;[from, to] = [Math.max(0, from), Math.min(count - 1, to)]
     if (from > to) from = to = Math.min(count - 1, Math.max(0, frameAt(start + beat / 2)))
     const sum = new Array<number>(PER_FRAME).fill(0)
-    for (let f = Math.max(0, from); f <= Math.min(count - 1, to); f++)
-      for (let i = 0; i < PER_FRAME; i++) sum[i]! += frames[f * PER_FRAME + i]!
+    for (let f = from; f <= to; f++)
+      for (let i = 0; i < PER_FRAME; i++) sum[i]! += frames[f * PER_FRAME + i]! / (to - from + 1)
     return { start, chroma: sum.slice(0, 12), bass: sum.slice(12) }
   })
 }
@@ -207,7 +208,7 @@ export interface BarSuggestion {
   start: number
   /** The chords as they change in the bar: the beat each starts on (0 to 3), best guess first, then two alternates. */
   segments: { beat: number; chords: ChordGuess[] }[]
-  /** The first bar that sounds like this one (its own index when none before it does). */
+  /** The first bar of the group that sounds like this one: a bar joins the first group whose first bar it matches, or starts its own. */
   repeatOf: number
 }
 
@@ -280,7 +281,7 @@ export function decodeChords(
     bars.push({ start: beats[first]!.start, segments, repeatOf: bar })
   }
 
-  // repeats: each bar joins the first earlier bar its beats' chromas match
+  // repeats: each bar joins the first group whose first bar its beats' chromas match
   const shape = (bar: number) =>
     beats.slice(bar * BEATS_PER_BAR, (bar + 1) * BEATS_PER_BAR).flatMap((b) => b.chroma)
   const heads: number[] = []

@@ -134,8 +134,10 @@ async function checkSong(page: Page, c: SongCase, input: Input): Promise<string[
   const suggested = await page.evaluate(() => (window as DevWindow).__keyflow!.chords()!)
   const barLength = (4 * 60) / grid.bpm
   const suggestAt = (t: number) => {
-    const b = suggested[Math.floor((t - grid.offset) / barLength)]
-    const beat = b ? Math.floor((t - b.start) / (barLength / 4)) : 0
+    const index = Math.floor((t - grid.offset) / barLength)
+    const b = suggested[index]
+    // the beat from the same base as the bar, so rounding can't put it at -1
+    const beat = Math.max(0, Math.floor((t - grid.offset) / (barLength / 4)) - 4 * index)
     return b?.segments.findLast((s) => s.beat <= beat)?.chords ?? []
   }
   const duration = (await info(page)).duration

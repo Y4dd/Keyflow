@@ -1,7 +1,9 @@
 // How well chord suggestions match a typed chart (P9-T1's accuracy line; P9-T3 scores its model
 // with the same code, so the numbers compare). The rule:
 // - every full bar on the grid, the chart a loop (bar n reads chart bar n mod its length);
-// - each bar's first chord, read at the middle of its own slot (a bar of two chords: beat 2);
+// - each bar's first chord, read mid-beat at or just before its slot's middle (a bar of one chord:
+//   the middle of beat 2; of two or more: of beat 1), never on a beat line, where the read would
+//   pick a side of a change by rounding;
 //   "%", an empty bar and a numeral are skipped;
 // - a hit is the same root and the same third (major, minor, or none for sus), bass ignored;
 // - with no known first downbeat, the chart's bar 1 is the best (by top-1) of its bar rotations
@@ -60,7 +62,8 @@ export function chordAccuracy(
         const chords = typed[(n + rotate) % typed.length]!
         const want = chords[0] && chords[0] !== '%' ? rootAndThird(chords[0]) : null
         if (want === null) continue
-        const got = suggestAt(start + shift * beat + n * bar + bar / chords.length / 2).map(
+        const slot = 4 / chords.length // beats
+        const got = suggestAt(start + (shift + n * 4 + Math.ceil(slot / 2) - 0.5) * beat).map(
           candidateKey,
         )
         bars++
