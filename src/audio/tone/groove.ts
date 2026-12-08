@@ -15,8 +15,8 @@ import {
   transpose,
   type Groove,
   type KitId,
+  GROOVE_PARTS,
   type KitSetId,
-  type PartsId,
 } from '../../grooves/groove.ts'
 import { BAR_TICKS, barEvents, countInEvents, type GrooveEvent } from '../../grooves/schedule.ts'
 import { currentJazzSet } from '../presets/index.ts'
@@ -26,15 +26,7 @@ import type { GroovePartPreset } from './mixer.ts'
 
 export type GroovePart = 'bass' | 'chords'
 
-/**
- * The sounds each groove's parts play (Groove.parts). Funk's bass is clean, so it sits under a lead
- * (P1-T3b); the jazz backing's (P10-T3) is the upright bass under either comping keys.
- */
-export const GROOVE_PARTS: Record<PartsId, Record<GroovePart, GroovePartPreset>> = {
-  funk: { bass: 'round-bass', chords: 'ep-keys' },
-  'jazz-ep': { bass: 'upright-bass', chords: 'mellow-ep' },
-  'jazz-grand': { bass: 'upright-bass', chords: 'comp-grand' },
-}
+export { GROOVE_PARTS }
 
 export interface GrooveSettings {
   groove: Groove

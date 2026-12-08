@@ -201,4 +201,6 @@ export type PresetId =
   | 'rubber-bass'
   | 'funk-pluck'
   | 'drawbar-organ'
+/** The jazz backing's sounds (P10-T3): the grooves play them; not in the sound picker. */
+export type BackingPresetId = 'upright-bass' | 'mellow-ep' | 'comp-grand'
 export type KnobValues = Record<string, number>

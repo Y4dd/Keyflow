@@ -1,11 +1,12 @@
 import { Fragment, useEffect, useRef, type ChangeEvent } from 'react'
 import { MAX_LEVEL_DB, MIN_LEVEL_DB, type Channel } from '../audio/mixer.ts'
-import type { PresetId } from '../audio/presets/types.ts'
+import type { BackingPresetId, PresetId } from '../audio/presets/types.ts'
 import { audio, useAudioStore } from '../state/audio.ts'
 import { GROOVES } from '../grooves/library.ts'
 import type { ScaleId } from '../music/harmony.ts'
 import type { Wheels } from '../music/highlight.ts'
 import {
+  GROOVE_PARTS,
   harmonyAt,
   KIT_SETS,
   KITS,
@@ -184,14 +185,12 @@ export function StopGroove() {
   )
 }
 
-// The groove's bass and chords keep their sounds' colours on their sliders (One Colour Per Sound),
-// Round Bass and EP Keys (GROOVE_PARTS.funk), as the transport note names them.
-// shortcut: the funk parts' colours over P10-T3's jazz audition too; give the jazz sounds tokens
-// when P10-T4's grooves play them.
-const MIX_ROWS: { channel: Channel; label: string; sound?: PresetId }[] = [
+// The groove's bass and chords keep their sounds' colours on their sliders (One Colour Per Sound):
+// the groove's own parts (GROOVE_PARTS), Round Bass and EP Keys unless a jazz groove plays.
+const MIX_ROWS: { channel: Channel; label: string; part?: 'bass' | 'chords' }[] = [
   { channel: 'drums', label: 'Drums' },
-  { channel: 'bass', label: 'Bass', sound: 'round-bass' },
-  { channel: 'chords', label: 'Chords', sound: 'ep-keys' },
+  { channel: 'bass', label: 'Bass', part: 'bass' },
+  { channel: 'chords', label: 'Chords', part: 'chords' },
   { channel: 'you', label: 'Your synth' },
 ]
 
@@ -203,11 +202,13 @@ export function Mix() {
   const { channels, youPlayBass } = useAudioStore((s) => s.mixer)
   const split = useAudioStore((s) => s.layout.split)
   const bassYours = youPlayBass && split
+  const parts = useGrooveStore((s) => grooveOf(s.grooveId).parts ?? 'funk')
   return (
     <section className="card mix" aria-label="Mix" data-testid="mix">
       <div className="knobs mix-rows">
-        {MIX_ROWS.map(({ channel, label, sound }) => {
+        {MIX_ROWS.map(({ channel, label, part }) => {
           const { db, muted } = channels[channel]
+          const sound: PresetId | BackingPresetId | undefined = part && GROOVE_PARTS[parts][part]
           const silent = muted || (channel === 'bass' && bassYours)
           return (
             <Fragment key={channel}>

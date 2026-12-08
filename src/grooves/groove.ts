@@ -43,6 +43,16 @@ export const DEFAULT_KIT_SET: KitSetId = 'dry-room'
  */
 export type PartsId = 'funk' | 'jazz-ep' | 'jazz-grand'
 
+/**
+ * The sounds each groove's parts play (Groove.parts), as preset ids. Funk's bass is clean, so it
+ * sits under a lead (P1-T3b); the jazz backing's (P10-T3) is the upright bass under either keys.
+ */
+export const GROOVE_PARTS = {
+  funk: { bass: 'round-bass', chords: 'ep-keys' },
+  'jazz-ep': { bass: 'upright-bass', chords: 'mellow-ep' },
+  'jazz-grand': { bass: 'upright-bass', chords: 'comp-grand' },
+} as const satisfies Record<PartsId, Record<'bass' | 'chords', string>>
+
 /** A groove's own kit. */
 export const kitOf = (g: { kit?: KitId }): KitId => g.kit ?? 'funk'
 

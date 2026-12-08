@@ -81,3 +81,48 @@ describe('degree colours', () => {
       }
   })
 })
+
+// The P7-T8 audit's measure, CIE76 ΔE in CIELAB: what it found too near (11 to 18) is held apart.
+function cielab(rgb: Rgb): [number, number, number] {
+  const [r, g, b] = rgb.map(lin) as [number, number, number]
+  const f = (t: number) => (t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116)
+  const x = f((0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.95047)
+  const y = f(0.2126 * r + 0.7152 * g + 0.0722 * b)
+  const z = f((0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.08883)
+  return [116 * y - 16, 500 * (x - y), 200 * (y - z)]
+}
+const deltaE = (p: Rgb, q: Rgb) => {
+  const [a, b] = [cielab(p), cielab(q)]
+  return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])
+}
+
+describe('sound colours', () => {
+  it('match index.css', () => {
+    for (const token of new Set(Object.values(SOUND_TOKEN)))
+      expect(parseHex(new RegExp(`--${token}: (#[0-9a-f]{6})`).exec(css)![1]!), token).toEqual(
+        THEME[token],
+      )
+  })
+
+  it('stand apart from each other, the tags, now, done, kraft and bone (P7-T8 audit)', () => {
+    const sounds = [...new Set(Object.values(SOUND_TOKEN))]
+    const others = [
+      ...sounds,
+      ...(['now', 'done', 'kraft', 'bone'] as const),
+      ...sets[0]!.colours.map(({ d }) => `deg-${d}`),
+    ]
+    const rgb = (t: string) =>
+      (THEME as Record<string, Rgb>)[t] ??
+      parseHex(new RegExp(`--${t}: (#[0-9a-f]{6})`).exec(css)![1]!)!
+    for (const s of sounds)
+      for (const o of others)
+        if (o !== s) expect(deltaE(rgb(s), rgb(o)), `${s} vs ${o}`).toBeGreaterThan(17)
+  })
+
+  it('are light enough that a slider in their colour keeps its dark track', () => {
+    // seen in Chromium: a darker accent-color (the upright's first two bronzes, luminance 0.15 and
+    // 0.22) turned the unfilled part of the Mix panel's track white
+    for (const s of new Set(Object.values(SOUND_TOKEN)))
+      expect(luminance(THEME[s]), s).toBeGreaterThan(0.25)
+  })
+})

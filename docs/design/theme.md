@@ -46,12 +46,16 @@ Restrained ground, committed sticker colours. Every colour has a job.
 | `--tines` | `#3fcfc0` | **Warm Tines** (added in P1-T3b) |
 | `--lab` | `#d27cff` | **Lab Synth** (added in P6-T1) |
 | `--velvet` | `#e864b8` | **Velvet Lead** (added in P7-T6) |
-| `--rubber` | `#28acdc` | **Rubber Bass** (added in P7-T6) |
-| `--pluck` | `#acdc28` | **Funk Pluck** (added in P7-T6) |
-| `--organ` | `#58b888` | **Soul Organ** (added in P7-T6) |
+| `--rubber` | `#009cc0` | **Rubber Bass** (added in P7-T6; moved off EP Keys' blue after P7-T8's audit) |
+| `--pluck` | `#a8d818` | **Funk Pluck** (added in P7-T6; moved off the 7th's tag after P7-T8's audit) |
+| `--organ` | `#34a47c` | **Soul Organ** (added in P7-T6; moved off `--done` after P7-T8's audit) |
+| `--upright` | `#bc8404` | **Upright Bass**, the jazz backing's (P10-T3): the Mix panel's Bass slider over a jazz groove |
+| `--mellow` | `#8094b8` | **Mellow EP**, the jazz backing's (P10-T3): its Chords slider |
+| `--grand` | `#8cc4ac` | **Comping Grand**, the jazz backing's (P10-T3): its Chords slider |
 | `--now` | `#ffd25a` | The next thing to do: the current step, the primary button, hints |
 | `--done` | `#7fd49b` | Done or connected |
 
+- Every sound stays over 17 ΔE76 from every other sound, the tags, `--now`, `--done`, `--kraft` and `--bone`, and light enough (luminance over 0.25) that a slider in its colour keeps its dark track (`palette.test.ts`).
 - Text on stickers and on the primary button is `--bin`, never white.
 - **No red anywhere.** A problem (sound failed, MIDI refused) is a `--now` hint with one clear next step. Out-of-scale notes will be dimmed, never red (Phase 1).
 - Meaning never rides on colour alone. State also shows in shape: a done step has a ✓, the current step has a solid outline, a step still to do has a dashed one. A selected sleeve is raised and carries a sticker. A disabled control is dimmed.

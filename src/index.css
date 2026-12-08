@@ -37,9 +37,15 @@
   --tines: #3fcfc0;
   --lab: #d27cff;
   --velvet: #e864b8;
-  --rubber: #28acdc;
-  --pluck: #acdc28;
-  --organ: #58b888;
+  /* sounds apart from each other, the tags, now, done, kraft and bone (palette.test: over 17 ΔE76;
+     the P7-T8 audit's three and the jazz sounds were picked at 20 or more) */
+  --rubber: #009cc0;
+  --pluck: #a8d818;
+  --organ: #34a47c;
+  /* the jazz backing's sounds (P10-T3), on the Mix sliders while a jazz groove plays */
+  --upright: #bc8404;
+  --mellow: #8094b8;
+  --grand: #8cc4ac;
   --now: #ffd25a;
   --done: #7fd49b;
   /* Chord-tone tags by degree (P4-T7): stickers with `bin` text, none red, none a sound's. */
@@ -1460,6 +1466,18 @@ input[type='range'] {
 
 [data-sound='drawbar-organ'] {
   --sound: var(--organ);
+}
+
+[data-sound='upright-bass'] {
+  --sound: var(--upright);
+}
+
+[data-sound='mellow-ep'] {
+  --sound: var(--mellow);
+}
+
+[data-sound='comp-grand'] {
+  --sound: var(--grand);
 }
 
 /* Sleeves: the preset radios. The chosen one lifts out of the crate with an ON sticker. */

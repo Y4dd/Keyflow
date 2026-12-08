@@ -81,8 +81,8 @@ const ART: Record<PresetId, JSX.Element> = {
   // Rubber Bass (P7-T6): a ball bouncing lower each time.
   'rubber-bass': (
     <>
-      <rect width="140" height="140" fill="#28acdc" />
-      <rect y="112" width="140" height="28" fill="#1e86ad" />
+      <rect width="140" height="140" fill="#009cc0" />
+      <rect y="112" width="140" height="28" fill="#007894" />
       <path
         d="M6 30 Q22 112 38 112 Q56 50 74 112 Q88 76 102 112 Q112 94 122 112"
         stroke="#f1e8da"
@@ -95,10 +95,10 @@ const ART: Record<PresetId, JSX.Element> = {
   // Funk Pluck (P7-T6): short strings, one just plucked.
   'funk-pluck': (
     <>
-      <rect width="140" height="140" fill="#acdc28" />
-      <rect y="104" width="140" height="36" fill="#86ad1c" />
+      <rect width="140" height="140" fill="#a8d818" />
+      <rect y="104" width="140" height="36" fill="#85ab13" />
       {[20, 44, 92, 116].map((x) => (
-        <rect key={x} x={x - 3} y="28" width="6" height="76" fill="#86ad1c" />
+        <rect key={x} x={x - 3} y="28" width="6" height="76" fill="#85ab13" />
       ))}
       <path d="M68 28 Q84 66 68 104" stroke="#f1e8da" strokeWidth="6" fill="none" />
       <circle cx="68" cy="28" r="8" fill="#1c1512" />
@@ -107,10 +107,10 @@ const ART: Record<PresetId, JSX.Element> = {
   // Soul Organ (P7-T6): a row of drawbars pulled out to different lengths.
   'drawbar-organ': (
     <>
-      <rect width="140" height="140" fill="#58b888" />
+      <rect width="140" height="140" fill="#34a47c" />
       {[64, 88, 56, 40, 14, 28, 8, 22].map((h, i) => (
         <g key={i}>
-          <rect x={12 + i * 15} y="0" width="10" height={36 + h} fill="#3f8f67" />
+          <rect x={12 + i * 15} y="0" width="10" height={36 + h} fill="#267d5e" />
           <rect x={10 + i * 15} y={36 + h} width="14" height="10" fill="#f1e8da" />
         </g>
       ))}

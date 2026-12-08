@@ -198,7 +198,8 @@ test('renders the chart in its style, chord by chord, with the drums and bass on
 
 // P10-T3's taste round: the audition backing plays the brushes and the jazz parts, and a new jazz
 // set rebuilds them under the groove (one kit at a time), leaving nothing held; it stays after a
-// reload. Each set's sounds are held to the target by the sound audit.
+// reload, and the Mix sliders wear its sounds' colours. Each set's sounds are held to the target
+// by the sound audit.
 test('the jazz audition plays the brushes, and Jazz set switches them while it plays', async ({
   page,
 }) => {
@@ -208,6 +209,11 @@ test('the jazz audition plays the brushes, and Jazz set switches them while it p
   await panel(page).getByRole('combobox', { name: 'Drums and bass' }).selectOption({
     label: 'Jazz sounds: grand (audition)',
   })
+  // the Mix sliders take the backing's own sounds' colours (One Colour Per Sound)
+  await page.getByRole('radio', { name: 'Mix', exact: true }).check()
+  const mix = page.getByTestId('mix')
+  await expect(mix.locator('[data-sound="upright-bass"]')).toContainText('Bass')
+  await expect(mix.locator('[data-sound="comp-grand"]')).toContainText('Chords')
   const jazzSet = async () =>
     (await sound(page, 'Main sound')).getByRole('combobox', { name: 'Jazz set' }) // starts sound
   await expect(await jazzSet()).toHaveValue('club')

@@ -3,7 +3,7 @@
 // theme's :root values (P3-T15), which unit tests and a page without the tokens draw with. Call
 // loadPalette() once at startup, before the first draw.
 
-import type { PresetId } from '../../audio/presets/types.ts'
+import type { BackingPresetId, PresetId } from '../../audio/presets/types.ts'
 import type { Degree } from '../../music/degrees.ts'
 import type { Rgb } from './keys.ts'
 
@@ -26,9 +26,12 @@ export const THEME = {
   tines: [63, 207, 192],
   lab: [210, 124, 255],
   velvet: [232, 100, 184],
-  rubber: [40, 172, 220],
-  pluck: [172, 220, 40],
-  organ: [88, 184, 136],
+  rubber: [0, 156, 192],
+  pluck: [168, 216, 24],
+  organ: [52, 164, 124],
+  upright: [188, 132, 4],
+  mellow: [128, 148, 184],
+  grand: [140, 196, 172],
   'deg-r': [251, 169, 82],
   'deg-3': [253, 149, 220],
   'deg-5': [115, 237, 250],
@@ -53,7 +56,7 @@ export const DEGREE_TOKEN: Record<Degree, Token> = {
 }
 
 /** Each sound's token (One Colour Per Sound). */
-export const SOUND_TOKEN: Record<PresetId, Token> = {
+export const SOUND_TOKEN: Record<PresetId | BackingPresetId, Token> = {
   'funk-lead': 'funk',
   'wobble-bass': 'wobble',
   'ep-keys': 'keys',
@@ -64,6 +67,9 @@ export const SOUND_TOKEN: Record<PresetId, Token> = {
   'rubber-bass': 'rubber',
   'funk-pluck': 'pluck',
   'drawbar-organ': 'organ',
+  'upright-bass': 'upright',
+  'mellow-ep': 'mellow',
+  'comp-grand': 'grand',
 }
 
 export const css = ([r, g, b]: Rgb, alpha = 1): string =>
