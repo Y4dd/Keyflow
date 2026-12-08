@@ -90,7 +90,7 @@ A clean pass of a step offers the next one. The waiting steps are practice: not 
 - **Today:** a Comp block ends only when a run is logged (`apply.ts`), so a block on a new progression ends only once the learner reaches In time. That's left to P11-T1/T2.
 - Automated: `comprun.test.ts` (steps, shells of every item, each step's test, `stepShape`, the hold tick, both results) and `comp.spec.ts` (Roots opening, the backing frozen on a chord with no or a wrong key, going on with its root, Stop during a wait leaving no note, a wait on the last chord and its line, a pass with no wait moving to Shells, Shells needing the whole shell, In time alone logging, a rated progression opening at In time) in Chromium and Firefox. `apply.spec` and the older `comp.spec` runs choose In time. `topbar-line.spec` measures the step lines. No schema change. Under heavy local load (two browsers, repeated) Firefox's audio clock can fall more than a beat behind the sim's wall-clock presses, so the ladder spec can fail there, as the base commit's "run in shells" does under the same load.
 
-### P11-T4: Say the names
+### P11-T4: Say the names [done 2026-12-08]
 **Depends on:** P11-T2. **Model:** Opus.
 
 Saying the note names aloud while playing a new chord or scale helps it stick. Evidence: the production effect, where saying an item aloud makes it more memorable than reading it silently ([MacLeod et al. 2010](https://uwaterloo.ca/memory-attention-cognition-lab/sites/default/files/uploads/files/jeplmc10-2.pdf); [review](https://journals.sagepub.com/doi/10.1177/0963721417691356)). Memorised verbal labels have also helped a motor sequence. The benefit comes partly from distinctiveness, so the cue is kept for new material, not every drill.
@@ -102,6 +102,12 @@ Saying the note names aloud while playing a new chord or scale helps it stick. E
 - **Docs:** `learning-design.md` gains a "Production (say it aloud)" row in Principles → features.
 - **Automated:** e2e: the cue on Learn's play-it step with the key's spelling; on a new item's repeat with no names; never on a known item's review; the two-line rule held.
 - **Manual:** none.
+- **Built:** 2026-12-08.
+  - **Learn:** the How it's built view (every chord and scale, not the Voicings or progressions panels) leads its notes row with "Say each name as you press it:", then the existing list, so the names are the list's own, spelled by key (Fm in C minor: F A♭ C). Learn has no separate play-it step, and a line of its own overflowed the no-scroll view by 18px at 1280×720 (a 7th, a secondary V7 in 3rd inversion), so the cue is the row's lead-in. A scale's eight notes wrap under it, where a chord's inversion row would be.
+  - **Sessions:** `drills.start` takes a trailing `isNew` (the session's `fresh`, as P11-T2's `comeBack` reads it). On a new chord or scale (kinds `chord`, `build`, `chordInKey`, `scale`), a repeat shows "Say the names as you play." in the hint line's place, and the unaided retry after the answer step reads "Right. Play it again, saying the names." in place of "Right. Now once more, on your own." A due item's repeat, Learn's Drill this and a `#try=` drill never show it, and note and ear items don't either.
+  - **Two lines:** while the cue shows, a miss's "You played …" line yields to it, so the stage holds the miss's action and the cue (the brief's "after the miss line"). A shown hint takes the cue's place, and the cue goes once the drill is done or in its retry. This bends checklist rule 2's "what was played comes second" on a new item's repeat only. The action line and its marked key stay.
+  - **Docs:** `learning-design.md` has a "Production (say it aloud)" row in Principles → features.
+  - **Tests:** `session.spec` (a new chord's first try with no cue, its retry line, its repeats' cue with no names and the two lines on a miss; a due scale's first try and repeat with no cue), and `learn.spec` (the lead-in with Fm in C minor and E♭ major's names, none in the compare). Learn's fit tests hold the lead-in at both sizes.
 
 ### P11-T5: Design round (phase end)
 **Depends on:** P11-T1 to P11-T4. **Model:** Opus.

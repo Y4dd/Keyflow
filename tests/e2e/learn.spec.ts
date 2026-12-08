@@ -822,3 +822,21 @@ test('the jazz shapes fit the view in every compare layout', async ({ page }) =>
     }
   }
 })
+
+// P11-T4: say each name aloud as it's pressed, the notes' own names, spelled by the key
+test('Learn asks for each name aloud, spelled as the key spells it', async ({ page }) => {
+  const c = card(page)
+  const say = c.getByTestId('learn-say')
+  await c.getByRole('radio', { name: 'C', exact: true }).check()
+  await c.getByRole('radio', { name: 'Minor' }).check()
+  await c.getByRole('radio', { name: 'iv Fm' }).check()
+  await expect(say).toContainText('Say each name as you press it:')
+  await expect(say.locator('li strong')).toHaveText(['F', 'A♭', 'C'])
+  await c.getByLabel('Chord or scale').selectOption({ label: 'Major' })
+  await c.getByRole('radio', { name: 'E♭', exact: true }).check()
+  await expect(say.locator('li strong')).toHaveText(['E♭', 'F', 'G', 'A♭', 'B♭', 'C', 'D', 'E♭'])
+  // the compare's panels are another step: no cue there
+  await c.getByLabel('Chord or scale').selectOption({ label: 'Minor 7th' })
+  await c.getByRole('button', { name: 'Voicings' }).click()
+  await expect(say).toHaveCount(0)
+})

@@ -272,3 +272,99 @@ test('a missed last item comes straight back, its skipped first try still rated'
   )) as { card: { reps: number } }
   expect(stored.card.reps).toBe(1)
 })
+
+// P11-T4: a new chord's unaided retry and its repeat ask for the names aloud, the repeat's with no
+// names, in the hint line's place (two lines at most); a known scale's repeat never does
+test('a new chord’s retry and repeat ask for the names aloud; a known scale’s never', async ({
+  page,
+}) => {
+  const roots = ['D', 'Eb', 'Db', 'F', 'A', 'E', 'G', 'C', 'Bb', 'Ab', 'B', 'F#']
+  const due = 'scale:D:minor:asc1'
+  const known = [
+    ...['C', 'D', 'E', 'F', 'G', 'A', 'B', 'C#', 'Db', 'D#', 'Eb', 'F#', 'Gb', 'G#', 'Ab', 'A#']
+      .concat('Bb')
+      .map((n) => `geo:${n}`),
+    ...['major', 'minor', 'minPent', 'blues', 'dorian', 'majPent', 'mixolydian'].flatMap((q) =>
+      roots.map((r) => `scale:${r}:${q}:asc1`),
+    ),
+  ].filter((id) => id !== due)
+  await page.evaluate(
+    async ([ids, due, at]) => {
+      const api = (window as DevWindow).__keyflow!.items
+      for (const id of ids) await api.record(id, 4, { ms: 300, hintLevel: 0, wrongNotes: 0 })
+      await api.record(due, 1, { ms: null, hintLevel: 0, wrongNotes: 0 }, at) // Again: due now
+    },
+    [known, due, Date.now() - 2 * 86_400_000] as const,
+  )
+  await page.clock.install()
+  await page.reload()
+  await page.waitForFunction(() => (window as DevWindow).__keyflow !== undefined)
+  await card(page).getByRole('button', { name: 'Start today’s session' }).click()
+
+  const count = page.getByTestId('session-count')
+  const result = page.getByTestId('drill-result')
+  const hint = page.getByTestId('drill-hint')
+  const cue = page.getByTestId('drill-cue')
+  const skip = () => card(page).getByRole('button', { name: 'Skip this one' }).click()
+  const play = (notes: number[]) =>
+    page.evaluate(
+      (notes) =>
+        (window as DevWindow).__keyflow!.inject([
+          ...notes.map((note) => ({ kind: 'noteOn', note, velocity: 0.8 })),
+          ...notes.map((note) => ({ kind: 'noteOff', note, at: 50 })),
+        ]),
+      notes,
+    )
+  const minor = (id: string) => {
+    const root =
+      60 +
+      ['C', 'Db', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'].indexOf(id.split(':')[1]!)
+    return [root, root + 3, root + 7] // the stage's first chords are minor triads
+  }
+  const shown: string[] = []
+  let chord: string | null = null
+  const done = page.getByTestId('session-done')
+  const moved = () =>
+    expect(done.or(count.filter({ hasText: `Session: ${shown.length + 1} of` }))).toBeVisible()
+  for (await moved(); !(await done.isVisible()); await moved()) {
+    const id = (await item(page).getAttribute('data-item'))!
+    const again = shown.includes(id)
+    shown.push(id)
+    if (id === due) {
+      await expect(cue).toHaveCount(0) // a known item's first try and its repeat alike
+      if (again) await skip()
+      else {
+        await play([61]) // a wrong key, then Skip: rated Again, so it comes back
+        await skip()
+      }
+    } else if (!chord && id.startsWith('chord:')) {
+      chord = id
+      await expect(cue).toHaveCount(0) // a first try carries no cue
+      // the ladder to the answer step, then the answer: the unaided retry asks for the names
+      await expect(async () => {
+        await page.clock.runFor(2000)
+        await expect(hint).toHaveAttribute('data-level', '3', { timeout: 100 })
+      }).toPass()
+      await play(minor(id))
+      await expect(result).toHaveText('Right. Play it again, saying the names.')
+      await expect(hint).toHaveText('')
+      await play(minor(id))
+      await expect(result).toContainText('Right,')
+      await page.clock.runFor(10_000) // the beat, or the why's, then the next drill
+    } else if (id === chord) {
+      // the repeat: the cue with no names, in the hint's line
+      await expect(cue).toHaveText('Say the names as you play.')
+      await play([61, 64, 67]) // a wrong chord: the miss's action, then the cue, two lines
+      await expect(page.locator('.drill-act')).not.toHaveText(' ')
+      await expect(page.getByTestId('drill-played')).toHaveCount(0)
+      await expect(cue).toBeVisible()
+      await play(minor(id))
+      await expect(result).toContainText('Right,')
+      await expect(cue).toHaveCount(0)
+      await page.clock.runFor(10_000)
+    } else await skip()
+  }
+  expect(shown.filter((id) => id === due)).toHaveLength(2)
+  // each repeat missed once, so below Good: back until its third try (P11-T2)
+  expect(shown.filter((id) => id === chord)).toHaveLength(3)
+})

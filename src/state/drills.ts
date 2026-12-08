@@ -57,6 +57,8 @@ export interface DrillState {
   rating: Grade | null
   /** Asked again unaided after the answer was shown (step 3); this answer isn't recorded. */
   retry: boolean
+  /** P11-T4: a new chord or scale's repeat asks for the names aloud, in the hint line's place. */
+  cue: string | null
 }
 
 /** The beat between a right answer and a session's next drill, in ms (the user's pick, P2-T39). */
@@ -88,6 +90,7 @@ const CLOSED = {
   helped: false,
   rating: null,
   retry: false,
+  cue: null,
 }
 
 export const useDrillStore = create<DrillState>(() => ({ ...CLOSED }))
@@ -123,6 +126,8 @@ let onNext: (() => void) | null = null
 let dry = false
 // a session's repeat of an item tried earlier in it (P11-T2): logged as practice, no card moved
 let repeat = false
+// a session's new chord or scale (P11-T4): its repeats and its unaided retry ask for the names aloud
+let sayNames = false
 let advance = 0 // the beat's timer
 let tapAt: number | null = null // when the pedal went down, once the answer was right
 // while Practice is hidden: the store as it was, and since when
@@ -255,7 +260,9 @@ export const drills = {
           hint: null,
           rating,
           retry: true,
-          say: 'Right. Now once more, on your own.',
+          say: sayNames
+            ? 'Right. Play it again, saying the names.'
+            : 'Right. Now once more, on your own.',
           played: null,
           fix: null,
         })
@@ -293,14 +300,22 @@ export const drills = {
    * `next` follows it once right (a session's next drill, which also comes by itself); without
    * one the drill is a one-off from Learn, and Next goes back there. `'try'`: its attempts
    * change no schedule and no log (a manual check's #try= link). `repeat`: a session's later try
-   * at an item (P11-T2), logged as practice with no change to its schedule.
+   * at an item (P11-T2), logged as practice with no change to its schedule. `isNew`: the session's
+   * new item, whose repeats and retry, if a chord or scale, ask for the names aloud (P11-T4).
    */
-  start(drill: Drill, next: (() => void) | null = null, mode: 'rate' | 'try' | 'repeat' = 'rate') {
+  start(
+    drill: Drill,
+    next: (() => void) | null = null,
+    mode: 'rate' | 'try' | 'repeat' = 'rate',
+    isNew = false,
+  ) {
     end()
     const r = run
     onNext = next
     dry = mode === 'try'
     repeat = mode === 'repeat'
+    // the production effect works by distinctiveness, so new material only, never a known review
+    sayNames = isNew && ['chord', 'build', 'chordInKey', 'scale'].includes(drill.kind)
     // an ear drill is timed from its question (P4-T4)
     attempt = createAttempt(
       drill,
@@ -319,7 +334,12 @@ export const drills = {
       ruler: h.ruler && { ...h.ruler, from: h.ruler.from + lift },
     }))
     restart()
-    useDrillStore.setState({ ...CLOSED, drill })
+    useDrillStore.setState({
+      ...CLOSED,
+      drill,
+      // no names: on a graded try they'd give the answer away
+      cue: repeat && sayNames ? 'Say the names as you play.' : null,
+    })
     loadItem(drill.item)
       .catch(() => undefined) // database unavailable: hints at a new item's pace
       .then((item) => {

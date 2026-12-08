@@ -2768,8 +2768,16 @@ button kbd {
   display: flex;
   flex-wrap: wrap;
   gap: 4px 12px; /* a 7-note scale and its octave stay one line at 1280, D♭ minor's too */
-  margin-top: 12px;
   color: var(--bone-muted);
+}
+
+/* P11-T4: the say-the-names lead-in, then the notes, on one line when they fit */
+.learn-tones-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin-top: 12px;
 }
 
 .learn-tones strong {

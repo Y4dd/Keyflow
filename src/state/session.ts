@@ -165,7 +165,8 @@ export const session = {
     const n = (tries.get(d.item) ?? 0) + 1
     tries.set(d.item, n)
     // only the first try is rated: a repeat is logged as practice (P11-T2)
-    drills.start(d, session.next, n > 1 ? 'repeat' : 'rate')
+    const isNew = fresh.some((f) => f.item === d.item)
+    drills.start(d, session.next, n > 1 ? 'repeat' : 'rate', isNew)
   },
   /** Leaves the session; the drill showing, if any, stays. */
   leave() {

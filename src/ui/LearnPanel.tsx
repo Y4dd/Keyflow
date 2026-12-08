@@ -418,15 +418,20 @@ export function LearnPanel() {
           <LearnVoicings items={compared} layout={layout} />
         ) : !showList ? (
           <>
-            <ul className="learn-tones" aria-label="Notes, low to high">
-              {entry.tones.map((t, i) => (
-                <li key={i} data-note={t.note}>
-                  <strong>{t.name}</strong>{' '}
-                  {/* in its tag's colour, so the list is the keys' colour key */}
-                  <span data-degree={t.tag}>{t.degree}</span>
-                </li>
-              ))}
-            </ul>
+            {/* P11-T4: the production effect, each name said aloud as it's played, the list its
+                names; a scale's eight wrap under it, where a chord's inversion row would be */}
+            <div className="learn-tones-row" data-testid="learn-say">
+              <span>Say each name as you press it:</span>
+              <ul className="learn-tones" aria-label="Notes, low to high">
+                {entry.tones.map((t, i) => (
+                  <li key={i} data-note={t.note}>
+                    <strong>{t.name}</strong>{' '}
+                    {/* in its tag's colour, so the list is the keys' colour key */}
+                    <span data-degree={t.tag}>{t.degree}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
             <p className="learn-explain" data-testid="learn-explain">
               {entry.explain}
             </p>

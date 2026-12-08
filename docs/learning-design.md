@@ -20,6 +20,7 @@ There is little rigorous research on piano-learning apps specifically. Keyflow i
 | **Chunking** | Experts see patterns (shapes, progressions), not single notes. | Teach chord *shapes*, Roman-numeral progressions and licks as units. |
 | **Variable practice** | Practicing a skill in varied contexts makes it more transferable. | The same chord in different keys, inversions, registers, grooves and tempos. |
 | **Distributed short sessions** | Several short sessions beat one long one. | A 5-minute daily core, with optional longer play on top. |
+| **Production (say it aloud)** | Saying an item aloud makes it more memorable than reading it silently (the production effect), partly because it stands out, so it works best on new material. | Learn asks you to say each note's name as you press it. A new chord or scale's repeat in a session, and the unaided retry after its answer step, ask for the names aloud without giving them. It's a cue, never graded, and never on a known item's review (P11-T4). |
 | **Adult motivation (autonomy, relevance)** | Adults learn best when they choose and the material matters to them. | You pick focus areas. Content is the music you want: funk and soul soloing, comping, bass. Jamming is always one click away. |
 
 ## Skill items

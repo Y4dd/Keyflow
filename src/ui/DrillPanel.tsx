@@ -166,7 +166,7 @@ function Blocks({ day }: { day: Pick<TodayState, 'blocks' | 'ends'> }) {
  * never per note.
  */
 export function DrillPanel() {
-  const { drill, done, ms, say, played, fix, why, whyKeys, hint } = useDrillStore()
+  const { drill, done, ms, say, played, fix, why, whyKeys, hint, retry, cue } = useDrillStore()
   const calibrated = useCalibrationStore((s) => s.offsetMs != null)
   const { status, at, total, extra, jam, tally, learned } = useSessionStore()
   const stage = useDrillStage()
@@ -288,6 +288,12 @@ export function DrillPanel() {
     )
 
   const ended = !drill
+  // a hint and a miss replace each other, so feedback never stacks past two lines
+  // (learning-design.md checklist, rule 4): a hint clears the miss, a miss hides it. The answer
+  // step stays, in place of what was played: it's what to play
+  const hintShown = hint && (!say || hint.level === 3)
+  // the say-the-names cue (P11-T4) holds the hint's line until a hint takes it; the retry says its own
+  const sayCue = !!cue && !done && !retry && !hintShown
   return (
     <section className="drill-stage" aria-labelledby="drills-tab" data-testid="drills">
       <h2 className="visually-hidden" id="drills-tab">
@@ -441,7 +447,8 @@ export function DrillPanel() {
               // P4-T18: one action first, the drill's most prominent line; what was played under it
               <>
                 <span className="drill-act">{say ?? ' '}</span>
-                {played && hint?.level !== 3 && (
+                {/* the say-the-names cue takes the second line in its place (P11-T4, rule 4) */}
+                {played && hint?.level !== 3 && !sayCue && (
                   <span className="drill-played muted" data-testid="drill-played">
                     {played}
                   </span>
@@ -455,13 +462,12 @@ export function DrillPanel() {
             data-level={hint?.level}
             data-keys={hint?.keys.map((k) => k.note).join(' ')}
           >
-            {/* a hint and a miss replace each other, so feedback never stacks past two lines
-                (learning-design.md checklist, rule 4): a hint clears the miss, a miss hides it.
-                The answer step stays, in place of what was played: it's what to play */}
-            {hint && (!say || hint.level === 3) && (
+            {hintShown ? (
               <>
                 <span className="drill-step">Hint {hint.level}</span> {hint.say}
               </>
+            ) : (
+              sayCue && <span data-testid="drill-cue">{cue}</span>
             )}
           </p>
         </div>
