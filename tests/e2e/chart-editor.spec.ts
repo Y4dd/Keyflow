@@ -93,8 +93,12 @@ test('the cells write the chart: accept, replace, split and apply to similar bar
   )
   expect((await page.locator('.chart-text').boundingBox())!.height).toBeLessThan(44)
 
+  // the field says the bar's chord, a guess or written, as the cells' names do
+  await expect(bar).toHaveAccessibleDescription('Bar 1: C, a guess')
+
   // Enter accepts bar 1's guess and moves on; its repeat, bar 5, is offered
   await bar.press('Enter')
+  await expect(bar).toHaveAccessibleDescription('Bar 2: Am, a guess')
   await expect(field).toHaveValue('| C |')
   await expect(cell(page, 1)).toHaveAttribute('data-written', 'true')
   await expect(bar).toHaveAccessibleName('Bar 2')
@@ -129,6 +133,7 @@ test('the cells write the chart: accept, replace, split and apply to similar bar
   await cell(page, 2).click()
   await expect(field).toHaveValue('| C | Am |  |  | C |')
   await expect(bar).toBeFocused()
+  await expect(bar).toHaveAccessibleDescription('Bar 2: Am') // written now
 
   // typing replaces it; ← and → move between bars while nothing is typed
   await bar.press('ArrowRight')

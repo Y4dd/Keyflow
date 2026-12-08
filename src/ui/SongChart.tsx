@@ -185,6 +185,11 @@ function ChartCells({ open }: { open: boolean }) {
     }
   }
   const shown = (b: number) => written[b] ?? guess(b)?.segments ?? null
+  /** "Bar 5: Fm7, a guess": a cell's name, and the bar's field's description. */
+  const named = (b: number) => {
+    const segs = shown(b)
+    return `Bar ${b + 1}: ${segs ? segs.map((s) => pretty(s.chord)).join(' then ') : 'no chord yet'}${!written[b] && segs ? ', a guess' : ''}`
+  }
 
   const write = (b: number, bar: string) => {
     const next = writeBar(useSongChartStore.getState().text, b, bar)
@@ -278,7 +283,7 @@ function ChartCells({ open }: { open: boolean }) {
               data-bar={b + 1}
               data-written={!guessed}
               aria-current={b === bar || undefined}
-              aria-label={`Bar ${b + 1}: ${segs ? segs.map((s) => pretty(s.chord)).join(' then ') : 'no chord yet'}${guessed && segs ? ', a guess' : ''}`}
+              aria-label={named(b)}
               style={guessed ? { ['--conf' as string]: conf.toFixed(2) } : undefined}
               onClick={() => {
                 const g = guessed && guess(b)
@@ -340,9 +345,15 @@ function ChartCells({ open }: { open: boolean }) {
       </div>
       <div className="chart-edit">
         <label htmlFor="chart-bar-input">Bar {bar + 1}</label>
+        {/* the cells are mouse targets, so the field says the bar's chord as it moves (← →) or
+            changes, and on focus */}
+        <span id="chart-bar-now" className="visually-hidden" aria-live="polite">
+          {named(bar)}
+        </span>
         <input
           ref={input}
           id="chart-bar-input"
+          aria-describedby="chart-bar-now"
           type="text"
           spellCheck={false}
           autoComplete="off"
