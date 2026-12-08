@@ -65,9 +65,11 @@ export function LiveInput() {
         // an open drill has its own key, so no numeral in another key
         const named = nameHeld(sounding.notes(), spelled, drill ? null : key)
         const { name, numeral } = named
+        // a voicing pinned in Learn's compare is named as pinned (P8-T7): Dm9, rootless, not Fmaj7
+        const pinned = learn.marks ? learn.played : null
         // not in a drill, whose stage may not have named the other chord yet (checklist rule 10)
-        const also = drill ? null : named.also
-        const label = numeral ? `${name} · ${numeral}` : name || '–'
+        const also = drill || pinned ? null : named.also
+        const label = pinned ? pinned.label : numeral ? `${name} · ${numeral}` : name || '–'
         // the same notes' second name, muted after the first, and the tip that says why (P8-T2)
         if (chordRef.current.dataset.label !== `${label}|${also}`) {
           chordRef.current.dataset.label = `${label}|${also}`

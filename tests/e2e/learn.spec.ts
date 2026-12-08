@@ -12,6 +12,7 @@ interface BusEvent {
 interface DevApi {
   subscribe(listener: (e: BusEvent) => void): () => void
   audio: { heldCount(): number }
+  inject(events: unknown[]): Promise<void>
 }
 type DevWindow = Window & { __keyflow?: DevApi; __heard?: number[]; __held?: Set<number> }
 
@@ -481,7 +482,7 @@ test('a chord lists the progressions that use it, plays one and opens it in Comp
   await page.goto('/#/learn')
   await expect(page.getByTestId('learn-explain')).toBeVisible()
   await c.getByRole('button', { name: 'In 7 progressions' }).click()
-  await c.getByRole('button', { name: 'How it’s built' }).click()
+  await c.getByRole('button', { name: 'In 7 progressions' }).click() // pressed again: closed
   await expect(page.getByTestId('learn-explain')).toBeVisible()
 })
 
@@ -502,4 +503,95 @@ test('the longest progression list fits the view', async ({ page }) => {
   await c.getByRole('radio', { name: 'VI7 D♯7' }).check()
   await c.getByRole('radio', { name: '3rd' }).check()
   await expectViewFitsEverywhere(page, 'with a V7’s progressions in 3rd inversion')
+})
+
+// P8-T7: a chord's voicings compared: three pinned to start (the task's Dm7, rootless Dm9, F/G),
+// heard in turn, and the one held named here and in the live label.
+test('voicings of a chord are pinned, heard in turn and named as played', async ({ page }) => {
+  await page.evaluate(() => {
+    const w = window as DevWindow
+    w.__heard = []
+    w.__keyflow!.subscribe((e) => {
+      if (e.kind === 'noteOn') w.__heard!.push(e.note!)
+    })
+  })
+  const c = card(page)
+  await c.getByRole('radio', { name: 'C', exact: true }).check()
+  await c.getByRole('radio', { name: 'Major' }).check()
+  await c.getByRole('radio', { name: 'ii Dm' }).check()
+  await c.getByRole('combobox', { name: 'Chord or scale' }).selectOption({ label: 'Minor 7th' })
+  const open = c.getByRole('button', { name: 'Voicings' })
+  await open.click()
+  await expect(open).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByTestId('learn-explain')).toHaveCount(0)
+  const pins = c.getByRole('group', { name: 'Pin up to 3' })
+  for (const name of ['Dm7', 'Dm9, rootless', 'F/G'])
+    await expect(pins.getByRole('checkbox', { name, exact: true })).toBeChecked()
+  const guide = pins.getByRole('checkbox', { name: 'Dm7 guide tones' })
+  await expect(guide).toBeDisabled() // three are pinned
+  await pins.getByRole('checkbox', { name: 'Dm7', exact: true }).uncheck()
+  await guide.check()
+
+  // Dm9 rootless, F/G (G under F A C), the guide tones: in the order offered
+  await c.getByRole('button', { name: 'Hear each' }).click()
+  await expect
+    .poll(() => page.evaluate(() => (window as DevWindow).__heard!), { timeout: 10000 })
+    .toEqual([65, 69, 72, 76, 43, 65, 69, 72, 65, 72])
+  await expect(c.getByRole('button', { name: 'Hear each' })).toBeVisible()
+
+  const inject = (events: unknown[]) =>
+    page.evaluate((e) => (window as DevWindow).__keyflow!.inject(e), events)
+  const on = (...notes: number[]) => notes.map((note) => ({ kind: 'noteOn', note }))
+  const off = (...notes: number[]) => notes.map((note) => ({ kind: 'noteOff', note }))
+  const label = page.getByTestId('chord-name')
+  // F A C E, an octave down: rootless Dm9, not Fmaj7
+  await inject(on(53, 57, 60, 64))
+  await expect(label).toHaveText('Dm9, rootless')
+  await expect(page.getByTestId('voicing-played')).toContainText('You played Dm9, rootless.')
+  await inject(off(53, 57, 60, 64))
+  await expect(label).toHaveText('–')
+  await inject(on(43, 53, 57, 60))
+  await expect(label).toHaveText('F/G')
+  await inject(off(43, 53, 57, 60))
+
+  // pressed again, how it's built is back, and the label names chords again
+  await open.click()
+  await expect(page.getByTestId('learn-explain')).toBeVisible()
+  await inject(on(53, 57, 60, 64))
+  await expect(label).toHaveText('Fmaj7 · IV')
+  await inject(off(53, 57, 60, 64))
+})
+
+// P8-T7: each taste layout fits at both sizes, with a triad's voicings
+// and the longest title (a 7th in 3rd inversion).
+test('every compare layout fits the view', async ({ page }) => {
+  const c = card(page)
+  await c.getByRole('radio', { name: 'F♯', exact: true }).check()
+  await c.getByRole('radio', { name: 'Major' }).check()
+  await c.getByRole('radio', { name: 'ii G♯m' }).check()
+  await c.getByRole('button', { name: 'Voicings' }).click()
+  const layout = c.getByRole('combobox', { name: 'Compare layout' })
+  for (const name of ['Line', 'Slots', 'Big name']) {
+    await layout.selectOption({ label: name })
+    await expectViewFitsEverywhere(page, `with a triad's voicings, ${name}`)
+  }
+  await c.getByRole('combobox', { name: 'Chord or scale' }).selectOption({ label: 'Minor 7th' })
+  await c.getByRole('radio', { name: '3rd' }).check()
+  for (const name of ['Line', 'Slots', 'Big name']) {
+    await layout.selectOption({ label: name })
+    await expectViewFitsEverywhere(page, `with a 7th in 3rd inversion, ${name}`)
+  }
+  // a played voicing's words, the longest, beside Hear each: two lines at most
+  await layout.selectOption({ label: 'Line' })
+  const notes = [59, 63, 66, 70] // B D♯ F♯ A♯: G♯m9, rootless
+  await page.evaluate(
+    (n) => (window as DevWindow).__keyflow!.inject(n.map((note) => ({ kind: 'noteOn', note }))),
+    notes,
+  )
+  await expect(page.getByTestId('voicing-played')).toContainText('You played G♯m9, rootless.')
+  await expectViewFitsEverywhere(page, 'with a played voicing named')
+  await page.evaluate(
+    (n) => (window as DevWindow).__keyflow!.inject(n.map((note) => ({ kind: 'noteOff', note }))),
+    notes,
+  )
 })

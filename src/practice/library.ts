@@ -10,7 +10,7 @@ import { PROGRESSIONS, type Progression } from '../music/progressions.ts'
 import { keyName, numeralText, pretty } from '../music/spelling.ts'
 import { voiceLead } from '../music/voicing.ts'
 import { CURRICULUM } from './curriculum.ts'
-import { CHORDS, drillOf, formulaOf, SCALES } from './drills.ts'
+import { CHORDS, drillOf, formulaOf, liftOver, SCALES } from './drills.ts'
 import { keysUp, WHITE_KEYS } from './why.ts'
 
 /** The curriculum's root spellings, so a library item is the curriculum's own item ID. */
@@ -270,6 +270,75 @@ export function progressionHear(g: Progression, tonic: string, low: number): Sim
     }),
   )
 }
+
+/** A 7th or 9th's 7th; a 7th's rootless 9th (P8-T7). */
+const SEVENTH: Record<string, string> = {
+  m7: 'm7',
+  '7': '7',
+  maj7: 'maj7',
+  m9: 'm7',
+  '9': '7',
+  maj9: 'maj7',
+}
+const NINTH: Record<string, string> = { m7: 'm9', '7': '9', maj7: 'maj9' }
+
+/**
+ * The voicings Learn offers to compare for a chord (P8-T7), as items, the ways comping plays it:
+ * its 7th (a triad's in the key, a 7 out of it; the inversions are Learn's own chips), the 7th's rootless 9th, the slash chord comping puts in its
+ * place (a major chord's triad a step down over its root, B♭/C for C; a minor chord's 3rd, 5th and
+ * 7th as a triad over the 4th, F/G for Dm7), and the 7th's guide tones. None for other chords.
+ */
+export function voicingsOf(p: Pick, k: LibraryKey): string[] {
+  if (p.type !== 'chord') return []
+  const r = Note.chroma(p.root)!
+  const [, third, fifth] = ChordType.get(CHORDS[p.quality as keyof typeof CHORDS].tonal).intervals
+  const minor = third === '3m'
+  if (fifth !== '5P' || (third !== '3M' && !minor)) return []
+  // a major triad's 7th in the key: maj7 on I and IV, 7 on V
+  const inKey = keyOf(k.tonic, k.mode, true).chords.find(
+    (c) => Note.chroma(c.pick.root) === r && (c.pick.quality === 'maj7' || c.pick.quality === '7'),
+  )?.pick.quality
+  const seventh = SEVENTH[p.quality] ?? (minor ? 'm7' : (inKey ?? '7'))
+  // spelled as the chord is (G♯m7 in F♯, its slash B/C♯), never a double flat or sharp
+  const id = p.root
+  const over = Note.transpose(id, minor ? '3m' : '-2M')
+  const slash = Math.abs(Note.get(over).alt) > 1 ? Note.simplify(over) : over
+  return [
+    `chord:${id}:${seventh}:any`,
+    `chord:${id}:${NINTH[seventh]}:rootless`,
+    `chord:${slash}:maj:over2`,
+    `chord:${id}:${seventh}:guide`,
+  ]
+}
+
+/** A voicing's name, its drill's words (what "rootless" leaves out) and its notes, the right hand
+ *  lifted by octaves over the split when there is one and a slash chord's bass left under it. */
+export function voicingOf(item: string, split: number | null) {
+  const d = drillOf(item)
+  if (d.kind !== 'chord') throw new Error(`Not a chord voicing: "${item}"`)
+  const bass = item.endsWith(':over2') ? d.answer.slice(0, 1) : []
+  const hand = d.answer.slice(bass.length)
+  const lift = split === null ? 0 : liftOver(hand[0]!, split)
+  return {
+    item,
+    label: d.prompt.replace(', root position', ''),
+    detail: d.detail,
+    notes: [...bass, ...hand.map((n) => n + lift)],
+    /** Its notes' names, low to high, in the drill's spelling. */
+    names: d.answer.map((n) => d.names[pc(n)]!),
+  }
+}
+
+/** Voicings heard in turn, each held two beats at Hear it's tempo with a beat between. */
+export const hearEach = (voicings: readonly (readonly number[])[]): SimEvent[] =>
+  voicings.flatMap((notes, i) => chord(notes, { at: i * STEP * 6, holdMs: STEP * 4 }))
+
+/** Whether the notes held are a voicing's in any octave: the same notes, the same one lowest. */
+export const matches = (held: readonly number[], notes: readonly number[]): boolean =>
+  held.length > 0 &&
+  pc(Math.min(...held)) === pc(notes[0]!) &&
+  new Set(held.map(pc)).size === new Set(notes.map(pc)).size &&
+  held.every((n) => notes.some((m) => pc(m) === pc(n)))
 
 /** A groove's own chords (P3-T9), each once, in its key (pass the transposed tonic). */
 export const grooveChords = (key: Key, rns: readonly string[]) =>

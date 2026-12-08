@@ -143,16 +143,35 @@ In Learn, tapping a numeral in the key row lists the library progressions that u
 
 **Built:**
 - **Matching:** `progressionsWith(pick, key)` in `practice/library.ts` lists the progressions of the key's mode with a chord on the shown chord's root that holds all its notes. The key row's triad ii finds every ii7, while a 7th finds only itself (I7 lists I–I7–IV–♯iv°7, not the Imaj7 ones). A slash chord counts by its chord: F/G is IV, not V. It works for any chord Learn shows, so a groove chip's G7 in D minor lists the Dorian vamp, the V7s row works too, and a scale lists nothing.
-- **Where:** Learn can't scroll, and with a 7th's title in 3rd inversion even one more row overflowed. So the list is on demand: an outlined **In N progressions** after Drill this (none shown when N is 0) swaps the notes and the explanation for a chip row, **Used in**, and turns into **How it's built** to go back. The keys still mark the notes, names and degrees (checklist 8). Another chord keeps the list; leaving Learn resets it.
+- **Where:** Learn can't scroll, and with a 7th's title in 3rd inversion even one more row overflowed. So the list is on demand: an outlined **In N progressions** after Drill this (none shown when N is 0) swaps the notes and the explanation for a chip row, **Used in**, and turns into **How it's built** to go back. (P8-T7 made it a toggle, filled while open, and moved Comp it to the end of the list.) The keys still mark the notes, names and degrees (checklist 8). Another chord keeps the list; leaving Learn resets it.
 - **Chips:** slimmer, as Your sound's (2px 10px), so a major key's I, with nine progressions, takes three lines and still fits at 1280×720 and 1536×730. A tap plays one (the chosen one again too) through `library.hear`, so Hear it's Stop stops it.
 - **Playing:** `progressionHear` voice-leads the chords (`voiceLead`) from the split when it's on, so the main sound voices them. Each sounds over its bass (a slash chord's own) in the octave under the voicing, so it stays in the bass zone under any split, two beats at Hear it's tempo. The keys keep the shown chord's marks while it plays, and light what sounds as for Hear it.
 - **Comp it** opens the chosen chip through `apply.open`, as Today's Comp block does: Learn's key, and the current groove if its mode matches, else the first groove of the progression's mode. It is disabled while a run or a take holds the groove.
 
-### P8-T7: Compare voicings by ear
+### P8-T7: Compare voicings by ear [built 2026-12-08, manual check pending]
 **Depends on:** P8-T4. **Model:** Opus.
 
 Pin two or three voicings of one chord (such as Dm7, rootless Dm9 and F/G) and hear each in turn. Then play each on the keys, with the chord label showing which one you played. A taste round sets the default layout.
 - **Manual:** a taste step from the stand.
+
+**Built:**
+- **What's offered:** `voicingsOf(pick, key)` in `practice/library.ts` gives a major or minor chord's comping forms as drill items, so `drillOf` supplies each one's notes, name and words:
+  - its 7th: the shown one, or a triad's in the key (maj7 on I and IV, 7 on V, m7 on a minor chord), else a 7;
+  - that 7th's rootless 9th;
+  - a slash chord (P8-T4's `over2`): a major chord's triad a step down over its root (B♭/C for C), and a minor chord's 3rd, 5th and 7th as a triad over its 4th (F/G for Dm7);
+  - the guide tones.
+  
+  Each is spelled from the chord's root (B/C♯ in F♯ major, never a double accidental). Inversions stay Learn's own chips, so the compare isn't offered them. They also made the chips and slots too long to fit (25px over with a 3rd inversion's name). Diminished, sus and other chords offer none, and Voicings doesn't show for them.
+- **Pins:** up to three, as checkbox chips under **Pin up to 3**. The first three start pinned for each chord, and they are the task's own example: Dm7, Dm9 rootless and F/G. A fourth is disabled until one is unpinned. Pins live in the component, and a new chord starts again.
+- **Hearing:** **Hear each** plays the pins in the order offered, each held two beats with a beat between, through `library.hear`. `voicingOf` lifts the right hand by octaves over the split (`liftOver`) and leaves a slash chord's bass under it.
+- **Which one you played:** a voicing matches the held notes when it has the same pitch classes and the same lowest one, in any octave. So F A C E over nothing is the rootless Dm9, while D F A C E is not. A bus subscriber in `LearnVoicings` sets `useLibraryStore.played` only when the match changes, never per note. While Learn shows, the live label (`LiveInput`) names the pin instead of the chord: **Dm9, rootless**, not Fmaj7. Hear each lights each in turn the same way. The keys keep the shown chord's marks.
+- **One panel at a time:** Voicings is a second panel in the notes' and explanation's place, beside P8-T6's list, held in one `panel` state. Their buttons are toggles, filled while open (`aria-pressed`) and pressed again to bring how it's built back. A third label ("How it's built") didn't fit the actions row at 1280. P8-T6's **Comp it** moved to the end of its chip row so the row stays four buttons. Comp it and Hear each are a chip's height, so their rows are no taller.
+- **Taste round:** three layouts on a temporary **Compare layout** menu beside This groove's key. Each passes the fit test at both sizes, with a triad's voicings and with a 7th in 3rd inversion's two-line title, and Line also with the longest played words:
+  - **Line**, the default: one line beside Hear each, "Then play each on the keys." or "You played Dm9, rootless." followed by the drill's words (checklist 10: what rootless leaves out);
+  - **Slots**: a slot per pin with its notes, the one held filled `bone`;
+  - **Big name**: the one held at the comp result's size, its words under it.
+  
+  The pick becomes the only one, and the menu and the other two go (a `shortcut:` in `LearnPanel.tsx` and `LearnVoicings.tsx`).
 
 ### P8-T8: Design round (phase end)
 **Depends on:** P8-T1 to P8-T7. **Model:** Opus.

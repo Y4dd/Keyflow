@@ -9,10 +9,14 @@ import {
   keyOf,
   secondaryOf,
   LIBRARY,
+  hearEach,
   libraryEntry,
   progressionHear,
+  matches,
   progressionsWith,
   ROOTS,
+  voicingOf,
+  voicingsOf,
   type LibraryKey,
   type Pick,
 } from './library.ts'
@@ -588,5 +592,95 @@ describe('progressions with a chord (P8-T6)', () => {
       expect(bass).toBeLessThan(48)
       expect(Math.min(...voicing)).toBeGreaterThanOrEqual(48)
     }
+  })
+})
+
+describe('voicings to compare (P8-T7)', () => {
+  const offered = (
+    root: string,
+    quality: string,
+    tonic: string,
+    mode: 'major' | 'minor',
+    inversion = 0,
+  ) => voicingsOf({ root, type: 'chord', quality, inversion }, { tonic, mode })
+
+  it('offers the chord’s 7th, rootless 9th, slash chord and guide tones', () => {
+    // the task's own example: Dm7, rootless Dm9 and F/G, the first three, pinned to start
+    expect(offered('D', 'm7', 'C', 'major')).toEqual([
+      'chord:D:m7:any',
+      'chord:D:m9:rootless',
+      'chord:F:maj:over2',
+      'chord:D:m7:guide',
+    ])
+    // a triad adds its 7th in the key: V is G7, I is Cmaj7; a major chord's slash is over its root
+    expect(offered('G', 'maj', 'C', 'major')).toEqual([
+      'chord:G:7:any',
+      'chord:G:9:rootless',
+      'chord:F:maj:over2',
+      'chord:G:7:guide',
+    ])
+    // an inversion shown offers the same: they're Learn's own chips
+    expect(offered('C', 'maj', 'C', 'major', 1).slice(0, 3)).toEqual([
+      'chord:C:maj7:any',
+      'chord:C:maj9:rootless',
+      'chord:Bb:maj:over2',
+    ])
+    // a 9th as a groove shows it keeps its 7th's family; out of the key a major triad takes the 7
+    expect(offered('D', 'm9', 'D', 'minor').slice(0, 2)).toEqual([
+      'chord:D:m7:any',
+      'chord:D:m9:rootless',
+    ])
+    expect(offered('E', 'maj', 'C', 'major')[0]).toBe('chord:E:7:any')
+    // spelled as the chord is: G♯m7's slash in F♯ is B/C♯, D♭'s C♭/D♭
+    expect(offered('G#', 'min', 'F#', 'major')).toEqual([
+      'chord:G#:m7:any',
+      'chord:G#:m9:rootless',
+      'chord:B:maj:over2',
+      'chord:G#:m7:guide',
+    ])
+    expect(offered('Db', 'maj', 'Db', 'major')[2]).toBe('chord:Cb:maj:over2')
+    expect(voicingOf('chord:Cb:maj:over2', null).label).toBe('C♭/D♭')
+    expect(offered('B', 'dim', 'C', 'major')).toEqual([])
+    expect(
+      voicingsOf(
+        { root: 'C', type: 'scale', quality: 'major', inversion: 0 },
+        { tonic: 'C', mode: 'major' },
+      ),
+    ).toEqual([])
+  })
+
+  it('names each and gives its notes, lifted over a split but a slash bass under it', () => {
+    expect(voicingOf('chord:D:min:root', null)).toMatchObject({
+      label: 'D minor',
+      notes: [62, 65, 69],
+    })
+    expect(voicingOf('chord:D:m9:rootless', null)).toMatchObject({
+      label: 'Dm9, rootless',
+      detail: 'The 3rd, 5th, 7th and 9th. The root is optional.',
+      notes: [53, 57, 60, 64],
+    })
+    expect(voicingOf('chord:D:m9:rootless', 55).notes).toEqual([65, 69, 72, 76])
+    expect(voicingOf('chord:F:maj:over2', 55).notes).toEqual([43, 65, 69, 72])
+    expect(voicingOf('chord:F:maj:over2', null).notes).toEqual([43, 53, 57, 60])
+  })
+
+  it('matches what is held by its notes and its lowest, in any octave', () => {
+    const rootless = [53, 57, 60, 64]
+    expect(matches([65, 69, 72, 76], rootless)).toBe(true)
+    expect(matches([50, 65, 69, 72, 76], rootless)).toBe(false) // with the root it's Dm9
+    expect(matches([57, 60, 64, 65], rootless)).toBe(false) // another inversion
+    expect(matches([43, 53, 57, 60], [43, 53, 57, 60])).toBe(true)
+    expect(matches([], rootless)).toBe(false)
+  })
+
+  it('hears each in turn, every note let go before the next', () => {
+    const events = hearEach([
+      [62, 65, 69, 72],
+      [43, 53, 57, 60],
+    ])
+    const on = events.filter((e) => e.kind === 'noteOn')
+    const off = events.filter((e) => e.kind === 'noteOff')
+    expect(on.map((e) => e.kind === 'noteOn' && e.note)).toEqual([62, 65, 69, 72, 43, 53, 57, 60])
+    expect(Math.max(...off.slice(0, 4).map((e) => e.at ?? 0))).toBeLessThan(on[4]!.at ?? 0)
   })
 })

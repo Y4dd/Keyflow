@@ -18,11 +18,14 @@ export const useLibraryStore = create<{
   /** Keys to mark (note → a note name over its degree, and the tag's colour), or null outside Learn. */
   marks: ReadonlyMap<number, Mark> | null
   hearing: boolean
+  /** The pinned voicing the keys hold now (P8-T7), for the live label; null outside the compare. */
+  played: { item: string; label: string } | null
 }>(() => ({
   key: null,
   pick: null,
   marks: null,
   hearing: false,
+  played: null,
 }))
 
 let player: SimPlayer | null = null

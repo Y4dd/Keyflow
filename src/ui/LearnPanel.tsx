@@ -12,6 +12,7 @@ import {
   progressionHear,
   progressionsWith,
   secondaryOf,
+  voicingsOf,
   ROOTS,
   type LibraryKey,
   type Pick,
@@ -23,7 +24,14 @@ import { useCompRunStore } from '../state/comprun.ts'
 import { groove, grooveOf, useGrooveStore } from '../state/groove.ts'
 import { library, useLibraryStore } from '../state/library.ts'
 import { useTakesStore } from '../state/takes.ts'
+import { LearnVoicings, type CompareLayout } from './LearnVoicings.tsx'
 
+// P8-T7's taste round: the compare's layouts, on a temporary menu (shortcut: remove with the pick)
+const COMPARE_LAYOUTS: Record<CompareLayout, string> = {
+  line: 'Line',
+  slots: 'Slots',
+  readout: 'Big name',
+}
 // shortcut: a 9th shows four inversion chips, add a 4th label when 9th inversions are drilled
 const INVERSIONS = ['Root', '1st', '2nd', '3rd']
 const MODES = ['major', 'minor'] as const
@@ -83,12 +91,16 @@ export function LearnPanel() {
   }, [pick, key, split, splitNote])
   const listed = LIBRARY.some((g) => g.type === pick.type && g.qualities.includes(pick.quality))
   const hearing = useLibraryStore((s) => s.hearing)
-  // P8-T6: the progressions that use the chord, listed in its explanation's place while asked for
-  const [listing, setListing] = useState(false)
+  // what takes the notes' and explanation's place while asked for: the progressions that use the
+  // chord (P8-T6) or its voicings to compare (P8-T7); a scale has neither
+  const [panel, setPanel] = useState<'progs' | 'voicings' | null>(null)
   const [chosen, setChosen] = useState<string | null>(null)
   const progs = useMemo(() => progressionsWith(pick, key), [pick, key])
   const picked = progs.find((g) => g.id === chosen) ?? progs[0]
-  const showList = listing && pick.type === 'chord'
+  const voicings = useMemo(() => voicingsOf(pick, key), [pick, key])
+  const showList = panel === 'progs' && pick.type === 'chord'
+  const showVoicings = panel === 'voicings' && voicings.length > 0
+  const [layout, setLayout] = useState<CompareLayout>('line')
   // above the split, so the main sound voices it and the bass zone takes the bass
   const play = (g: Progression) =>
     library.hear(
@@ -281,6 +293,25 @@ export function LearnPanel() {
           {/* the key beside the picker, so a groove's four chords fit one line under it; outside
               the label, so the select's name stays "This groove" */}
           <span className="chips-label">in {grooveRow.name}</span>
+          {/* shortcut: P8-T7's taste round; remove once the user picks a layout */}
+          {showVoicings && (
+            <label className="field">
+              Compare layout
+              <select
+                value={layout}
+                onChange={(e) => {
+                  setLayout(e.target.value as CompareLayout)
+                  e.currentTarget.blur() // a focused select would take the computer keys
+                }}
+              >
+                {Object.entries(COMPARE_LAYOUTS).map(([id, name]) => (
+                  <option key={id} value={id}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           {/* shows its chord without moving Learn's key, so G7 over D minor can be seen */}
           <div className="chips" role="radiogroup" aria-label={`This groove, in ${grooveRow.name}`}>
             {grooveRow.chords.map((c) => (
@@ -325,7 +356,9 @@ export function LearnPanel() {
         )}
         {/* the list takes the notes' place too: the keys still mark them, names and degrees, and a
             7th's title in 3rd inversion takes two lines (P8-T6) */}
-        {!showList ? (
+        {showVoicings ? (
+          <LearnVoicings items={voicings} layout={layout} />
+        ) : !showList ? (
           <>
             <ul className="learn-tones" aria-label="Notes, low to high">
               {entry.tones.map((t, i) => (
@@ -357,6 +390,16 @@ export function LearnPanel() {
                 {g.title}
               </label>
             ))}
+            {picked && (
+              <button
+                type="button"
+                aria-label={`Comp ${picked.title} in ${entry.key.name}`}
+                disabled={grooveLocked}
+                onClick={() => comp(picked)}
+              >
+                Comp it
+              </button>
+            )}
           </div>
         ) : (
           <p className="learn-explain">
@@ -380,21 +423,24 @@ export function LearnPanel() {
           >
             Drill this
           </button>
-          {showList && picked && (
+          {/* each opens its panel and shows pressed while open; pressed again, how it's built
+              is back (a third label didn't fit the row at 1280) */}
+          {pick.type === 'chord' && (showList || progs.length > 0) && (
             <button
               type="button"
-              aria-label={`Comp ${picked.title} in ${entry.key.name}`}
-              disabled={grooveLocked}
-              onClick={() => comp(picked)}
+              aria-pressed={showList}
+              onClick={() => setPanel(showList ? null : 'progs')}
             >
-              Comp it
+              In {progs.length} progression{progs.length === 1 ? '' : 's'}
             </button>
           )}
-          {pick.type === 'chord' && (showList || progs.length > 0) && (
-            <button type="button" onClick={() => setListing(!showList)}>
-              {showList
-                ? 'How it’s built'
-                : `In ${progs.length} progression${progs.length === 1 ? '' : 's'}`}
+          {voicings.length > 0 && (
+            <button
+              type="button"
+              aria-pressed={showVoicings}
+              onClick={() => setPanel(showVoicings ? null : 'voicings')}
+            >
+              Voicings
             </button>
           )}
         </div>
