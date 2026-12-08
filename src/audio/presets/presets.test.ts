@@ -1,17 +1,31 @@
 import { describe, expect, it } from 'vitest'
 import script from '../../../scripts/encode-piano.sh?raw'
-import { defaultKnobs, getPreset, GRAND_PIANO, layerAt, PRESETS } from './index.ts'
+import {
+  currentSoundSet,
+  defaultKnobs,
+  getPreset,
+  GRAND_PIANO,
+  layerAt,
+  PRESETS,
+  setSoundSet,
+  SOUND_SETS,
+} from './index.ts'
 
 describe('presets', () => {
-  it('are the Phase 0 presets, Round Bass and Warm Tines (P1-T3b), Lab Synth (P6-T1), unique ids', () => {
+  it('are the Phase 0 presets, Round Bass and Warm Tines (P1-T3b), Lab Synth (P6-T1) and P7-T6’s four, leads to keys', () => {
     expect(PRESETS.map((p) => p.id)).toEqual([
       'funk-lead',
+      'velvet-lead',
       'wobble-bass',
-      'ep-keys',
       'round-bass',
+      'rubber-bass',
+      'ep-keys',
       'warm-tines',
+      'funk-pluck',
+      'drawbar-organ',
       'lab-synth',
     ])
+    expect(new Set(PRESETS.map((p) => p.name)).size).toBe(PRESETS.length)
     expect(getPreset('ep-keys').name).toBe('EP Keys')
     expect(() => getPreset('nope' as 'ep-keys')).toThrow(/Unknown preset/)
   })
@@ -27,6 +41,10 @@ describe('presets', () => {
     expect(getPreset('round-bass').voice).toBe('mono')
     expect(getPreset('warm-tines').voice).toBe('poly')
     expect(getPreset('lab-synth').voice).toBe('mono')
+    expect(getPreset('velvet-lead').voice).toBe('mono')
+    expect(getPreset('rubber-bass').voice).toBe('mono')
+    expect(getPreset('funk-pluck').voice).toBe('poly')
+    expect(getPreset('drawbar-organ').voice).toBe('poly')
   })
 
   it('have knob defaults inside their ranges, with sane envelopes', () => {
@@ -43,7 +61,37 @@ describe('presets', () => {
         p.kind === 'lab' ? { attack: p.knobs.attack.min, release: p.knobs.release.min } : p.amp
       expect(amp.attack).toBeGreaterThanOrEqual(0.002)
       expect(amp.release).toBeGreaterThanOrEqual(p.kind === 'lab' ? 0.02 : 0.05)
-      expect(p.levelDb).toBeLessThan(0)
+      // the master's -9 dB leaves the headroom (P7-T6); the render audit holds every peak under 1
+      expect(p.levelDb).toBeLessThanOrEqual(6)
+    }
+  })
+
+  it('voice each sound set over the same names, knobs and fields, so a set changes only the sound (P7-T6)', () => {
+    const was = currentSoundSet()
+    try {
+      const fields = (id: (typeof PRESETS)[number]['id']) => {
+        const p = getPreset(id)
+        return { name: p.name, kind: p.kind, knobs: p.knobs, keys: Object.keys(p).sort() }
+      }
+      setSoundSet('between')
+      const between = PRESETS.map((p) => fields(p.id))
+      const voiced = new Set<string>()
+      for (const { id } of SOUND_SETS) {
+        setSoundSet(id)
+        expect(
+          PRESETS.map((p) => fields(p.id)),
+          id,
+        ).toEqual(between)
+        for (const p of PRESETS)
+          if (JSON.stringify(getPreset(p.id)) !== JSON.stringify(p)) voiced.add(`${id} ${p.id}`)
+      }
+      // Between is the presets as written; Warm and Bite each re-voice every sound but the lab's and
+      // Wobble Bass's
+      expect([...voiced].filter((v) => v.startsWith('between'))).toEqual([])
+      for (const set of ['warm', 'bite'])
+        expect([...voiced].filter((v) => v.startsWith(set)).length, set).toBe(PRESETS.length - 2)
+    } finally {
+      setSoundSet(was)
     }
   })
 

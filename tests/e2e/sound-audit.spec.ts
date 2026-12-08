@@ -4,42 +4,56 @@
 import { writeFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
 import { SAFETY_KNEE } from '../../src/audio/curves.ts'
+import { SOUND_SETS, type SoundSetId } from '../../src/audio/presets/index.ts'
 import { GREY_DB, KNOWN_MISSES, targetMisses, type SoundAudit } from '../../src/dev/soundTarget.ts'
 
 interface DevWindow {
-  __keyflow?: { soundAudit(): Promise<SoundAudit> }
+  __keyflow?: { soundAudit(presets?: undefined, set?: SoundSetId): Promise<SoundAudit> }
 }
 
-test('the sound set measures up to its target, but for the known misses', async ({
-  page,
-  browserName,
-}) => {
-  // shortcut: Chromium only, as the match renders: one engine's numbers are the record; add
-  // Firefox if a target ever depends on the engine
-  test.skip(browserName !== 'chromium', 'renders once')
-  test.setTimeout(300_000)
-  await page.goto('/')
-  await page.waitForFunction(() => (window as DevWindow).__keyflow !== undefined)
-  const audit = await page.evaluate(() => (window as DevWindow).__keyflow!.soundAudit())
-  writeFileSync('test-results/sound-audit.json', JSON.stringify(audit, null, 1))
+// shortcut: one test per P7-T6 candidate set (any may ship), run in parallel: one test held all
+// three at 7 minutes. Back to the one set once the pick is in.
+for (const { id } of SOUND_SETS)
+  test(`the ${id} sound set measures up to its target, but for the known misses`, async ({
+    page,
+    browserName,
+  }) => {
+    // shortcut: Chromium only, as the match renders: one engine's numbers are the record; add
+    // Firefox if a target ever depends on the engine
+    test.skip(browserName !== 'chromium', 'renders once')
+    test.setTimeout(300_000)
+    await page.goto('/')
+    await page.waitForFunction(() => (window as DevWindow).__keyflow !== undefined)
+    const audit = await page.evaluate(
+      (set) => (window as DevWindow).__keyflow!.soundAudit(undefined, set),
+      id,
+    )
+    writeFileSync(
+      `test-results/sound-audit${id === 'between' ? '' : `-${id}`}.json`,
+      JSON.stringify(audit, null, 1),
+    )
+    expectTarget(audit, id)
+  })
+
+function expectTarget(audit: SoundAudit, set: string) {
   // every sound is heard and nothing clips; the grooves stay in the safety clip's straight part,
   // so their stems add (and the bass subtracts) exactly. (The grand's chord alone reaches the bend:
   // a finding, docs/design/sound-audit-2026-12.md.)
   for (const p of audit.presets) {
-    expect(p.rmsDb, p.id).toBeGreaterThan(-40)
-    expect(p.peak, p.id).toBeLessThan(1)
+    expect(p.rmsDb, `${set} ${p.id}`).toBeGreaterThan(-40)
+    expect(p.peak, `${set} ${p.id}`).toBeLessThan(1)
   }
   for (const k of audit.kit) expect(k.peak, k.voice).toBeGreaterThan(0.001)
-  for (const g of audit.grooves) expect(g.mix.peak, g.id).toBeLessThan(SAFETY_KNEE)
+  for (const g of audit.grooves) expect(g.mix.peak, `${set} ${g.id}`).toBeLessThan(SAFETY_KNEE)
   // a miss by more than GREY_DB is listed; a listed miss is at least within GREY_DB of missing
   const sure = targetMisses(audit, GREY_DB)
   const near = targetMisses(audit, -GREY_DB)
   expect(
     sure.filter((m) => !KNOWN_MISSES.includes(m)),
-    'misses not in KNOWN_MISSES',
+    `${set}: misses not in KNOWN_MISSES`,
   ).toEqual([])
   expect(
     KNOWN_MISSES.filter((m) => !near.includes(m)),
-    'fixed: delete from KNOWN_MISSES',
+    `${set}: fixed, delete from KNOWN_MISSES`,
   ).toEqual([])
-})
+}

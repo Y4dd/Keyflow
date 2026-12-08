@@ -36,6 +36,10 @@
   --round: #a28bff;
   --tines: #3fcfc0;
   --lab: #d27cff;
+  --velvet: #e864b8;
+  --rubber: #28acdc;
+  --pluck: #acdc28;
+  --organ: #58b888;
   --now: #ffd25a;
   --done: #7fd49b;
   /* Chord-tone tags by degree (P4-T7): stickers with `bin` text, none red, none a sound's. */
@@ -855,6 +859,7 @@ strong {
    (P2-T38) is the same shape: its mode on the left, the bends on the right. */
 .sound-drawer {
   position: absolute;
+  z-index: 2; /* over the view's own raised parts (Jam's chips, the song chart) */
   inset: auto 0 100%;
   /* shortcut: assumes a one-row top bar (49px at most); measure it if it wraps */
   max-height: max(240px, calc(100vh - 100% - 50px));
@@ -915,10 +920,11 @@ strong {
 
 .sound-drawer > .card {
   display: grid;
+  /* six sleeves in a row (P6-T1), ten in two (P7-T6): the blurb went right, under the knobs */
   grid-template:
     'sleeves fields' auto
-    'sleeves knobs' 1fr
-    'blurb blurb' auto / minmax(0, 560px) minmax(0, 1fr); /* six sleeves in a row (P6-T1) */
+    'sleeves knobs' auto
+    'sleeves blurb' 1fr / minmax(0, 560px) minmax(0, 1fr);
   column-gap: 48px;
   padding: 28px 0 0; /* clears the tab and the lifted sleeve's ON sticker */
   background: none;
@@ -931,7 +937,13 @@ strong {
 .sound-drawer .sleeves {
   grid-area: sleeves;
   grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+  /* ten sleeves in two rows (P7-T6) fit 1280×720: rows as close as the ON sticker (24px up) allows */
+  row-gap: 28px;
   margin: 0;
+}
+
+.sound-drawer .sleeve {
+  gap: 4px;
 }
 
 /* One line each, so a wider fallback font can't add a row. */
@@ -955,7 +967,8 @@ strong {
 
 .sound-drawer .knobs {
   grid-area: knobs;
-  grid-template-columns: repeat(2, max-content minmax(0, 1fr) 4.5em);
+  /* the fourth column is each knob's "?" (P7-T6) */
+  grid-template-columns: repeat(2, max-content minmax(0, 1fr) 4.5em auto);
   gap: 12px 16px;
   align-content: start;
   margin-top: 14px;
@@ -973,7 +986,7 @@ strong {
 
 @media (max-width: 1100px) {
   .sound-drawer .knobs {
-    grid-template-columns: max-content minmax(0, 1fr) 4.5em;
+    grid-template-columns: max-content minmax(0, 1fr) 4.5em auto;
   }
 }
 
@@ -1403,6 +1416,22 @@ input[type='range'] {
 
 [data-sound='warm-tines'] {
   --sound: var(--tines);
+}
+
+[data-sound='velvet-lead'] {
+  --sound: var(--velvet);
+}
+
+[data-sound='rubber-bass'] {
+  --sound: var(--rubber);
+}
+
+[data-sound='funk-pluck'] {
+  --sound: var(--pluck);
+}
+
+[data-sound='drawbar-organ'] {
+  --sound: var(--organ);
 }
 
 /* Sleeves: the preset radios. The chosen one lifts out of the crate with an ON sticker. */

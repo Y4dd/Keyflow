@@ -47,6 +47,8 @@ export interface LeadPreset extends PresetBase<'cutoff' | 'glide'> {
   sine?: { level: number }
   filter: { q: number; envOctaves: number; env: Envelope }
   amp: Envelope
+  /** A vibrato on the pitch that fades in after each new note (P7-T6's round lead). */
+  vibrato?: { hz: number; cents: number; delay: number }
 }
 
 /** Wobble Bass: two detuned saws through an LFO filter and distortion, plus a clean sub. */
@@ -87,6 +89,41 @@ export interface TinesPreset extends PresetBase<'brightness' | 'tremolo' | 'tone
   /** A gentle low-mid boost for a fuller body. */
   body: { hz: number; db: number }
   tremoloHz: number
+}
+
+/**
+ * Funk Pluck (P7-T6): a pulse wave through a low-pass whose envelope snaps open on each note and
+ * closes fast, no sustain: short, percussive comping chords. Velocity opens the filter further.
+ */
+export interface PluckPreset extends PresetBase<'tone'> {
+  kind: 'pluck'
+  voice: 'poly'
+  voices: number
+  /** The pulse's width (0.5 is a square); narrower is thinner and more nasal. */
+  width: number
+  amp: Envelope
+  /** The Tone knob is the filter's resting cutoff; the envelope opens it by up to `octaves`. */
+  filter: { q: number; octaves: number; env: Envelope }
+}
+
+/**
+ * Soul Organ (P7-T6): additive sines at the drawbar footages, sustained with no decay, plus a
+ * percussive click on the attack and a rotary-style swirl (a tremolo).
+ */
+export interface OrganPreset extends PresetBase<'rotary'> {
+  kind: 'organ'
+  voice: 'poly'
+  voices: number
+  /**
+   * Levels of consecutive harmonics of the note an octave below the one played: the 1st is the
+   * sub-octave (16'), the 2nd the played note (8'), the 3rd 5⅓', the 4th 4', the 6th 2⅔', the 8th 2'.
+   */
+  drawbars: readonly number[]
+  /** A click on the attack at the played note's 2nd or 3rd harmonic, decaying over `decay` s. */
+  percussion: { harmonic: number; level: number; decay: number }
+  amp: Envelope
+  /** The swirl's speed, Hz. */
+  rotaryHz: number
 }
 
 /**
@@ -136,7 +173,24 @@ export type LabKnob =
   | 'filterEnv'
   | 'filterDecay'
 
-export type Preset = LeadPreset | WobblePreset | FmPreset | TinesPreset | LabPreset | SampledPreset
+export type Preset =
+  | LeadPreset
+  | WobblePreset
+  | FmPreset
+  | TinesPreset
+  | PluckPreset
+  | OrganPreset
+  | LabPreset
+  | SampledPreset
 export type PresetId =
-  'funk-lead' | 'wobble-bass' | 'ep-keys' | 'round-bass' | 'warm-tines' | 'lab-synth'
+  | 'funk-lead'
+  | 'wobble-bass'
+  | 'ep-keys'
+  | 'round-bass'
+  | 'warm-tines'
+  | 'lab-synth'
+  | 'velvet-lead'
+  | 'rubber-bass'
+  | 'funk-pluck'
+  | 'drawbar-organ'
 export type KnobValues = Record<string, number>

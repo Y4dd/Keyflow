@@ -170,7 +170,17 @@ for (const [width, height] of [
     await page.goto('/#/jam')
     await ready(page)
     await mainPill(page).click()
-    for (const sound of ['Funk Lead', 'Wobble Bass', 'EP Keys', 'Round Bass', 'Warm Tines']) {
+    for (const sound of [
+      'Funk Lead',
+      'Velvet Lead',
+      'Wobble Bass',
+      'Round Bass',
+      'Rubber Bass',
+      'EP Keys',
+      'Warm Tines',
+      'Funk Pluck',
+      'Soul Organ',
+    ]) {
       await drawer(page).getByLabel(new RegExp(sound)).check()
       await expect(drawer(page).getByRole('button', { name: 'Done' })).toBeInViewport({
         ratio: 1,

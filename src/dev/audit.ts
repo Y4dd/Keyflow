@@ -10,6 +10,7 @@ import { createDrumKit } from '../audio/tone/drums.ts'
 import { createMaster, LIMITER } from '../audio/tone/master.ts'
 import { GROOVE_LEVEL_DB } from '../audio/tone/mixer.ts'
 import { dbToGain } from '../audio/curves.ts'
+import { currentSoundSet, setSoundSet, type SoundSetId } from '../audio/presets/index.ts'
 import type { DrumVoice } from '../grooves/groove.ts'
 import { GROOVES } from '../grooves/library.ts'
 import { grooveSamples, presetSamples, type RenderNote } from './render.ts'
@@ -100,7 +101,24 @@ const muteAllBut = (keep: Channel | 'all'): MixerSettings => ({
 /** A band counts as yours within this of your loudest band. */
 const OWN_BAND_DB = 20
 
-export async function soundAudit(presets: readonly { id: SoundId; role: Role }[] = ROLES) {
+/**
+ * The audit of one sound set (P7-T6's candidates; the current one by default), `presets` a subset
+ * to tune a few at a time. The grooves play the set's voicing of their bass and chords too.
+ */
+export async function soundAudit(
+  presets: readonly { id: SoundId; role: Role }[] = ROLES,
+  set: SoundSetId = currentSoundSet(),
+) {
+  const was = currentSoundSet()
+  setSoundSet(set)
+  try {
+    return await auditNow(presets)
+  } finally {
+    setSoundSet(was)
+  }
+}
+
+async function auditNow(presets: readonly { id: SoundId; role: Role }[]) {
   const audit: SoundAudit = { presets: [], kit: [], grooves: [], over: [] }
   for (const { id, role } of presets) {
     const alone = await presetIn(id, role, 0, true, 120)

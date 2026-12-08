@@ -16,6 +16,8 @@ import type { Instrument } from './instrument.ts'
 
 /** The grooves' bass: clean, so it sits under a lead (P1-T3b). */
 export const GROOVE_BASS: PresetId = 'round-bass'
+/** The grooves' chords. */
+export const GROOVE_CHORDS: PresetId = 'ep-keys'
 
 export interface GrooveSettings {
   groove: Groove
@@ -39,6 +41,8 @@ export interface GroovePlayer {
   /** Groove ticks at the audio clock now (negative in the count-in); null when stopped. */
   ticks(): number | null
   heldCount(): number
+  /** Swaps the bass and chords instruments (a new sound set); the caller releases the old ones. */
+  setParts(bass: Instrument, chords: Instrument): void
 }
 
 export function createGroovePlayer(options: {
@@ -57,7 +61,10 @@ export function createGroovePlayer(options: {
   transport.swing = 0 // swing is in the schedule (stepTick)
   const context = Tone.getContext()
   const drums = createDrumKit(options.destination, options.click)
-  const parts = { bass: options.bass, chords: options.chords }
+  const parts: Record<'bass' | 'chords', Instrument> = {
+    bass: options.bass,
+    chords: options.chords,
+  }
   // The pitch each sounding note started at, by event id, so its off ends that pitch even after
   // a key change.
   const sounding = new Map<string, number>()
@@ -185,6 +192,13 @@ export function createGroovePlayer(options: {
     },
     stop,
     ticks: () => (settings ? transport.getTicksAtTime(Tone.immediate()) - offset : null),
-    heldCount: () => options.bass.heldCount() + options.chords.heldCount(),
+    heldCount: () => parts.bass.heldCount() + parts.chords.heldCount(),
+    setParts(bass, chords) {
+      // The engine has released the old parts; their offs would reach the new ones, which never
+      // held them.
+      sounding.clear()
+      parts.bass = bass
+      parts.chords = chords
+    },
   }
 }

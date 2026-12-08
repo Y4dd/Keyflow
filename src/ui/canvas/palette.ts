@@ -25,6 +25,10 @@ export const THEME = {
   round: [162, 139, 255],
   tines: [63, 207, 192],
   lab: [210, 124, 255],
+  velvet: [232, 100, 184],
+  rubber: [40, 172, 220],
+  pluck: [172, 220, 40],
+  organ: [88, 184, 136],
   'deg-r': [251, 169, 82],
   'deg-3': [253, 149, 220],
   'deg-5': [115, 237, 250],
@@ -56,6 +60,10 @@ export const SOUND_TOKEN: Record<PresetId, Token> = {
   'round-bass': 'round',
   'warm-tines': 'tines',
   'lab-synth': 'lab',
+  'velvet-lead': 'velvet',
+  'rubber-bass': 'rubber',
+  'funk-pluck': 'pluck',
+  'drawbar-organ': 'organ',
 }
 
 export const css = ([r, g, b]: Rgb, alpha = 1): string =>

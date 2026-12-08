@@ -50,7 +50,7 @@ describe('the sound set’s target (P7-T4)', () => {
   it('names each miss by sound and measure', () => {
     const a = onTarget()
     a.presets[0]!.rmsDb -= 4
-    a.over[2]!.overLimiterDb = TARGET.overLimiterDb + 1
+    a.over.find((o) => o.preset === 'wobble-bass')!.overLimiterDb = TARGET.overLimiterDb + 1
     a.kit[1]!.rmsDb = -20 - TARGET.kitUnderKick.snare - 1
     a.grooves[0]!.mix.bandsDb[6] = -60
     expect(targetMisses(a)).toEqual([

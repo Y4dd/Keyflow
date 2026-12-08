@@ -43,7 +43,7 @@ test('settings survive a reload and reach the sound', async ({ page }) => {
   )
     .getByRole('combobox', { name: /^Octave/ })
     .selectOption('-1')
-  await (await sound(page, 'Main sound')).getByLabel(/Brightness/).fill('200')
+  await (await sound(page, 'Main sound')).getByRole('slider', { name: 'Brightness' }).fill('200')
   await (await radios(page, 'Pedal')).getByLabel('Bend', { exact: true }).check()
   await (await radios(page, 'Bend amount')).getByLabel('1 semitone').check()
   await (await pedalDrawer(page)).getByRole('slider', { name: 'Bend time' }).fill('250')

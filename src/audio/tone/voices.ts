@@ -4,7 +4,14 @@
 
 import * as Tone from 'tone'
 import { dbToGain, driveCurve, fmIndex } from '../curves.ts'
-import type { FmPreset, KnobValues, LeadPreset, WobblePreset } from '../presets/types.ts'
+import type {
+  FmPreset,
+  KnobValues,
+  LeadPreset,
+  OrganPreset,
+  PluckPreset,
+  WobblePreset,
+} from '../presets/types.ts'
 
 export interface MonoVoice {
   readonly output: Tone.ToneAudioNode
@@ -64,16 +71,45 @@ function pitchSignal() {
 }
 
 /**
+ * A delayed vibrato: the pitch times 1 ± a sine's swing, its depth held at 0 for `delay` s after
+ * each new note, then faded in, so short notes stay straight and held ones sing.
+ */
+function createVibrato(v: NonNullable<LeadPreset['vibrato']>) {
+  const swing = 2 ** (v.cents / 1200) - 1 // close enough to the ratio either side at a few cents
+  const input = new Tone.Multiply(1)
+  const lfo = new Tone.LFO({ type: 'sine', frequency: v.hz, min: -swing, max: swing })
+  const depth = new Tone.Gain(0)
+  const factor = new Tone.Add(1)
+  lfo.chain(depth, factor, input.factor)
+  return {
+    input,
+    output: input,
+    start: (time: number) => lfo.start(time),
+    fadeIn(time: number) {
+      depth.gain.cancelAndHoldAtTime(time)
+      depth.gain.setValueAtTime(0, time)
+      depth.gain.setValueAtTime(0, time + v.delay)
+      depth.gain.linearRampToValueAtTime(1, time + v.delay + 0.4)
+    },
+    dispose() {
+      for (const node of [input, lfo, depth, factor]) node.dispose()
+    },
+  }
+}
+
+/**
  * Funk Lead and the clean basses: saw + square → 24 dB low-pass with its own envelope → amp
  * envelope, plus a sine at the played pitch straight into the amp envelope.
  */
 export function createLeadVoice(p: LeadPreset, knobs: KnobValues): MonoVoice {
   const pitch = pitchSignal()
+  const vibrato = p.vibrato ? createVibrato(p.vibrato) : null
+  const played = vibrato ? pitch.out.connect(vibrato.input) && vibrato.output : pitch.out
   // The oscillators run continuously; the envelopes gate them. No restart, so no phase clicks.
   const saw = new Tone.Oscillator({ type: 'sawtooth' })
   const square = new Tone.Oscillator({ type: 'square', detune: p.square.detuneCents })
-  pitch.out.connect(saw.frequency)
-  pitch.out.connect(square.frequency)
+  played.connect(saw.frequency)
+  played.connect(square.frequency)
   const sawLevel = new Tone.Gain(p.saw.level)
   const squareLevel = new Tone.Gain(p.square.level)
   const filter = new Tone.Filter({ type: 'lowpass', rolloff: -24, Q: p.filter.q })
@@ -92,10 +128,11 @@ export function createLeadVoice(p: LeadPreset, knobs: KnobValues): MonoVoice {
   // The clean sine skips the filter, so a bass keeps its low end at any cutoff.
   const sine = new Tone.Oscillator({ type: 'sine' })
   const sineLevel = new Tone.Gain(p.sine?.level ?? 0)
-  pitch.out.connect(sine.frequency)
+  played.connect(sine.frequency)
   sine.chain(sineLevel, amp)
   const t = Tone.immediate()
   for (const osc of [saw, square, sine]) osc.start(t)
+  vibrato?.start(t)
   let glide = knobs.glide
 
   return {
@@ -106,6 +143,7 @@ export function createLeadVoice(p: LeadPreset, knobs: KnobValues): MonoVoice {
     attack(time, gain) {
       filterEnv.triggerAttack(time)
       amp.triggerAttack(time, gain)
+      vibrato?.fadeIn(time)
     },
     release(time) {
       filterEnv.triggerRelease(time)
@@ -117,6 +155,7 @@ export function createLeadVoice(p: LeadPreset, knobs: KnobValues): MonoVoice {
     },
     dispose() {
       pitch.dispose()
+      vibrato?.dispose()
       for (const node of [
         saw,
         square,
@@ -153,11 +192,14 @@ export function createWobbleVoice(p: WobblePreset, knobs: KnobValues): MonoVoice
   const sawLevel = new Tone.Gain(p.saws.level)
   const filter = new Tone.Filter({ type: 'lowpass', rolloff: -24, Q: p.filter.q })
   // It overrides filter.frequency, so the cutoff knob sets the sweep's top.
+  // Phase 90: a (re)started cycle begins at the top, filter open, so a note on the beat speaks
+  // at once (P7-T4 found its notes peaking 150 ms late from a closed start).
   const lfo = new Tone.LFO({
     type: 'sine',
     frequency: knobs.lfoRate,
     min: knobs.cutoff / p.filter.sweepRatio,
     max: knobs.cutoff,
+    phase: 90,
   })
   lfo.connect(filter.frequency)
   // Synced, the rate follows the transport's tempo through Tone's syncSignal (frequency only:
@@ -199,6 +241,15 @@ export function createWobbleVoice(p: WobblePreset, knobs: KnobValues): MonoVoice
   const t = Tone.immediate()
   for (const osc of [sawA, sawB, sub]) osc.start(t)
   lfo.start(t)
+  // As Lab Synth: built or re-synced while a groove plays, a synced cycle restarts on the next
+  // beat; a groove starting later restarts it itself (restartLfo).
+  const lockToBeat = () => {
+    if (perBeat === 0 || transport.state !== 'started') return
+    const beat = transport.nextSubdivision('4n')
+    lfo.stop(beat)
+    lfo.start(beat)
+  }
+  lockToBeat()
 
   return {
     output,
@@ -217,6 +268,7 @@ export function createWobbleVoice(p: WobblePreset, knobs: KnobValues): MonoVoice
       } else if (id === 'lfoSync') {
         perBeat = LFO_SYNC_PER_BEAT[value] ?? 0
         applyRate()
+        lockToBeat()
       } else if (id === 'drive') drive.distortion = value
     },
     restartLfo(time) {
@@ -479,6 +531,59 @@ export function createLabVoice(knobs: KnobValues): MonoVoice {
 // preset's levelDb comparable with the other presets.
 const FM_INTERNAL_GAIN = dbToGain(-10)
 
+type PolySynth = Tone.FMSynth | Tone.MonoSynth | Tone.Synth
+
+/**
+ * One poly voice over Tone synths that play together: `synths` each take a frequency factor of
+ * the played one. Loudness goes through its own gain, not triggerAttack's velocity, which would
+ * also scale an FM modulator or a filter envelope, tying tone to loudness; `before` sets those
+ * per note. `scale` undoes a synth's own fixed level.
+ */
+function synthVoice(
+  synths: readonly { synth: PolySynth; factor: number }[],
+  destination: Tone.InputNode,
+  scale: number,
+  before: (velocity: number, time: number) => void,
+  setKnob: (id: string, value: number) => void,
+): PolyVoice {
+  // The 3 ms ramp avoids a step when a voice is stolen.
+  const level = new Tone.Gain(0).connect(destination)
+  for (const { synth } of synths) synth.connect(level)
+  let lastStart = -Infinity
+  return {
+    start(hz, velocity, gain, at) {
+      // Tone throws when a sounding oscillator restarts at its last start time. Firefox's clock
+      // can read the same time for several events (P0-T7 e2e), so a steal or a key pressed twice
+      // in one tick would throw on the hot path; start a millisecond later instead.
+      const time = Math.max(at, lastStart + 0.001)
+      before(velocity, time)
+      level.gain.cancelAndHoldAtTime(time)
+      level.gain.linearRampToValueAtTime(gain * scale, time + 0.003)
+      for (const { synth, factor } of synths) synth.triggerAttack(hz * factor, time, 1)
+      // Tone moves a start time that is already past up to the clock, and Chromium's clock moves
+      // on during a task (Phase 0 Findings), so the oscillators may have started later than
+      // `time`. The clock read after the call is never earlier than that.
+      lastStart = Math.max(time, synths[0]!.synth.immediate())
+    },
+    stop(time) {
+      for (const { synth } of synths) synth.triggerRelease(time)
+    },
+    // A synth's detune moves all its oscillators (an FM carrier and modulator) together.
+    bend(semitones, time, ramp) {
+      for (const { synth } of synths) {
+        synth.detune.cancelAndHoldAtTime(time)
+        if (ramp > 0) synth.detune.linearRampToValueAtTime(semitones * 100, time + ramp)
+        else synth.detune.setValueAtTime(semitones * 100, time)
+      }
+    },
+    setKnob,
+    dispose() {
+      for (const { synth } of synths) synth.dispose()
+      level.dispose()
+    },
+  }
+}
+
 /** EP Keys and Warm Tines: one two-operator FM voice. Velocity sets loudness and the modulation index. */
 export function createFmVoice(
   p: Pick<FmPreset, 'harmonicity' | 'amp' | 'modulation'>,
@@ -493,41 +598,76 @@ export function createFmVoice(
     envelope: p.amp,
     modulationEnvelope: p.modulation,
   })
-  // Loudness is applied here, not through triggerAttack's velocity: that would also scale the
-  // modulator, tying brightness to loudness. The 3 ms ramp avoids a step when a voice is stolen.
-  const level = new Tone.Gain(0)
-  synth.chain(level, destination)
   let brightness = knobs.brightness
-  let lastStart = -Infinity
-
-  return {
-    start(hz, velocity, gain, at) {
-      // Tone throws when a sounding oscillator restarts at its last start time. Firefox's clock
-      // can read the same time for several events (P0-T7 e2e), so a steal or a key pressed twice
-      // in one tick would throw on the hot path; start a millisecond later instead.
-      const time = Math.max(at, lastStart + 0.001)
-      synth.modulationIndex.setValueAtTime(fmIndex(velocity, brightness) / FM_INTERNAL_GAIN, time)
-      level.gain.cancelAndHoldAtTime(time)
-      level.gain.linearRampToValueAtTime(gain / FM_INTERNAL_GAIN, time + 0.003)
-      synth.triggerAttack(hz, time, 1)
-      // Tone moves a start time that is already past up to the clock, and Chromium's clock moves
-      // on during a task (Phase 0 Findings), so the oscillators may have started later than
-      // `time`. The clock read after the call is never earlier than that.
-      lastStart = Math.max(time, synth.immediate())
-    },
-    stop: (time) => void synth.triggerRelease(time),
-    // FMSynth's detune moves the carrier and the modulator together.
-    bend(semitones, time, ramp) {
-      synth.detune.cancelAndHoldAtTime(time)
-      if (ramp > 0) synth.detune.linearRampToValueAtTime(semitones * 100, time + ramp)
-      else synth.detune.setValueAtTime(semitones * 100, time)
-    },
-    setKnob(id, value) {
+  return synthVoice(
+    [{ synth, factor: 1 }],
+    destination,
+    1 / FM_INTERNAL_GAIN,
+    (velocity, time) =>
+      synth.modulationIndex.setValueAtTime(fmIndex(velocity, brightness) / FM_INTERNAL_GAIN, time),
+    (id, value) => {
       if (id === 'brightness') brightness = value
     },
+  )
+}
+
+/** Funk Pluck: a pulse through a snapping low-pass; harder playing opens it further. */
+export function createPluckVoice(
+  p: PluckPreset,
+  knobs: KnobValues,
+  destination: Tone.InputNode,
+): PolyVoice {
+  const synth = new Tone.MonoSynth({
+    oscillator: { type: 'pulse', width: p.width },
+    filter: { type: 'lowpass', Q: p.filter.q, rolloff: -24 },
+    envelope: p.amp,
+    filterEnvelope: { ...p.filter.env, baseFrequency: knobs.tone, octaves: p.filter.octaves },
+    volume: 0,
+  })
+  // Velocity is the pluck's bite: a soft touch lowers the whole sweep, so its peak opens half as
+  // far. Set at the note's time through a gain on the envelope; the envelope's own setters land a
+  // look-ahead late on live notes.
+  const touch = new Tone.Multiply(1)
+  synth.filterEnvelope.disconnect()
+  synth.filterEnvelope.chain(touch, synth.filter.frequency)
+  const voice = synthVoice(
+    [{ synth, factor: 1 }],
+    destination,
+    1,
+    (velocity, time) =>
+      touch.factor.setValueAtTime(2 ** (-p.filter.octaves * 0.5 * (1 - velocity)), time),
+    (id, value) => {
+      if (id === 'tone') synth.filterEnvelope.baseFrequency = value
+    },
+  )
+  return {
+    ...voice,
     dispose() {
-      synth.dispose()
-      level.dispose()
+      voice.dispose()
+      touch.dispose()
     },
   }
+}
+
+/** Soul Organ: one additive voice an octave down (so its 2nd harmonic is the note) and a click. */
+export function createOrganVoice(p: OrganPreset, destination: Tone.InputNode): PolyVoice {
+  const body = new Tone.Synth({
+    oscillator: { type: 'custom', partials: [...p.drawbars] },
+    envelope: p.amp,
+  })
+  const click = new Tone.Synth({
+    oscillator: { type: 'sine' },
+    envelope: { attack: 0.001, decay: p.percussion.decay, sustain: 0, release: 0.05 },
+    volume: 20 * Math.log10(p.percussion.level),
+  })
+  return synthVoice(
+    [
+      { synth: body, factor: 0.5 },
+      { synth: click, factor: p.percussion.harmonic },
+    ],
+    destination,
+    1,
+    () => {},
+    () => {},
+  )
 }

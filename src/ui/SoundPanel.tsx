@@ -1,8 +1,8 @@
 import { knobToPosition, positionToKnob } from '../audio/curves.ts'
-import { useEffect, useId, useSyncExternalStore, type ChangeEvent } from 'react'
+import { Fragment, useEffect, useId, useSyncExternalStore, type ChangeEvent } from 'react'
 import { Note } from 'tonal'
 import { MAX_BEND_TIME_MS, type PedalMode } from '../audio/expression.ts'
-import { getPreset, PRESETS } from '../audio/presets/index.ts'
+import { getPreset, PRESETS, SOUND_SETS, type SoundSetId } from '../audio/presets/index.ts'
 import type { KnobSpec, PresetId } from '../audio/presets/types.ts'
 import { GLIDE_HOLD_MIN_S } from '../audio/voices.ts'
 import { MAX_OCTAVE, MIN_OCTAVE, type ZoneId } from '../audio/zones.ts'
@@ -223,6 +223,24 @@ export function SavedSounds({ label = 'Your sounds' }: { label?: string }) {
   )
 }
 
+/**
+ * Each drawer knob's "?" (P7-T6, from the backlog), in the sound lab steps' words where a step
+ * teaches the knob. The lab shows its own steps' words, so it shows none.
+ */
+const KNOB_TIPS: Record<string, string> = {
+  cutoff: 'A filter takes the highs away. Cutoff is where it starts cutting: lower is darker.',
+  glide:
+    'Glide slides the pitch from one note to the next instead of jumping. It works only when you play legato: press the next key before you let go of the last.',
+  lfoSync:
+    'A slow wave sweeps the cutoff down and back up: a wobble. 8ths and 16ths move it in time with the groove’s tempo; Free uses Wobble rate.',
+  lfoRate: 'How fast the wobble sweeps when Wobble sync is Free, in sweeps a second.',
+  drive: 'Drive pushes the sound until its edges flatten: grit.',
+  brightness: 'How bright each note starts. Playing harder adds more on top.',
+  tone: 'A filter after the notes takes the highs away: lower is warmer and darker.',
+  tremolo: 'How far the level swings up and down: the slow throb of a vintage electric piano.',
+  rotary: 'How deep the swirl of a spinning organ speaker goes. At 0 the organ holds still.',
+}
+
 /** A preset's knobs; `only` picks and orders some of them (the sound lab's steps). */
 export function Knobs({ presetId, only }: { presetId: PresetId; only?: readonly string[] }) {
   const knobs = useAudioStore((s) => s.knobs[presetId])
@@ -235,6 +253,7 @@ export function Knobs({ presetId, only }: { presetId: PresetId; only?: readonly 
         const spec: KnobSpec | undefined = (preset.knobs as Record<string, KnobSpec>)[id]
         if (!spec) return null
         const value = knobs[id] ?? spec.default
+        const tip = !only && KNOB_TIPS[id] && <HelpTip about={spec.label} text={KNOB_TIPS[id]} />
         if (spec.choices) {
           return (
             <div key={`${presetId}-${id}`} className="knob">
@@ -252,37 +271,41 @@ export function Knobs({ presetId, only }: { presetId: PresetId; only?: readonly 
                   </label>
                 ))}
               </div>
+              {tip}
             </div>
           )
         }
         // A tempo-synced wobble doesn't use its free rate.
         const synced = id === 'lfoRate' && (knobs.lfoSync ?? 0) > 0
         return (
-          <label key={`${presetId}-${id}`} className="knob">
-            <span>{spec.label}</span>
-            <input
-              type="range"
-              disabled={synced}
-              min={0}
-              max={SLIDER_STEPS}
-              value={Math.round(
-                knobToPosition(value, spec.min, spec.max, spec.curve) * SLIDER_STEPS,
-              )}
-              onChange={(e) =>
-                audio.setKnob(
-                  presetId,
-                  id,
-                  positionToKnob(
-                    Number(e.target.value) / SLIDER_STEPS,
-                    spec.min,
-                    spec.max,
-                    spec.curve,
-                  ),
-                )
-              }
-            />
-            <output>{synced ? 'Synced' : formatKnob(value, spec)}</output>
-          </label>
+          <Fragment key={`${presetId}-${id}`}>
+            <label className="knob">
+              <span>{spec.label}</span>
+              <input
+                type="range"
+                disabled={synced}
+                min={0}
+                max={SLIDER_STEPS}
+                value={Math.round(
+                  knobToPosition(value, spec.min, spec.max, spec.curve) * SLIDER_STEPS,
+                )}
+                onChange={(e) =>
+                  audio.setKnob(
+                    presetId,
+                    id,
+                    positionToKnob(
+                      Number(e.target.value) / SLIDER_STEPS,
+                      spec.min,
+                      spec.max,
+                      spec.curve,
+                    ),
+                  )
+                }
+              />
+              <output>{synced ? 'Synced' : formatKnob(value, spec)}</output>
+            </label>
+            {tip}
+          </Fragment>
         )
       })}
     </div>
@@ -304,6 +327,7 @@ export function ZoneControls({ zone }: { zone: ZoneId }) {
         ? `${name(splitNote)} and up`
         : 'whole keyboard'
   const { presetId, octave } = useAudioStore((s) => s.layout[zone])
+  const soundSet = useAudioStore((s) => s.soundSet)
   return (
     <fieldset className="card" data-sound={presetId}>
       <legend className="tab">
@@ -341,6 +365,22 @@ export function ZoneControls({ zone }: { zone: ZoneId }) {
             {OCTAVES.map((o) => (
               <option key={o} value={o}>
                 {signed(o)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="field">
+          Sound set
+          <select
+            value={soundSet}
+            onChange={(e) => {
+              audio.setSoundSet(e.target.value as SoundSetId)
+              blur(e)
+            }}
+          >
+            {SOUND_SETS.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name}
               </option>
             ))}
           </select>

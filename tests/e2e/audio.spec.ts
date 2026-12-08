@@ -3,9 +3,14 @@ import { sound, splitBox } from './sound.ts'
 
 // Dev tools are on in the e2e build (see playwright.config.ts). Browsers are muted there.
 // The basses play an octave lower in the shared passages below.
-const BASSES = ['wobble-bass', 'round-bass'] as const
+const BASSES = ['wobble-bass', 'round-bass', 'rubber-bass'] as const
 type Bass = (typeof BASSES)[number]
 const isBass = (preset: string) => (BASSES as readonly string[]).includes(preset)
+const LEADS = ['funk-lead', 'velvet-lead'] as const
+type Lead = (typeof LEADS)[number]
+const KEYS = ['ep-keys', 'warm-tines', 'funk-pluck', 'drawbar-organ'] as const
+type Keys = (typeof KEYS)[number]
+const isKeys = (preset: string) => (KEYS as readonly string[]).includes(preset)
 
 interface RenderNote {
   note: number
@@ -14,7 +19,7 @@ interface RenderNote {
   off: number
 }
 interface RenderSpec {
-  preset: 'funk-lead' | 'ep-keys' | 'warm-tines' | Bass
+  preset: Lead | Keys | Bass
   knobs?: Record<string, number>
   notes: RenderNote[]
   duration: number
@@ -37,6 +42,7 @@ interface DevApi {
   inject(events: unknown[]): Promise<void>
   stop(): void
   pianoKey(note: number): { x: number; y: number; lit: boolean } | null
+  groove: { heldCount(): number }
   audio: {
     heldCount(): number
     heldByZone(): { main: number; left: number }
@@ -271,6 +277,40 @@ const WORST_CASE: Record<RenderSpec['preset'], Omit<RenderSpec, 'preset'>> = {
     notes: chord([36, 43, 48, 52, 55, 60, 64, 67, 72, 76], 1, 0.1, 1.5),
     duration: 3.5,
   },
+  // Ten fingers at full velocity, the filter's rest at its brightest (P7-T6).
+  'funk-pluck': {
+    knobs: { tone: 3000 },
+    notes: chord([36, 43, 48, 52, 55, 60, 64, 67, 72, 76], 1, 0.1, 1.5),
+    duration: 3.5,
+  },
+  // Ten fingers, the swirl at its deepest (P7-T6).
+  'drawbar-organ': {
+    knobs: { rotary: 1 },
+    notes: chord([36, 43, 48, 52, 55, 60, 64, 67, 72, 76], 1, 0.1, 1.5),
+    duration: 3.5,
+  },
+  // A fast legato run at full velocity, filter wide open (P7-T6).
+  'velvet-lead': {
+    knobs: { cutoff: 6000, glide: 0.3 },
+    notes: [60, 72, 84, 67, 96, 48].map((note, i) => ({
+      note,
+      velocity: 1,
+      on: 0.1 + i * 0.15,
+      off: 0.3 + i * 0.15,
+    })),
+    duration: 2.5,
+  },
+  // Low notes, filter wide open, glide at most (P7-T6).
+  'rubber-bass': {
+    knobs: { cutoff: 2000, glide: 0.3 },
+    notes: [28, 36, 24].map((note, i) => ({
+      note,
+      velocity: 1,
+      on: 0.1 + i * 0.5,
+      off: 0.55 + i * 0.5,
+    })),
+    duration: 3,
+  },
   // Low notes, filter wide open, glide at most.
   'round-bass': {
     knobs: { cutoff: 2000, glide: 0.3 },
@@ -284,7 +324,7 @@ const WORST_CASE: Record<RenderSpec['preset'], Omit<RenderSpec, 'preset'>> = {
   },
 }
 
-for (const preset of ['ep-keys', 'warm-tines', 'funk-lead', ...BASSES] as const) {
+for (const preset of [...KEYS, ...LEADS, ...BASSES] as const) {
   test(`${preset}: a worst-case passage plays below full scale and goes silent after release`, async ({
     page,
   }) => {
@@ -309,15 +349,14 @@ for (const preset of ['ep-keys', 'warm-tines', 'funk-lead', ...BASSES] as const)
     await open(page)
     // 79/127 is the hardest note in tests/fixtures/ypt380-chrome-song.json.
     const v = 79 / 127
-    const notes =
-      preset === 'ep-keys' || preset === 'warm-tines'
-        ? chord([48, 55, 60, 64, 67, 71], v, 0.1, 1.5) // a six-note voicing
-        : [48, 55, 60, 63, 67, 72].map((note, i) => ({
-            note: isBass(preset) ? note - 12 : note,
-            velocity: v,
-            on: 0.1 + i * 0.2,
-            off: 0.35 + i * 0.2,
-          }))
+    const notes = isKeys(preset)
+      ? chord([48, 55, 60, 64, 67, 71], v, 0.1, 1.5) // a six-note voicing
+      : [48, 55, 60, 63, 67, 72].map((note, i) => ({
+          note: isBass(preset) ? note - 12 : note,
+          velocity: v,
+          on: 0.1 + i * 0.2,
+          off: 0.35 + i * 0.2,
+        }))
     const r = await render(page, { preset, notes, duration: 2 })
     info(`${preset} typical peak`, r.peak)
     expect(r.peak).toBeGreaterThan(0.05)
@@ -434,4 +473,45 @@ test('the setup steps mark sound done once it runs, and its card follows', async
   await expect(page.locator('#sound')).toHaveAttribute('data-state', 'done')
   await expect(page.locator('#keyboard')).toHaveAttribute('data-state', 'now')
   await expect(page.locator('#timing')).toHaveAttribute('data-state', 'todo')
+})
+
+test('a new sound set lets go of every held note, the groove’s too, and stays after a reload (P7-T6)', async ({
+  page,
+}) => {
+  await page.goto('/#/jam')
+  await page.waitForFunction(() => (window as DevWindow).__keyflow !== undefined)
+  const drawer = await sound(page, 'Main sound') // the pill's click starts sound
+  const set = drawer.getByRole('combobox', { name: 'Sound set' })
+  await expect(set).toHaveValue('between')
+  await page.getByTestId('groove').getByRole('button', { name: 'Play' }).click()
+  const grooveHeld = () => page.evaluate(() => (window as DevWindow).__keyflow!.groove.heldCount())
+  await expect.poll(grooveHeld, { timeout: 15_000 }).toBeGreaterThan(0) // slow on a loaded run
+  await inject(page, [
+    { kind: 'noteOn', note: 60 },
+    { kind: 'noteOn', note: 64 },
+  ])
+  await expect.poll(() => held(page)).toBeGreaterThan(0)
+  await set.selectOption('bite')
+  await expect.poll(() => held(page)).toBe(0)
+  // the keys still down let go to nothing, and the next press plays the new set
+  await inject(page, [
+    { kind: 'noteOff', note: 60 },
+    { kind: 'noteOff', note: 64 },
+    { kind: 'noteOn', note: 67 },
+  ])
+  await expect.poll(() => held(page)).toBe(1)
+  await inject(page, [{ kind: 'noteOff', note: 67 }])
+  await expect.poll(() => held(page)).toBe(0)
+  // the groove plays on through its new parts, and stopping leaves nothing held
+  await expect.poll(grooveHeld, { timeout: 15_000 }).toBeGreaterThan(0) // slow on a loaded run
+  await page
+    .getByTestId('groove')
+    .getByRole('button', { name: /^(Play|Stop)$/ })
+    .click()
+  await expect.poll(grooveHeld).toBe(0)
+  await page.reload()
+  await page.waitForFunction(() => (window as DevWindow).__keyflow !== undefined)
+  await expect(
+    (await sound(page, 'Main sound')).getByRole('combobox', { name: 'Sound set' }),
+  ).toHaveValue('bite')
 })

@@ -6,8 +6,8 @@ import * as Tone from 'tone'
 import { defaultKnobs, getPreset } from '../audio/presets/index.ts'
 import type { KnobValues, Preset, PresetId } from '../audio/presets/types.ts'
 import { channelGains, DEFAULT_MIXER, type MixerSettings } from '../audio/mixer.ts'
-import { createMixBuses } from '../audio/tone/mixer.ts'
-import { createGroovePlayer, GROOVE_BASS } from '../audio/tone/groove.ts'
+import { createMixBuses, GROOVE_PART_DB } from '../audio/tone/mixer.ts'
+import { createGroovePlayer, GROOVE_BASS, GROOVE_CHORDS } from '../audio/tone/groove.ts'
 import { createInstrument } from '../audio/tone/instrument.ts'
 import { BEATS_PER_BAR } from '../grooves/groove.ts'
 import { GROOVES } from '../grooves/library.ts'
@@ -66,7 +66,9 @@ export interface RenderResult {
 /** A preset render's samples (the first channel) and rate: the audit (./audit.ts) measures them its own way. */
 export async function presetSamples(
   spec: RenderSpec,
+  tries = 3,
 ): Promise<{ samples: Float32Array; rate: number }> {
+  let missed = false
   const preset = getPreset(spec.preset)
   const knobs = { ...defaultKnobs(preset), ...spec.knobs }
   const buffer = await Tone.Offline(
@@ -79,7 +81,8 @@ export async function presetSamples(
         knobs,
         master ? master.input : Tone.getDestination(),
       )
-      await instrument.loaded // a sampled preset plays once its files are in
+      // a sampled preset plays once its files are in; under a loaded test run one can fail
+      missed = (await instrument.loaded) === false
       // In time order, as live input arrives: the voice logic decides from the order of calls,
       // and a scale bend from the note sounding. At equal times: note-offs, bends, note-ons.
       const events = [
@@ -105,6 +108,11 @@ export async function presetSamples(
     spec.duration,
     spec.channels ?? 1,
   )
+  if (missed) {
+    // A silent render would pass for a measurement: retry, then say so.
+    if (tries > 1) return presetSamples(spec, tries - 1)
+    throw new Error(`${spec.preset}: its samples didn't load`)
+  }
   return { samples: buffer.getChannelData(0), rate: buffer.sampleRate }
 }
 
@@ -151,11 +159,15 @@ export async function grooveSamples(
     () => {
       const master = createMaster({ limiter: !spec.noLimiter })
       const buses = createMixBuses(master.input, channelGains(spec.mixer ?? DEFAULT_MIXER, true))
-      const build = (id: PresetId, bus: Tone.Gain) =>
-        createInstrument(getPreset(id), defaultKnobs(getPreset(id)), bus)
+      const build = (id: PresetId, part: 'bass' | 'chords') =>
+        createInstrument(
+          { ...getPreset(id), levelDb: GROOVE_PART_DB[part] },
+          defaultKnobs(getPreset(id)),
+          buses.channels[part],
+        )
       createGroovePlayer({
-        bass: build(GROOVE_BASS, buses.channels.bass),
-        chords: build('ep-keys', buses.channels.chords),
+        bass: build(GROOVE_BASS, 'bass'),
+        chords: build(GROOVE_CHORDS, 'chords'),
         destination: buses.channels.drums,
         click: buses.groove,
         onStart() {},

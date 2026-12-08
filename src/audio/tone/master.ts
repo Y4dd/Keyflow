@@ -9,7 +9,10 @@
 import * as Tone from 'tone'
 import { dbToGain, safetyClip } from '../curves.ts'
 
-export const MASTER_GAIN_DB = -3
+// P7-T6: -9, from -3. At -3 the grooves alone peaked up to 3 dB past the limiter's threshold and a
+// struck chord (peaks 15-18 dB over its RMS) up to 7.6 dB with one: every stab ducked the groove.
+// Six dB of headroom keeps the limiter a safety net; the presets' levels set the balance.
+export const MASTER_GAIN_DB = -9
 export const LIMITER = { threshold: -6, ratio: 20, knee: 0, attack: 0.001, release: 0.1 }
 
 export interface Master {

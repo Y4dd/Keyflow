@@ -154,7 +154,7 @@ Two or three kits from P7-T4's target, each groove playing its own by default an
 - **Automated:** offline renders hold P7-T4's loudness and no-clip targets; the groove e2e specs pass in both browsers.
 - **Manual:** one taste step (the kits over each groove). A must-pass step only if timing or the audio engine changed.
 
-### P7-T6: Keys, leads and basses as one set
+### P7-T6: Keys, leads and basses as one set [built 2026-12-08, manual check pending]
 **Depends on:** P7-T4. **Model:** Opus.
 
 Rebuild the sounds to P7-T4's target, with more keys variety (the families it names). A taste round: 3–4 candidate sets switchable from the sound drawer, one audition step, the pick ships and the rest are removed in this task.
@@ -165,6 +165,36 @@ Rebuild the sounds to P7-T4's target, with more keys variety (the families it na
 - Any new stored data is Dexie version 7 with a migration.
 - **Automated:** offline renders hold the target; the sounds and lab specs pass in both browsers.
 - **Manual:** one taste step for the set, and a must-pass step that switching sounds under held notes leaves nothing stuck.
+
+**Built:** Every sound meets the target in all three sets; the only known misses left are P7-T5's kit and the grooves' tilt. Manual check: [`docs/manual-tests/P7-T6.md`](../manual-tests/P7-T6.md).
+- **Gain staging:** the master went from -3 to -9 dB. The grooves alone pumped the limiter by up to 3 dB, and chords have a 15–18 dB crest.
+  - The groove's bass and chords parts now take their own levels (`GROOVE_PART_DB` in `mixer.ts`), so re-levelling a preset no longer moves the groove.
+  - `TARGET.loudness` moved to the middle of each role's "above the groove" window (lead -22, bass -30.5, keys -28 dB RMS, ±1.5). The old numbers asked keys to sit at one level and above the groove at once.
+- **New sounds, new ids:** Velvet Lead (`velvet-lead`, square and sine with a delayed vibrato), Rubber Bass (`rubber-bass`), Funk Pluck (`funk-pluck`, a pulse through a snapping low-pass) and Soul Organ (`drawbar-organ`, additive drawbars an octave down, a percussion click and a rotary swirl knob).
+  - "Drawbar Organ" was cut off on its sleeve, hence the name.
+  - Their stickers are --velvet #e864b8, --rubber #28acdc, --pluck #acdc28 and --organ #58b888. The amber and coral first tried failed the degree-colour guard (`palette.test`) and the held-key guard (`keys.test`).
+  - No id was removed, so nothing needs a fallback.
+- **Re-voiced:** Funk Lead, Wobble Bass, Round Bass, EP Keys (reedier: harmonicity 2), Warm Tines (brighter default, Tone 5000 of 8000, tremolo 0.2) and the grand piano's level (+2.6).
+  - Lab Synth: only its level moved (+4.4); the lab and match specs pass.
+- **Sets (the taste round):** Warm, Between (the default; the presets as written) and Bite, picked under **Sound set** in the drawer.
+  - A set is a table of overrides that `getPreset` merges in.
+  - Stored in localStorage (`keyflow-sound-set`) like P4-T7 and P4-T15's picks, not Dexie: it's a throwaway taste setting that goes once the pick ships. An unknown value falls back to Between.
+  - A switch calls `engine.rebuildSounds()`:
+    - It releases every instrument a look-ahead on (past groove notes already handed over) and rebuilds them, keeping the piano and Lab Synth, which no set voices.
+    - It swaps the groove's parts.
+    - The old instruments are disposed after 2 s.
+  - The audit spec runs one test per set, in parallel.
+- **Backlog:**
+  - Wobble Bass's synced LFO locks to the next beat when it's built or re-synced while a groove plays, as Lab Synth's does, and it starts open (phase 90).
+  - The drawer's knobs have "?" tips in the lab steps' words; the lab panel keeps its own.
+- **Drawer layout:** sleeves on the left, fields and knobs on the right, the blurb under them, so ten sounds fit at 1280×720. The drawer paints over Jam's chips.
+- **Velocity:** the organ answers touch over 6 dB, against 10–18 dB for the other keys, so velocity stays audible (> 3 dB from 0.3 to 0.9).
+- **Funk Pluck:** velocity scales its filter sweep through a gain set at the note's time. The envelope's own setters land a look-ahead late on live notes.
+- **Preset renders:** a render retries a sampled preset whose files didn't load, rather than measuring silence. Under a loaded run the grand piano's audit flaked this way.
+- **Shortcuts:**
+  - A set switch cuts tails over 2 s, and an ear prompt playing through it.
+  - The organ's swirl is a tremolo with no Doppler.
+  - The audit tests every set until the pick ships; then go back to one test and delete the other sets' overrides.
 
 ### P7-T7: Leads that bend
 **Depends on:** P7-T6. **Model:** Opus.

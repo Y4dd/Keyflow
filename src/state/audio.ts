@@ -9,7 +9,15 @@
 import { create } from 'zustand'
 import { DEFAULT_EXPRESSION, type ExpressionSettings } from '../audio/expression.ts'
 import type { LatencyReadout } from '../audio/latency.ts'
-import { defaultKnobs, getPreset, PRESETS } from '../audio/presets/index.ts'
+import {
+  defaultKnobs,
+  DEFAULT_SOUND_SET,
+  getPreset,
+  PRESETS,
+  setSoundSet,
+  SOUND_SETS,
+  type SoundSetId,
+} from '../audio/presets/index.ts'
 import type { KnobValues, PresetId } from '../audio/presets/types.ts'
 import type { ContextState, Engine } from '../audio/tone/engine.ts'
 import {
@@ -47,6 +55,8 @@ export interface AudioState {
   latencyHint: string | null
   /** Sound ran on an earlier visit (saved settings), so the page can say a click brings it back. */
   startedBefore: boolean
+  /** P7-T6's taste round: which candidate voicing of the sounds plays. */
+  soundSet: SoundSetId
 }
 
 /** What saved settings restore (src/state/settings.ts). */
@@ -54,6 +64,23 @@ export type RestoredSound = Pick<
   AudioState,
   'layout' | 'knobs' | 'expression' | 'mixer' | 'startedBefore'
 >
+
+/**
+ * P7-T6's audition of three sound sets. shortcut: kept in localStorage, outside the settings and
+ * the backup, as P4-T7's degree colours were; the pick becomes the presets and this goes.
+ */
+const SOUND_SET_KEY = 'keyflow-sound-set'
+function storedSoundSet(): SoundSetId {
+  let id: SoundSetId = DEFAULT_SOUND_SET
+  try {
+    const s = localStorage.getItem(SOUND_SET_KEY)
+    if (SOUND_SETS.some((x) => x.id === s)) id = s as SoundSetId
+  } catch {
+    // no storage (tests in node, a locked-down browser)
+  }
+  setSoundSet(id) // before anything builds a sound
+  return id
+}
 
 const hasWebAudio = () =>
   typeof window !== 'undefined' &&
@@ -75,6 +102,7 @@ export const useAudioStore = create<AudioState>(() => ({
   latency: null,
   latencyHint: null,
   startedBefore: false,
+  soundSet: storedSoundSet(),
 }))
 
 let engine: Engine | null = null
@@ -188,6 +216,19 @@ export const audio = {
     getPreset(id) // throws on an unknown id
     const { layout } = get()
     setLayout({ ...layout, [zone]: { ...layout[zone], presetId: id } })
+  },
+
+  /** Plays a sound set from now on: every sound is rebuilt, and what they held is let go. */
+  setSoundSet(id: SoundSetId) {
+    if (id === get().soundSet) return
+    setSoundSet(id)
+    try {
+      localStorage.setItem(SOUND_SET_KEY, id)
+    } catch {
+      // not kept; the sounds still change
+    }
+    set({ soundSet: id })
+    engine?.rebuildSounds()
   },
 
   setZoneOctave(zone: ZoneId, octave: number) {

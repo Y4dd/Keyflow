@@ -23,10 +23,10 @@ import { readClock, readLatency, type ClockPair, type LatencyReadout } from '../
 import { getPreset, LAB_SYNTH } from '../presets/index.ts'
 import type { KnobValues, Preset, PresetId } from '../presets/types.ts'
 import { createZoneRouter, ZONE_IDS, type KeyboardLayout, type ZoneId } from '../zones.ts'
-import { createGroovePlayer, GROOVE_BASS, type GroovePlayer } from './groove.ts'
+import { createGroovePlayer, GROOVE_BASS, GROOVE_CHORDS, type GroovePlayer } from './groove.ts'
 import { createInstrument, type Instrument } from './instrument.ts'
 import { createMaster } from './master.ts'
-import { createMixBuses, MIX_RAMP_S, setMixGains } from './mixer.ts'
+import { createMixBuses, GROOVE_PART_DB, MIX_RAMP_S, setMixGains } from './mixer.ts'
 import { channelGains, CHANNELS, type Channel, type MixerSettings } from '../mixer.ts'
 
 export type ContextState = 'running' | 'suspended' | 'closed'
@@ -54,6 +54,11 @@ export interface Engine {
   setExpression(settings: ExpressionSettings): void
   /** Dev tools: what the pedal and bends are doing now. */
   expression(): ExpressionTargets
+  /**
+   * Rebuilds every instrument from getPreset after the sound set changed (P7-T6's taste round),
+   * releasing what they held: the zones', the groove's and the cues' (the sampled piano stays).
+   */
+  rebuildSounds(): void
   /** The solo scale's pitch classes, which "to next scale tone" bends count steps of. */
   setSoloScale(scale: readonly number[]): void
   /** Dev tools: the pitch classes the main sound's bends count steps of, or null in semitones. */
@@ -117,6 +122,7 @@ export function createEngine(options: EngineOptions): Engine {
   // voices. Kept once built, so switching back doesn't rebuild. Built on layout changes, never
   // on a note.
   const instruments = new Map<string, Instrument>()
+  const retiring = new Set<Instrument>()
   const instrumentFor = (zone: ZoneId | 'cue', id: Preset['id']) => {
     const key = `${zone}:${id}`
     let instrument = instruments.get(key)
@@ -195,16 +201,17 @@ export function createEngine(options: EngineOptions): Engine {
   // They're in `instruments`, so knob changes (your bass and EP Keys sound) and
   // releaseAll reach them too.
   let groovePlayer: GroovePlayer | null = null
+  const buildPart = (id: PresetId, channel: 'bass' | 'chords') => {
+    const preset = { ...getPreset(id), levelDb: GROOVE_PART_DB[channel] }
+    const instrument = createInstrument(preset, knobs[id] ?? {}, buses.channels[channel])
+    instruments.set(`groove:${id}`, instrument)
+    return instrument
+  }
   function groove() {
     if (groovePlayer) return groovePlayer
-    const build = (id: PresetId, channel: Channel) => {
-      const instrument = createInstrument(getPreset(id), knobs[id] ?? {}, buses.channels[channel])
-      instruments.set(`groove:${id}`, instrument)
-      return instrument
-    }
     groovePlayer = createGroovePlayer({
-      bass: build(GROOVE_BASS, 'bass'),
-      chords: build('ep-keys', 'chords'),
+      bass: buildPart(GROOVE_BASS, 'bass'),
+      chords: buildPart(GROOVE_CHORDS, 'chords'),
       destination: buses.channels.drums,
       click: buses.groove,
       onStart(time) {
@@ -307,6 +314,36 @@ export function createEngine(options: EngineOptions): Engine {
       apply(next)
     },
     expression: () => applied,
+    rebuildSounds() {
+      // A look-ahead on, past the groove notes the transport has already handed over (as the
+      // groove's stop does): a release before a note's attack does nothing.
+      const at = Tone.immediate() + Tone.getContext().lookAhead
+      const old: Instrument[] = []
+      for (const [key, instrument] of instruments) {
+        // No set voices the piano or Lab Synth, whose releases run to 4 s.
+        if (instrument.preset.kind === 'sampled' || instrument.preset.kind === 'lab') continue
+        instrument.releaseAll(at)
+        old.push(instrument)
+        retiring.add(instrument)
+        instruments.delete(key)
+      }
+      // shortcut: the old ones go once their releases are done (under 1 s for every set's sound); a
+      // switch is a rare, deliberate act in the taste round, so no tail is cross-faded, and an ear
+      // prompt playing through it goes silent at the dispose; keep the cue's instrument if that shows
+      window.setTimeout(() => {
+        for (const i of old) {
+          retiring.delete(i)
+          i.dispose()
+        }
+      }, 2000)
+      for (const zone of ZONE_IDS) {
+        router.releaseZone(zone)
+        current[zone] = instrumentFor(zone, current[zone].preset.id)
+        adopt(zone, current[zone])
+      }
+      if (groovePlayer)
+        groovePlayer.setParts(buildPart(GROOVE_BASS, 'bass'), buildPart(GROOVE_CHORDS, 'chords'))
+    },
     setSoloScale(scale) {
       soloScale = scale
       current.main.setBendScale(bendScale(), applied.bend, Tone.immediate())
@@ -343,6 +380,7 @@ export function createEngine(options: EngineOptions): Engine {
       let n = 0
       for (const [key, instrument] of instruments)
         if (key === zone || key.startsWith(`${zone}:`)) n += instrument.heldCount()
+      for (const instrument of retiring) n += instrument.heldCount() // a set switch's old ones
       return n
     },
     currentTime: () => Tone.immediate(),

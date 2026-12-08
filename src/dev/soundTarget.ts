@@ -13,11 +13,15 @@ export type Role = 'lead' | 'bass' | 'keys'
 /** Every built-in sound the audit measures, by the role it plays. */
 export const ROLES: readonly { id: SoundId; role: Role }[] = [
   { id: 'funk-lead', role: 'lead' },
+  { id: 'velvet-lead', role: 'lead' },
   { id: 'lab-synth', role: 'lead' },
   { id: 'wobble-bass', role: 'bass' },
   { id: 'round-bass', role: 'bass' },
+  { id: 'rubber-bass', role: 'bass' },
   { id: 'ep-keys', role: 'keys' },
   { id: 'warm-tines', role: 'keys' },
+  { id: 'funk-pluck', role: 'keys' },
+  { id: 'drawbar-organ', role: 'keys' },
   { id: 'grand-piano', role: 'keys' },
 ]
 
@@ -73,8 +77,13 @@ export interface SoundAudit {
  * practice, not by ear yet; P7-T5's and P7-T6's taste rounds may move a number (say so there).
  */
 export const TARGET = {
-  /** A role's sounds play this loud alone (RMS dBFS over the role's phrase), within `spread`. */
-  loudness: { lead: -20, bass: -22, keys: -20, spread: 1.5 },
+  /**
+   * A role's sounds play this loud alone (RMS dBFS over the role's phrase), within `spread`.
+   * P7-T6 moved them from -20, -22 and -20: the master came down 6 dB, and the old ones put a lead
+   * and keys at one level while `above` asks a lead to sit over the groove and keys within it, so
+   * each is now the middle of its role's `above` window over all four grooves.
+   */
+  loudness: { lead: -22, bass: -30.5, keys: -28, spread: 1.5 },
   /** Over every groove (a bass with the groove's bass off), your sound's RMS over the groove's. */
   above: { lead: [2, 8], bass: [-4, 2], keys: [-4, 2] },
   /** Groove and you together never push more than this past the limiter's threshold (pumping). */
@@ -139,37 +148,17 @@ export function targetMisses(audit: SoundAudit, slack = 0): string[] {
  * Where today's sounds miss the target (the audit's record, 2026-12-05). The render test holds
  * the audit to it within GREY_DB: a miss by more must be listed, and a listed one must still be
  * at least within GREY_DB of missing. P7-T5 and P7-T6 delete an entry when they fix it, and a fix
- * nobody listed fails the test until it's deleted here.
+ * nobody listed fails the test until it's deleted here. P7-T6 fixed every sound's (in each of its
+ * candidate sets); the kit's and the grooves' tilt are P7-T5's.
  */
 export const KNOWN_MISSES: readonly string[] = [
   'electro-funk-vamp tilt',
-  'ep-keys above the groove',
-  'ep-keys presence',
-  'ep-keys pumps the limiter',
-  'funk-lead above the groove',
-  'funk-lead loudness',
-  'funk-lead pumps the limiter',
-  'grand-piano above the groove',
-  'grand-piano loudness',
-  'grand-piano pumps the limiter',
   'kit clap',
   'kit hat',
   'kit openHat',
   'kit rim',
   'kit snare',
-  'lab-synth above the groove',
-  'lab-synth loudness',
-  'lab-synth pumps the limiter',
   'neo-soul-drift tilt',
-  'round-bass above the groove',
-  'round-bass pumps the limiter',
   'slow-jam tilt',
   'soul-groove tilt',
-  'warm-tines above the groove',
-  'warm-tines loudness',
-  'warm-tines presence',
-  'warm-tines pumps the limiter',
-  'wobble-bass above the groove',
-  'wobble-bass attack',
-  'wobble-bass pumps the limiter',
 ]

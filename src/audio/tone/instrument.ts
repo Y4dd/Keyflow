@@ -18,8 +18,11 @@ import {
   createFmVoice,
   createLabVoice,
   createLeadVoice,
+  createOrganVoice,
+  createPluckVoice,
   createWobbleVoice,
   type MonoVoice,
+  type PolyVoice,
 } from './voices.ts'
 
 export interface Instrument {
@@ -69,9 +72,13 @@ export function createInstrument(
     case 'lab':
       return monoInstrument(preset, createLabVoice(knobs), output)
     case 'fm':
-      return polyInstrument(preset, knobs, output)
+      return polyInstrument(preset, () => createFmVoice(preset, knobs, output), output)
     case 'tines':
       return tinesInstrument(preset, knobs, output)
+    case 'pluck':
+      return polyInstrument(preset, () => createPluckVoice(preset, knobs, output), output)
+    case 'organ':
+      return organInstrument(preset, knobs, output)
     case 'sampled':
       return sampledInstrument(preset, output)
   }
@@ -183,7 +190,7 @@ function tinesInstrument(
   lfo.connect(tremolo.gain)
   lfo.start(Tone.immediate())
   input.chain(body, tone, tremolo, output)
-  const poly = polyInstrument(preset, knobs, input)
+  const poly = polyInstrument(preset, () => createFmVoice(preset, knobs, input), input)
   return {
     ...poly,
     setKnob(id, value) {
@@ -197,6 +204,40 @@ function tinesInstrument(
     },
   }
 }
+
+/** Soul Organ: its voices through a swirl, a tremolo at the rotary speed (the Rotary knob, its depth). */
+function organInstrument(
+  preset: Extract<Preset, { kind: 'organ' }>,
+  knobs: KnobValues,
+  output: Tone.Gain,
+): Instrument {
+  const input = new Tone.Gain(1)
+  const swirl = new Tone.Gain(1)
+  // shortcut: a tremolo only, no rotating pitch (Doppler) or speaker crossover; add a vibrato if
+  // the organ sounds static next to the other keys
+  const lfo = new Tone.LFO({
+    frequency: preset.rotaryHz,
+    min: 1 - ORGAN_SWIRL * knobs.rotary,
+    max: 1,
+  })
+  lfo.connect(swirl.gain)
+  lfo.start(Tone.immediate())
+  input.chain(swirl, output)
+  const poly = polyInstrument(preset, () => createOrganVoice(preset, input), input)
+  return {
+    ...poly,
+    setKnob(id, value) {
+      if (id === 'rotary') lfo.min = 1 - ORGAN_SWIRL * value
+    },
+    dispose() {
+      poly.dispose()
+      for (const node of [swirl, lfo, output]) node.dispose()
+    },
+  }
+}
+
+/** The organ's tremolo depth at Rotary 100%. */
+const ORGAN_SWIRL = 0.5
 
 function monoInstrument(preset: Preset, voice: MonoVoice, output: Tone.Gain): Instrument {
   voice.output.connect(output)
@@ -263,12 +304,13 @@ function monoInstrument(preset: Preset, voice: MonoVoice, output: Tone.Gain): In
 }
 
 function polyInstrument(
-  preset: Extract<Preset, { kind: 'fm' | 'tines' }>,
-  knobs: KnobValues,
+  preset: Extract<Preset, { kind: 'fm' | 'tines' | 'pluck' | 'organ' }>,
+  voice: () => PolyVoice,
+  /** Where the voices go, disposed with them. */
   output: Tone.Gain,
 ): Instrument {
   const allocator = createPolyAllocator(preset.voices)
-  const voices = Array.from({ length: preset.voices }, () => createFmVoice(preset, knobs, output))
+  const voices = Array.from({ length: preset.voices }, voice)
   const latch = createSustainLatch()
   const bent = createBent()
   /** The note each voice last started, for its own scale step. */

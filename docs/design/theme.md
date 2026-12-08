@@ -45,6 +45,10 @@ Restrained ground, committed sticker colours. Every colour has a job.
 | `--round` | `#a28bff` | **Round Bass** (added in P1-T3b) |
 | `--tines` | `#3fcfc0` | **Warm Tines** (added in P1-T3b) |
 | `--lab` | `#d27cff` | **Lab Synth** (added in P6-T1) |
+| `--velvet` | `#e864b8` | **Velvet Lead** (added in P7-T6) |
+| `--rubber` | `#28acdc` | **Rubber Bass** (added in P7-T6) |
+| `--pluck` | `#acdc28` | **Funk Pluck** (added in P7-T6) |
+| `--organ` | `#58b888` | **Soul Organ** (added in P7-T6) |
 | `--now` | `#ffd25a` | The next thing to do: the current step, the primary button, hints |
 | `--done` | `#7fd49b` | Done or connected |
 
