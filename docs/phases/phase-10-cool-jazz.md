@@ -190,6 +190,28 @@ One Impeccable audit of the phase's screens, at most three fix tasks, the rest t
 - **Four smaller findings** went to `docs/backlog.md`.
 - **Not covered:** no separate-context critique, no touch or screen-reader pass, no real keyboard.
 
+### P10-T8: A dominant's rootless shape names its 13th (P10-T7's fix task 1)
+**Depends on:** P10-T5. **Model:** Opus.
+
+- The rootless A and B words, on a dominant (9 and 7♭9), say in one clause that the 13th may take the 5th's place, and name the 13th once where the learner first meets it (`drills.ts`'s shape words, Learn).
+- Learn's Slots lists what's held when the learner plays the 13th form.
+- **Automated:** a unit test on the shape words for G9 and G7♭9 (rootless A and B); a Learn e2e check that holding B E F A shows E in the slot.
+- **Manual:** none.
+
+### P10-T9: Comp's help line tells the truth on a shaped run (P10-T7's fix task 2)
+**Depends on:** P10-T5; after P11-T3, which reshapes Comp. **Model:** Opus.
+
+- On a shell or rootless run, "Chord tones only" (`GroovePanel`'s `COMP_HELP`) says it shows the shape's tones; other runs keep the guide-tones line. (Or the tier shows the guide tones on every run; the builder picks.)
+- **Automated:** `comp`'s e2e reads the help line and counts the ghosted keys on "ii–V–I in shells" and on a plain run.
+- **Manual:** none.
+
+### P10-T10: "Each chord's scale" says what it does (P10-T7's fix task 3)
+**Depends on:** P10-T6; after P11-T3 (`GroovePanel`). **Model:** Opus.
+
+- A "?" tip beside Scale says, in one plain sentence, that the keys' scale changes with each chord, as the readout names it.
+- **Automated:** `highlight.spec.ts` reads the tip on Minor walk.
+- **Manual:** none.
+
 ---
 
 ## Open questions

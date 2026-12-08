@@ -65,7 +65,7 @@ Each phase file stands alone: goal, scope, tasks with IDs and acceptance criteri
 | 7 | Practice coach and sound set | Built (2026-12-08): T2, T5–T7, T10, T12 checks queued; the rest done | [phase-7-practice-coach-sound-set.md](docs/phases/phase-7-practice-coach-sound-set.md) |
 | 8 | Harmony for comping | Built (2026-12-08): T6, T7 taste checks queued; the rest done | [phase-8-harmony-for-comping.md](docs/phases/phase-8-harmony-for-comping.md) |
 | 9 | Charts from the song | Built (2026-12-08): T2, T4, T8 taste queued; T5 waits on the Beat This! yes; the rest done | [phase-9-charts-from-the-song.md](docs/phases/phase-9-charts-from-the-song.md) |
-| 10 | Cool jazz, voicings and grooves | Building (2026-12-08): T1, T2 done; T3–T5 taste and T6 must-pass queued; T7 next | [phase-10-cool-jazz.md](docs/phases/phase-10-cool-jazz.md) |
+| 10 | Cool jazz, voicings and grooves | Building (2026-12-08): T1, T2 done; T3–T5 taste and T6 must-pass queued; T7 audit done, fixes T8–T10 open | [phase-10-cool-jazz.md](docs/phases/phase-10-cool-jazz.md) |
 | 11 | Smaller steps: open material only, items to criterion, a comping ladder, say the names | Building (2026-12-08): T1–T3 in parallel | [phase-11-smaller-steps.md](docs/phases/phase-11-smaller-steps.md) |
 
 Status values: `Not started`, `In progress (task X)`, `Done`, `Revised (see log)`.
