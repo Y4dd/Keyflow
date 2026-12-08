@@ -8,7 +8,7 @@
 import { Chord, Note } from 'tonal'
 import type { PedalMode } from '../audio/expression.ts'
 import type { InputEvent } from '../input/types.ts'
-import { pc, raisedDim, type Key } from '../music/harmony.ts'
+import { pc, qualityOf, raisedDim, type Key } from '../music/harmony.ts'
 import { pretty } from '../music/spelling.ts'
 
 // ---- Held notes ----
@@ -256,7 +256,15 @@ export function nameHeld(
 }
 
 /** A chord name as the readout writes it: a major triad as its root alone. */
-const shown = (found: string) => pretty(found).replace(/^([A-G][♭♯]?)M(?=\/|$)/, '$1')
+const shown = (found: string) => pretty(jazzNamed(found)).replace(/^([A-G][♭♯]?)M(?=\/|$)/, '$1')
+
+/** tonal's name with a jazz quality as charts write it (P10-T1): C6add9 is C6/9, G7♯5♯9 G7alt. */
+function jazzNamed(found: string): string {
+  const [head, bass] = found.split('/')
+  const c = Chord.get(head!)
+  const q = c.aliases[0] ?? ''
+  return qualityOf(q) === q ? found : `${c.tonic}${qualityOf(q)}${bass ? `/${bass}` : ''}`
+}
 
 /** A name's chord type before any slash ("m7" for Am7/C). */
 const kindOf = (name: string) => Chord.get(name.split('/')[0]!).aliases[0] ?? ''

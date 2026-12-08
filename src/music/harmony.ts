@@ -31,7 +31,7 @@ export interface HarmonyAt {
   rn: string
   /** Pitch class. */
   chordRoot: number
-  /** tonal's chord type id, e.g. "m7", "7", "maj7", "m7b5". */
+  /** The chord type, tonal's id or a jazz name (qualityOf), e.g. "m7", "7", "m7b5", "7alt". */
   chordQuality: string
   /** Pitch classes, root first. */
   chordTones: number[]
@@ -66,6 +66,13 @@ export const raisedDim = (step: number, mode: KeyMode): boolean =>
 const LOWER_QUALITY: Record<string, string> = { ø7: 'm7b5', '°': 'dim', '°7': 'dim7' }
 const UPPER_QUALITY: Record<string, string> = { '': 'M', '+': 'aug' }
 
+/**
+ * A chord's quality as the app names it: tonal's first alias, but the jazz qualities as charts
+ * write them (P10-T1), so "C6/9", "Fmaj7♯11" and "G7alt" read back as typed. tonal reads all three.
+ */
+const QUALITY_NAME: Record<string, string> = { '6add9': '6/9', 'maj#4': 'maj7#11', '7#5#9': '7alt' }
+export const qualityOf = (tonalAlias: string): string => QUALITY_NAME[tonalAlias] ?? tonalAlias
+
 const semis = (intervals: string[]) => intervals.map((i) => Interval.semitones(i) ?? NaN)
 
 /**
@@ -98,8 +105,12 @@ export function chordOf(rn: string, tonic: number): Chord {
   const type = ChordType.get(written)
   if (n.empty || type.empty) throw new Error(`Unknown Roman numeral "${rn}"`)
   const root = pc(tonic + MAJOR_STEPS[n.step]! + n.alt)
-  // tonal's first alias is its canonical id, so "IM7" and "Imaj7" both give "maj7".
-  return { root, quality: type.aliases[0]!, tones: semis(type.intervals).map((s) => pc(root + s)) }
+  // tonal's first alias is its canonical id, so "IM7" and "Imaj7" both give "maj7"; jazz names after
+  return {
+    root,
+    quality: qualityOf(type.aliases[0]!),
+    tones: semis(type.intervals).map((s) => pc(root + s)),
+  }
 }
 
 /** What counts as a chord tone to the player: the chord's tones, then a slash chord's bass when it
@@ -117,8 +128,12 @@ export const scalePcs = (id: ScaleId, tonic: number): number[] =>
  * The scale a chord quality implies for its bass line (chord-scale theory).
  * A diminished 7th takes ultralocrian, whose 3rd, 5th and 7th are the chord's own (♭3, ♭5, ♭♭7), so
  * a passing ♯i°7 keeps a groove's bass on chord tones where its pattern plays them (P8-T3).
+ * The jazz qualities (P10-T1): lydian for maj7♯11, phrygian dominant for 7♭9 (half-whole has
+ * eight notes, so its degree 3 isn't the third), altered for 7alt.
  * shortcut: only these qualities (no sus or aug, whose degree 3 isn't a third in a 7-note scale),
- * add one when a groove uses a new quality.
+ * add one when a groove uses a new quality. Altered's degree 3 is the ♯9, its 4 the 3rd and its 5
+ * the ♭5, so a bass pattern's degrees 3 and 5 over 7alt play the ♯9 and ♭5 (the chord has the 3rd
+ * and ♯5); map them when a walking bass meets a 7alt.
  */
 const CHORD_SCALE: Record<string, string> = {
   M: 'major',
@@ -128,6 +143,10 @@ const CHORD_SCALE: Record<string, string> = {
   '9': 'mixolydian',
   '13': 'mixolydian',
   '7#9': 'mixolydian',
+  '6/9': 'major',
+  'maj7#11': 'lydian',
+  '7b9': 'phrygian dominant',
+  '7alt': 'altered',
   m: 'dorian',
   m7: 'dorian',
   m6: 'dorian',

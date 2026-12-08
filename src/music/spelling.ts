@@ -46,9 +46,11 @@ export const chordSymbol = (h: HarmonyAt, names: readonly string[]): string =>
   (h.chordQuality === 'M' ? '' : h.chordQuality.replaceAll('b', '♭').replaceAll('#', '♯')) +
   (h.chordBass === undefined ? '' : `/${names[h.chordBass]!}`)
 
-/** A Roman numeral as the screen writes it: bVII9 → ♭VII9, and a slash chord's bass, I/b7 → I/♭7. */
-export const numeralText = (rn: string): string =>
-  rn.replace(/(^|\/)b/g, '$1♭').replace(/(^|\/)#/g, '$1♯')
+/**
+ * A Roman numeral as the screen writes it: bVII9 → ♭VII9, a slash chord's bass, I/b7 → I/♭7, and
+ * a quality's, V7b9 → V7♭9 (P10-T1). No numeral or quality has a b or # that isn't one.
+ */
+export const numeralText = (rn: string): string => rn.replaceAll('b', '♭').replaceAll('#', '♯')
 
 /**
  * "E♭4": a MIDI note named from `names` (from noteNames), its octave following the letter, so

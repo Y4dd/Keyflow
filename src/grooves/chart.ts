@@ -7,7 +7,7 @@
 // chord ("C/E", "F/G", or "I/3", "IV/5" as numerals) keeps its bass (chordOf's "/degree").
 
 import { Chord, Note, RomanNumeral } from 'tonal'
-import { chordOf, pc, raisedDim, type Key, type ScaleId } from '../music/harmony.ts'
+import { chordOf, pc, qualityOf, raisedDim, type Key, type ScaleId } from '../music/harmony.ts'
 import { BEATS_PER_BAR, type Groove, type ProgressionStep } from './groove.ts'
 import type { ChordStyleId } from './styles.ts'
 
@@ -98,7 +98,7 @@ function readChord(token: string, key: Key): string | null {
     }
   const c = Chord.get(t.replace('ø7', 'm7b5'))
   const root = Note.chroma(c.tonic ?? '')
-  return c.empty || root === undefined ? null : numeralOf(root, c.aliases[0]!, key)
+  return c.empty || root === undefined ? null : numeralOf(root, qualityOf(c.aliases[0]!), key)
 }
 
 /**

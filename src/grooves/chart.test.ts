@@ -80,6 +80,24 @@ describe('barsOf', () => {
 })
 
 describe('chartOf', () => {
+  it('reads the jazz qualities as symbols and as numerals (P10-T1)', () => {
+    const typed = ['C6/9', 'Dm6', 'Fmaj7#11', 'Dm11', 'G7b9', 'G7alt', 'E♭6/9', 'V7♭9', 'I6/9']
+    const { chart, problems } = chartOf(typed, C)
+    expect(problems).toEqual(typed.map(() => null))
+    expect(chart!.progression.map((s) => s.rn)).toEqual([
+      'I6/9',
+      'ii6',
+      'IVmaj7#11',
+      'ii11',
+      'V7b9',
+      'V7alt',
+      'bIII6/9',
+      'V7b9',
+      'I6/9',
+    ])
+    expect(chartOf(['G7alt/B'], C).chart!.progression[0]!.rn).toBe('V7alt/7') // over a bass
+  })
+
   it('turns typed symbols into the grooves’ timeline, a bar each', () => {
     const { chart, problems } = chartOf(['Fm7', 'Bb7', 'Ebmaj7', 'Cm7'], {
       tonic: 3,

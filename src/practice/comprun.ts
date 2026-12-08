@@ -136,8 +136,8 @@ const inBars = (xs: number[]) =>
     ? ''
     : `in ${xs.length === 1 ? 'bar' : 'bars'} ${list(xs.map((i) => String(bar(i))))}`
 
-/** A slash chord's bass as its symbol names it ("G" in "F/G"), or undefined. */
-const slashBass = (symbol: string) => symbol.split('/')[1]
+/** A slash chord's bass as its symbol names it ("G" in "F/G"), or undefined: never 6/9's 9. */
+const slashBass = (symbol: string) => /\/([A-G][♭♯]?)$/.exec(symbol)?.[1]
 
 /** An early, late or off-the-rhythm mark in words, for the miss list. */
 const OFF_WORDS = { early: 'early', late: 'late', rhythm: 'off the rhythm' }

@@ -74,6 +74,27 @@ describe('chordSymbol', () => {
     expect(chordSymbol(h(7, 'm7b5'), names)).toBe('Gm7♭5')
     expect(chordSymbol(h(3, 'M'), names)).toBe('E♭')
   })
+  it('writes the jazz qualities as charts do (P10-T1), in two keys', () => {
+    const c = noteNames(major(0), 'major')
+    const eb = noteNames(major(3), 'major')
+    const q = ['6/9', 'm6', 'maj7#11', 'm11', '7b9', '7alt']
+    expect(q.map((x, i) => chordSymbol(h([0, 2, 5, 2, 7, 7][i]!, x), c))).toEqual([
+      'C6/9',
+      'Dm6',
+      'Fmaj7♯11',
+      'Dm11',
+      'G7♭9',
+      'G7alt',
+    ])
+    expect(q.map((x, i) => chordSymbol(h([3, 5, 8, 5, 10, 10][i]!, x), eb))).toEqual([
+      'E♭6/9',
+      'Fm6',
+      'A♭maj7♯11',
+      'Fm11',
+      'B♭7♭9',
+      'B♭7alt',
+    ])
+  })
   it('spells a raised numeral’s root as a sharp, even in a flat key (P8-T3)', () => {
     const f = noteNames(major(5), 'major pentatonic')
     expect(chordSymbol({ ...h(11, 'dim7'), rn: '#iv°7' }, f)).toBe('Bdim7')
@@ -84,12 +105,14 @@ describe('chordSymbol', () => {
 })
 
 describe('numeralText', () => {
-  it('writes a leading flat or sharp as its sign, the rest as typed', () => {
-    expect(['bVII9', '#ivø7', 'ii7', 'V7b9'].map(numeralText)).toEqual([
+  it('writes every flat and sharp as its sign, a quality’s too (P10-T1)', () => {
+    expect(['bVII9', '#ivø7', 'ii7', 'V7b9', 'IVmaj7#11', 'I6/9'].map(numeralText)).toEqual([
       '♭VII9',
       '♯ivø7',
       'ii7',
-      'V7b9',
+      'V7♭9',
+      'IVmaj7♯11',
+      'I6/9',
     ])
     expect(['bVII/1', 'I/b7', 'iv7/b7'].map(numeralText)).toEqual(['♭VII/1', 'I/♭7', 'iv7/♭7']) // P8-T1
   })

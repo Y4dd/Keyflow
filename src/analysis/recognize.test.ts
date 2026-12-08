@@ -435,6 +435,9 @@ describe('nameHeld', () => {
     ['a diminished triad', [66, 69, 72], 'F♯dim', 'vii°'],
     // P8-T3: off the key, the degree below raised, as charts write it (♯iv°7 passing up to V)
     ['a passing diminished 7th', [61, 64, 67, 70], 'C♯dim7', '♯iv°'],
+    // P10-T1: a jazz quality named as charts write it
+    ['a 6/9 chord', [55, 59, 62, 64, 69], 'G6/9', 'I'],
+    ['an altered dominant', [62, 66, 70, 72, 77], 'D7alt', 'V+'], // its ♯5
     ['a cluster names nothing', [60, 62, 64], '', null],
   ]
   it.each(cases)('%s', (_, held, name, numeral) => {

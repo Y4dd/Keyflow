@@ -317,6 +317,17 @@ describe('runResult with two hands (P3-T7)', () => {
     expect(none.pass).toBe(false)
     expect(none.text).toBe('Put D under Dm7 in bars 1, 4 and 7 with your left hand, on the change.')
     expect(none.attempt.wrongNotes).toBe(SPANS.length)
+    // a 6/9 chord's slash is no bass (P10-T1)
+    const { scores: s0, bass: b0 } = both(() => null)
+    const six = runResult(
+      s0,
+      SYMBOLS.map((s) => (s === 'Dm7' ? 'D6/9' : s)),
+      NAMES,
+      0,
+      false,
+      b0,
+    )
+    expect(six.text).toBe('Put D under D6/9 in bars 1, 4 and 7 with your left hand, on the change.')
     // G7 over A: a third of the spans wrong
     const { result, scores, bass } = both(
       () => 0,

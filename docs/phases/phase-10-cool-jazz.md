@@ -28,7 +28,7 @@ Nothing is named after a real musician. Every groove, progression voicing and pa
 
 **Order** (planned 2026-12-08): P10-T1 and P10-T2 are pure and check-free, so they build first and in parallel. P10-T3 (sounds) runs alongside them. P10-T4 needs all three. P10-T5 and P10-T6 follow P10-T4 and can run in parallel (Learn and Comp vs. Jam). P10-T7 last. Every learner-facing line follows the Instructional-design checklist.
 
-### P10-T1: Jazz chords and their voicings (pure)
+### P10-T1: Jazz chords and their voicings (pure) [done 2026-12-08]
 **Depends on:** P8-T1. **Model:** Opus.
 
 The harmony model reads and spells the jazz qualities as symbols and numerals: `6/9`, `m6`, `maj7#11`, `m11`, `7b9`, `7alt` (with `CHORD_SCALE` entries: lydian for maj7♯11, phrygian dominant or half-whole for 7♭9, altered for 7alt). `music/voicing.ts` gains two voicing kinds beside close position:
@@ -36,6 +36,25 @@ The harmony model reads and spells the jazz qualities as symbols and numerals: `
 - **Rootless A and B:** 3-5-7-9 and 7-9-3-5 (with the 6th for 6/9 chords), voice-led around a loop so a ii–V–I alternates A and B.
 - **Automated:** unit tests: each quality's tones and spelling in two keys; shells and A/B voicings for ii–V–I in all 12 keys stay in register and move by the fewest semitones; `voiceLead`'s close-position output is unchanged.
 - **Manual:** none.
+
+**Built:**
+- **Quality names:** tonal reads every jazz quality but names three its own way. `qualityOf` (`music/harmony.ts`) renames them as charts write them: `6add9` → `6/9`, `maj#4` → `maj7#11`, `7#5#9` → `7alt`. So `chordOf`, `chordSymbol` ("C6/9", "Fmaj7♯11", "G7alt"), the chart reader and the held-notes name (`recognize.ts`) all say the same. `m6`, `m11` and `7b9` were tonal's names already.
+- **Numerals:** a chart reads `C6/9`, `Dm6`, `Fmaj7#11`, `Dm11`, `G7b9` and `G7alt` as `I6/9`, `ii6`, `IVmaj7#11`, `ii11`, `V7b9` and `V7alt`. A typed `6/9` is never a slash chord: a bass is a note name or a degree from 1 to 7. `numeralText` now writes every b and ♯ as its sign (V7b9 → V7♭9), not only a leading one and a bass. That changes a P8 test's expectation, and no numeral has a b that isn't a flat.
+- **Chord scales:** 6/9 major, maj7♯11 lydian, 7♭9 phrygian dominant, 7alt altered. Half-whole has eight notes, so its degree 3 isn't the third. The `shortcut:` note says a bass pattern's degrees 3 and 5 over 7alt land on the ♯9 and ♭5, for the walking-bass task to map.
+- **Voicings** (`music/voicing.ts`): `shells` and `rootless` share `voiceLead`'s loop (`leadAround`): the first chord nearest the register's middle, each next the fewest semitones away, around the loop.
+  - **Shells** are root-3rd-7th or root-7th-3rd in `SHELL`, E2 to E4.
+  - **Rootless** voicings are A (3-5-7-9) or B (7-9-3-5) in `ROOTLESS`, D3 to C5.
+  - **Filling gaps:** a 6th stands in for a missing 7th, and a triad takes the major 6th (C as C6, B° as B°7). A missing 9th is the ♮9, so m7♭5 and °7 avoid a ♭9 on the root.
+  - **Result:** all four ii–V–I loops tested alternate A and B in all 12 keys with no rule forcing it, because the 7th falls to the next 3rd.
+- **Tests:**
+  - Six qualities' tones in C and E♭, their symbols and numerals, and the chart reading them.
+  - Shells and rootless voicings for four ii–V–I loops (major, with 6/9 and 7alt, with m11 and 7♭9, and minor) in all 12 keys, each move checked against every other voicing of the next chord.
+  - The ♭9, the altered tones and the ø7's ♮9.
+  - A checksum of `voiceLead` over eight fixed loops, in two registers and every key, matching its value before the change.
+- **Review fixes:**
+  - Comp's bass suggestion read 6/9's "9" as a slash bass; it now reads only a note name.
+  - Diminished chords and 7♯11 no longer need a chord scale to be voiced.
+  - The held-notes name now matches the chart's.
 
 ### P10-T2: Swung 8ths, walking bass and two-feel (pure)
 **Depends on:** P7-T9. **Model:** Opus.

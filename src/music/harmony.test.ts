@@ -10,6 +10,23 @@ describe('pc', () => {
 })
 
 describe('chordOf', () => {
+  it('reads the jazz qualities (P10-T1), named as charts write them, in two keys', () => {
+    const jazz: [string, string, number[], number[]][] = [
+      // numeral, quality, tones in C, tones in E♭
+      ['I6/9', '6/9', [0, 4, 7, 9, 2], [3, 7, 10, 0, 5]],
+      ['ii6', 'm6', [2, 5, 9, 11], [5, 8, 0, 2]],
+      ['IVmaj7#11', 'maj7#11', [5, 9, 0, 4, 11], [8, 0, 3, 7, 2]],
+      ['ii11', 'm11', [2, 5, 9, 0, 4, 7], [5, 8, 0, 3, 7, 10]],
+      ['V7b9', '7b9', [7, 11, 2, 5, 8], [10, 2, 5, 8, 11]],
+      ['V7alt', '7alt', [7, 11, 3, 5, 10], [10, 2, 6, 8, 1]],
+    ]
+    for (const [rn, quality, inC, inEb] of jazz) {
+      expect(chordOf(rn, 0), rn).toMatchObject({ quality, tones: inC })
+      expect(chordOf(rn, 3), rn).toMatchObject({ quality, tones: inEb })
+    }
+    expect(chordOf('I69', 0).quality).toBe('6/9') // tonal's other spellings read the same
+  })
+
   it('reads case as the triad: i7 is minor seventh, IV7 is dominant seventh', () => {
     expect(chordOf('i7', 0)).toEqual({ root: 0, quality: 'm7', tones: [0, 3, 7, 10] })
     expect(chordOf('IV7', 0)).toEqual({ root: 5, quality: '7', tones: [5, 9, 0, 3] })
@@ -58,6 +75,16 @@ describe('scalePcs', () => {
   })
 })
 
+describe('degreeSemitones (P10-T1 qualities)', () => {
+  it('gives each jazz quality its scale: lydian, phrygian dominant, altered', () => {
+    expect(degreeSemitones('maj7#11', 4)).toBe(6) // lydian's ♯4
+    expect(degreeSemitones('7b9', 2)).toBe(1) // phrygian dominant's ♭2
+    expect(degreeSemitones('7b9', 3)).toBe(4) // its 3rd is the chord's
+    expect(degreeSemitones('7alt', 6)).toBe(8) // altered's ♭13
+    expect(degreeSemitones('6/9', 6)).toBe(9)
+  })
+})
+
 describe('degreeSemitones', () => {
   it('counts degrees in the chord’s own scale, so one bass pattern follows the changes', () => {
     // Degree 3 is the chord's third: a minor third over m7, a major third over 7.
@@ -97,7 +124,7 @@ describe('chordOf over a bass (P8-T1)', () => {
   })
   it("leaves tonal's applied chords and 6/9 as they were", () => {
     expect(chordOf('V7/ii', 0)).toEqual({ root: 9, quality: '7', tones: [9, 1, 4, 7] }) // A7
-    expect(chordOf('I6/9', 0)).toMatchObject({ root: 0, quality: '6add9' })
+    expect(chordOf('I6/9', 0)).toMatchObject({ root: 0, quality: '6/9' }) // named as charts write it (P10-T1)
     expect(chordOf('I6/9', 0).bass).toBeUndefined()
   })
 })
