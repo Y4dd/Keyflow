@@ -3,9 +3,8 @@
 // `harmonyAt`, `stepIndexAt` and `nextChangeAt` read a song as they read a groove. Pure: no DOM,
 // no Tone, no React.
 //
-// Tick 0 is the first bar's downbeat on the song's beat grid; 4/4, as the grooves are.
-// shortcut: a slash chord's bass is left out (HarmonyAt has none), so "C/E" highlights as C; add a
-// bass to HarmonyAt if inversions should show on the keys.
+// Tick 0 is the first bar's downbeat on the song's beat grid; 4/4, as the grooves are. A slash
+// chord ("C/E", "F/G", or "I/3", "IV/5" as numerals) keeps its bass (chordOf's "/degree").
 
 import { Chord, Note, RomanNumeral } from 'tonal'
 import { chordOf, pc, type Key, type ScaleId } from '../music/harmony.ts'
@@ -55,16 +54,37 @@ export function numeralOf(root: number, quality: string, key: Key): string | nul
   )
 }
 
+/** A numeral's bass, as chordOf reads it. */
+const OVER = /\/[b#]?[1-7]$/
+
+/** A bass as chordOf writes it after a slash: its degree in `key`, "5" or "b7". */
+function degreeOf(bass: number, key: Key): string {
+  const step = pc(bass - key.tonic)
+  const natural = MAJOR_STEPS.indexOf(step)
+  return natural >= 0 ? String(natural + 1) : `b${MAJOR_STEPS.indexOf(step + 1) + 1}`
+}
+
 /** One typed chord as a numeral in `key`, or null when it reads as neither. */
 function readChord(token: string, key: Key): string | null {
   const t = token.replaceAll('♭', 'b').replaceAll('♯', '#')
+  // over a bass: "C/E" a note, "I/3" a degree (a numeral there is tonal's applied chord, "V7/ii")
+  const over = /^(.+)\/([A-G][b#]?)$/.exec(t)
+  if (over) {
+    const head = readChord(over[1]!, key)
+    const bass = Note.chroma(over[2]!)
+    if (head === null || bass === undefined || OVER.test(head)) return null
+    const rn = `${head}/${degreeOf(bass, key)}`
+    return chordOf(rn, key.tonic).bass === undefined ? head : rn // "C/C" is C
+  }
   // a numeral starts with its degree (I, V, i, v) after any accidentals; a symbol with its root
   // tonal reads "viiø7" and "Cø" but not "viiø" or "Cø7"
-  const rn = t.replace(/ø$/, 'ø7')
-  if (/^[b#]*[IViv]/.test(rn) && !RomanNumeral.get(rn).empty)
+  const tail = OVER.exec(t)?.[0] ?? ''
+  const head = t.slice(0, t.length - tail.length).replace(/ø$/, 'ø7')
+  if (/^[b#]*[IViv]/.test(head) && !RomanNumeral.get(head).empty)
     try {
-      chordOf(rn, key.tonic)
-      return rn
+      if (OVER.test(head)) return null // two basses
+      // a bass on the root is the chord alone ("I/1" is I), so neighbours join
+      return chordOf(head + tail, key.tonic).bass === undefined ? head : head + tail
     } catch {
       return null
     }

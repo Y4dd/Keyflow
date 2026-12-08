@@ -73,6 +73,7 @@ describe('chordSymbol', () => {
     expect(chordSymbol(h(1, 'maj7'), names)).toBe('D♭maj7')
     expect(chordSymbol(h(7, 'm7b5'), names)).toBe('Gm7♭5')
     expect(chordSymbol(h(3, 'M'), names)).toBe('E♭')
+    expect(chordSymbol({ ...h(1, 'M'), chordBass: 3 }, names)).toBe('D♭/E♭') // a slash chord (P8-T1)
   })
 })
 
@@ -84,6 +85,7 @@ describe('numeralText', () => {
       'ii7',
       'V7b9',
     ])
+    expect(['bVII/1', 'I/b7', 'iv7/b7'].map(numeralText)).toEqual(['♭VII/1', 'I/♭7', 'iv7/♭7']) // P8-T1
   })
 })
 

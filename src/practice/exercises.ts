@@ -13,7 +13,7 @@ import { blueNote } from '../analysis/stats.ts'
 import { SOLO, type SoloAnalysis, type SoloNote } from '../analysis/solo.ts'
 import { BEATS_PER_BAR, harmonyAt, PPQ, type Groove } from '../grooves/groove.ts'
 import { BAR_TICKS } from '../grooves/schedule.ts'
-import { pc, type ScaleId } from '../music/harmony.ts'
+import { heardTones, pc, type ScaleId } from '../music/harmony.ts'
 import { chordSymbol, noteNames } from '../music/spelling.ts'
 import { RATING } from './grading.ts'
 import type { AttemptResult } from './items.ts'
@@ -247,7 +247,7 @@ export function checkExercise(
         a.notes
           .slice(p.first, p.last + 1)
           .some(
-            (n) => n.glide && harmonyAt(g, n.tick, ctx.scale).chordTones.includes(pc(n.note.note)),
+            (n) => n.glide && heardTones(harmonyAt(g, n.tick, ctx.scale)).includes(pc(n.note.note)),
           ),
       ).length
       const misses = phrases.length - slid

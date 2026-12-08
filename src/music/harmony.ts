@@ -35,6 +35,8 @@ export interface HarmonyAt {
   chordQuality: string
   /** Pitch classes, root first. */
   chordTones: number[]
+  /** A slash chord's bass pitch class (E in C/E, G in F/G), when it isn't the root. */
+  chordBass?: number
   /** Pitch classes of the chosen solo scale, tonic first. */
   soloScale: number[]
 }
@@ -43,6 +45,8 @@ export interface Chord {
   root: number
   quality: string
   tones: number[]
+  /** A slash chord's bass pitch class, when it isn't the root. */
+  bass?: number
 }
 
 /** Pitch class of any semitone count, negatives included. */
@@ -57,11 +61,26 @@ const UPPER_QUALITY: Record<string, string> = { '': 'M', '+': 'aug' }
 const semis = (intervals: string[]) => intervals.map((i) => Interval.semitones(i) ?? NaN)
 
 /**
- * The chord a Roman numeral names in a key. Degrees count from the major scale in every mode
- * (tonal's convention), so in a minor key the third, sixth and seventh are written bIII, bVI,
- * bVII. Case gives the triad: "i7" is a minor seventh, "IV7" a dominant seventh.
+ * A numeral's bass, after a slash: a key degree in digits, as the Nashville numbers write it, so
+ * "IV/5" is F/G in C. A numeral after the slash ("V7/ii") is tonal's applied chord, left to it.
+ */
+const OVER = /\/([b#]?)([1-7])$/
+
+/**
+ * The chord a Roman numeral names in a key, over a bass when it ends in one ("I/3" is C/E in C).
+ * Degrees count from the major scale in every mode (tonal's convention), so in a minor key the
+ * third, sixth and seventh are written bIII, bVI, bVII. Case gives the triad: "i7" is a minor
+ * seventh, "IV7" a dominant seventh.
  */
 export function chordOf(rn: string, tonic: number): Chord {
+  const over = OVER.exec(rn)
+  if (over) {
+    const chord = chordOf(rn.slice(0, over.index), tonic)
+    const bass = pc(
+      tonic + MAJOR_STEPS[Number(over[2]) - 1]! + (over[1] === 'b' ? -1 : over[1] ? 1 : 0),
+    )
+    return bass === chord.root ? chord : { ...chord, bass }
+  }
   const n = RomanNumeral.get(rn)
   const written = n.empty
     ? ''
@@ -74,6 +93,13 @@ export function chordOf(rn: string, tonic: number): Chord {
   // tonal's first alias is its canonical id, so "IM7" and "Imaj7" both give "maj7".
   return { root, quality: type.aliases[0]!, tones: semis(type.intervals).map((s) => pc(root + s)) }
 }
+
+/** What counts as a chord tone to the player: the chord's tones, then a slash chord's bass when it
+ *  isn't one of them (G in F/G), so the keys, the take's marks and the coach agree. */
+export const heardTones = (h: Pick<HarmonyAt, 'chordTones' | 'chordBass'>): number[] =>
+  h.chordBass === undefined || h.chordTones.includes(h.chordBass)
+    ? h.chordTones
+    : [...h.chordTones, h.chordBass]
 
 /** A scale's pitch classes on a tonic, tonic first. */
 export const scalePcs = (id: ScaleId, tonic: number): number[] =>

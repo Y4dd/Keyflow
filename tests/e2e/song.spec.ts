@@ -623,6 +623,44 @@ test('the keys follow the song’s chart, and a take over it records, reads the 
   expect(await page.evaluate(() => (window as JamWindow).__keyflow!.audio.heldCount())).toBe(0)
 })
 
+// Slash chords (P8-T1): a chart's F/G lights its bass G as a chord tone, the readout writes the
+// bass, and F over G played through the simulated source is named F/G.
+test('a chart’s slash chord lights its bass, and F over G is named F/G', async ({ page }) => {
+  await open(page)
+  await page.getByTestId('song-file').setInputFiles({
+    name: 'clicks.wav',
+    mimeType: 'audio/wav',
+    buffer: clicksWav(100, 0.4, 8),
+  })
+  await expect(page.getByTestId('song-tempo').getByRole('spinbutton')).toHaveValue('100.0')
+  await page.getByRole('combobox', { name: 'Another key' }).selectOption({ label: 'C major' })
+  const chart = page.getByTestId('song-chart')
+  await chart.locator('summary').click()
+  await chart.getByRole('textbox', { name: 'Chords' }).fill('| C/E | F/G |')
+  await chart.getByRole('textbox', { name: 'Chords' }).press('Escape')
+  // at 5 s, bar 2: F/G, its bass G a chord tone beside F's own, E only in the scale
+  const wave = page.getByTestId('song-wave')
+  await wave.focus()
+  await page.keyboard.press('Home')
+  await page.keyboard.press('ArrowRight')
+  await expect(page.getByTestId('song-chart-now')).toHaveText('Bar 2 · F/G IV/5 → C/E I/3')
+  for (const [note, tier] of [
+    [67, 'chord'],
+    [65, 'chord'],
+    [64, 'scale'],
+  ] as const)
+    await expect.poll(() => tierOf(page, note)).toBe(tier)
+  await page.evaluate(
+    (e) => (window as JamWindow).__keyflow!.inject(e),
+    [55, 65, 69, 72].map((note) => ({ kind: 'noteOn', note })),
+  )
+  await expect(page.getByTestId('chord-name')).toHaveText(/^F\/G · /) // the numeral is in Jam's key
+  await page.evaluate(
+    (e) => (window as JamWindow).__keyflow!.inject(e),
+    [55, 65, 69, 72].map((note) => ({ kind: 'noteOff', note })),
+  )
+})
+
 // P5-T8 (from P5-T7's audit): the controls row stays one line in its widest state, recording a loop
 // past 10:00, and the Tempo field wears the house input look, not the browser's.
 test('the controls row holds one line while recording a long loop, and Tempo is a house field', async ({

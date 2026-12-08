@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { chordOf, degreeSemitones, pc, scalePcs } from './harmony.ts'
+import { chordOf, degreeSemitones, heardTones, pc, scalePcs } from './harmony.ts'
 
 describe('pc', () => {
   it('wraps negative and large values into 0..11', () => {
@@ -80,5 +80,32 @@ describe('degreeSemitones', () => {
     expect(() => degreeSemitones('m7', 1.5)).toThrow()
     expect(() => degreeSemitones('aug', 3)).toThrow(/aug/)
     expect(() => degreeSemitones('sus4', 3)).toThrow(/sus4/)
+  })
+})
+
+describe('chordOf over a bass (P8-T1)', () => {
+  it('reads a key degree after the slash as the bass, in any key', () => {
+    expect(chordOf('IV/5', 0)).toEqual({ root: 5, quality: 'M', tones: [5, 9, 0], bass: 7 }) // F/G
+    expect(chordOf('bVII/1', 0)).toMatchObject({ root: 10, bass: 0 }) // Bb/C
+    expect(chordOf('IV/5', 10)).toMatchObject({ root: 3, bass: 5 }) // Eb/F in Bb
+    expect(chordOf('I/3', 0)).toMatchObject({ root: 0, tones: [0, 4, 7], bass: 4 }) // C/E
+    expect(chordOf('iv7/b7', 0)).toMatchObject({ root: 5, quality: 'm7', bass: 10 }) // Fm7/Bb
+  })
+  it('drops a bass on the root, and throws on a bad chord before it', () => {
+    expect(chordOf('I/1', 0)).toEqual(chordOf('I', 0))
+    expect(() => chordOf('X/5', 0)).toThrow()
+  })
+  it("leaves tonal's applied chords and 6/9 as they were", () => {
+    expect(chordOf('V7/ii', 0)).toEqual({ root: 9, quality: '7', tones: [9, 1, 4, 7] }) // A7
+    expect(chordOf('I6/9', 0)).toMatchObject({ root: 0, quality: '6add9' })
+    expect(chordOf('I6/9', 0).bass).toBeUndefined()
+  })
+})
+
+describe('heardTones', () => {
+  it("adds a foreign bass after the chord's tones, and nothing for an inversion", () => {
+    expect(heardTones({ chordTones: [5, 9, 0], chordBass: 7 })).toEqual([5, 9, 0, 7])
+    expect(heardTones({ chordTones: [0, 4, 7], chordBass: 4 })).toEqual([0, 4, 7])
+    expect(heardTones({ chordTones: [0, 4, 7] })).toEqual([0, 4, 7])
   })
 })

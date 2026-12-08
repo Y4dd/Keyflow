@@ -128,7 +128,45 @@ export function detectChord(held: readonly number[], names?: readonly string[]):
         : Note.pitchClass(Note.fromMidiSharps(n)),
     )
   }
-  return spelled.length < 2 ? [] : Chord.detect(spelled)
+  if (spelled.length < 2) return []
+  const found = Chord.detect(spelled)
+  const slash = slashTriad(spelled, found)
+  return slash ? [slash, ...found] : found
+}
+
+/** The everyday chords: when tonal finds one of these holding the bass, the shape is that chord. */
+const PLAIN = new Set([
+  'M',
+  'm',
+  'dim',
+  'aug',
+  '6',
+  'm6',
+  '7',
+  'maj7',
+  'm7',
+  'm7b5',
+  'dim7',
+  'mMaj7',
+])
+
+/**
+ * A triad over a bass that isn't one of its tones (F over G: "FM/G"), named first unless one of
+ * tonal's names is an everyday chord the bass belongs to, so Cmaj7, C6 and a seventh's own
+ * inversion (D7/C, C7 over A♯) stay, whatever tonal's order in the key.
+ */
+function slashTriad(spelled: readonly string[], found: readonly string[]): string | null {
+  if (spelled.length !== 4) return null
+  const bass = Note.chroma(spelled[0]!)
+  const everyday = found.some((name) => {
+    const c = Chord.get(name.split('/')[0]!)
+    return PLAIN.has(c.aliases[0]!) && c.notes.some((n) => Note.chroma(n) === bass)
+  })
+  if (everyday) return null
+  const triad = Chord.detect(spelled.slice(1)).find((n) =>
+    ['M', 'm', 'dim', 'aug'].includes(Chord.get(n).aliases[0]!),
+  )
+  return triad ? `${triad.split('/')[0]}/${spelled[0]}` : null
 }
 
 const INTERVALS = [

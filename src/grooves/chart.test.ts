@@ -96,6 +96,35 @@ describe('chartOf', () => {
     ])
   })
 
+  it('keeps a slash chord’s bass, as a note or a numeral’s key degree (P8-T1)', () => {
+    const { chart, problems } = chartOf(['C/E F/G', 'B♭/C', 'I/3 IV/5', 'Fm7/Bb', 'C/C I/1 C'], C)
+    expect(problems).toEqual([null, null, null, null, null])
+    expect(chart!.progression).toEqual([
+      { rn: 'I/3', beats: 2 },
+      { rn: 'IV/5', beats: 2 },
+      { rn: 'bVII/1', beats: 4 },
+      { rn: 'I/3', beats: 2 },
+      { rn: 'IV/5', beats: 2 },
+      { rn: 'iv7/b7', beats: 4 },
+      { rn: 'I', beats: 4 }, // a bass on the root is the chord alone, so the three join
+    ])
+    expect(harmonyAt(chart!, 2 * PPQ)).toMatchObject({
+      chordRoot: 5,
+      chordTones: [5, 9, 0],
+      chordBass: 7,
+    })
+    expect(harmonyAt(chart!, 0)).toMatchObject({ chordRoot: 0, chordBass: 4 })
+    expect(harmonyAt(chart!, 4 * BAR).chordBass).toBeUndefined()
+  })
+
+  it('refuses a slash chord with a bad bass or two basses', () => {
+    expect(chartOf(['C/H'], C).problems).toEqual(['Not a chord or numeral: C/H.'])
+    expect(chartOf(['C/E/G'], C).problems).toEqual(['Not a chord or numeral: C/E/G.'])
+    expect(chartOf(['X/3'], C).problems).toEqual(['Not a chord or numeral: X/3.'])
+    expect(chartOf(['I/3/5'], C).problems).toEqual(['Not a chord or numeral: I/3/5.'])
+    expect(chartOf(['viiø/4'], C).chart!.progression).toEqual([{ rn: 'viiø7/4', beats: 4 }])
+  })
+
   it('splits a bar evenly between its chords, and an empty bar or % holds the chord', () => {
     const { chart, problems } = chartOf(['C Am', '', 'F G7 C %', '%'], C)
     expect(problems).toEqual([null, null, null, null])
@@ -107,10 +136,6 @@ describe('chartOf', () => {
       { rn: 'I', beats: 6 }, // C, %, and the bar of %
     ])
     expect(chart!.bars).toBe(4)
-  })
-
-  it('reads a slash chord by its chord, the bass left out', () => {
-    expect(chartOf(['C/E'], C).chart!.progression).toEqual([{ rn: 'I', beats: 4 }])
   })
 
   it('says what is wrong in each bar, and gives no timeline until all read', () => {

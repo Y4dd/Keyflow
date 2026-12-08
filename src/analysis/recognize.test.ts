@@ -146,6 +146,50 @@ describe('detectChord', () => {
     expect(detectChord([58, 62, 65])[0]).toBe('A#M')
   })
 
+  it.each([
+    [[55, 65, 69, 72], 'FM/G'], // F/G
+    [[48, 58, 62, 65], 'A#M/C'], // B♭/C (sharps without names)
+    [[53, 63, 67, 70], 'D#M/F'], // E♭/F
+    [[55, 62, 65, 69], 'Dm/G'],
+    [[48, 55, 58, 62], 'Gm/C'], // the same shape a fifth lower, whatever tonal's order
+    [[54, 60, 64, 67], 'CM/F#'], // tonal finds nothing for C over F♯
+  ])(
+    'names a triad over a foreign bass %j as %s first, keeping the others (P8-T1)',
+    (held, name) => {
+      expect(detectChord(held)[0]).toBe(name)
+    },
+  )
+
+  it.each([
+    [[60, 64, 67, 71], 'Cmaj7'],
+    [[60, 64, 67, 70], 'C7'],
+    [[60, 63, 67, 70], 'Cm7'],
+    [[62, 65, 69, 72], 'Dm7'],
+    [[60, 64, 67, 69], 'C6'],
+    [[60, 62, 66, 69], 'D7/C'], // a seventh's own inversion
+    [[58, 60, 64, 67], 'C7/A#'], // its 7th spelled sharp
+    [[60, 61, 65, 68], 'C#maj7/C'],
+    [[55, 60, 64, 69], 'C6/G'],
+  ])('leaves %j as %s', (held, name) => {
+    expect(detectChord(held)[0]).toBe(name)
+  })
+
+  it('names the same shapes the same way on all 12 basses (P8-T1)', () => {
+    const on = (b: number, shape: number[]) => detectChord(shape.map((i) => 48 + b + i))[0]!
+    const triadOver = /^[A-G][#b]?(M|m)\/[A-G]/
+    for (let b = 0; b < 12; b++) {
+      expect(on(b, [0, 10, 14, 17])).toMatch(/^[A-G][#b]?M\//) // F/G
+      expect(on(b, [0, 7, 10, 14])).toMatch(/^[A-G][#b]?m\//) // Gm/C
+      for (const seventh of [
+        [0, 2, 6, 9], // D7/C
+        [0, 1, 5, 8], // C#maj7/C
+        [0, 2, 5, 9], // Dm7/C
+        [0, 2, 5, 8], // Dm7b5/C
+      ])
+        expect(on(b, seventh)).not.toMatch(triadOver)
+    }
+  })
+
   it('is empty for fewer than two pitch classes and for no match', () => {
     expect(detectChord([])).toEqual([])
     expect(detectChord([60, 72])).toEqual([])
@@ -387,6 +431,7 @@ describe('nameHeld', () => {
     ['a minor triad', [64, 67, 71], 'Em', 'vi'],
     ['a minor inversion', [55, 64, 71], 'Em/G', 'vi'],
     ['a 7th', [62, 66, 69, 72], 'D7', 'V'],
+    ['a triad over a foreign bass as a slash chord', [55, 65, 69, 72], 'F/G', '♭VII'],
     ['a diminished triad', [66, 69, 72], 'F♯dim', 'vii°'],
     ['a cluster names nothing', [60, 62, 64], '', null],
   ]

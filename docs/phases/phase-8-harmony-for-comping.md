@@ -23,11 +23,26 @@ Staves or any notation; a chord encyclopedia (oolimo's 1,700-chord list); settin
 
 **Order** (planned 2026-12-07): P8-T1 first, since it gives the harmony model its bass. P8-T2 and P8-T3 follow T1; they touch different files: chord recognition, and the numerals and library. P8-T4 after T1 and T3. P8-T5 at any time. P8-T1 to T5 add no manual check, so they build within the cap. P8-T6 and P8-T7 add taste steps, so they start once the cap allows. P8-T8 last. Every learner-facing line follows `learning-design.md`'s Instructional-design checklist.
 
-### P8-T1: Slash chords in the harmony model
+### P8-T1: Slash chords in the harmony model [done 2026-12-07]
 **Depends on:** none. **Model:** Opus.
 
 `HarmonyAt` and `Chord` get an optional bass pitch class. `chartOf` (`src/grooves/chart.ts`) reads `C/E`, `F/G` and `B♭/C`, and numerals over a bass, which removes its `shortcut:` comment. Jam's highlighting treats the bass as a chord tone. The groove player's bass plays it on the chord's first hit. Recognition (`src/analysis/recognize.ts`) names a triad over a foreign bass as a slash chord.
 - **Automated:** unit tests for parsing, harmony and recognition; Playwright with the simulated source for a chart with `C/E`. No manual check.
+
+**Built:**
+- **A numeral's bass is a key degree in digits after a slash**, Nashville style: `IV/5` is F/G in C, `I/3` is C/E, `bVII/1` is B♭/C. `chordOf` splits it off before tonal and returns `Chord.bass`. A bass on the root drops, so `I/1` and `C/C` are I.
+- **Why digits:** tonal already reads a numeral after the slash (`V7/ii`, `IV/V`) as an applied chord (V7 of ii = VI7). That form is left to P8-T3's secondary dominants, and charts saved before this read the same.
+- **Charts:** `chartOf` reads a note bass (`C/E`, `F/G`, `B♭/C`, `Fm7/Bb`) and a degree bass (`I/3`, `IV/5`), and stores the numeral form. Two basses (`C/E/G`) and unknown basses are refused.
+- **`HarmonyAt.chordBass`:** `chordTones` stays the chord's own tones, because exercises read `[1]` as the 3rd and voicings read the list.
+- **`heardTones(h)`:** the chord tones, plus the bass when it isn't one of them. It is what counts as a chord tone to the player. Jam's highlighting, a take's strong-beat and change marks, and the glide exercise all read it, so the keys and the feedback agree. Comp's ghost voicing keeps the chord's own tones, as its scoring does (P8-T4 grades the bass).
+- **The groove's bass** plays the slash bass, in the pattern's register and octave, on the chord's first bass hit: the first since its progression step began, across bar lines and loops. The pattern's degrees take over after.
+- **Display:** the chart's help says a slash puts a note in the bass (`C/E`, or `I/3` counted from the key). `chordSymbol` writes `C/E`, and `numeralText` (P8-T5's) turns a flat after the slash into ♭ too.
+- **Recognition:** `detectChord` names a triad over a bass that isn't one of its tones first (`FM/G`, shown "F/G").
+  - It applies only when the shape has four pitch classes and none of tonal's names is an everyday chord that holds the bass: a triad, 6, m6, 7, maj7, m7, m7♭5, dim7 or mMaj7.
+  - So Cmaj7, Dm7, C6 and a seventh's own inversion (`D7/C`, C7 over A♯) read as before.
+  - Gm/C reads the same in every key. tonal's order changes with transposition, so its first name alone isn't enough; a test sweeps all 12 basses.
+  - tonal's names follow the slash name, for P8-T2.
+- **Tests:** a Playwright test (`song.spec.ts`) types `| C/E | F/G |`, checks that G lights as a chord tone over F/G, and checks that F over G played through the simulated source is named F/G. The live label's numeral is in Jam's key, not the song's (existing behaviour).
 
 ### P8-T2: A chord's second name
 **Depends on:** P8-T1 (recognition). **Model:** Sonnet.

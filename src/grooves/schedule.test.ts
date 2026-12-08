@@ -324,3 +324,83 @@ describe('barEvents: chord styles', () => {
       }
   })
 })
+
+describe('barEvents: a slash chord’s bass (P8-T1)', () => {
+  // C major, the bass on every beat (root, root, 5th, root); register 36 puts F at 41, G at 43
+  const over = (progression: Groove['progression'], beats = [0, 4, 8, 12]): Groove => ({
+    ...groove,
+    key: { tonic: 0, mode: 'major' },
+    progression,
+    bars: progression.reduce((n, s) => n + s.beats, 0) / 4,
+    bass: {
+      steps: 16,
+      register: 36,
+      notes: beats.map((step) => ({ step, length: 2, velocity: 1, degree: step === 8 ? 5 : 1 })),
+    },
+  })
+  const bassOns = (g: Groove, bar: number) =>
+    barEvents(g, bar).flatMap((e) =>
+      e.kind === 'on' && e.part === 'bass' ? [[(e.tick - bar * BAR_TICKS) / STEP, e.note]] : [],
+    )
+
+  it('plays the bass on the chord’s first hit only, across the bar line', () => {
+    const g = over([{ rn: 'IV/5', beats: 8 }]) // F/G for two bars
+    expect(bassOns(g, 0)).toEqual([
+      [0, 43],
+      [4, 41],
+      [8, 48],
+      [12, 41],
+    ])
+    expect(bassOns(g, 1)).toEqual([
+      [0, 41],
+      [4, 41],
+      [8, 48],
+      [12, 41],
+    ])
+    // a loop later, the chord starts again
+    expect(bassOns(g, 2)).toEqual(bassOns(g, 0))
+  })
+
+  it('finds the first hit of a chord starting mid-bar, or between hits', () => {
+    // C for two beats, then F/G: its first hit is beat 3
+    expect(
+      bassOns(
+        over([
+          { rn: 'I', beats: 2 },
+          { rn: 'IV/5', beats: 2 },
+        ]),
+        0,
+      ),
+    ).toEqual([
+      [0, 36],
+      [4, 36],
+      [8, 43],
+      [12, 41],
+    ])
+    // F/G from beat 2, but the bass next strikes on beat 3
+    expect(
+      bassOns(
+        over(
+          [
+            { rn: 'I', beats: 1 },
+            { rn: 'IV/5', beats: 3 },
+          ],
+          [0, 8],
+        ),
+        0,
+      ),
+    ).toEqual([
+      [0, 36],
+      [8, 43],
+    ])
+  })
+
+  it('plays a bass that is a chord tone as written: C/E starts on E', () => {
+    expect(bassOns(over([{ rn: 'I/3', beats: 4 }]), 0)).toEqual([
+      [0, 40],
+      [4, 36],
+      [8, 43],
+      [12, 36],
+    ])
+  })
+})

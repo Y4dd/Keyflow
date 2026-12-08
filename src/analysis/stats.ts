@@ -8,7 +8,7 @@
 
 import type { Chart } from '../grooves/chart.ts'
 import { harmonyAt, PPQ, BEATS_PER_BAR } from '../grooves/groove.ts'
-import { pc, scalePcs } from '../music/harmony.ts'
+import { heardTones, pc, scalePcs } from '../music/harmony.ts'
 import { takeNotes, tickAt, type Take, type TakeNote } from './take.ts'
 
 /**
@@ -88,7 +88,7 @@ export function noteMarks(take: Take, groove: Chart | null): NoteMark[] {
       inScale: scale.includes(pc(note.note)),
       strong,
       // The chord on the beat itself, so a note a hair early on a change meets the new chord.
-      chordTone: strong && harmonyAt(groove!, beat * PPQ).chordTones.includes(pc(note.note)),
+      chordTone: strong && heardTones(harmonyAt(groove!, beat * PPQ)).includes(pc(note.note)),
     }
   })
 }

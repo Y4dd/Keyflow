@@ -12,7 +12,7 @@
 import type { Chart } from '../grooves/chart.ts'
 import { harmonyAt, stepIndexAt, PPQ } from '../grooves/groove.ts'
 import { BAR_TICKS } from '../grooves/schedule.ts'
-import { pc } from '../music/harmony.ts'
+import { heardTones, pc } from '../music/harmony.ts'
 import { blueNote, heard, noteMarks, STRONG_BEAT_WINDOW, type NoteMark } from './stats.ts'
 import { tickAt, type Take } from './take.ts'
 
@@ -217,7 +217,7 @@ export function analyzeSolo(take: Take, groove: Chart | null): SoloAnalysis {
       const n = notes.findIndex(
         (x) => x.tick >= t - STRONG_BEAT_WINDOW && x.tick <= t + SOLO.landBeats * PPQ,
       )
-      const tones = harmonyAt(groove, t).chordTones
+      const tones = heardTones(harmonyAt(groove, t))
       const toneIndex = n < 0 ? -1 : tones.indexOf(pc(notes[n]!.note.note))
       changes.push({ tick: t, note: n < 0 ? null : n, chordTone: toneIndex >= 0, toneIndex })
     }

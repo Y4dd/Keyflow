@@ -11,6 +11,7 @@ import {
   harmonyAt,
   nextChangeAt,
   PPQ,
+  stepIndexAt,
   stepTick,
   STEPS_PER_BEAT,
   type DrumVoice,
@@ -123,8 +124,20 @@ export function barEvents(groove: Groove, bar: number): GrooveEvent[] {
   // The harmony is read where the note starts, unswung.
   const chordAt = (step: number) => harmonyAt(groove, step * STEP_TICKS)
   const { bass, chords } = groove
+  /** Whether no bass hit came before step `s` since its chord began. */
+  const firstOfChord = (s: number) => {
+    const t = s * STEP_TICKS
+    const begins = nextChangeAt(groove, t) - groove.progression[stepIndexAt(groove, t)]!.beats * PPQ
+    let k = 1
+    const at = (step: number) => ((step % bass.steps) + bass.steps) % bass.steps
+    while (k < bass.steps && !bass.notes.some((n) => n.step === at(s - k))) k++
+    return (s - k) * STEP_TICKS < begins
+  }
   pitched('bass', bass.steps, bass.notes, (n, s) => {
     const h = chordAt(s)
+    // a slash chord's bass on its first hit, then the pattern's own degrees
+    if (h.chordBass !== undefined && firstOfChord(s))
+      return [bass.register + pc(h.chordBass - bass.register) + 12 * (n.octave ?? 0)]
     return [bassNote(h.chordRoot, h.chordQuality, n.degree, n.octave ?? 0, bass.register)]
   })
   const voiced = (s: number) => {

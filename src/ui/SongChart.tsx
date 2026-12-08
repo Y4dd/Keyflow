@@ -15,7 +15,7 @@ import { HelpTip } from './HelpTip.tsx'
 // show in the head row, written by an animation frame, never by React.
 
 const ABOUT =
-  'Type the chords bar by bar with a | between bars: | Fm7 | Bb7 | Ebmaj7 |. Up to four chords share a bar, % or an empty bar holds the last chord, and Roman numerals like ii7 V7 count from the confirmed key (a minor key writes ♭III, ♭VI, ♭VII). Bar 1 is the grid’s first bar line, and a chart shorter than the song plays again from its top.'
+  'Type the chords bar by bar with a | between bars: | Fm7 | Bb7 | Ebmaj7 |. Up to four chords share a bar, % or an empty bar holds the last chord, and Roman numerals like ii7 V7 count from the confirmed key (a minor key writes ♭III, ♭VI, ♭VII). A slash puts a note in the bass: C/E, or I/3 with the bass as a number counted from the key. Bar 1 is the grid’s first bar line, and a chart shorter than the song plays again from its top.'
 
 /** "Bar 5 · Fm7 iv7 → B♭7 ♭VII7" at the playhead, each numeral small and muted after its chord
  *  (P8-T5), or nothing before the first bar or without a chart. */

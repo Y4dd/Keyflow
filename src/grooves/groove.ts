@@ -116,6 +116,7 @@ export function harmonyAt(
     chordRoot: chord.root,
     chordQuality: chord.quality,
     chordTones: chord.tones,
+    ...(chord.bass !== undefined && { chordBass: chord.bass }),
     soloScale: scalePcs(scale, tonic),
   }
 }

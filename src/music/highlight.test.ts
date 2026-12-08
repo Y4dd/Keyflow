@@ -45,3 +45,21 @@ describe('tierOf', () => {
     expect(tierOf(E + 24, g7, 2)).toBe('other')
   })
 })
+
+describe('tierOf over a slash chord (P8-T1)', () => {
+  // F/G in C major over C major pentatonic: G is the bass, not one of F's tones
+  const fOverG: HarmonyAt = {
+    keyTonic: 0,
+    keyMode: 'major',
+    rn: 'IV/5',
+    chordRoot: 5,
+    chordQuality: 'M',
+    chordTones: [5, 9, 0],
+    chordBass: 7,
+    soloScale: [0, 2, 4, 7, 9],
+  }
+  it('lights the bass as a chord tone at every level that shows chord tones', () => {
+    for (const level of [1, 2, 3] as const) expect(tierOf(G, fOverG, level)).toBe('chord')
+    expect(tierOf(E, fOverG, 2)).toBe('scale')
+  })
+})
