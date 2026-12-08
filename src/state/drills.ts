@@ -59,6 +59,8 @@ export interface DrillState {
   retry: boolean
   /** P11-T4: a new chord or scale's repeat asks for the names aloud, in the hint line's place. */
   cue: string | null
+  /** A session's repeat of an item tried earlier in it (P11-T2), said on the stage (P11-T6). */
+  repeat: boolean
 }
 
 /** The beat between a right answer and a session's next drill, in ms (the user's pick, P2-T39). */
@@ -91,6 +93,7 @@ const CLOSED = {
   rating: null,
   retry: false,
   cue: null,
+  repeat: false,
 }
 
 export const useDrillStore = create<DrillState>(() => ({ ...CLOSED }))
@@ -128,6 +131,8 @@ let dry = false
 let repeat = false
 // a session's new chord or scale (P11-T4): its repeats and its unaided retry ask for the names aloud
 let sayNames = false
+// whether a try rated so brings the item back in its session (P11-T6); none outside a session
+let comesBack: ((rating: Grade) => boolean) | undefined
 let advance = 0 // the beat's timer
 let tapAt: number | null = null // when the pedal went down, once the answer was right
 // while Practice is hidden: the store as it was, and since when
@@ -246,7 +251,14 @@ export const drills = {
     if (a.done) {
       if (s.retry) {
         const why = a.why ?? carried
-        useDrillStore.setState({ done: true, ms: a.ms, say: 'It comes back soon.', ...after(why) })
+        // in a session, only while it has tries left (P11-T6); a one-off's card brings it back
+        const back = !comesBack || (s.rating !== null && comesBack(s.rating))
+        useDrillStore.setState({
+          done: true,
+          ms: a.ms,
+          say: back ? 'It comes back soon.' : null,
+          ...after(why),
+        })
         return arm()
       }
       const rating = grade(drill, a)
@@ -281,6 +293,8 @@ export const drills = {
           [
             drill.kind === 'ear' && (a.wrongNotes ? `${a.wrongNotes + 1} tries.` : 'First try.'),
             slow && `Aim for under ${(target.ms / 1000).toFixed(1)} s.`,
+            // right, but helped or slow: it's back later for a try on your own (P11-T6)
+            comesBack?.(rating) && 'It comes back soon.',
           ]
             .filter(Boolean)
             .join(' ') || null,
@@ -302,18 +316,20 @@ export const drills = {
    * change no schedule and no log (a manual check's #try= link). `repeat`: a session's later try
    * at an item (P11-T2), logged as practice with no change to its schedule. `isNew`: the session's
    * new item, whose repeats and retry, if a chord or scale, ask for the names aloud (P11-T4).
+   * `back`: whether a try rated so brings it back in the session, said with a right answer (P11-T6).
    */
   start(
     drill: Drill,
     next: (() => void) | null = null,
     mode: 'rate' | 'try' | 'repeat' = 'rate',
-    isNew = false,
+    { isNew = false, back }: { isNew?: boolean; back?: (rating: Grade) => boolean } = {},
   ) {
     end()
     const r = run
     onNext = next
     dry = mode === 'try'
     repeat = mode === 'repeat'
+    comesBack = back
     // the production effect works by distinctiveness, so new material only, never a known review
     sayNames = isNew && ['chord', 'build', 'chordInKey', 'scale'].includes(drill.kind)
     // an ear drill is timed from its question (P4-T4)
@@ -339,6 +355,7 @@ export const drills = {
       drill,
       // no names: on a graded try they'd give the answer away
       cue: repeat && sayNames ? 'Say the names as you play.' : null,
+      repeat,
     })
     loadItem(drill.item)
       .catch(() => undefined) // database unavailable: hints at a new item's pace

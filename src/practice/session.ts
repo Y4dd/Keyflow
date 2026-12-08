@@ -180,17 +180,20 @@ export function comeBack(
   tries: number,
   isNew: boolean,
 ): Drill[] {
-  const back =
-    rating !== null &&
-    rating < RATING.good &&
-    tries < SESSION.tries &&
-    (isNew || tries > 1 || rating === RATING.again)
-  if (!back) return [...rest]
+  if (!comesBack(rating, tries, isNew)) return [...rest]
   // a new chord's repeat drops its first-time intro (P4-T16): built again, it shows the formula
   const again = (typeOf(drill.item) === 'chord' && drillFor(drill.item, isNew)) || drill
   const at = Math.min(SESSION.gap, rest.length)
   return [...rest.slice(0, at), again, ...rest.slice(at)]
 }
+
+/** Whether a try rated `rating` brings its item back in the session (comeBack's rule), so a
+ *  right answer can say so (P11-T6). */
+export const comesBack = (rating: Grade | null, tries: number, isNew: boolean) =>
+  rating !== null &&
+  rating < RATING.good &&
+  tries < SESSION.tries &&
+  (isNew || tries > 1 || rating === RATING.again)
 
 export interface Plan {
   /** core: today's session; more: it would be empty, so the least-known items, early (P2-T22). */

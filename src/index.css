@@ -2333,6 +2333,12 @@ button kbd {
   letter-spacing: 0.06em;
 }
 
+/* P11-T6: a repeat says it's back, beside the count it grew */
+.drill-back {
+  color: var(--bone-muted);
+  font-size: 14px;
+}
+
 /* The drill stage (P2-T13): an open drill replaces the start screen and fills the view. Its top
    row is pinned to the top (polish D3), so Skip and Close hold still between drills, and the
    drill stands centred in the room below it (P2-T33). */

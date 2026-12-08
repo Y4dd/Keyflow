@@ -8,6 +8,7 @@ import { newItem, review, type Item } from './items.ts'
 import {
   buildSession,
   comeBack,
+  comesBack,
   chordJam,
   freshOf,
   nameOf,
@@ -393,6 +394,34 @@ describe('the new items at the end', () => {
         name: 'D minor pentatonic',
         jam: expect.objectContaining({ scale: 'minor pentatonic', tonic: 2 }),
       },
+    ])
+  })
+})
+
+describe('comesBack (P11-T6)', () => {
+  it('says whether a try brings its item back, as comeBack queues it', () => {
+    const rest = ['geo:D', 'geo:E', 'geo:F'].map((id) => drillOf(id, { bpm: 60 }))
+    const cases = [
+      [1, 1, false], // a due item's Again
+      [2, 1, false], // a due item's Hard: no
+      [2, 1, true], // a new item's Hard
+      [2, 2, false], // a repeat's Hard
+      [3, 2, true], // Good: no
+      [1, SESSION.tries, true], // its last try: no
+      [null, 1, true], // nothing tried: no
+    ] as const
+    for (const [rating, tries, isNew] of cases)
+      expect(comesBack(rating, tries, isNew)).toBe(
+        comeBack(rest, drillOf('geo:C', { bpm: 60 }), rating, tries, isNew).length > rest.length,
+      )
+    expect(cases.map(([r, t, n]) => comesBack(r, t, n))).toEqual([
+      true,
+      false,
+      true,
+      true,
+      false,
+      false,
+      false,
     ])
   })
 })

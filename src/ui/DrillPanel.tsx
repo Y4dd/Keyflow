@@ -166,7 +166,8 @@ function Blocks({ day }: { day: Pick<TodayState, 'blocks' | 'ends'> }) {
  * never per note.
  */
 export function DrillPanel() {
-  const { drill, done, ms, say, played, fix, why, whyKeys, hint, retry, cue } = useDrillStore()
+  const { drill, done, ms, say, played, fix, why, whyKeys, hint, retry, cue, repeat } =
+    useDrillStore()
   const calibrated = useCalibrationStore((s) => s.offsetMs != null)
   const { status, at, total, extra, jam, tally, learned } = useSessionStore()
   const stage = useDrillStage()
@@ -322,6 +323,13 @@ export function DrillPanel() {
                 {done ? 'Next' : 'Skip this one'}
                 {done && <Key k="Enter" />}
               </button>
+              {/* why the count grew (P11-T6): in the top row, so the stage's two lines stay two,
+                  and after Skip, so the button holds still between drills */}
+              {repeat && (
+                <span className="drill-back" data-testid="drill-back">
+                  Back for a try on your own
+                </span>
+              )}
             </div>
           )}
           {inSession ? (

@@ -121,7 +121,7 @@ One Impeccable audit of the phase's screens (Today, the drill stage with its cue
 - **Four smaller findings** went to `docs/backlog.md`.
 - **Not covered:** no separate-context critique, no touch or screen-reader pass, no real keyboard; the ladder's end lines were read from `comp.spec`, not shot.
 
-### P11-T6: A repeat says why it's back (P11-T5's fix task 1)
+### P11-T6: A repeat says why it's back (P11-T5's fix task 1) [done 2026-12-08]
 **Depends on:** P11-T2, P11-T4. **Model:** Opus.
 
 - A repeat says on its stage, in a few words, that it's the same item back for a try on your own: one line, placed so the cue or a miss never passes two lines.
@@ -129,6 +129,15 @@ One Impeccable audit of the phase's screens (Today, the drill stage with its cue
 - A due item's repeat says the same, without the names cue. The session count may still grow; the line explains it.
 - **Automated:** `session.spec` reads the repeat's line, and the result line on a right-after-a-miss repeat that comes back; a first try and a Good repeat show neither; the two-line rule holds.
 - **Manual:** none.
+- **Built:** 2026-12-08.
+  - **The repeat's line:** "Back for a try on your own", in the stage's top row after Skip (so the button holds still), beside "Session: N of M", the count it grew. It's outside the feedback lines, so a miss and the names cue still hold two. Every repeat shows it, new or due; a due item's has no names cue (P11-T4). It's 14px bone-muted, so the count stays the row's label.
+  - **The result's line:** `comesBack(rating, tries, isNew)` (pure, `src/practice/session.ts`) is `comeBack`'s rule on its own. The session passes it to `drills.start` as `back` (the 4th argument is now `{ isNew, back }`). A right answer whose rating brings the item back (a new item's Hard, from a marked key or slowness; any repeat below Good with tries left) adds "It comes back soon." to the result, after "Aim for under … s." when slow.
+  - **The retry's line:** the answer step's "It comes back soon." now shows in a session only while the item has tries left, since on its third try it doesn't come back. A one-off from Learn keeps it, because its card brings it back.
+  - **Tests:** `session.test` (`comesBack` agrees with `comeBack` on each case). `session.spec` extends P11-T4's e2e:
+    - the back line on every repeat and on no first try;
+    - "It comes back soon." after the retry and on a repeat right after a marked key;
+    - none on a new chord right at once, or after the retry on a last try. These are read once, since the beat clears the line and a retried "not" would pass. A Good repeat's silence rests on the unit test: the e2e's repeats are each below Good;
+    - the view fits on a repeat's miss.
 
 ### P11-T7: Today's Comp block on a new progression starts it honestly (P11-T5's fix task 2) [done 2026-12-08]
 **Depends on:** P11-T1, P11-T3. **Model:** Opus.
