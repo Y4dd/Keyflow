@@ -90,6 +90,8 @@ test('playing, the chord, the next and the beats move with the groove, and the l
   // The soul groove changes chord every bar; at its top tempo a bar is about 2.2 s.
   await card(page).getByRole('combobox', { name: 'Groove' }).selectOption({ label: 'Soul groove' })
   await card(page).getByLabel('Tempo').fill('109')
+  // the stopped view redraws for the new groove in a frame: a late one would be the log's first
+  await expect(page.getByTestId('along-now')).toHaveText('E♭maj7')
   await page.getByTestId('chord-along').evaluate((el) => {
     const w = window as Window & { seen?: string[] }
     w.seen = []
