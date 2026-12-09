@@ -18,7 +18,7 @@ describe('introLine', () => {
   it.each(Object.entries(CHORDS))('%s: the keys up from the root, then the sound', (_, q) => {
     const line = introLine(q.word, q.tonal)
     expect(line).toMatch(
-      /^[^:]+: [\d, and]+ keys up from the root, counting black keys\. It sounds [^.]+\./,
+      /^[^:]+: [\d, and]+ keys up from the root, counting black keys\.\nIt sounds [^.]+\./,
     )
     expect(line.length).toBeLessThanOrEqual(150)
   })
@@ -31,7 +31,7 @@ describe('introLine', () => {
     expect(WHITE_KEYS.m).toBe(`${list(roots(/^[A-G]m$/))} are minor`)
     expect(WHITE_KEYS.dim).toBe(`only ${roots(/°$/)[0]} is diminished`)
     expect(introLine('Minor', 'm')).toBe(
-      'Minor: 3 and 7 keys up from the root, counting black keys. It sounds darker and softer than major. On the white keys alone, D, E and A are minor.',
+      'Minor: 3 and 7 keys up from the root, counting black keys.\nIt sounds darker and softer than major. On the white keys alone, D, E and A are minor.',
     )
   })
 })
@@ -121,7 +121,7 @@ describe('missOf', () => {
 
   it('the 9ths, drilled only rootless, still get their first line', () => {
     expect(drillOf('chord:D:m9:rootless', { intro: true }).detail).toMatch(
-      /^Minor 9th: 3, 7, 10 and 14 keys up from the root, counting black keys. It sounds smooth and lush. The 3rd, 5th, 7th and 9th. The root is optional.$/,
+      /^Minor 9th: 3, 7, 10 and 14 keys up from the root, counting black keys.\nIt sounds smooth and lush. The 3rd, 5th, 7th and 9th. The root is optional.$/,
     )
   })
 

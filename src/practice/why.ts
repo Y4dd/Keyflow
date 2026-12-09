@@ -87,7 +87,8 @@ export function introLine(word: string, tonal: string): string {
     .intervals.slice(1)
     .map((i) => Interval.semitones(i)!)
   const white = WHITE_KEYS[tonal]
-  return `${word}: ${keysUp(counts)} from the root, counting black keys. It sounds ${SOUNDS[tonal]}.${
+  // a line break after what to look for, so the line reads from the stand at 1280 (P11-T5 audit)
+  return `${word}: ${keysUp(counts)} from the root, counting black keys.\nIt sounds ${SOUNDS[tonal]}.${
     white
       ? ` On the white keys alone, ${white}.`
       : tonal === 'aug'

@@ -2270,6 +2270,7 @@ button kbd {
 .drill-detail {
   margin-top: 8px;
   font-size: 18px;
+  white-space: pre-line; /* a new chord's intro breaks after its first sentence (why.ts) */
 }
 
 /*
