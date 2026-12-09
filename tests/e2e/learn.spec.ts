@@ -464,9 +464,15 @@ test('a chord lists the progressions that use it, plays one and opens it in Comp
   const list = c.getByRole('radiogroup', { name: 'Hear it in' })
   await expect(list.getByRole('radio')).toHaveCount(5)
   await expect(page.getByTestId('learn-explain')).toHaveCount(0)
-  // another chord keeps the list: ii is in seven
+  const slash = c.getByRole('button', { name: 'About the slash' })
+  await expect(slash).toHaveCount(0) // no IV/5 in V's list, nothing to name
+  // another chord keeps the list: ii is in seven, ii–IV/5–I among them, its slash named (checklist 10)
   await c.getByRole('radio', { name: 'ii F♯m' }).check()
   await expect(list.getByRole('radio')).toHaveCount(7)
+  await expect(list.getByRole('radio', { name: 'ii–IV/5–I' })).toBeVisible()
+  await expect(slash).toHaveAccessibleDescription(
+    'A slash puts a note in the bass, as a number counted from the key: in E major, IV/5 is A over B, the key’s 5th note.',
+  )
   await list.getByRole('radio', { name: 'ii–V–I' }).click() // chosen already: a tap plays it
   // the list has no Stop of its own: Hear it's stops it (P8-T8's backlog)
   await expect(c.getByRole('button', { name: 'Stop' })).toHaveCount(1)

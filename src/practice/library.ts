@@ -453,6 +453,26 @@ export function progressionLabels(g: Progression, tonic: string, mode: KeyMode):
   })
 }
 
+/**
+ * What a slash numeral in the progressions' titles means (P8-T8 audit, checklist 10), in the song
+ * chart help's words and the key's notes: "…in C major, IV/5 is F over G, the key’s 5th note." The
+ * list's first one, or null when none has one.
+ */
+export function slashLine(progs: readonly Progression[], k: LibraryKey): string | null {
+  for (const g of progs) {
+    // shortcut: a plain digit bass only (IV/5, ♭VII/1), as the library writes; match harmony's OVER
+    // and say the accidental if a progression gets a /♭5
+    const i = g.numerals.findIndex((rn) => /\/\d$/.test(rn))
+    if (i < 0) continue
+    const rn = g.numerals[i]!
+    const c = chordOf(rn, Note.chroma(k.tonic)!)
+    const l = progressionLabels(g, k.tonic, k.mode)[i]!
+    const degree = ordinal(Number(rn.split('/')[1]))
+    return `A slash puts a note in the bass, as a number counted from the key: in ${keyOf(k.tonic, k.mode).name}, ${numeralText(rn)} is ${l.get(c.root)!.name} over ${l.get(c.bass!)!.name}, the key’s ${degree} note.`
+  }
+  return null
+}
+
 /** The first chord holding every note held, or none with nothing held (P8-T9).
  *  shortcut: a triad after a 7th that holds it (vi7 then I) would read as the 7th; no library
  *  progression has one, so match by the chord change's timing if one is added. */

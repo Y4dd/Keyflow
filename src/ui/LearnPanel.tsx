@@ -17,6 +17,7 @@ import {
   progressionLabels,
   progressionsWith,
   secondaryOf,
+  slashLine,
   soundingIn,
   shapesOf,
   voicingsOf,
@@ -32,6 +33,7 @@ import { useCompRunStore } from '../state/comprun.ts'
 import { groove, grooveOf, useGrooveStore } from '../state/groove.ts'
 import { library, sound, useLibraryStore } from '../state/library.ts'
 import { useTakesStore } from '../state/takes.ts'
+import { HelpTip } from './HelpTip.tsx'
 import { LearnVoicings, type CompareLayout } from './LearnVoicings.tsx'
 
 // P8-T7's taste round: the compare's layouts, on a temporary menu (shortcut: remove with the pick)
@@ -106,6 +108,7 @@ export function LearnPanel() {
   const [chosen, setChosen] = useState<string | null>(null)
   const progs = useMemo(() => progressionsWith(pick, key), [pick, key])
   const picked = progs.find((g) => g.id === chosen) ?? progs[0]
+  const slash = useMemo(() => slashLine(progs, key), [progs, key])
   const voicings = useMemo(() => voicingsOf(pick, key), [pick, key])
   // P10-T5: the jazz shapes, a set of their own so each set's chips stay one row; a ø7 has only them
   const shapes = useMemo(() => shapesOf(pick, key), [pick, key])
@@ -435,16 +438,18 @@ export function LearnPanel() {
           </>
         ) : progs.length ? (
           <div className="chips learn-progs">
+            <span className="chips-label" id="learn-progs-label">
+              {/* says a chip plays (P8-T8's backlog), where Used in didn't */}
+              Hear it in
+            </span>
+            {/* what IV/5 in a title means, beside the titles, outside the radios (checklist 10) */}
+            {slash && <HelpTip about="the slash" text={slash} />}
             {/* the radios their own group, so Comp it after them isn't one of them */}
             <span
               className="learn-progs-group"
               role="radiogroup"
               aria-labelledby="learn-progs-label"
             >
-              <span className="chips-label" id="learn-progs-label">
-                {/* says a chip plays (P8-T8's backlog), where Used in didn't */}
-                Hear it in
-              </span>
               {progs.map((g) => (
                 <label key={g.id} className="chip">
                   <input

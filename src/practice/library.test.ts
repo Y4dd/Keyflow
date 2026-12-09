@@ -18,6 +18,7 @@ import {
   progressionLabels,
   soundingIn,
   progressionsWith,
+  slashLine,
   ROOTS,
   THIRTEENTH,
   voicingOf,
@@ -577,6 +578,23 @@ describe('progressions with a chord (P8-T6)', () => {
     expect(ids('B', 'dim', 'C', 'major')).toEqual([])
     const scale: Pick = { root: 'C', type: 'scale', quality: 'major', inversion: 0 }
     expect(progressionsWith(scale, { tonic: 'C', mode: 'major' })).toEqual([])
+  })
+
+  it('names a slash numeral in the list once, by the key’s notes (checklist 10)', () => {
+    const line = (root: string, quality: string, tonic: string, mode: 'major' | 'minor') =>
+      slashLine(progressionsWith({ root, type: 'chord', quality, inversion: 0 }, { tonic, mode }), {
+        tonic,
+        mode,
+      })
+    expect(line('D', 'min', 'C', 'major')).toBe(
+      'A slash puts a note in the bass, as a number counted from the key: in C major, IV/5 is F over G, the key’s 5th note.',
+    )
+    expect(line('Bb', 'maj', 'C', 'major')).toMatch(
+      /in C major, ♭VII\/1 is B♭ over C, the key’s 1st note\.$/,
+    )
+    expect(line('Eb', 'maj', 'Eb', 'major')).toMatch(/in E♭ major, IV\/5 is A♭ over B♭, /)
+    // no slash in the list, no line
+    expect(line('G', 'maj', 'C', 'major')).toBeNull()
   })
 
   it('lists a 7th only where that 7th is, in the key as spelled', () => {
