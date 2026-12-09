@@ -169,13 +169,13 @@ test('a chord with a second name shows both, and the tip says why', async ({ pag
   const why = page.getByRole('button', { name: 'About two chord names' })
 
   await inject(on(60, 64, 67, 69)) // C E G A, in D minor
-  await expect(label).toHaveText('C6 · ♭VII · Am7/C')
+  await expect(label).toHaveText('C6 · ♭VII6 · Am7/C')
   await expect(label.locator('.chord-also')).toHaveText(' · Am7/C')
   await expect(why).toBeVisible()
   await expect(why).toHaveAccessibleDescription(/^These keys spell two chords/)
   // the tip opens whole over the view, nothing clipping it, for the longest name at both sizes
   await inject([...off(60, 64, 67, 69), ...on(59, 62, 65, 69)])
-  await expect(label).toHaveText('Bm7♭5 · vi° · Dm6/B')
+  await expect(label).toHaveText('Bm7♭5 · viø7 · Dm6/B')
   const tip = page.locator('.chord-why [role="tooltip"]')
   for (const size of FIT_SIZES) {
     await page.setViewportSize(size)

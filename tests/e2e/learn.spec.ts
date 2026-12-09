@@ -565,7 +565,7 @@ test('voicings of a chord are pinned, heard in turn and named as played', async 
   // F A C E, an octave down: rootless Dm9, not Fmaj7
   await inject(on(53, 57, 60, 64))
   // the pin's name with its whole chord's numeral, as every readout has one (P8-T8's backlog)
-  await expect(label).toHaveText('Dm9, rootless · ii')
+  await expect(label).toHaveText('Dm9, rootless · ii9')
   await expect(page.getByTestId('voicing-played')).toContainText('You played Dm9, rootless.')
   await expect(page.getByTestId('voicing-said')).toHaveText('Dm9, rootless') // the name alone
   await inject(off(53, 57, 60, 64))
@@ -573,7 +573,7 @@ test('voicings of a chord are pinned, heard in turn and named as played', async 
   await expect(label).toHaveText('–')
   // the root is optional, as its words say: D under it is still the rootless pin
   await inject(on(38, 53, 57, 60, 64))
-  await expect(label).toHaveText('Dm9, rootless · ii')
+  await expect(label).toHaveText('Dm9, rootless · ii9')
   await inject(off(38, 53, 57, 60, 64))
   await inject(on(43, 53, 57, 60))
   await expect(label).toHaveText('F/G · IV')
@@ -587,7 +587,7 @@ test('voicings of a chord are pinned, heard in turn and named as played', async 
   await back.click()
   await expect(page.getByTestId('learn-explain')).toBeVisible()
   await inject(on(53, 57, 60, 64))
-  await expect(label).toHaveText('Fmaj7 · IV')
+  await expect(label).toHaveText('Fmaj7 · IVmaj7')
   await inject(off(53, 57, 60, 64))
 })
 

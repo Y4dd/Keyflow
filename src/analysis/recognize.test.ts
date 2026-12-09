@@ -430,14 +430,15 @@ describe('nameHeld', () => {
     ['a first inversion as a slash chord', [71, 74, 79], 'G/B', 'I'],
     ['a minor triad', [64, 67, 71], 'Em', 'vi'],
     ['a minor inversion', [55, 64, 71], 'Em/G', 'vi'],
-    ['a 7th', [62, 66, 69, 72], 'D7', 'V'],
+    ['a dominant 7th', [62, 66, 69, 72], 'D7', 'V7'],
+    ['a maj7', [67, 71, 74, 78], 'Gmaj7', 'Imaj7'],
     ['a triad over a foreign bass as a slash chord', [55, 65, 69, 72], 'F/G', '♭VII'],
     ['a diminished triad', [66, 69, 72], 'F♯dim', 'vii°'],
     // P8-T3: off the key, the degree below raised, as charts write it (♯iv°7 passing up to V)
-    ['a passing diminished 7th', [61, 64, 67, 70], 'C♯dim7', '♯iv°'],
+    ['a passing diminished 7th', [61, 64, 67, 70], 'C♯dim7', '♯iv°7'],
     // P10-T1: a jazz quality named as charts write it
-    ['a 6/9 chord', [55, 59, 62, 64, 69], 'G6/9', 'I'],
-    ['an altered dominant', [62, 66, 70, 72, 77], 'D7alt', 'V+'], // its ♯5
+    ['a 6/9 chord', [55, 59, 62, 64, 69], 'G6/9', 'I6/9'],
+    ['an altered dominant', [62, 66, 70, 72, 77], 'D7alt', 'V7alt'],
     ['a cluster names nothing', [60, 62, 64], '', null],
   ]
   it.each(cases)('%s', (_, held, name, numeral) => {
@@ -449,13 +450,13 @@ describe('nameHeld', () => {
     const flats = noteNames(cMinor, 'minor pentatonic')
     expect(nameHeld([61, 64, 67, 70], flats, cMinor)).toEqual({
       name: 'C♯dim7',
-      numeral: '♯i°',
+      numeral: '♯i°7',
       also: null,
     })
     // the key's own ♭3 stays flat
     expect(nameHeld([63, 66, 69, 72], flats, cMinor)).toEqual({
       name: 'E♭dim7',
-      numeral: '♭iii°',
+      numeral: '♭iii°7',
       also: null,
     })
   })
@@ -468,6 +469,18 @@ describe('nameHeld', () => {
       numeral: 'I',
       also: null,
     })
+  })
+
+  // the numeral carries the chord's seventh as Learn's titles do; a plain triad stays bare
+  it('writes a seventh into the numeral, as Learn does', () => {
+    const inC = noteNames({ tonic: 0, mode: 'major' }, 'major pentatonic')
+    const C = { tonic: 0, mode: 'major' as const }
+    expect(nameHeld([62, 65, 69], inC, C)).toMatchObject({ name: 'Dm', numeral: 'ii' })
+    expect(nameHeld([62, 65, 69, 72], inC, C)).toMatchObject({ name: 'Dm7', numeral: 'ii7' })
+    expect(nameHeld([60, 64, 67, 71], inC, C)).toMatchObject({ name: 'Cmaj7', numeral: 'Imaj7' })
+    expect(nameHeld([55, 59, 62, 65], inC, C)).toMatchObject({ name: 'G7', numeral: 'V7' })
+    // a half-diminished chord off the key takes its own degree, not the raised one of a dim chord
+    expect(nameHeld([61, 64, 67, 71], inC, C)).toMatchObject({ numeral: '♭iiø7' })
   })
 
   // P8-T2: the same notes' second everyday name, the lowest note's chord first.

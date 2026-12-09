@@ -8,8 +8,9 @@
 import { Chord, Note } from 'tonal'
 import type { PedalMode } from '../audio/expression.ts'
 import type { InputEvent } from '../input/types.ts'
+import { numeralOf } from '../grooves/chart.ts'
 import { pc, qualityOf, raisedDim, type Key } from '../music/harmony.ts'
-import { pretty } from '../music/spelling.ts'
+import { numeralText, pretty } from '../music/spelling.ts'
 
 // ---- Held notes ----
 
@@ -207,17 +208,15 @@ export function heldNames(held: readonly number[], names: readonly string[]): re
 
 // Degrees count from the major scale in every mode, as the Roman numerals in harmony.ts do.
 const NUMERALS = ['I', '♭II', 'II', '♭III', 'III', 'IV', '♭V', 'V', '♭VI', 'VI', '♭VII', 'VII']
-/** A diminished chord off the key's notes, as charts write it: the degree below raised (P8-T3). */
-const RAISED = ['I', '♯I', 'II', '♯II', 'III', 'IV', '♯IV', 'V', '♯V', 'VI', '♯VI', 'VII']
 
 /**
  * What the readout calls the held notes (P2-T9): one note's name, two pitch classes' interval
  * (lowest note up, within the octave), or the chord with its bass as a slash chord ("Em/G"),
  * spelled by `names` (as for detectChord). With a key, a chord also gets its Roman numeral there
- * ("vi"). The name is empty when nothing is held or no chord fits. `also` is a second name the
- * same notes have (P8-T2): C E G A is C6, also Am7/C.
- * shortcut: the numeral is the root's degree and the triad's case only (no 7 or other
- * extensions); add the extension if the learner wants "vi7".
+ * ("vi", "ii7"), written as Learn's titles are, less a slash chord's bass. The name is empty when nothing is held or no chord
+ * fits. `also` is a second name the same notes have (P8-T2): C E G A is C6, also Am7/C.
+ * shortcut: a chord quality Learn has no numeral for (numeralOf gives null) gets its bare degree
+ * and triad case; teach numeralOf the quality to extend it.
  */
 export function nameHeld(
   held: readonly number[],
@@ -237,25 +236,31 @@ export function nameHeld(
   const also = secondName(all)
   const chord = Chord.get(found)
   if (!key || !chord.tonic) return { name, numeral: null, also }
-  const step = pc(Note.chroma(chord.tonic)! - key.tonic)
-  if (chord.quality === 'Diminished' && raisedDim(step, key.mode)) {
+  const root = Note.chroma(chord.tonic)!
+  const step = pc(root - key.tonic)
+  const learn = numeralOf(root, qualityOf(chord.aliases[0] ?? ''), key)
+  const written = learn === null ? null : numeralText(learn)
+  // a diminished chord off the key's notes, as charts write it: the degree below raised (P8-T3);
+  // not a half-diminished one, which numeralOf writes on its own degree
+  if (written && /^dim/.test(qualityOf(chord.aliases[0] ?? '')) && raisedDim(step, key.mode)) {
     // its root a sharp too, so the name agrees with the numeral (C♯dim7 · ♯i°, even in C minor)
     const sharp = pretty(Note.pitchClass(Note.fromMidiSharps(Note.chroma(chord.tonic)!)))
     return {
       name: name.replace(/^[A-G][♭♯]?/, sharp),
-      numeral: `${RAISED[step]!.toLowerCase()}°`,
+      numeral: written,
       also,
     }
   }
   const degree = NUMERALS[step]!
   const numeral =
-    chord.quality === 'Minor'
+    written ??
+    (chord.quality === 'Minor'
       ? degree.toLowerCase()
       : chord.quality === 'Diminished'
         ? `${degree.toLowerCase()}°`
         : chord.quality === 'Augmented'
           ? `${degree}+`
-          : degree
+          : degree)
   return { name, numeral, also }
 }
 
