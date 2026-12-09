@@ -2,7 +2,7 @@ import type { Grade } from 'ts-fsrs'
 import { describe, expect, it } from 'vitest'
 import { GROOVES } from '../grooves/library.ts'
 import { chordOf } from '../music/harmony.ts'
-import { drillOf } from './drills.ts'
+import { drillOf, type Drill } from './drills.ts'
 import { CURRICULUM, stagesOf } from './curriculum.ts'
 import { newItem, review, type Item } from './items.ts'
 import {
@@ -18,6 +18,8 @@ import {
   newItemCap,
   planSession,
   earCap,
+  endOf,
+  type Try,
   SESSION,
 } from './session.ts'
 
@@ -470,5 +472,47 @@ describe('comeBack (P11-T2)', () => {
     expect(again).toMatchObject({ kind: 'build', item: 'chord:E:min:root' })
     expect(again!.detail).toBe(drillOf('chord:E:min:root', { build: true }).detail)
     expect(again!.detail).not.toBe(chord.detail)
+  })
+})
+
+describe('endOf (P11-T2 audit)', () => {
+  const chord = drillOf('chord:E:min:root', { build: true })
+  const d = (id: string) => drillOf(id, { bpm: 60 })
+  const t = (drill: Drill, how: Try['how'], rating: Grade | null): Try => ({ drill, how, rating })
+
+  // 5 items, the new chord back twice: its last try right after a miss marked a key (Hard), then Good
+  const tries = [
+    t(chord, 'skipped', 1),
+    t(d('geo:C'), 'helped', 2),
+    t(d('geo:D'), 'skipped', null),
+    t(chord, 'alone', 2),
+    t(d('geo:E'), 'skipped', null),
+    t(chord, 'alone', 3),
+    t(d('geo:F'), 'skipped', null),
+  ]
+
+  it('counts each item once, by its first try, and says the repeats plainly', () => {
+    expect(endOf(tries)).toBe(
+      '5 drills: 1 with hints, 4 skipped. E minor came back twice, the last time played on your own.',
+    )
+  })
+
+  it('credits no unaided end when the last try still wasn’t Good', () => {
+    const capped = tries.map((x, i) => (i === 5 ? t(chord, 'alone', 2) : x))
+    expect(endOf(capped)).toBe('5 drills: 1 with hints, 4 skipped. E minor came back twice.')
+  })
+
+  it('names several repeats in one list, and none when nothing came back', () => {
+    const two = [
+      t(d('geo:C'), 'skipped', 1),
+      t(d('geo:D'), 'alone', 3),
+      t(d('geo:C'), 'alone', 3),
+      t(d('geo:E'), 'skipped', 1),
+      t(d('geo:E'), 'alone', 4),
+    ]
+    expect(endOf(two)).toBe(
+      '3 drills: 1 right on your own, 2 skipped. The note C and the note E came back, each until played on your own.',
+    )
+    expect(endOf(two.slice(0, 2))).toBe('2 drills: 1 right on your own, 1 skipped.')
   })
 })

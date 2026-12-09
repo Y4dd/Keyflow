@@ -195,6 +195,48 @@ export const comesBack = (rating: Grade | null, tries: number, isNew: boolean) =
   tries < SESSION.tries &&
   (isNew || tries > 1 || rating === RATING.again)
 
+/** One try in a session, for its end: right without a hint, right with one, or moved on from. */
+export interface Try {
+  drill: Drill
+  how: 'alone' | 'helped' | 'skipped'
+  rating: Grade | null
+}
+
+/**
+ * The session's end line: each item counted once, by its first (rated) try, then the ones that
+ * came back (P11-T2), said plainly: "5 drills: 1 right on your own, 4 skipped. D minor came back
+ * twice, the last time played on your own." "On your own" there means a Good or Easy try, the
+ * repeat's criterion, so a try after a marked key isn't credited (checklist rule 3).
+ */
+export function endOf(tries: readonly Try[]): string {
+  const first = new Map<string, Try>()
+  const after = new Map<string, Try[]>()
+  for (const t of tries) {
+    if (!first.has(t.drill.item)) first.set(t.drill.item, t)
+    else after.set(t.drill.item, [...(after.get(t.drill.item) ?? []), t])
+  }
+  const count = (how: Try['how']) => [...first.values()].filter((t) => t.how === how).length
+  const [alone, helped, skipped] = [count('alone'), count('helped'), count('skipped')]
+  const n = first.size
+  const parts = [
+    alone && `${alone} right on your own`,
+    helped && `${helped} with hints`,
+    skipped && `${skipped} skipped`,
+  ].filter(Boolean)
+  const line = `${n} ${n === 1 ? 'drill' : 'drills'}: ${parts.join(', ')}.`
+  if (!after.size) return line
+  const names = [...after.keys()].map((id) => nameOf(first.get(id)!.drill))
+  const said = names.length < 2 ? names[0]! : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`
+  const right = [...after.values()].every((ts) => (ts.at(-1)!.rating ?? 0) >= RATING.good)
+  const twice = after.size === 1 && [...after.values()][0]!.length === 2 ? ' twice' : ''
+  const how = !right
+    ? ''
+    : after.size === 1
+      ? ', the last time played on your own'
+      : ', each until played on your own'
+  return `${line} ${said[0]!.toUpperCase()}${said.slice(1)} came back${twice}${how}.`
+}
+
 export interface Plan {
   /** core: today's session; more: it would be empty, so the least-known items, early (P2-T22). */
   kind: 'core' | 'more'

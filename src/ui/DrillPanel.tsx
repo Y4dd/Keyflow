@@ -6,7 +6,7 @@ import { useCalibrationStore } from '../state/calibration.ts'
 import { drills, useDrillStore } from '../state/drills.ts'
 import { useEarStore } from '../state/ear.ts'
 import { useShellStore } from '../state/route.ts'
-import { session, summary, useDrillStage, useSessionStore } from '../state/session.ts'
+import { session, useDrillStage, useSessionStore } from '../state/session.ts'
 import { today, useTodayStore, type TodayPlan, type TodayState } from '../state/today.ts'
 import { useViewStore, view } from '../state/view.ts'
 import type { Minutes } from '../practice/today.ts'
@@ -169,7 +169,7 @@ export function DrillPanel() {
   const { drill, done, ms, say, played, fix, why, whyKeys, hint, retry, cue, repeat } =
     useDrillStore()
   const calibrated = useCalibrationStore((s) => s.offsetMs != null)
-  const { status, at, total, extra, jam, tally, learned } = useSessionStore()
+  const { status, at, total, extra, jam, summary, learned } = useSessionStore()
   const stage = useDrillStage()
   const day = useTodayStore()
   const minutes = useViewStore((s) => s.todayMinutes)
@@ -360,7 +360,7 @@ export function DrillPanel() {
                 : 'That’s today’s session.'}
           </p>
           <p className="drill-detail" data-testid="session-summary">
-            {total === 0 ? 'New items come as the ones you have settle in.' : summary(tally)}
+            {total === 0 ? 'New items come as the ones you have settle in.' : summary}
           </p>
           {learned.length > 0 && (
             // what was new, named; the Jam below is the one place to use it (checklist rule 12)

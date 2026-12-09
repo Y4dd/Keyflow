@@ -223,6 +223,12 @@ test('a new chord missed comes back later in the session until it’s played rig
   expect(missed).not.toBeNull()
   expect(shown.filter((id) => id === missed)).toHaveLength(2)
   expect(shown).toHaveLength(total)
+  // the end counts each item once, by its first try, and says the repeat apart (P11-T5 audit)
+  await expect(page.getByTestId('session-summary')).toHaveText(
+    new RegExp(
+      `^${total - 1} drills: ${total - 1} skipped\\. .+ came back, the last time played on your own\\.$`,
+    ),
+  )
   // the first try is the rated one; the repeat is logged as practice and moved no card
   const logs = (await page.evaluate(
     (id) => (window as DevWindow).__keyflow!.items.logs(id),
@@ -258,6 +264,9 @@ test('a missed last item comes straight back, its skipped first try still rated'
   await expect(item(page)).toHaveAttribute('data-item', 'geo:E')
   await tap(page, 64)
   await expect(page.getByTestId('session-done')).toBeVisible()
+  await expect(page.getByTestId('session-summary')).toHaveText(
+    '3 drills: 2 right on your own, 1 skipped. The note E came back, the last time played on your own.',
+  )
   const logs = () =>
     page.evaluate(() => (window as DevWindow).__keyflow!.items.logs('geo:E')) as Promise<
       { rating: number; repeat?: boolean }[]
