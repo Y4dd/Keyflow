@@ -144,7 +144,7 @@ test('Drill this opens the item shown in Practice; Back to Learn comes back', as
   await page.getByRole('button', { name: 'Back to Learn' }).click()
   await expect(page).toHaveURL(/#\/learn$/)
   await expect(page.getByTestId('learn-title')).toHaveText(
-    'G7, 3rd inversion, the V7 of Cm7 in G minor', // still there, and I7 in G minor (P8-T3)
+    'G7, 3rd inversion, the I7 chord in G minor', // still there, and I7 in G minor (P8-T3)
   )
 })
 
@@ -356,7 +356,7 @@ test('the key’s own V7s sit under its chords, each saying where it leads', asy
   await expect(row.locator('label')).toHaveText(['VI7 A7', 'VII7 B7', 'I7 C7', 'II7 D7', 'III7 E7'])
 
   await row.getByRole('radio', { name: 'VI7 A7' }).check()
-  await expect(title).toHaveText('A7, the V7 of Dm7 in C major')
+  await expect(title).toHaveText('A7, the VI7 chord in C major')
   await expect(page.getByTestId('learn-explain')).toContainText(
     'It leads to Dm7 as G7 leads home to C.',
   )
@@ -372,19 +372,19 @@ test('the key’s own V7s sit under its chords, each saying where it leads', asy
   // a new mode keeps the numeral where the mode has it: I7 is in both, VI7 only in major
   await row.getByRole('radio', { name: 'I7 C7' }).check()
   await c.getByRole('radio', { name: 'Minor' }).check()
-  await expect(title).toHaveText('C7, the V7 of Fm7 in C minor')
+  await expect(title).toHaveText('C7, the I7 chord in C minor')
   await c.getByRole('radio', { name: 'Major' }).check()
   await row.getByRole('radio', { name: 'VI7 A7' }).check()
 
-  // a new key keeps it: VI7 in E♭ is C7, the V7 of Fm7
+  // a new key keeps it: VI7 in E♭ is C7
   await c.getByRole('radio', { name: 'E♭' }).check()
-  await expect(title).toHaveText('C7, the V7 of Fm7 in E♭ major')
+  await expect(title).toHaveText('C7, the VI7 chord in E♭ major')
   await expect(row.getByRole('radio', { name: 'VI7 C7' })).toBeChecked()
 
   // the longest: in F♯ major, in 3rd inversion, the view still fits
   await c.getByRole('radio', { name: 'F♯', exact: true }).check()
   await c.getByRole('radio', { name: '3rd' }).check()
-  await expect(title).toHaveText('D♯7, 3rd inversion, the V7 of G♯m7 in F♯ major')
+  await expect(title).toHaveText('D♯7, 3rd inversion, the VI7 chord in F♯ major')
   await expectViewFitsEverywhere(page, 'with a secondary dominant in 3rd inversion')
 })
 

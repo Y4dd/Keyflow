@@ -589,7 +589,8 @@ export function libraryEntry({ root, type, quality, inversion }: Pick, k: Librar
     title: inKey
       ? `${inKey.symbol}${inv}, the ${inKey.numeral} chord in ${name}`
       : sec
-        ? `${sec.symbol}${inv}, the V7 of ${sec.to.symbol} in ${name}`
+        ? // one numeral per chord, its chip's (checklist 1); the why line says where it leads
+          `${sec.symbol}${inv}, the ${sec.numeral} chord in ${name}`
         : inversion === 0
           ? d.chordName
           : d.prompt,

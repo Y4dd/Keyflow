@@ -518,14 +518,22 @@ describe('secondary dominants (P8-T3)', () => {
           expect((chroma(s.pick.root) - chroma(s.to.pick.root) + 12) % 12).toBe(7)
   })
 
-  it('names a shown one by the chord it leads to, and says why before how it’s built', () => {
+  it('names a shown one by its chip’s numeral, and says where it leads before how it’s built', () => {
     const c: LibraryKey = { tonic: 'C', mode: 'major' }
     const a7 = entry(secondaryOf('C', 'major')[0]!.pick, c)
     expect([a7.key.shown, a7.key.second]).toEqual([-1, 0])
-    expect(a7.title).toBe('A7, the V7 of Dm7 in C major')
+    expect(a7.title).toBe('A7, the VI7 chord in C major')
     expect(a7.explain).toMatch(/^It leads to Dm7 as G7 leads home to C\. Dominant 7th: /)
     const inv = entry({ ...a7.key.secondary[0]!.pick, inversion: 1 }, c)
-    expect(inv.title).toBe('A7, 1st inversion, the V7 of Dm7 in C major')
+    expect(inv.title).toBe('A7, 1st inversion, the VI7 chord in C major')
+    // one numeral per chord on the screen (checklist 1): the title names the chip's, no other
+    for (const mode of ['major', 'minor'] as const)
+      for (const tonic of ROOTS)
+        for (const s of secondaryOf(tonic, mode)) {
+          const { title } = entry(s.pick, { tonic, mode })
+          expect(title).toContain(`, the ${s.numeral} chord in `)
+          expect(title).not.toMatch(/V7 of/)
+        }
     const cm = entry(secondaryOf('C', 'minor')[3]!.pick, { tonic: 'C', mode: 'minor' })
     expect(cm.explain).toMatch(/^It leads to B♭7 as G7 leads home to Cm\. /)
     // a diatonic chord isn't one, and a scale has none
