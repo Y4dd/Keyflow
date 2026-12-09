@@ -5,6 +5,7 @@
 
 import { Note } from 'tonal'
 import type { Groove } from '../grooves/groove.ts'
+import { grooveFor } from '../grooves/library.ts'
 import type { Lick } from '../grooves/lick.ts'
 import { chordOf, pc, type ScaleId } from '../music/harmony.ts'
 import { progOf, PROG_KEYS } from '../music/progressions.ts'
@@ -248,7 +249,7 @@ function comping(input: TodayInput): Candidate | null {
   const prog = pick(due, now) ?? pick(inKey, now)
   if (prog) {
     const p = progOf(prog.id)
-    const groove = grooves.find((g) => g.key.mode === p.progression.mode) ?? grooves[0]!
+    const groove = grooveFor(p.progression, undefined, grooves)
     // never rated in any key: Comp opens it at Roots (P11-T3), and it was never due "again"
     const rated = items.some((i) => i.id.startsWith(`prog:${p.progression.id}:`) && i.card.reps > 0)
     return {

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { heardTones, pc } from '../music/harmony.ts'
 import { BEATS_PER_BAR, harmonyAt, STEPS_PER_BEAT, transpose, type Hit } from './groove.ts'
-import { GROOVES } from './library.ts'
+import { PROGRESSIONS } from '../music/progressions.ts'
+import { GROOVES, grooveFor } from './library.ts'
 import { BAR_TICKS, barEvents } from './schedule.ts'
 
 // The shipped grooves are data, so these are the invariants the player and the ear rely on.
@@ -94,4 +95,24 @@ describe.each(GROOVES.map((g) => [g.name, g] as const))('%s', (_, g) => {
 it('gives every groove its own id and name', () => {
   expect(new Set(GROOVES.map((g) => g.id)).size).toBe(GROOVES.length)
   expect(new Set(GROOVES.map((g) => g.name)).size).toBe(GROOVES.length)
+})
+
+// P10-T7 audit: a shaped run opened over the funk vamp
+describe('grooveFor', () => {
+  const prog = (id: string) => PROGRESSIONS.find((p) => p.id === id)!
+  const byId = (id: string) => GROOVES.find((g) => g.id === id)!
+
+  it('opens a shaped run over a walking swing of its mode, from the funk vamp', () => {
+    expect(grooveFor(prog('ii-V-I-shells'), byId('electro-funk-vamp')).id).toBe('medium-swing')
+    expect(grooveFor(prog('ii-V-I-rootless')).id).toBe('medium-swing')
+    expect(grooveFor(prog('minor-ii-V-i-shells'), byId('soul-groove')).id).toBe('minor-walk')
+    expect(grooveFor(prog('minor-ii-V-i-rootless')).id).toBe('minor-walk')
+  })
+
+  it('keeps a jazz groove of the run’s mode, and a plain run any groove of its mode', () => {
+    expect(grooveFor(prog('ii-V-I-shells'), byId('brushes-ballad')).id).toBe('brushes-ballad')
+    expect(grooveFor(prog('ii-V-I-shells'), byId('minor-walk')).id).toBe('medium-swing')
+    expect(grooveFor(prog('ii-V-I'), byId('slow-jam')).id).toBe('slow-jam')
+    expect(grooveFor(prog('ii-V-I'), byId('electro-funk-vamp')).id).toBe('soul-groove')
+  })
 })

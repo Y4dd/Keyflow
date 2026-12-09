@@ -9,8 +9,11 @@ import { chordSymbol, keyName, noteNames, numeralText } from '../music/spelling.
 import { RUN, STEP_NAMES, stepsFor } from '../practice/comprun.ts'
 import { useAudioStore } from '../state/audio.ts'
 import { compRun, useCompRunStore, type CompRunState } from '../state/comprun.ts'
+import { CHART_ID } from '../grooves/chart.ts'
+import { grooveFor } from '../grooves/library.ts'
 import {
   groove,
+  grooveOf,
   looping,
   playTick,
   shownGroove,
@@ -497,7 +500,14 @@ function RunRow() {
             disabled={locked}
             onChange={(e) => {
               const id = e.target.value || null
-              groove.setProg(id, id === null ? undefined : due.get(id))
+              const { grooveId, tonic: now } = useGrooveStore.getState()
+              // a shaped run opens over a jazz groove (P10-T7 audit), in the transport's key
+              const shaped = PROGRESSIONS.find((p) => p.id === id)
+              if (shaped?.voicing) {
+                const g = grooveFor(shaped, grooveId === CHART_ID ? undefined : grooveOf(grooveId))
+                if (g.id !== grooveId) groove.setGroove(g.id)
+              }
+              groove.setProg(id, id === null ? undefined : (due.get(id) ?? now))
               e.currentTarget.blur() // a focused menu takes the computer keys
             }}
           >

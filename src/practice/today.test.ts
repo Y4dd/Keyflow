@@ -163,6 +163,16 @@ describe('planToday', () => {
     expect(() => planToday(input({ minutes: 5, items: [gone] }))).not.toThrow()
   })
 
+  it('comps a shaped progression over a walking swing, a plain one over its mode’s first groove', () => {
+    const comp = (id: string) =>
+      planToday(input({ items: [{ ...tried(id, -1), unlocked: daysAgo(30) }] })).find(
+        (b) => b.pillar === 'comping',
+      )!.opens
+    expect(comp('prog:ii-V-I-shells:G')).toMatchObject({ grooveId: 'medium-swing' })
+    expect(comp('prog:minor-ii-V-i-rootless:D')).toMatchObject({ grooveId: 'minor-walk' })
+    expect(comp('prog:ii-V-I:G')).toMatchObject({ grooveId: 'soul-groove' })
+  })
+
   it('calls a progression never rated in any key new, starting at Roots, not due again (P11-T7)', () => {
     // open since its unlock, so due, but never played: Comp opens it at Roots
     const fresh = newItem('prog:ii-V-I:G', daysAgo(30), daysAgo(30))

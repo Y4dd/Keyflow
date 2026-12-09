@@ -2,6 +2,7 @@
 // Bass degrees are chord-relative, so they're picked to stay in the key under every chord
 // (library.test.ts checks it); chord voicings stay chord tones.
 
+import type { Progression } from '../music/progressions.ts'
 import type { Groove } from './groove.ts'
 
 /** One beat's four 16ths, repeated for a bar. */
@@ -328,3 +329,19 @@ export const GROOVES: readonly Groove[] = [
   MEDIUM_SWING,
   MINOR_WALK,
 ]
+
+/**
+ * The groove a progression's run opens over: `current` if it fits, else the first of the
+ * progression's mode. A shaped run (shells, rootless) fits only a jazz groove, and opens over a
+ * walking swing (P10-T7 audit): the ballad's range tops out at 86 BPM, too low to ramp a ii–V–I.
+ */
+export function grooveFor(
+  p: Pick<Progression, 'mode' | 'voicing'>,
+  current?: Groove,
+  grooves: readonly Groove[] = GROOVES,
+): Groove {
+  const ofMode = (g: Groove) => g.key.mode === p.mode
+  if (!p.voicing) return current && ofMode(current) ? current : grooves.find(ofMode)!
+  if (current && ofMode(current) && current.chords.style === 'jazz') return current
+  return [MEDIUM_SWING, MINOR_WALK].find(ofMode)!
+}

@@ -337,8 +337,10 @@ test('a run in shells takes shells and names the shape when a chord isn’t one'
   await page.keyboard.press('Enter') // starts sound
   await expect(page.getByTestId('audio-status')).toHaveAttribute('data-status', 'running')
   await help(page, 'Off')
-  await card(page).getByLabel('Tempo').fill('140')
   await page.getByRole('combobox', { name: 'Chords' }).selectOption({ label: 'ii–V–I in shells' })
+  // a shaped run leaves the funk vamp for a walking swing, in the transport's key (P10-T7 audit)
+  await expect(page.getByRole('combobox', { name: 'Groove' })).toHaveValue('medium-swing')
+  await card(page).getByLabel('Tempo').fill('140')
   await inTime(page)
   await expect(page.getByTestId('along-now')).toHaveText(/^Em7/)
   const result = page.getByTestId('along-result')
