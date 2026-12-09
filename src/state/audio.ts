@@ -7,26 +7,16 @@
 // that sets the split point).
 
 import { create } from 'zustand'
-import {
-  BEND_FEELS,
-  DEFAULT_EXPRESSION,
-  setBendFeel,
-  type BendFeelId,
-  type ExpressionSettings,
-} from '../audio/expression.ts'
+import { DEFAULT_EXPRESSION, type ExpressionSettings } from '../audio/expression.ts'
 import type { LatencyReadout } from '../audio/latency.ts'
 import {
   defaultKnobs,
   DEFAULT_JAZZ_SET,
-  DEFAULT_SOUND_SET,
   getPreset,
   JAZZ_SETS,
   PRESETS,
   setJazzSet,
-  setSoundSet,
-  SOUND_SETS,
   type JazzSetId,
-  type SoundSetId,
 } from '../audio/presets/index.ts'
 import type { KnobValues, PresetId } from '../audio/presets/types.ts'
 import type { ContextState, Engine } from '../audio/tone/engine.ts'
@@ -65,12 +55,8 @@ export interface AudioState {
   latencyHint: string | null
   /** Sound ran on an earlier visit (saved settings), so the page can say a click brings it back. */
   startedBefore: boolean
-  /** P7-T6's taste round: which candidate voicing of the sounds plays. */
-  soundSet: SoundSetId
   /** P10-T3's taste round: which candidate voicing of the jazz backing plays. */
   jazzSet: JazzSetId
-  /** P7-T7's taste round: which candidate bend feel the leads play with. */
-  bendFeel: BendFeelId
 }
 
 /** What saved settings restore (src/state/settings.ts). */
@@ -80,23 +66,10 @@ export type RestoredSound = Pick<
 >
 
 /**
- * P7-T6's audition of three sound sets. shortcut: kept in localStorage, outside the settings and
- * the backup, as P4-T7's degree colours were; the pick becomes the presets and this goes.
+ * P10-T3's audition of three jazz sets. shortcut: kept in localStorage, outside the settings and
+ * the backup, as P4-T7's degree colours were: a taste round's pick, gone once it ships. (P7-T6's
+ * `keyflow-sound-set` and P7-T7's `keyflow-bend-feel` shipped; a stale value is never read.)
  */
-const SOUND_SET_KEY = 'keyflow-sound-set'
-function storedSoundSet(): SoundSetId {
-  let id: SoundSetId = DEFAULT_SOUND_SET
-  try {
-    const s = localStorage.getItem(SOUND_SET_KEY)
-    if (SOUND_SETS.some((x) => x.id === s)) id = s as SoundSetId
-  } catch {
-    // no storage (tests in node, a locked-down browser)
-  }
-  setSoundSet(id) // before anything builds a sound
-  return id
-}
-
-// shortcut: localStorage, as the sound set: a taste round's pick, gone once it ships
 const JAZZ_SET_KEY = 'keyflow-jazz-set'
 function storedJazzSet(): JazzSetId {
   let id: JazzSetId = DEFAULT_JAZZ_SET
@@ -107,20 +80,6 @@ function storedJazzSet(): JazzSetId {
     // no storage (tests in node, a locked-down browser)
   }
   setJazzSet(id) // before anything builds a sound
-  return id
-}
-
-// shortcut: localStorage, as the sound set: a taste round's pick, gone once it ships
-const BEND_FEEL_KEY = 'keyflow-bend-feel'
-function storedBendFeel(): BendFeelId {
-  let id: BendFeelId = BEND_FEELS[0].id
-  try {
-    const s = localStorage.getItem(BEND_FEEL_KEY)
-    if (BEND_FEELS.some((x) => x.id === s)) id = s as BendFeelId
-  } catch {
-    // no storage (tests in node, a locked-down browser)
-  }
-  setBendFeel(id)
   return id
 }
 
@@ -144,9 +103,7 @@ export const useAudioStore = create<AudioState>(() => ({
   latency: null,
   latencyHint: null,
   startedBefore: false,
-  soundSet: storedSoundSet(),
   jazzSet: storedJazzSet(),
-  bendFeel: storedBendFeel(),
 }))
 
 let engine: Engine | null = null
@@ -262,20 +219,7 @@ export const audio = {
     setLayout({ ...layout, [zone]: { ...layout[zone], presetId: id } })
   },
 
-  /** Plays a sound set from now on: every sound is rebuilt, and what they held is let go. */
-  setSoundSet(id: SoundSetId) {
-    if (id === get().soundSet) return
-    setSoundSet(id)
-    try {
-      localStorage.setItem(SOUND_SET_KEY, id)
-    } catch {
-      // not kept; the sounds still change
-    }
-    set({ soundSet: id })
-    engine?.rebuildSounds()
-  },
-
-  /** Plays a jazz set from now on: the sounds and the brushes are rebuilt, as for a sound set. */
+  /** Plays a jazz set from now on: the sounds and the brushes are rebuilt, what they held let go. */
   setJazzSet(id: JazzSetId) {
     if (id === get().jazzSet) return
     setJazzSet(id)
@@ -286,17 +230,6 @@ export const audio = {
     }
     set({ jazzSet: id })
     engine?.rebuildSounds()
-  },
-
-  /** Read at each bend and note, so it applies from the next one, with no rebuild. */
-  setBendFeel(id: BendFeelId) {
-    setBendFeel(id)
-    try {
-      localStorage.setItem(BEND_FEEL_KEY, id)
-    } catch {
-      // not kept; the feel still changes
-    }
-    set({ bendFeel: id })
   },
 
   setZoneOctave(zone: ZoneId, octave: number) {

@@ -10,14 +10,7 @@ import { createDrumKit, kitSpec } from '../audio/tone/drums.ts'
 import { createMaster, LIMITER } from '../audio/tone/master.ts'
 import { GROOVE_LEVEL_DB } from '../audio/tone/mixer.ts'
 import { dbToGain } from '../audio/curves.ts'
-import {
-  currentJazzSet,
-  currentSoundSet,
-  setJazzSet,
-  setSoundSet,
-  type JazzSetId,
-  type SoundSetId,
-} from '../audio/presets/index.ts'
+import { currentJazzSet, setJazzSet, type JazzSetId } from '../audio/presets/index.ts'
 import {
   DEFAULT_KIT_SET,
   KITS,
@@ -116,25 +109,21 @@ const muteAllBut = (keep: Channel | 'all'): MixerSettings => ({
 const OWN_BAND_DB = 20
 
 /**
- * The audit of one sound set (P7-T6's candidates; the current one by default), `presets` a subset
- * to tune a few at a time. The grooves play the set's voicing of their bass and chords too, and
- * kit set `kitSet`'s kits (P7-T5's audition) and jazz set `jazzSet`'s backing (P10-T3's);
- * `presets` empty measures only the kits and grooves.
+ * The audit of the sounds, `presets` a subset to tune a few at a time. The grooves play kit set
+ * `kitSet`'s kits (P7-T5's audition) and jazz set `jazzSet`'s backing (P10-T3's); `presets`
+ * empty measures only the kits and grooves.
  */
 export async function soundAudit(
   presets: readonly { id: SoundId; role: Role }[] = ROLES,
-  set: SoundSetId = currentSoundSet(),
   kitSet: KitSetId = DEFAULT_KIT_SET,
   jazzSet: JazzSetId = currentJazzSet(),
 ) {
-  const was = [currentSoundSet(), currentJazzSet()] as const
-  setSoundSet(set)
+  const was = currentJazzSet()
   setJazzSet(jazzSet)
   try {
     return await auditNow(presets, kitSet)
   } finally {
-    setSoundSet(was[0])
-    setJazzSet(was[1])
+    setJazzSet(was)
   }
 }
 

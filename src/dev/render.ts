@@ -3,7 +3,6 @@
 // Tone import (which creates the live AudioContext) doesn't run at page load.
 
 import * as Tone from 'tone'
-import { currentBendFeel, setBendFeel, type BendFeelId } from '../audio/expression.ts'
 import { defaultKnobs, getPreset } from '../audio/presets/index.ts'
 import type { KnobValues, Preset } from '../audio/presets/types.ts'
 import { channelGains, DEFAULT_MIXER, type MixerSettings } from '../audio/mixer.ts'
@@ -34,8 +33,6 @@ export interface RenderSpec {
   bends?: { at: number; semitones: number; ramp: number }[]
   /** Pitch classes the bends count steps of ("to next scale tone"); semitones when unset. */
   bendScale?: number[]
-  /** The lead's bend feel (P7-T7) for this render; the one in use when unset. */
-  bendFeel?: BendFeelId
   duration: number
   /** Transport tempo, for tempo-synced LFOs (the Wobble sync knob). Tone's default is 120. */
   bpm?: number
@@ -77,10 +74,6 @@ export async function presetSamples(
   let missed = false
   const preset = getPreset(spec.preset)
   const knobs = { ...defaultKnobs(preset), ...spec.knobs }
-  const feelInUse = currentBendFeel().id
-  if (spec.bendFeel) setBendFeel(spec.bendFeel)
-  // shortcut: renders that overlap with different feels can restore the wrong one; dev renders
-  // run one at a time today, so save per render if they ever overlap
   const buffer = await Tone.Offline(
     async (context) => {
       if (spec.bpm !== undefined) context.transport.bpm.value = spec.bpm
@@ -117,7 +110,7 @@ export async function presetSamples(
     },
     spec.duration,
     spec.channels ?? 1,
-  ).finally(() => setBendFeel(feelInUse))
+  )
   if (missed) {
     // A silent render would pass for a measurement: retry, then say so.
     if (tries > 1) return presetSamples(spec, tries - 1)

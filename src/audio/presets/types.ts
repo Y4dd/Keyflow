@@ -50,7 +50,7 @@ export interface LeadPreset<Id extends string = PresetId> extends PresetBase<
   sine?: { level: number }
   filter: { q: number; envOctaves: number; env: Envelope }
   amp: Envelope
-  /** A lead: takes the bend feel's scoop and vibrato (P7-T7, src/audio/expression.ts). */
+  /** A lead: takes the lead feel's bend times and vibrato (P7-T7, src/audio/expression.ts). */
   bendFeel?: true
 }
 

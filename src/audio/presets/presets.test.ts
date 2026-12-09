@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import script from '../../../scripts/encode-piano.sh?raw'
 import {
   currentJazzSet,
-  currentSoundSet,
   DEFAULT_JAZZ_SET,
   defaultKnobs,
   getPreset,
@@ -11,8 +10,6 @@ import {
   JAZZ_SETS,
   PRESETS,
   setJazzSet,
-  setSoundSet,
-  SOUND_SETS,
 } from './index.ts'
 
 describe('presets', () => {
@@ -70,33 +67,13 @@ describe('presets', () => {
     }
   })
 
-  it('voice each sound set over the same names, knobs and fields, so a set changes only the sound (P7-T6)', () => {
-    const was = currentSoundSet()
-    try {
-      const fields = (id: (typeof PRESETS)[number]['id']) => {
-        const p = getPreset(id)
-        return { name: p.name, kind: p.kind, knobs: p.knobs, keys: Object.keys(p).sort() }
-      }
-      setSoundSet('between')
-      const between = PRESETS.map((p) => fields(p.id))
-      const voiced = new Set<string>()
-      for (const { id } of SOUND_SETS) {
-        setSoundSet(id)
-        expect(
-          PRESETS.map((p) => fields(p.id)),
-          id,
-        ).toEqual(between)
-        for (const p of PRESETS)
-          if (JSON.stringify(getPreset(p.id)) !== JSON.stringify(p)) voiced.add(`${id} ${p.id}`)
-      }
-      // Between is the presets as written; Warm and Bite each re-voice every sound but the lab's and
-      // Wobble Bass's
-      expect([...voiced].filter((v) => v.startsWith('between'))).toEqual([])
-      for (const set of ['warm', 'bite'])
-        expect([...voiced].filter((v) => v.startsWith(set)).length, set).toBe(PRESETS.length - 2)
-    } finally {
-      setSoundSet(was)
-    }
+  it('are the user’s pick of P7-T6’s sets: Warm, but Funk Lead as Between voiced it', () => {
+    // Warm's rounder values (2026-12-08)
+    expect(getPreset('warm-tines')).toMatchObject({ levelDb: -12.5, tremoloHz: 3.5 })
+    expect(getPreset('drawbar-organ')).toMatchObject({ rotaryHz: 1.2 })
+    expect(getPreset('funk-pluck')).toMatchObject({ width: 0.4, filter: { q: 1.5 } })
+    // Between's Funk Lead
+    expect(getPreset('funk-lead')).toMatchObject({ levelDb: 0, filter: { q: 3, envOctaves: 2.5 } })
   })
 
   it('voice each jazz set over the backing sounds alone, names and knobs kept (P10-T3)', () => {

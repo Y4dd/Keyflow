@@ -4,7 +4,7 @@
 
 import * as Tone from 'tone'
 import { dbToGain, driveCurve, fmIndex } from '../curves.ts'
-import { currentBendFeel } from '../expression.ts'
+import { LEAD_FEEL } from '../expression.ts'
 import type {
   FmPreset,
   KnobValues,
@@ -20,8 +20,7 @@ export interface MonoVoice {
   glide(): number
   /** Moves the pitch at `time`, sliding over `glide` seconds when it's > 0. */
   setPitch(hz: number, time: number, glide: number): void
-  /** A new note; `scoop` (P7-T7) starts it that far below, sliding up, on voices that take it. */
-  attack(time: number, gain: number, scoop?: { semitones: number; seconds: number } | null): void
+  attack(time: number, gain: number): void
   release(time: number): void
   /** Bends to `semitones` from the played pitch, sliding over `ramp` seconds. */
   bend(semitones: number, time: number, ramp: number): void
@@ -47,7 +46,7 @@ export interface PolyVoice {
  * legato move doesn't cancel a bend in progress and a bend doesn't cancel a glide. Connect
  * the oscillators to `out`.
  */
-function pitchSignal(feel = false) {
+function pitchSignal() {
   const freq = new Tone.Signal({ value: 220, units: 'frequency' })
   const out = new Tone.Multiply(1)
   freq.connect(out)
@@ -58,18 +57,12 @@ function pitchSignal(feel = false) {
       if (glide > 0) freq.exponentialRampToValueAtTime(hz, time + glide)
       else freq.setValueAtTime(hz, time)
     },
-    // An exponential ramp of the ratio moves the pitch evenly in semitones. On a lead that takes
-    // the feel (P7-T7), snap approaches it fast, then settles, landing exactly at the ramp's end.
+    // An exponential ramp of the ratio moves the pitch evenly in semitones.
     bend(semitones: number, time: number, ramp: number) {
       const ratio = 2 ** (semitones / 12)
       out.factor.cancelAndHoldAtTime(time)
       if (ramp <= 0) out.factor.setValueAtTime(ratio, time)
-      else if (!feel || currentBendFeel().curve === 'even')
-        out.factor.exponentialRampToValueAtTime(ratio, time + ramp)
-      else {
-        out.factor.setTargetAtTime(ratio, time, ramp / 4)
-        out.factor.setValueAtTime(ratio, time + ramp)
-      }
+      else out.factor.exponentialRampToValueAtTime(ratio, time + ramp)
     },
     dispose() {
       freq.dispose()
@@ -79,40 +72,30 @@ function pitchSignal(feel = false) {
 }
 
 /**
- * The bend feel's pitch moves on a lead (P7-T7), apart from the bend's param so neither cancels
- * the other: a scoop up into the note, then a delayed vibrato, the pitch times 1 ± a sine's swing,
- * its depth held at 0 for `delay` s after each new note and then faded in, so short notes stay
- * straight and held ones sing. Both read the feel at each note, at the note's time.
+ * The lead feel's vibrato (P7-T7), apart from the bend's param so neither cancels the other: the
+ * pitch times 1 ± a sine's swing, its depth held at 0 for `delay` s after each new note and then
+ * faded in, so short notes stay straight and held ones sing.
  */
 function createFeel() {
-  const scoop = new Tone.Multiply(1)
+  const v = LEAD_FEEL.vibrato
   const vibrato = new Tone.Multiply(1)
-  const lfo = new Tone.LFO({ type: 'sine', frequency: 5, min: -1, max: 1 })
+  const lfo = new Tone.LFO({ type: 'sine', frequency: v.hz, min: -1, max: 1 })
   const depth = new Tone.Gain(0)
   const factor = new Tone.Add(1)
-  scoop.connect(vibrato)
   lfo.chain(depth, factor, vibrato.factor)
   return {
-    input: scoop,
+    input: vibrato,
     output: vibrato,
     start: (time: number) => lfo.start(time),
-    attack(time: number, scooped: { semitones: number; seconds: number } | null | undefined) {
-      scoop.factor.cancelAndHoldAtTime(time)
-      if (scooped) {
-        scoop.factor.setValueAtTime(2 ** (-scooped.semitones / 12), time)
-        scoop.factor.exponentialRampToValueAtTime(1, time + scooped.seconds)
-      } else scoop.factor.setValueAtTime(1, time)
-      const v = currentBendFeel().vibrato
+    attack(time: number) {
       depth.gain.cancelAndHoldAtTime(time)
       depth.gain.setValueAtTime(0, time)
-      if (!v) return
-      lfo.frequency.setValueAtTime(v.hz, time)
       depth.gain.setValueAtTime(0, time + v.delay)
       // close enough to the ratio either side at a few cents
       depth.gain.linearRampToValueAtTime(2 ** (v.cents / 1200) - 1, time + v.delay + 0.4)
     },
     dispose() {
-      for (const node of [scoop, vibrato, lfo, depth, factor]) node.dispose()
+      for (const node of [vibrato, lfo, depth, factor]) node.dispose()
     },
   }
 }
@@ -120,10 +103,10 @@ function createFeel() {
 /**
  * Funk Lead, Velvet Lead and the clean basses: saw + square → 24 dB low-pass with its own
  * envelope → amp envelope, plus a sine at the played pitch straight into the amp envelope. The
- * leads take the bend feel's scoop and vibrato (`bendFeel`).
+ * leads take the lead feel's vibrato (`bendFeel`).
  */
 export function createLeadVoice(p: LeadPreset<string>, knobs: KnobValues): MonoVoice {
-  const pitch = pitchSignal(p.bendFeel)
+  const pitch = pitchSignal()
   const feel = p.bendFeel ? createFeel() : null
   const played = feel ? pitch.out.connect(feel.input) && feel.output : pitch.out
   // The oscillators run continuously; the envelopes gate them. No restart, so no phase clicks.
@@ -161,10 +144,10 @@ export function createLeadVoice(p: LeadPreset<string>, knobs: KnobValues): MonoV
     glide: () => glide,
     setPitch: pitch.set,
     bend: pitch.bend,
-    attack(time, gain, scoop) {
+    attack(time, gain) {
       filterEnv.triggerAttack(time)
       amp.triggerAttack(time, gain)
-      feel?.attack(time, scoop)
+      feel?.attack(time)
     },
     release(time) {
       filterEnv.triggerRelease(time)

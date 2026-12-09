@@ -1,15 +1,8 @@
 import { knobToPosition, positionToKnob } from '../audio/curves.ts'
 import { Fragment, useEffect, useId, useSyncExternalStore, type ChangeEvent } from 'react'
 import { Note } from 'tonal'
-import { BEND_FEELS, MAX_BEND_TIME_MS, type PedalMode } from '../audio/expression.ts'
-import {
-  getPreset,
-  JAZZ_SETS,
-  PRESETS,
-  SOUND_SETS,
-  type JazzSetId,
-  type SoundSetId,
-} from '../audio/presets/index.ts'
+import { MAX_BEND_TIME_MS, type PedalMode } from '../audio/expression.ts'
+import { getPreset, JAZZ_SETS, PRESETS, type JazzSetId } from '../audio/presets/index.ts'
 import type { KnobSpec, PresetId } from '../audio/presets/types.ts'
 import { GLIDE_HOLD_MIN_S } from '../audio/voices.ts'
 import { MAX_OCTAVE, MIN_OCTAVE, type ZoneId } from '../audio/zones.ts'
@@ -334,7 +327,6 @@ export function ZoneControls({ zone }: { zone: ZoneId }) {
         ? `${name(splitNote)} and up`
         : 'whole keyboard'
   const { presetId, octave } = useAudioStore((s) => s.layout[zone])
-  const soundSet = useAudioStore((s) => s.soundSet)
   const jazzSet = useAudioStore((s) => s.jazzSet)
   return (
     <fieldset className="card" data-sound={presetId}>
@@ -373,22 +365,6 @@ export function ZoneControls({ zone }: { zone: ZoneId }) {
             {OCTAVES.map((o) => (
               <option key={o} value={o}>
                 {signed(o)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="field">
-          Sound set
-          <select
-            value={soundSet}
-            onChange={(e) => {
-              audio.setSoundSet(e.target.value as SoundSetId)
-              blur(e)
-            }}
-          >
-            {SOUND_SETS.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name}
               </option>
             ))}
           </select>
@@ -494,7 +470,6 @@ function ChipRow<T>(props: {
  */
 export function PedalControls() {
   const { pedalMode, bendSemitones, bendTimeMs } = useAudioStore((s) => s.expression)
-  const bendFeel = useAudioStore((s) => s.bendFeel)
   const invert = useMidiStore((s) => s.invertPedal)
   const bendKey = useSyncExternalStore(laptopBend.subscribe, laptopBend.getKey)
   const current = PEDAL_MODES.find((m) => m.mode === pedalMode)!
@@ -541,13 +516,6 @@ export function PedalControls() {
           ]}
           value={bendKey}
           onChange={(code) => laptopBend.setKey(code, performance.now())}
-        />
-        <ChipRow
-          name="Lead feel"
-          options={BEND_FEELS.map((f) => ({ value: f.id, label: f.name }))}
-          tip="How a lead moves: how fast a bend goes and comes back, a scoop up into notes you play hard, and vibrato, a slow wobble in pitch, on notes you hold. It changes Funk Lead and Velvet Lead."
-          value={bendFeel}
-          onChange={(id) => audio.setBendFeel(id)}
         />
         <div className="knobs">
           <label className="knob">

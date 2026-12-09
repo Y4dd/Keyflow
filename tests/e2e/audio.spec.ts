@@ -475,14 +475,21 @@ test('the setup steps mark sound done once it runs, and its card follows', async
   await expect(page.locator('#timing')).toHaveAttribute('data-state', 'todo')
 })
 
-test('a new sound set lets go of every held note, the groove’s too, and stays after a reload (P7-T6)', async ({
+// P7-T6 and P7-T7's picks shipped (2026-12-08): a stale pick from their taste rounds loads cleanly
+// and no picker is left. A jazz set switch rebuilds the sounds as a sound set's did: it lets go of
+// every held note, the groove's too.
+test('an old taste pick loads cleanly, and a jazz set switch lets go of every held note (P7-T6)', async ({
   page,
 }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('keyflow-sound-set', 'bite')
+    localStorage.setItem('keyflow-bend-feel', 'snappy')
+  })
   await page.goto('/#/jam')
   await page.waitForFunction(() => (window as DevWindow).__keyflow !== undefined)
   const drawer = await sound(page, 'Main sound') // the pill's click starts sound
-  const set = drawer.getByRole('combobox', { name: 'Sound set' })
-  await expect(set).toHaveValue('between')
+  await expect(drawer.getByRole('combobox', { name: 'Sound set' })).toHaveCount(0)
+  const set = drawer.getByRole('combobox', { name: 'Jazz set' })
   await page.getByTestId('groove').getByRole('button', { name: 'Play' }).click()
   const grooveHeld = () => page.evaluate(() => (window as DevWindow).__keyflow!.groove.heldCount())
   await expect.poll(grooveHeld, { timeout: 15_000 }).toBeGreaterThan(0) // slow on a loaded run
@@ -491,9 +498,9 @@ test('a new sound set lets go of every held note, the groove’s too, and stays 
     { kind: 'noteOn', note: 64 },
   ])
   await expect.poll(() => held(page)).toBeGreaterThan(0)
-  await set.selectOption('bite')
+  await set.selectOption('studio')
   await expect.poll(() => held(page)).toBe(0)
-  // the keys still down let go to nothing, and the next press plays the new set
+  // the keys still down let go to nothing, and the next press plays the rebuilt sound
   await inject(page, [
     { kind: 'noteOff', note: 60 },
     { kind: 'noteOff', note: 64 },
@@ -509,9 +516,4 @@ test('a new sound set lets go of every held note, the groove’s too, and stays 
     .getByRole('button', { name: /^(Play|Stop)$/ })
     .click()
   await expect.poll(grooveHeld).toBe(0)
-  await page.reload()
-  await page.waitForFunction(() => (window as DevWindow).__keyflow !== undefined)
-  await expect(
-    (await sound(page, 'Main sound')).getByRole('combobox', { name: 'Sound set' }),
-  ).toHaveValue('bite')
 })

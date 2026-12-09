@@ -15,10 +15,10 @@ import * as Tone from 'tone'
 import type { InputEvent } from '../../input/types.ts'
 import {
   bendRampSeconds,
-  currentBendFeel,
   createExpression,
   type ExpressionSettings,
   type ExpressionTargets,
+  LEAD_FEEL,
 } from '../expression.ts'
 import { readClock, readLatency, type ClockPair, type LatencyReadout } from '../latency.ts'
 import { defaultKnobs, getPreset, LAB_SYNTH } from '../presets/index.ts'
@@ -62,7 +62,7 @@ export interface Engine {
   /** Dev tools: what the pedal and bends are doing now. */
   expression(): ExpressionTargets
   /**
-   * Rebuilds every instrument from getPreset after the sound set changed (P7-T6's taste round),
+   * Rebuilds every instrument from getPreset after the jazz set changed (P10-T3's taste round),
    * releasing what they held: the zones', the groove's and the cues' (the sampled piano stays).
    */
   rebuildSounds(): void
@@ -201,7 +201,7 @@ export function createEngine(options: EngineOptions): Engine {
       // shortcut: measured from the last target, not where a cut-short ramp got to, so a quick
       // tap returns over the full distance's time; upgrade if short taps feel sluggish.
       const lead = current.main.preset
-      const feel = lead.kind === 'lead' && lead.bendFeel ? currentBendFeel() : undefined
+      const feel = lead.kind === 'lead' && lead.bendFeel ? LEAD_FEEL : undefined
       const ramp = bendRampSeconds(applied.bend, next.bend, expression.settings(), feel)
       current.main.bend(next.bend, now, ramp)
     }

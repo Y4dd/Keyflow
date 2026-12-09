@@ -1,17 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { COMPUTER_VELOCITY } from '../input/computer/keyboard.ts'
-import { ONSCREEN_VELOCITY } from '../input/onscreen/pointer.ts'
-import { DEFAULT_SIM_VELOCITY } from '../input/sim/script.ts'
 import {
-  BEND_FEELS,
-  bendFeel,
   bendRampSeconds,
-  type BendFeel,
   createExpression,
   createSustainLatch,
   DEFAULT_EXPRESSION,
   type ExpressionSettings,
-  scoopFor,
+  LEAD_FEEL,
 } from './expression.ts'
 
 const settings = (patch: Partial<ExpressionSettings> = {}): ExpressionSettings => ({
@@ -89,43 +83,17 @@ describe('bendRampSeconds', () => {
   })
 })
 
-describe('bend feels (P7-T7)', () => {
-  const feel = (patch: Partial<BendFeel>): BendFeel => ({ ...BEND_FEELS[0]!, ...patch })
-
-  it('scale the bend time: one factor away from centre, another back to it', () => {
+describe('the lead feel (P7-T7: the user picked Smooth)', () => {
+  it('bends out at the bend time and back half as slow again', () => {
     const s = settings({ bendSemitones: 2, bendTimeMs: 100 })
-    const f = feel({ out: 1.5, back: 0.5 })
-    expect(bendRampSeconds(0, 2, s, f)).toBeCloseTo(0.15)
-    expect(bendRampSeconds(2, 0, s, f)).toBeCloseTo(0.05)
-    expect(bendRampSeconds(0, -1, s, f)).toBeCloseTo(0.075) // a bend down goes out too
-    expect(bendRampSeconds(-2, -1, s, f)).toBeCloseTo(0.025)
+    expect(bendRampSeconds(0, 2, s, LEAD_FEEL)).toBeCloseTo(0.1)
+    expect(bendRampSeconds(2, 0, s, LEAD_FEEL)).toBeCloseTo(0.15)
+    expect(bendRampSeconds(0, -1, s, LEAD_FEEL)).toBeCloseTo(0.05) // a bend down goes out too
+    expect(bendRampSeconds(-2, -1, s, LEAD_FEEL)).toBeCloseTo(0.075)
   })
 
-  it('scoop only accented notes, deeper the harder, and always back to the note', () => {
-    const f = feel({ scoop: { fromVelocity: 0.6, cents: 100, ms: 80 } })
-    expect(scoopFor(f, 0.59)).toBeNull()
-    expect(scoopFor(f, 0.6)).toEqual({ semitones: 0.5, seconds: 0.08 })
-    expect(scoopFor(f, 1)).toEqual({ semitones: 1, seconds: 0.08 })
-    expect(scoopFor(feel({ scoop: null }), 1)).toBeNull()
-  })
-
-  it('are three to four distinct, playable candidates, and an unknown id falls back', () => {
-    expect(BEND_FEELS.length).toBeGreaterThanOrEqual(3)
-    expect(BEND_FEELS.length).toBeLessThanOrEqual(4)
-    expect(new Set(BEND_FEELS.map((f) => f.name)).size).toBe(BEND_FEELS.length)
-    for (const f of BEND_FEELS) {
-      expect(f.out).toBeGreaterThan(0)
-      expect(f.back).toBeGreaterThan(0)
-      // a scoop longer than a fast 16th would smear the note it accents
-      if (f.scoop) expect(f.scoop.ms).toBeLessThanOrEqual(120)
-      // accented: the laptop's, the on-screen keys' and the sim's fixed velocity never scoop
-      if (f.scoop) expect(f.scoop.fromVelocity).toBeGreaterThan(COMPUTER_VELOCITY)
-      expect(COMPUTER_VELOCITY).toBe(ONSCREEN_VELOCITY)
-      expect(COMPUTER_VELOCITY).toBe(DEFAULT_SIM_VELOCITY)
-      // short notes stay straight
-      if (f.vibrato) expect(f.vibrato.delay).toBeGreaterThanOrEqual(0.15)
-    }
-    expect(bendFeel('gone' as never)).toBe(bendFeel(BEND_FEELS[0]!.id))
+  it('sings on held notes only: Smooth’s vibrato, after short notes are over', () => {
+    expect(LEAD_FEEL.vibrato).toEqual({ hz: 5.5, cents: 18, delay: 0.25 })
   })
 })
 

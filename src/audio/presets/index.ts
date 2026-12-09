@@ -81,7 +81,7 @@ export const EP_KEYS: FmPreset = {
   // a modulator at twice the note: odd harmonics only, the reedy, hollow bark (P7-T6)
   harmonicity: 2,
   amp: { attack: 0.003, decay: 3, sustain: 0.15, release: 0.6 },
-  modulation: { attack: 0.003, decay: 0.5, sustain: 0.55, release: 0.5 },
+  modulation: { attack: 0.003, decay: 0.7, sustain: 0.45, release: 0.5 },
   knobs: {
     brightness: { label: 'Brightness', min: 0, max: 1, default: 0.5, curve: 'linear', unit: '%' },
   },
@@ -106,7 +106,7 @@ export const ROUND_BASS: LeadPreset = {
   sine: { level: 0.35 },
   filter: {
     q: 1.2,
-    envOctaves: 1.6,
+    envOctaves: 1.4,
     env: { attack: 0.005, decay: 0.35, sustain: 0.3, release: 0.2 },
   },
   amp: { attack: 0.005, decay: 0.2, sustain: 0.9, release: 0.12 },
@@ -120,14 +120,14 @@ export const WARM_TINES: TinesPreset = {
     'A mellow, warm electric piano with a slow tremolo. Turn Tone down for warmer, play harder for more bark.',
   kind: 'tines',
   voice: 'poly',
-  levelDb: -11.5,
+  levelDb: -12.5,
   velocityRangeDb: 18,
   voices: 10,
   harmonicity: 1,
   amp: { attack: 0.003, decay: 5, sustain: 0.2, release: 0.5 },
   modulation: { attack: 0.002, decay: 0.35, sustain: 0.15, release: 0.4 },
-  body: { hz: 220, db: 4 },
-  tremoloHz: 4.2,
+  body: { hz: 220, db: 5 },
+  tremoloHz: 3.5,
   knobs: {
     brightness: { label: 'Brightness', min: 0, max: 1, default: 1, curve: 'linear', unit: '%' },
     // Lower is warmer: the low-pass after the voices.
@@ -223,8 +223,8 @@ export const VELVET_LEAD: LeadPreset = {
   levelDb: -2.8,
   velocityRangeDb: 10,
   saw: { level: 0 },
-  square: { level: 0.6, detuneCents: 4 },
-  sine: { level: 0.3 },
+  square: { level: 0.55, detuneCents: 4 },
+  sine: { level: 0.33 },
   filter: {
     q: 0.8,
     envOctaves: 1,
@@ -251,8 +251,8 @@ export const RUBBER_BASS: LeadPreset = {
   square: { level: 0.5, detuneCents: 0 },
   sine: { level: 0.45 },
   filter: {
-    q: 6,
-    envOctaves: 2.2,
+    q: 5,
+    envOctaves: 2,
     env: { attack: 0.003, decay: 0.18, sustain: 0.15, release: 0.12 },
   },
   amp: { attack: 0.003, decay: 0.2, sustain: 0.9, release: 0.1 },
@@ -269,9 +269,9 @@ export const FUNK_PLUCK: PluckPreset = {
   levelDb: -10,
   velocityRangeDb: 16,
   voices: 10,
-  width: 0.3,
+  width: 0.4,
   amp: { attack: 0.002, decay: 0.35, sustain: 0.15, release: 0.3 },
-  filter: { q: 2.5, octaves: 3.5, env: { attack: 0.002, decay: 0.12, sustain: 0.2, release: 0.1 } },
+  filter: { q: 1.5, octaves: 2.8, env: { attack: 0.002, decay: 0.12, sustain: 0.2, release: 0.1 } },
   knobs: {
     // Lower is duller: the filter's resting point, under each note's snap.
     tone: { label: 'Tone', min: 150, max: 3000, default: 500, curve: 'log', unit: 'Hz' },
@@ -289,9 +289,9 @@ export const DRAWBAR_ORGAN: OrganPreset = {
   velocityRangeDb: 6, // less than the other keys (an organ barely answers touch), still audible
   voices: 10,
   drawbars: [0.9, 1, 0.8, 0.6, 0, 0.4, 0, 0.35, 0, 0.2, 0, 0.25, 0, 0, 0, 0.3],
-  percussion: { harmonic: 3, level: 0.5, decay: 0.2 },
+  percussion: { harmonic: 3, level: 0.3, decay: 0.25 },
   amp: { attack: 0.006, decay: 0.1, sustain: 1, release: 0.3 },
-  rotaryHz: 5.5,
+  rotaryHz: 1.2,
   knobs: {
     rotary: { label: 'Rotary', min: 0, max: 1, default: 0.3, curve: 'linear', unit: '%' },
   },
@@ -410,82 +410,20 @@ export function layerAt(layers: SampledPreset['layers'], velocity: number): numb
   )
 }
 
-/** A preset as the sound set playing voices it (its fields; names and knobs never change). */
+/** A preset as the jazz set playing voices it (its fields; names and knobs never change). */
 export function getPreset(id: Preset['id']): Preset {
   const preset = [...PRESETS, GRAND_PIANO, ...BACKING_PRESETS].find((p) => p.id === id)
   if (!preset) throw new Error(`Unknown preset ${id}`)
-  return voiced(voiced(preset, SET_VOICINGS[soundSet][id]), JAZZ_VOICINGS[jazzSet][id])
-}
-
-/**
- * P7-T6's taste round: three voicings of the whole set, auditioned from the sound drawer. Each
- * meets the target (src/dev/soundTarget.ts), so the pick is character, not level.
- * shortcut: the round's scaffolding; the pick folds into the presets above and this goes.
- */
-export const SOUND_SETS = [
-  { id: 'warm', name: 'Warm' },
-  { id: 'between', name: 'Between' },
-  { id: 'bite', name: 'Bite' },
-] as const
-export type SoundSetId = (typeof SOUND_SETS)[number]['id']
-export const DEFAULT_SOUND_SET: SoundSetId = 'between'
-let soundSet: SoundSetId = DEFAULT_SOUND_SET
-
-/** Which set getPreset voices; the engine rebuilds its instruments after a change. */
-export const currentSoundSet = () => soundSet
-export function setSoundSet(id: SoundSetId) {
-  soundSet = id
+  return voiced(preset, JAZZ_VOICINGS[jazzSet][id])
 }
 
 type Voicing = Record<string, unknown>
-/** Each set's changes from the presets above (Between is them as written). */
-const SET_VOICINGS: Record<SoundSetId, Partial<Record<Preset['id'], Voicing>>> = {
-  between: {},
-  // rounder: softer filter snaps, more body, slower swirls
-  warm: {
-    'funk-lead': {
-      levelDb: -0.9,
-      saw: { level: 0.4 },
-      square: { level: 0.45 },
-      filter: { q: 2, envOctaves: 1.8 },
-    },
-    'velvet-lead': {
-      square: { level: 0.55 },
-      sine: { level: 0.33 },
-    },
-    'round-bass': { filter: { q: 1.2, envOctaves: 1.4 } },
-    'rubber-bass': { filter: { q: 5, envOctaves: 2 } },
-    'ep-keys': { modulation: { decay: 0.7, sustain: 0.45 } },
-    'warm-tines': { levelDb: -12.5, body: { hz: 220, db: 5 }, tremoloHz: 3.5 },
-    'funk-pluck': { width: 0.4, filter: { q: 1.5, octaves: 2.8 } },
-    'drawbar-organ': { percussion: { harmonic: 3, level: 0.3, decay: 0.25 }, rotaryHz: 1.2 },
-  },
-  // brighter: harder filter snaps, more bark and click, faster swirls
-  bite: {
-    'funk-lead': {
-      saw: { level: 0.6 },
-      square: { level: 0.25 },
-      filter: { q: 4, envOctaves: 3.2 },
-    },
-    'velvet-lead': {
-      levelDb: -3.7,
-      square: { level: 0.7 },
-      sine: { level: 0.2 },
-    },
-    'round-bass': { filter: { q: 2, envOctaves: 2.2 } },
-    'rubber-bass': { filter: { q: 6.5, envOctaves: 2.6 } },
-    'ep-keys': { modulation: { decay: 0.35, sustain: 0.75 } },
-    'warm-tines': { levelDb: -10.8, body: { hz: 220, db: 2 }, tremoloHz: 5 },
-    'funk-pluck': { width: 0.2, filter: { q: 3.5, octaves: 4.2 } },
-    'drawbar-organ': { percussion: { harmonic: 2, level: 0.7, decay: 0.15 }, rotaryHz: 6.5 },
-  },
-}
 
 /**
  * P10-T3's taste round: three voicings of the jazz backing (the brushes kit, the upright bass
  * and both comping keys), auditioned from the sound drawer over a ii-V-I. Each meets the target.
- * shortcut: the round's scaffolding, as SOUND_SETS; the pick folds into the presets above and
- * BRUSHES' one kit, and this goes.
+ * shortcut: the round's scaffolding; the pick folds into the presets above and BRUSHES' one kit,
+ * and this goes.
  */
 export const JAZZ_SETS = [
   { id: 'hush', name: 'Hush' },

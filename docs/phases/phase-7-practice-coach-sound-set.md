@@ -181,7 +181,7 @@ Two or three kits from P7-T4's target, each groove playing its own by default an
   - `sound-audit.spec` also holds the other two candidate sets to the kit, drums and tilt targets. Their sounds over the grooves (level, pumping) run only for the default set.
   - The audit doc's tables still record P7-T4's kit.
 
-### P7-T6: Keys, leads and basses as one set [built 2026-12-08, manual check pending]
+### P7-T6: Keys, leads and basses as one set [done 2026-12-08]
 **Depends on:** P7-T4. **Model:** Opus.
 
 Rebuild the sounds to P7-T4's target, with more keys variety (the families it names). A taste round: 3–4 candidate sets switchable from the sound drawer, one audition step, the pick ships and the rest are removed in this task.
@@ -193,7 +193,8 @@ Rebuild the sounds to P7-T4's target, with more keys variety (the families it na
 - **Automated:** offline renders hold the target; the sounds and lab specs pass in both browsers.
 - **Manual:** one taste step for the set, and a must-pass step that switching sounds under held notes leaves nothing stuck.
 
-**Built:** Every sound meets the target in all three sets; the only known misses left are P7-T5's kit and the grooves' tilt. Manual check: [`docs/manual-tests/P7-T6.md`](../manual-tests/P7-T6.md).
+**Built:** Every sound meets the target in all three sets; the only known misses left are P7-T5's kit and the grooves' tilt.
+- **The pick shipped (2026-12-08):** Warm's values are written into every preset but Funk Lead, which keeps Between's (the presets as written). The Sound set field, `SOUND_SETS`, `SET_VOICINGS` and the store's `soundSet` are gone, and the audit is one test again. A stale `keyflow-sound-set` in localStorage is never read, so no migration. `rebuildSounds` stays for P10-T3's Jazz set, and `audio.spec`'s held-notes switch test now runs through it.
 - **Gain staging:** the master went from -3 to -9 dB. The grooves alone pumped the limiter by up to 3 dB, and chords have a 15–18 dB crest.
   - The groove's bass and chords parts now take their own levels (`GROOVE_PART_DB` in `mixer.ts`), so re-levelling a preset no longer moves the groove.
   - `TARGET.loudness` moved to the middle of each role's "above the groove" window (lead -22, bass -30.5, keys -28 dB RMS, ±1.5). The old numbers asked keys to sit at one level and above the groove at once.
@@ -203,7 +204,7 @@ Rebuild the sounds to P7-T4's target, with more keys variety (the families it na
   - No id was removed, so nothing needs a fallback.
 - **Re-voiced:** Funk Lead, Wobble Bass, Round Bass, EP Keys (reedier: harmonicity 2), Warm Tines (brighter default, Tone 5000 of 8000, tremolo 0.2) and the grand piano's level (+2.6).
   - Lab Synth: only its level moved (+4.4); the lab and match specs pass.
-- **Sets (the taste round):** Warm, Between (the default; the presets as written) and Bite, picked under **Sound set** in the drawer.
+- **Sets (the taste round, until the pick shipped):** Warm, Between (the default; the presets as written) and Bite, picked under **Sound set** in the drawer.
   - A set is a table of overrides that `getPreset` merges in.
   - Stored in localStorage (`keyflow-sound-set`) like P4-T7 and P4-T15's picks, not Dexie: it's a throwaway taste setting that goes once the pick ships. An unknown value falls back to Between.
   - A switch calls `engine.rebuildSounds()`:
@@ -221,16 +222,18 @@ Rebuild the sounds to P7-T4's target, with more keys variety (the families it na
 - **Shortcuts:**
   - A set switch cuts tails over 2 s, and an ear prompt playing through it.
   - The organ's swirl is a tremolo with no Doppler.
-  - The audit tests every set until the pick ships; then go back to one test and delete the other sets' overrides.
 
-### P7-T7: Leads that bend [built 2026-12-08, manual check pending]
+_Manual check results (2026-12-08, deployed page, Chrome and Firefox, YPT-380): steps 1 and 2 pass. Taste step 3: **Warm** ships for every sound except Funk Lead, which keeps its Between version; Between and Bite are removed._
+
+### P7-T7: Leads that bend [done 2026-12-08]
 **Depends on:** P7-T6. **Model:** Opus.
 
 The user's inspiration is pitch-bent leads, on a keyboard with no bend wheel. The bend substitutes exist (P0-T7: pedal bend, Glide-hold, laptop bend, to the next scale tone); this task gives the new lead its bend feel: the pedal bend's curve and speed, a scoop into accented notes, and a delayed vibrato on held notes. A taste round: 3–4 feels selectable, one audition step, the pick ships. Pure mapping stays in `src/audio/expression.ts` with unit tests; live notes still go straight to the engine at `Tone.immediate()`.
 - **Manual:** a must-pass step with the real pedal (no lag, no pitch left bent after release) and one taste step.
 
-**Built:** Three feels, **Smooth** (the default), **Vocal** and **Snappy**, picked under **Lead feel** in the pedal drawer. Manual check: [`docs/manual-tests/P7-T7.md`](../manual-tests/P7-T7.md).
-- **What a feel is** (`BEND_FEELS` in `src/audio/expression.ts`, pure and unit-tested):
+**Built:** Three feels, **Smooth** (the default), **Vocal** and **Snappy**, picked under **Lead feel** in the pedal drawer.
+- **The pick shipped (2026-12-08):** Smooth is `LEAD_FEEL` in `src/audio/expression.ts`: bends out at the bend time and back at 1.5×, an even curve, no scoop, and an 18-cent vibrato at 5.5 Hz after 0.25 s. Removed with Vocal and Snappy: the Lead feel picker, the snap curve, the scoop (`scoopFor`, its pitch stage and `attack`'s argument), the render spec's `bendFeel` and the store's `bendFeel`. A stale `keyflow-bend-feel` in localStorage is never read. `pedal.spec` keeps the bend, tap and vibrato renders for Smooth and a held bass note staying straight.
+- **What a feel was in the round** (`BEND_FEELS`, now `LEAD_FEEL`, in `src/audio/expression.ts`, pure and unit-tested):
   - the bend time's factor away from centre and back (`out`, `back`);
   - a curve: `even` (as before) or `snap`, fast at first and settling;
   - a scoop from below into notes played hard (`scoopFor`: from a velocity, deeper the harder);
@@ -245,15 +248,14 @@ The user's inspiration is pitch-bent leads, on a keyboard with no bend wheel. Th
   - The snap curve is `setTargetAtTime`, then `setValueAtTime` at the ramp's end, so it lands exactly on the target.
 - **Storage:** localStorage (`keyflow-bend-feel`), as P7-T6's set: a taste pick, gone once it ships. The stored Bend time is scaled, never overwritten, and an unknown id falls back to Smooth.
 - **Renders:** a render spec can name a feel (`bendFeel`).
-- **Automated (`pedal.spec`, both browsers):**
+- **Automated during the round (`pedal.spec`, both browsers; the pick line above says what's left):**
   - Per feel: a full bend lands within 10 cents, and a tap shorter than its ramp lands back on the note.
   - Per feel: a short note stays straight, and a held note's vibrato spreads between 1 and 3 times the feel's cents.
   - The scoop slides a hard note up (≤ −30 cents at its start) and leaves a soft one on pitch.
   - Round Bass under Snappy neither scoops nor snaps.
   - The pick survives a reload.
-- **Shortcuts:**
-  - The picker and the other two feels go once the user picks.
-  - Under "Next scale tone", a legato move's bend snaps while its glide slides evenly, up to about 40 cents apart mid-glide.
+
+_Manual check results (2026-12-08, deployed page, Chrome and Firefox, YPT-380): step 1 passes. Taste step 2: **Smooth** ships; Vocal and Snappy are removed._
 
 ### P7-T9: Chord styles (pure) [done 2026-12-07]
 **Depends on:** none. **Model:** Opus.
