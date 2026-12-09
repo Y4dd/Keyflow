@@ -66,7 +66,7 @@ In a session, a new item, or a due item rated Again, comes back later in the sam
   - **Pace:** `coreBlock` (`src/practice/today.ts`) counts `SESSION.newRepeats` (1, a `shortcut:`) extra drills per new item. On the longest core session (31 due, 5 new, 11 minutes) a 15-minute day now has no room for its Apply block; that's accepted, since the repeats take that time. `drills.settle()` rates a drill left unanswered before the session reads its rating.
   - **Tests:** unit tests in `session.test.ts` (`comeBack`), `today.test.ts` and `backup.test.ts`; the e2e "a new chord missed comes back…" in `tests/e2e/session.spec.ts` also checks the logs (first rated Again, the repeat flagged) and that the card has one rep. A second e2e covers a missed last item skipped after a key: it comes straight back, and the skipped try is still logged as the rated one. The record mode is read when the try is graded, since a skip starts the repeat before the log is written.
 
-### P11-T3: A comping ladder [built 2026-12-08, manual check pending]
+### P11-T3: A comping ladder [done 2026-12-08]
 **Depends on:** P3-T11, P3-T6. **Model:** Opus.
 
 Comp gets steps as chips, like the lick ladder (P6-T4), between a drilled chord and the run in time:
@@ -89,6 +89,8 @@ A clean pass of a step offers the next one. The waiting steps are practice: not 
 - **Input:** `compRun.handle` subscribes in `main.tsx` after the audio engine and drills, so a note sounds before the ladder looks at it.
 - **Today:** a Comp block ends only when a run is logged (`apply.ts`), so a block on a new progression ends only once the learner reaches In time. That's left to P11-T1/T2.
 - Automated: `comprun.test.ts` (steps, shells of every item, each step's test, `stepShape`, the hold tick, both results) and `comp.spec.ts` (Roots opening, the backing frozen on a chord with no or a wrong key, going on with its root, Stop during a wait leaving no note, a wait on the last chord and its line, a pass with no wait moving to Shells, Shells needing the whole shell, In time alone logging, a rated progression opening at In time) in Chromium and Firefox. `apply.spec` and the older `comp.spec` runs choose In time. `topbar-line.spec` measures the step lines. No schema change. Under heavy local load (two browsers, repeated) Firefox's audio clock can fall more than a beat behind the sim's wall-clock presses, so the ladder spec can fail there, as the base commit's "run in shells" does under the same load.
+
+_Manual check results (2026-12-08, deployed page, Chrome and Firefox, YPT-380): passes; the steps and the backing's wait are kept as built._
 
 ### P11-T4: Say the names [done 2026-12-08]
 **Depends on:** P11-T2. **Model:** Opus.

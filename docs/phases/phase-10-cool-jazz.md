@@ -139,7 +139,7 @@ Learn units and Comp items for shells and rootless A/B voicings over ii–V–I 
 - **Learn:** a **Jazz shapes** chip at the end of the Inversion row, while the voicings compare is open, switches it to the chord's shell, rootless A and rootless B (`shapesOf`). Three, so all are pinned. With seven chips at once, P8-T7's compare took two chip rows and Slots ran 25px past the view at 1280×720. A ø7 and a 7♭9 (now in Learn's groove row, since `7b9` is a drill quality) offer only the jazz set, the 7♭9's as G7's shell and its own ♭9 rootless shapes; a ø7's ♮9 is marked 9. Each shape is named as held and the keys mark its own degrees. Big name's words take Line's 1.25 line height so a shape's two lines fit. Learn's progression lists leave out the shaped runs, which repeat ii–V–I's chords, so Learn plays progressions close-voiced as before.
 - **Tests:** `drills.test`, `comprun.test` (each shape graded right in both orders, a close Dm7 as the wrong shape with its one line, two hands, the minor ii–V–i, the 13th), `curriculum.test`, `library.test` (`shapesOf`, the 7♭9 set, the marks, the ø7's 9th, the 13th), `progressions.test`, `progress.test`. e2e: `drills.spec` plays each shape, `comp.spec` a shell run clean and with close chords and the rootless ghost at Chord tones only, `learn.spec` the jazz set named and marked (13 included) and fitting every layout at both sizes, and `practice.spec` and `progress.spec` the fifth track.
 
-### P10-T6: Jam's scale follows the chord [built 2026-12-08, manual check pending]
+### P10-T6: Jam's scale follows the chord [done 2026-12-08]
 **Depends on:** P10-T1, P10-T4. **Model:** Opus.
 
 Today the scale tier comes from the groove's one `soloScale`. When the changes move every bar, the scale tier follows each chord's scale (dorian over ii, mixolydian over V, the key's major over I; locrian over iiø7 and phrygian dominant or altered over a minor key's V7), while the chord tones stay the strong tier. A groove or chart opts in; the funk and soul grooves keep their one scale. The bend's "Next scale tone" follows the same scale.
@@ -176,6 +176,8 @@ Today the scale tier comes from the groove's one `soloScale`. When the changes m
     - a pedal bend held into G7♭9 keeps C minor and takes phrygian dominant on release;
     - Minor pentatonic picked mid-play holds.
   - `topbar-line.spec` measures the new wording.
+
+_Manual check results (2026-12-08, deployed page, Chrome and Firefox, YPT-380): step 1 passes._
 
 ### P10-T7: Design round (phase end) [done 2026-12-08]
 **Depends on:** P10-T3 to P10-T6. **Model:** Opus.
