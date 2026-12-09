@@ -226,6 +226,7 @@ describe('only what’s open', () => {
     // E minor and A major: the vamp in E is Em7 and A7, each with its triad open
     const items = [...notes, ...open('chord:E:min:root', 'chord:A:maj:root')]
     const comp = planToday(input({ items })).find((b) => b.pillar === 'comping')!
+    expect(comp.title).toBe('Comp the Electro-funk vamp in E minor')
     expect(comp.opens).toEqual({ route: 'comp', grooveId: GROOVES[0]!.id, tonic: 4, prog: null })
     expect(comp.why).toBe('Its chords are all ones you’ve opened: one voicing on each change.')
   })

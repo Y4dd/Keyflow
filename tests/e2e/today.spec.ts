@@ -224,7 +224,7 @@ test('an unscored block offers the next one in its mode, and the day can end the
   await page.reload()
   await page.waitForFunction(() => (window as DevWindow).__keyflow !== undefined)
   await minutes(page, 60) // an hour: Core, Three-note solo, Comp on its own chords, a jam
-  await expect(blocks(page).nth(2)).toContainText(/^.*Comp /)
+  await expect(blocks(page).nth(2)).toContainText(/Comp the /)
   await card(page).getByRole('button', { name: 'Start today’s session' }).click()
   await expect(page.getByTestId('drill-prompt')).toBeVisible()
   await page.keyboard.press('Escape')

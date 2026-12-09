@@ -280,7 +280,7 @@ function comping(input: TodayInput): Candidate | null {
   const tonic = chord?.tonic ?? other!.tonic
   return {
     pillar: 'comping',
-    title: `Comp ${groove.name} in ${keyName(tonic)} ${groove.key.mode}`,
+    title: `Comp the ${groove.name} in ${keyName(tonic)} ${groove.key.mode}`,
     why: chord
       ? `${chord.chord} is in today’s session, and this groove plays it.`
       : 'Its chords are all ones you’ve opened: one voicing on each change.',
