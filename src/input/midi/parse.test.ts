@@ -183,3 +183,27 @@ describe('createMidiParser: releaseAll', () => {
     expect(p.parse([0xb2, 64, 0], 11)).toBeNull()
   })
 })
+
+// The router and the voices count presses per key, so releaseAll must send one note-off per
+// unreleased note-on: a pitch that arrived on two channels would otherwise keep sounding.
+describe('createMidiParser: a key on two channels', () => {
+  it('releaseAll sends a note-off for each unreleased note-on', () => {
+    const p = createMidiParser()
+    p.parse([0x90, 60, 100], 0)
+    p.parse([0x91, 60, 100], 0)
+    const off = { kind: 'noteOff', note: 60, time: 9, source: 'midi' }
+    expect(p.releaseAll(9)).toEqual([off, off])
+  })
+
+  it('a note-off releases one press', () => {
+    const p = createMidiParser()
+    p.parse([0x90, 60, 100], 0)
+    p.parse([0x91, 60, 100], 0)
+    p.parse([0x80, 60, 0], 1)
+    expect(p.releaseAll(9)).toEqual([{ kind: 'noteOff', note: 60, time: 9, source: 'midi' }])
+    p.parse([0x90, 62, 100], 10)
+    p.parse([0x80, 62, 0], 11)
+    p.parse([0x80, 62, 0], 11) // a stray extra note-off releases nothing more
+    expect(p.releaseAll(12)).toEqual([])
+  })
+})

@@ -18,7 +18,7 @@ export interface MidiParser {
   /** One complete MIDI message (Web MIDI delivers one per event). Null when it maps to nothing. */
   parse(data: ArrayLike<number>, time: number): InputEvent | null
   /**
-   * Note-offs for every held note, plus pedal-up if the pedal is down, then a full reset.
+   * One note-off per unreleased note-on, plus pedal-up if the pedal is down, then a full reset.
    * Call when the device disconnects so nothing downstream is left stuck.
    */
   releaseAll(time: number): InputEvent[]
@@ -29,7 +29,10 @@ export interface MidiParser {
 /** One parser per MIDI input: held notes and pedal state are per device. */
 export function createMidiParser(options: MidiParserOptions = {}): MidiParser {
   let invert = options.invertPedal ?? false
-  const held = new Uint8Array(128) // 1 = a note-on was seen without its note-off
+  // Unreleased note-ons per key: a key is on twice if its pitch arrives on two channels (the
+  // YPT-380 sends some notes on ch 2 and 3; a doubled pitch isn't observed yet). The router and
+  // voices count presses, so releaseAll sends one note-off per unreleased note-on.
+  const held = new Uint8Array(128)
   // CC64 value per channel. The YPT-380 sends every pedal change on channels 1-3, and channel 3
   // always sends 0, so the pedal is down if ANY channel is >= 64 (never "the last message").
   const sustain = new Uint8Array(16)
@@ -73,10 +76,10 @@ export function createMidiParser(options: MidiParserOptions = {}): MidiParser {
         const velocity = data[2] & 0x7f
         // Note-on with velocity 0 is a note-off; the YPT-380 only sends note-offs this way.
         if (type === NOTE_ON && velocity > 0) {
-          held[note] = 1
+          if (held[note] < 255) held[note]++
           return { kind: 'noteOn', note, velocity: velocity / 127, time, source: 'midi' }
         }
-        held[note] = 0
+        if (held[note] > 0) held[note]--
         return { kind: 'noteOff', note, time, source: 'midi' }
       }
 
@@ -94,10 +97,8 @@ export function createMidiParser(options: MidiParserOptions = {}): MidiParser {
     releaseAll(time) {
       const events: InputEvent[] = []
       for (let note = 0; note < 128; note++) {
-        if (held[note]) {
-          held[note] = 0
+        for (; held[note] > 0; held[note]--)
           events.push({ kind: 'noteOff', note, time, source: 'midi' })
-        }
       }
       if (pedalDown) events.push({ kind: 'pedal', down: false, time, source: 'midi' })
       pedalDown = false
