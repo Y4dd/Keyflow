@@ -261,6 +261,26 @@ test('the chart comps in the jazz style over Medium swing, and stops with nothin
   await expect.poll(() => held(page)).toBe(0)
 })
 
+test('a jazz chord is a button too, and the panel still fits in a long-spelled key', async ({
+  page,
+}) => {
+  await open(page)
+  await chooseChart(page)
+  await transport(page).getByRole('combobox', { name: /^Key/ }).selectOption('C minor')
+  await field(page).fill('| Dm7b5 |')
+  await panel(page).getByRole('button', { name: 'Add a bar of G7♭9, V7♭9' }).click()
+  await expect(field(page)).toHaveValue('| Dm7b5 | G7b9 |')
+  await expect(line(page)).toHaveText('2 bars in C minor, then again from the top.')
+  await expect(panel(page).getByRole('group', { name: 'Add a bar' })).toContainText('Jazz chords')
+  // the widest row: F♯ major's sharps
+  await transport(page).getByRole('combobox', { name: /^Key/ }).selectOption('F♯ major')
+  await expect(panel(page).getByRole('button', { name: /^Add a bar of F♯maj7♯11/ })).toBeVisible()
+  for (const size of FIT_SIZES) {
+    await page.setViewportSize(size)
+    await expectViewFits(page, `with the chart in F♯ major at ${size.width}×${size.height}`)
+  }
+})
+
 test('the Chart panel fits the view', async ({ page }) => {
   await open(page)
   await page.getByRole('radio', { name: 'Chart' }).check()

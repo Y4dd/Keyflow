@@ -3657,7 +3657,7 @@ button kbd {
 .jam-chart {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 8px;
 }
 
 .jam-chart textarea {
@@ -3680,11 +3680,12 @@ button kbd {
   margin: 0;
 }
 
+/* Three rows of chord buttons: xs between them, sm between the card's parts, to fit at 1280×720 */
 .jam-chart-add {
   display: grid;
   grid-template-columns: max-content 1fr;
   align-items: center;
-  gap: 8px 16px;
+  gap: 4px 16px;
   color: var(--bone-muted);
 }
 

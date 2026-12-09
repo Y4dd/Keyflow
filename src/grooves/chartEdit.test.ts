@@ -7,6 +7,7 @@ import {
   addBar,
   barHear,
   barText,
+  JAZZ_CHORDS,
   similarBars,
   symbolOf,
   tokenOf,
@@ -142,12 +143,16 @@ describe('barHear', () => {
 })
 
 describe('chord buttons (P7-T10)', () => {
-  it('write each key chord and secondary dominant so the chart reads it back, in all 24 keys', () => {
+  it('write each key chord, secondary dominant and jazz chord so the chart reads it back, in all 24 keys', () => {
     for (const mode of ['major', 'minor'] as const)
       for (let tonic = 0; tonic < 12; tonic++) {
         const key: Key = { tonic, mode }
         const names = noteNames(key, pentatonicOf(mode))
-        const rns = [...KEY_SEVENTHS[mode], ...SECONDARY_DOMINANTS[mode].map(([v]) => v)]
+        const rns = [
+          ...KEY_SEVENTHS[mode],
+          ...SECONDARY_DOMINANTS[mode].map(([v]) => v),
+          ...JAZZ_CHORDS[mode],
+        ]
         for (const rn of rns) {
           const token = tokenOf(rn, key, names)
           const { chart } = chartOf([token], key)

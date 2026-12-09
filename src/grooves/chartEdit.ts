@@ -4,7 +4,7 @@
 // suggester's guess. Pure: no DOM, no Tone, no React.
 
 import { chord, type SimEvent } from '../input/sim/script.ts'
-import { chordOf, pc, type Chord, type Key } from '../music/harmony.ts'
+import { chordOf, pc, type Chord, type Key, type KeyMode } from '../music/harmony.ts'
 import { voiceLead } from '../music/voicing.ts'
 import { BEATS_PER_BAR } from './groove.ts'
 import { barsOf } from './chart.ts'
@@ -80,6 +80,16 @@ export const symbolOf = (root: number, quality: string, names: readonly string[]
 export function tokenOf(rn: string, key: Key, names: readonly string[]): string {
   const c = chordOf(rn, key.tonic)
   return symbolOf(c.root, c.quality, names)
+}
+
+/**
+ * Jam's jazz-chord buttons: P10's jazz qualities on the key's chords, Imaj7♯11 as the Brushes ballad
+ * opens. shortcut: no minor 6/9, as Cm6/9 doesn't read (QUALITY_NAME has no m6/9 for tonal's m69);
+ * add the rename and an i6/9 button if minor 6/9 is wanted.
+ */
+export const JAZZ_CHORDS: Record<KeyMode, readonly string[]> = {
+  major: ['I6/9', 'Imaj7#11', 'ii11', 'ii6', 'V7b9', 'V7alt'],
+  minor: ['i6', 'i11', 'bVImaj7#11', 'V7b9', 'V7alt'],
 }
 
 /** The chart text with `bar` added after its last bar. */

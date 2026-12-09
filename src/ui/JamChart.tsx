@@ -1,5 +1,5 @@
 import { CHART_ID, CHART_TEXT_MAX, pentatonicOf } from '../grooves/chart.ts'
-import { addBar, tokenOf } from '../grooves/chartEdit.ts'
+import { addBar, JAZZ_CHORDS, tokenOf } from '../grooves/chartEdit.ts'
 import { GROOVES } from '../grooves/library.ts'
 import { CHORD_STYLES, type ChordStyleId } from '../grooves/styles.ts'
 import { KEY_SEVENTHS, SECONDARY_DOMINANTS } from '../music/harmony.ts'
@@ -9,12 +9,12 @@ import { HelpTip } from './HelpTip.tsx'
 import { useLocked } from './useLocked.ts'
 
 // Jam's chart (P7-T10): Jam's fourth panel. The chords typed bar by bar, or added a bar at a time
-// from the key's own chords and its secondary dominants, then how it plays: a chord style and the
-// groove whose drums and bass play under it, or none. The key and tempo are the transport's, beside
-// Play, as for any groove; "Your chart" under Groove plays it.
+// from the key's own chords, its secondary dominants and P10's jazz chords, then how it plays: a
+// chord style and the groove whose drums and bass play under it, or none. The key and tempo are the
+// transport's, beside Play, as for any groove; "Your chart" under Groove plays it.
 
 const ABOUT =
-  'Type the chords bar by bar with a | between bars: | Dm7 | G7 | Cmaj7 |. Up to four chords share a bar, and % or an empty bar holds the last chord. Roman numerals like ii7 V7 count from the chart’s key, which the Key menu beside Play sets while Your chart is the groove. Each button adds a bar of one chord: the key’s own chords, then their own V7s, each the V7 of a chord in the key.'
+  'Type the chords bar by bar with a | between bars: | Dm7 | G7 | Cmaj7 |. Up to four chords share a bar, and % or an empty bar holds the last chord. Roman numerals like ii7 V7 count from the chart’s key, which the Key menu beside Play sets while Your chart is the groove. Each button adds a bar of one chord: the key’s own chords, then their own V7s, each the V7 of a chord in the key, then jazz chords on the key’s chords.'
 
 export function JamChart() {
   const chart = useGrooveStore((s) => s.chart)
@@ -35,7 +35,7 @@ export function JamChart() {
         : source
           ? `${inKey}${loop ? ', then again from the top' : ''}.`
           : `${inKey}. Choose Your chart under Groove to play it.`
-  // the key's chords and its secondary dominants, each as a button adding a bar of it
+  // the key's chords, its secondary dominants and its jazz chords, each as a button adding a bar of it
   const row = (rns: readonly string[]) =>
     rns.map((rn) => {
       const token = tokenOf(rn, key, names)
@@ -89,6 +89,8 @@ export function JamChart() {
         {/* Learn's name for the same row (P8-T3, P7-T13) */}
         <span>Their own V7s</span>
         <div className="chip-row">{row(SECONDARY_DOMINANTS[chart.mode].map(([v]) => v))}</div>
+        <span>Jazz chords</span>
+        <div className="chip-row">{row(JAZZ_CHORDS[chart.mode])}</div>
       </div>
       <div className="jam-chart-play">
         <label className="field">
