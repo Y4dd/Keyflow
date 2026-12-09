@@ -61,7 +61,9 @@ export function JamChart() {
         </label>
         <textarea
           id="jam-chart-text"
-          rows={2}
+          // shortcut: one row so three button rows fit at 1280×720; a chart past one line scrolls
+          // in the field, so grow it if long charts become common
+          rows={1}
           maxLength={CHART_TEXT_MAX}
           spellCheck={false}
           autoComplete="off"
