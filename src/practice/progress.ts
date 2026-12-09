@@ -83,7 +83,31 @@ export function heatmap(items: readonly Progress[]): Group[] {
       rows.set(rowKey, row)
       row.cells[col] = { item: id, ...levelOf(byId.get(id)) }
     }
-  return [...groups].map(([track, rows]) => ({ track, rows: [...rows.values()] }))
+  return [...groups].map(([track, rows]) => ({ track, rows: paired([...rows.values()]) }))
+}
+
+/** A row's type, quality and variant, rootless A and B as one, so a shape's two rows match. */
+const shapeOf = (r: Row) =>
+  r.cells
+    .find((c) => c !== null)!
+    .item.replace(/^(\w+):[^:]+:/, '$1:')
+    .replace(/:root[AB]$/, ':rootAB')
+
+/** Rows in curriculum order, but a shape's rootless B right after its A (P10-T7 audit). */
+function paired(rows: Row[]): Row[] {
+  const first = new Map<string, number>()
+  rows.forEach((r, i) => first.has(shapeOf(r)) || first.set(shapeOf(r), i))
+  const variant = (r: Row) => r.cells.find((c) => c !== null)!.item.split(':')[3]!
+  return rows.toSorted(
+    (a, b) =>
+      first.get(shapeOf(a))! - first.get(shapeOf(b))! || variant(a).localeCompare(variant(b)),
+  )
+}
+
+/** Where a track too tall for one table splits: halfway, but never between a shape's A and B. */
+export function splitAt(rows: readonly Row[]): number {
+  const half = Math.ceil(rows.length / 2)
+  return half < rows.length && shapeOf(rows[half - 1]!) === shapeOf(rows[half]!) ? half + 1 : half
 }
 
 /**

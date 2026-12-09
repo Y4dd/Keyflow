@@ -474,8 +474,12 @@ test('the whole Practice start fits: 16 items, every triad and scale, every type
   await tracks.getByText('Jazz shapes').click()
   await expect(row('chord:C:7b9:rootB')).toBeVisible()
   await expect(page.getByRole('table', { name: /^Jazz shapes/ })).toHaveCount(2)
-  // its 14 rows, seven a table, the tallest track: the cells give way a little
-  expect(await cell()).toBeGreaterThanOrEqual(22)
+  // its 14 rows, the tallest track: eight then six, so Dominant 9th's rootless A and B share a
+  // table (P10-T7 audit), and the cells give way a little
+  const first = page.getByRole('table', { name: 'Jazz shapes', exact: true })
+  await expect(first.locator('td[data-item="chord:C:9:rootA"]')).toHaveCount(1)
+  await expect(first.locator('td[data-item="chord:C:9:rootB"]')).toHaveCount(1)
+  expect(await cell()).toBeGreaterThanOrEqual(21)
   await page.screenshot({ path: test.info().outputPath('practice-full-grid.png') })
   await expect(page.getByTestId('progress-more')).toHaveCount(0) // nothing left to open
   await expectStartFits(page, 'with every type open')

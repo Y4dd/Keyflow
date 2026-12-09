@@ -8,6 +8,7 @@ import {
   KEYS,
   openRows,
   practiceDays,
+  splitAt,
   todayTrack,
   type Group,
   type Level,
@@ -94,7 +95,7 @@ export function ProgressPanel() {
         .filter((g) => g.track === track)
         .flatMap((g) => {
           if (g.rows.length <= TALL) return [g]
-          const half = Math.ceil(g.rows.length / 2)
+          const half = splitAt(g.rows)
           return [
             { ...g, rows: g.rows.slice(0, half) },
             { ...g, rows: g.rows.slice(half), more: true as const },

@@ -7,6 +7,7 @@ import {
   levelOf,
   openRows,
   practiceDays,
+  splitAt,
   todayTrack,
   type Level,
 } from './progress.ts'
@@ -95,6 +96,30 @@ describe('heatmap', () => {
       level: 'cold',
     })
     expect(minor.cells[KEYS.indexOf('D')]!.level).toBe('locked')
+  })
+
+  // P10-T7 audit: a shape's rootless A and B sit together, in one table
+  test('puts a shape’s rootless B right after its A, and never splits the two', () => {
+    const jazz = groups.find((g) => g.track === 'jazz')!.rows
+    expect(jazz.map((r) => r.label)).toEqual([
+      'Minor 7th, shell',
+      'Dominant 7th, shell',
+      'Major 7th, shell',
+      'Half-diminished, shell',
+      'Minor 9th, rootless A',
+      'Minor 9th, rootless B',
+      'Dominant 9th, rootless A',
+      'Dominant 9th, rootless B',
+      'Major 9th, rootless A',
+      'Major 9th, rootless B',
+      'Half-diminished, rootless A',
+      'Half-diminished, rootless B',
+      'Dominant 7th ♭9, rootless A',
+      'Dominant 7th ♭9, rootless B',
+    ])
+    // halfway is 7, between Dominant 9th A and B: the B goes left with its A
+    expect(splitAt(jazz)).toBe(8)
+    expect(splitAt(jazz.slice(0, 12))).toBe(6)
   })
 })
 
