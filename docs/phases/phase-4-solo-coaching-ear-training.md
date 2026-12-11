@@ -20,7 +20,8 @@ Song import (Phase 5), licks (Phase 6), and the sound overhaul (a grand piano an
 
 **Decided with the user (2026-12-04):** ear items are mixed into the daily Practice session with the drills, capped at about a third of it; ear prompts use the EP keys sound (the research side job found a public-domain grand piano easy, so P4-T10 adds it); chord tones coloured by degree come early, in every place a tag shows.
 
-### P4-T7: Chord tones coloured by degree (the user, from P3-T1's check) [built 2026-12-04, manual check pending]
+### P4-T7: Chord tones coloured by degree (the user, from P3-T1's check) [done 2026-12-10, taste expired]
+_Manual check (2026-12-10): expired, default kept: **Neon** stays the only set; a side job strips the Tag colours select and the other two sets._
 **Depends on:** none. **Model:** Opus.
 
 Each degree's tag gets its own colour: R, 3, 5, 7 and 9 (and the other extensions), wherever a tag shows: Jam's live highlighting, Comp's suggested voicing, Learn and the drill hints. The label text stays, so colour is a second cue and reads for colour-blind players too; no degree is red (the No Red rule), and out-of-scale notes stay dimmed. The colours come from the After hours theme's palette. The palette is a taste call: 3 candidates selectable in the app, one audition step from the stand; the pick stays and the rest go.
@@ -86,7 +87,8 @@ Each exercise is a short, opt-in challenge over a groove with **one** measurable
 - **Design:** one row in the card's existing pattern (`.tipped`, `.field`, the "?"), the Takes · Mix chips now level with it; no new tokens, so no design round.
 - **Automated:** `exercises.test.ts` (each exercise met and not yet, the count-in and after-run notes left out, the floor, the rating), `exercises.spec.ts` (a due item marked, a run that stops by itself after 8 bars, met then not yet rated and logged, a run stopped early kept unrated, the left hand under the split left out, Comp's Record a free take). **Manual:** [`P4-T2.md`](../manual-tests/P4-T2.md): the run's stop, slides and landings on the real keys, and a look at the row.
 
-### P4-T3: Call and response (ear) [built 2026-12-04, manual check pending]
+### P4-T3: Call and response (ear) [done 2026-12-10, taste expired]
+_Manual check (2026-12-10): expired, default kept._
 **Depends on:** P4-T4. **Model:** Opus.
 - The app plays a short phrase (2–5 notes) in the groove's key, and you play it back.
 - Scored on pitch and, optionally, rhythm. Phrase length adapts, aiming for about 80–85% success.
@@ -114,7 +116,8 @@ From P3-T8's report: in inversion drills, hint step 2's half-step ruler starts a
 
 Built: in `hintsFor` (`src/practice/grading.ts`) an inversion (1st to 3rd) takes the answer's notes, bass first, as its stack, so step 1 lights the bass and step 2's ruler and counts run from it. The step 2 line reads "From the bass, E: +3, +5 half-steps." since the formula text counts from the root. Root position and every other drill kind are unchanged. Tests: one per inversion (C major 1st and 2nd, F m7 3rd) plus root position.
 
-### P4-T11: Learn explains what it shows (the user, 2026-12-04) [built 2026-12-04, manual check pending]
+### P4-T11: Learn explains what it shows (the user, 2026-12-04) [done 2026-12-10, taste expired]
+_Manual check (2026-12-10): expired, default kept._
 **Depends on:** none (`LearnPanel` and a pure helper; rebase over P4-T7's tag colours). **Model:** Opus.
 
 Under Learn's selected chord or scale, a short plain explanation of how it is built, in words and note names, no notation:
@@ -148,7 +151,8 @@ Scale degree, call and response, and find the key mark their hint keys in the pl
 
 **Built:** `degreeKey(note, semitones)` in `src/practice/ear/shell.ts` gives a hint key its label and its degree, by the degree's number (`degreeOfNumber`, as Learn's rows colour their tones), so ♭3 is a 3rd's, 2 a 9th's, 4 and 6 the extensions', and the blues ♭5 a 5th's. Scale degree and call and response build every hint key with it; find the key's answer is home in the root's colour, and its three `?` keys stay plain, since home's colour would answer. The label text is unchanged. The e2e samples the tag 10px left of its centre, off the label (the dev `pianoKey` samples the centre, where a label sits). Automated: `degree.test.ts`, `phrase.test.ts` (the blue pool's ♭3 and ♭7), `key.test.ts`, `ear.spec.ts` (home's tag is the `--deg-r` token; it fails without the change) in Chromium and Firefox. No manual check: the colours are checked automatically, and P4-T7's taste step covers the palette.
 
-### P4-T13: An exercise's verdict at reading size (from P4-T9) [built 2026-12-04, manual check pending]
+### P4-T13: An exercise's verdict at reading size (from P4-T9) [done 2026-12-10, taste expired]
+_Manual check (2026-12-10): expired, default kept._
 **Depends on:** P4-T9. **Model:** Opus.
 
 An exercise's verdict is a 16px line under the roll, with no live region, and the run's line in the top bar is cut at 1280 while the Takes card says "No takes yet". Show the verdict at Comp's reading size (22–28px, `aria-live="polite"`), two lines at most at 1280×720, its height reserved so the "Landed on a tag" swap doesn't jump; fit the run's line at 1280 and let the card say what the run listens for. Measured with the longest name and verdict at both sizes; `exercises.spec.ts` keeps its text prefixes. Manual check: one taste step from the stand.

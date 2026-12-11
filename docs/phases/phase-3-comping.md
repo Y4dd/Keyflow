@@ -157,7 +157,8 @@ The user's pick: **After hours**, its layout and design, with two changes. Its b
 
 **Cleanup (2026-12-04):** Espresso is the only ground. The Ground select, the Soot and Midnight blocks, `setGround`, ChordAlong's re-read dependency and the select's e2e steps are gone; `main.tsx` calls `loadPalette()` once at startup. An old `keyflow-ground` value in localStorage is never read, so it is harmless. Automated in `theme.spec.ts`; no manual check.
 
-### P3-T16: Comp's finished run (P3-T10's fix task F1) [built 2026-12-04, manual check deferred by the user]
+### P3-T16: Comp's finished run (P3-T10's fix task F1) [done 2026-12-10, taste expired]
+_Manual check (2026-12-10): expired, default kept (the marks and result as built)._
 **Depends on:** P3-T12 (the result line's content), P3-T13 (the same Comp row), P3-T15 (the theme). **Model:** Opus.
 
 F1 in [`docs/design/audit-2026-12-04.md`](../design/audit-2026-12-04.md): the finished run's result shown large and led by a count rather than a rating word, bigger marks, and a list of misses a screen reader can read. Its "disabled options say why" item went to P3-T13.
