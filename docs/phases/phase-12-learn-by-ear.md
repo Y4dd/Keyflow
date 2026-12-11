@@ -1,0 +1,94 @@
+# Phase 12: Learn by Ear
+
+**Status:** see `PLAN.md`. **Depends on:** Phase 7 (Today), Phase 10 (the jazz sets), Phase 11 (the ladders and Apply from open material). **Read first:** `CLAUDE.md`, [`../architecture.md`](../architecture.md), [`../learning-design.md`](../learning-design.md) (the Instructional-design checklist), and the research behind this phase: [`../design/research-2026-12-10-curriculum.md`](../design/research-2026-12-10-curriculum.md) and [`../design/research-2026-12-10-sound-coherence.md`](../design/research-2026-12-10-sound-coherence.md).
+
+## Goal
+
+After a 30-minute Today (2026-12-10), the user said: "I'm playing the music by looking at it but I'm not actually learning, understanding or retaining information. The only information I retain is during the start of the session where I'm quizzed." In Jam and Three-note solo the keys tag and name every chord tone half a beat early, so nothing has to come from memory; the opening quiz is the one part played dark. This phase makes the practice blocks work the way the quiz does — hear it, name it, play it with the keys dark — and makes the backing sound like one band, as the user asked after P10-T3 and P10-T4.
+
+## In scope
+- Today's practice blocks starting with the keys dark, with help asked for and counted (the user, 2026-12-10).
+- "Answer the groove": call and response inside a groove.
+- Three-note solo graded on three notes the learner names first.
+- Hearing a comp before playing it (the user, P3-T17's check).
+- Degree numerals on the keys you've played (the user, 2026-12-10).
+- Softer brushes and a cleaner Club set; one shared room and a cleaner mix for the band.
+- The phase's design round.
+
+## Out of scope
+- The microphone: singing stays an ungraded cue.
+- The research's ranks 4, 6, 7, 8 and 9 (the carry-over check, the lick ladder by ear, the guide-tone exercise, the sing cue, moving the restriction exercises): they go to `docs/backlog.md` for the next phase.
+- Free Jam's help level: it keeps the learner's saved level (the user, 2026-12-10).
+- Bus compression on the groove (about 6 ms of latency would make the calibration stale).
+
+---
+
+## Tasks
+
+**Order** (planned 2026-12-10): wave 1 is P12-T1, P12-T4 and P12-T5, which share no file (Today and the exercises; Comp; the jazz kit and keys). P12-T2 and P12-T3 follow P12-T1 (they build on its dark start and its hint argument), P12-T7 follows P12-T1 (both touch what the keys draw), and P12-T6 follows P12-T5 (both touch the jazz kit's sound). P12-T8 last. Every learner-facing line follows the Instructional-design checklist.
+
+### P12-T1: Today's practice starts with the keys dark
+**Depends on:** P11-T1. **Model:** Opus.
+
+The research's rank 1. An Apply block in Today, and any soloing exercise it runs, starts with Help on the keys **Off**, whatever the saved level; free Jam keeps the saved level (the user's choice, 2026-12-10).
+- A **Show the keys** button lights the saved level for one bar (or while held — the builder's call) and logs the run's hint level, which caps the rating at Hard, as Comp's help does.
+- `exerciseResult` takes the hint level in place of 0, so an exercise gets a third rating (Hard) beside met and not yet. Today an exercise logs "no help used" whatever the keys showed; that ends.
+- `learning-design.md` gets one line: practice blocks start dark, help is asked for and counted.
+- **Automated:** unit tests for the hint level reaching the rating; e2e: a Today Apply block opens with no tags drawn, Show the keys draws them for a bar and the run logs a hint, free Jam still opens at the saved level.
+- **Manual:** one must-pass step (a Today block from the stand: dark at the start, the button lights the keys, and the result says help was used).
+
+### P12-T2: Answer the groove
+**Depends on:** P12-T1. **Model:** Opus.
+
+The research's rank 2. An opt-in exercise in Jam, and an early learner's second Apply block in Today in place of the ungraded jam: the groove plays a 1–2 bar call from today's degrees in its key, then leaves the same length of gap for you to play it back, keys dark.
+- Graded by `ear/phrase.ts`'s note matching; the call's length adapts as `phraseLength` does. Its pools are major-key only, so it gains a minor-pentatonic pool (1 ♭3 4 5 ♭7) for the funk and soul grooves.
+- The call is scheduled on the groove's transport, as the lick's Listen is, and voiced on a sound that sits apart from the learner's lead.
+- After each answer, the call's degrees are named ("1, ♭3, 5"), so the naming comes after the try.
+- Runs on the 16th-swing grooves only (the swing-8 grooves have no phrase drills, P10-T4).
+- **Automated:** pure tests for the pentatonic pool and the grading; e2e through the simulated source: a call plays, a correct answer rates, a wrong note is named.
+- **Manual:** must-pass (the call and gap feel in time on the real keyboard, nothing hangs) and taste (the call's sound and length).
+
+### P12-T3: Three-note solo: name your three, then play
+**Depends on:** P12-T1. **Model:** Opus.
+
+The research's rank 3. Before the run, the count-in asks you to play your three notes once, keys dark, and names them as degrees ("You chose 1, ♭3 and 5"). The run is graded on those three (`checkExercise('three')` takes the chosen set). After the run, one question answered on the keys: "Which did you land on most?"
+- **Automated:** unit tests for the chosen-set grading and the question; e2e through the simulated source.
+- **Manual:** one must-pass step (the choosing step reads from the stand and the grade matches what was played).
+
+### P12-T4: Hear it before you comp (the user, P3-T17's check)
+**Depends on:** P11-T3. **Model:** Opus.
+
+"We should include a hear-it run, because you might not be able to do a comp using strictly visualization." In Comp, a **Hear it** run in which the app plays the chosen progression in the chosen rhythm and voicing over the groove, once round, with each chord's block lighting as it sounds; then the learner's run starts. It's offered before a progression's first run on each rung of the ladder, and on request after. Hear it is never logged or graded.
+- **Automated:** e2e: Hear it plays every change in the chosen rhythm (the audio engine's event log), then the learner's run starts; nothing is logged.
+- **Manual:** must-pass (the hear-it run in time with the groove, no stuck chords on Stop) and taste (where the button sits).
+
+### P12-T5: Softer brushes and a cleaner Club set
+**Depends on:** P10-T3. **Model:** Opus.
+
+The user, P10-T3's check: "Sounds need to be a bit cleaner, the brushes are too harsh." The sound research finds the brush swish and tap are pink noise through wide band-passes centred at 2.2 and 3.2 kHz, inside the 2–5 kHz band the ear is most sensitive to, loud and with a click at the start; and the "mellow" EP sits at Brightness 1, the knob's maximum.
+- Lower and narrow the brushes' band, soften their attack and level; darken the backing EP; measure each change offline (spectrum in 2–5 kHz, the attack's peak) before and after, and record the numbers.
+- The brush voicing itself is a taste call: build 3 candidates beside today's (selectable for one audition step), the pick stays and the rest go.
+- **Manual:** taste (the brushes and the EP over Medium swing and Brushes ballad).
+
+### P12-T6: One room for the band
+**Depends on:** P12-T5. **Model:** Opus.
+
+The sound research's ranks 2 to 5: the parts sit in separate spaces (the brushes' own Freeverb, the grand's own reverb, everything else dry), nothing is panned and nothing high-passes the keys.
+- One shared short room on a send, with filtered returns, replacing the per-part rooms; a high-pass on the chords bus; light panning for keys and cymbals so the lead keeps the middle.
+- The sound audit measures both channels before any panning (it reads only the left today) and gains K-weighted loudness; the backing keeps today's headroom for the live lead. Re-measure the jazz grooves' pinned drum levels.
+- The amounts (room size, send levels, pan widths) are a taste call: 3 candidate mixes beside today's, one audition step across a funk, a soul and a jazz groove; the pick stays and the rest go.
+- **Automated:** offline renders: no part clips, loudness and headroom hold, each part's level within its target.
+- **Manual:** must-pass in Chrome and Firefox (no clicks or dropouts, the lead sits on top) and taste (the mix).
+
+### P12-T7: Degree numerals on the keys you play (the user, 2026-12-10)
+**Depends on:** P12-T1. **Model:** Opus.
+
+Each chord tone's tag keeps its colour; a key you've just played shows its degree in Roman numerals (root I, 3rd III, 5th V, 7th VII, as the user asked) for a bar, as feedback after the try (the user's choice, 2026-12-10, from the research's rank 5). Tags ahead of the play keep only their colour and note name.
+- Roman numerals also name chords in this app (ii7, V7), so the numeral always sits with the key's note name, never alone; the builder decides how a ♭3 or ♭7 is written and records it.
+- **Automated:** e2e: a played chord tone shows its numeral for a bar, an unplayed one doesn't.
+- **Manual:** taste (readable from the stand, not mistaken for a chord numeral).
+
+### P12-T8: Design round (phase end)
+**Depends on:** P12-T1 to P12-T7. **Model:** Opus.
+
+One Impeccable audit of the phase's screens (a dark Today block with Show the keys, Answer the groove, Three-note solo's choosing step, Comp's Hear it, the played-key numerals), at most three fix tasks, the rest to `docs/backlog.md`.
