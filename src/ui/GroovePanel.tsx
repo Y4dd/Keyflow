@@ -41,7 +41,7 @@ import { STEP_NAMES, stepShape, type CompStep } from '../practice/comprun.ts'
 import { HelpTip } from './HelpTip.tsx'
 import { useLocked } from './useLocked.ts'
 import { jamLine } from './jamLine.ts'
-import { DEGREE_SETS, useViewStore, view, type DegreeSet } from '../state/view.ts'
+import { useViewStore, view } from '../state/view.ts'
 import type { Degree } from '../music/degrees.ts'
 import type { Look } from './canvas/keys.ts'
 
@@ -393,7 +393,6 @@ export function Transport() {
   const [min, max] = tempoRange(g)
   const { wheels: wheelsNow, help } = useHelp()
   const look = useViewStore((s) => s.look)
-  const degrees = useViewStore((s) => s.degrees)
   const route = useRoute()
   const recording = useTakesStore((s) => s.recording)
   const replaying = useTakesStore((s) => s.replaying !== null)
@@ -626,23 +625,6 @@ export function Transport() {
               ))}
             </p>
           )}
-          {/* shortcut: P4-T7's audition, removed with the colours not picked */}
-          <label className="field">
-            Tag colours
-            <select
-              value={degrees}
-              onChange={(e) => {
-                view.setDegrees(e.target.value as DegreeSet)
-                blur(e)
-              }}
-            >
-              {Object.entries(DEGREE_SETS).map(([id, name]) => (
-                <option key={id} value={id}>
-                  {name}
-                </option>
-              ))}
-            </select>
-          </label>
           <span className="tipped">
             <label className="check">
               <input

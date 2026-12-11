@@ -3378,26 +3378,6 @@ button kbd {
   min-width: 7.5em;
 }
 
-/* P4-T7's audition: Neon is :root's; the pick becomes :root's and these blocks go. Guide tones
-   keeps the frame (R, 5) quiet and the 3rd and 7th loud; Chalk is soft pastel stickers. */
-:root[data-degrees='guide'] {
-  --deg-r: #e3bd8a;
-  --deg-3: #e289f0;
-  --deg-5: #eee4cf;
-  --deg-7: #3fe4ec;
-  --deg-9: #dcf278;
-  --deg-ext: #6c84c3;
-}
-
-:root[data-degrees='chalk'] {
-  --deg-r: #ffc298;
-  --deg-3: #e8a2e5;
-  --deg-5: #a8face;
-  --deg-7: #95ddf7;
-  --deg-9: #9d94d9;
-  --deg-ext: #adaf83;
-}
-
 /* P5-T3's key line: the likeliest keys as chips, a menu for any other, and a line of words. */
 .song-key {
   display: flex;

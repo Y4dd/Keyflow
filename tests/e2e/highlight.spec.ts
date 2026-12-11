@@ -330,8 +330,7 @@ test('the computer-key letters show only while no MIDI keyboard is connected (D6
   await expect.poll(() => image(page)).toBe(connected)
 })
 
-// P4-T7: each chord tone's tag wears its degree's colour, from the theme's tokens, and the
-// audition's Tag colours select changes them at once.
+// P4-T7: each chord tone's tag wears its degree's colour, from the theme's tokens.
 test('chord tones’ tags are coloured by degree', async ({ page }) => {
   await open(page)
   await wheels(page, 'No names')
@@ -370,10 +369,5 @@ test('chord tones’ tags are coloured by degree', async ({ page }) => {
       )
     })
     .toBe(true)
-
-  await card(page).getByRole('combobox', { name: 'Tag colours' }).selectOption({ label: 'Chalk' })
-  const chalk = await tokens()
-  expect(chalk.r).not.toEqual(neon.r)
-  await expect.poll(tags).toContainEqual(chalk.r)
   await expect(card(page).locator('.degree-key [data-degree]')).toHaveCount(6)
 })

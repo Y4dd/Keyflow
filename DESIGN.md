@@ -205,7 +205,7 @@ A restrained warm-dark ground with a few committed sticker colours; every colour
 Each fills its sleeve art, its zone strip over the keyboard, the keys it lights, and the accent of its sliders (via `--sound` set by `data-sound`). The sleeve art may use one deeper shade of its own colour plus `bone` and `bin` (`src/ui/Sleeve.tsx`).
 
 ### Degree colours (P4-T7)
-- **`deg-r`, `deg-3`, `deg-5`, `deg-7`, `deg-9`, `deg-ext`:** a chord tone's tag on the canvas keyboard, by its degree in the chord (or a scale's tone in Learn and a scale drill: a 2nd takes the 9th's, a 4th and 6th the extensions'), wherever a tag shows, and the key of them in Groove options. Light stickers with `bin` text (4.5:1 or more), none red, each apart from every sound colour and from each other (`palette.test.ts`). Nothing else wears them. Three sets are auditioned (Neon at `:root`, Guide tones and Chalk as `data-degrees` blocks; the Tag colours select in Groove options) until the user's pick.
+- **`deg-r`, `deg-3`, `deg-5`, `deg-7`, `deg-9`, `deg-ext`:** a chord tone's tag on the canvas keyboard, by its degree in the chord (or a scale's tone in Learn and a scale drill: a 2nd takes the 9th's, a 4th and 6th the extensions'), wherever a tag shows, and the key of them in Groove options. Light stickers with `bin` text (4.5:1 or more), none red, each apart from every sound colour and from each other (`palette.test.ts`). Nothing else wears them. One set, Neon, at `:root`.
 
 ### Neutral
 - **Crate Wood** (`bin`): page ground, a warm dark (P3-T15: After hours' black, softened so it belongs with the kraft and bone); also the text on every sticker and the primary button.
