@@ -175,3 +175,10 @@ One Impeccable audit of the phase's screens (a dark Today block with Show the ke
 - **One fix task:** at 1280×720 a Today block keeps Show the keys in the transport, which wraps to two rows, so a two-line verdict and the landing question overflow Takes and the verdict goes under the roll.
 - **One question for the user, at P12-T7's taste step:** a played key reads III while the words name it ♭3 (the three-note lines, the landing reply, Learn's keys). That breaks the checklist's rule 1, but I/III/V was the user's ask, so it isn't a fix task.
 - **Learn's Compare in Slots** (7ba94f4) fits at both sizes with a 7th's two-line title. The plain chord's pin has no words when held, which went to the backlog with three other small findings.
+
+### P12-T9: A Today block's result fits at 1280×720 (P12-T8's fix task 1)
+**Depends on:** P12-T8. **Model:** Opus.
+
+In a Today block, Show the keys stays in the transport, which at 1280 pushes Groove options to a second row. After a three-note run, the two-line verdict and the landing question then overflow the Takes card by 33 px, and the verdict sits under the take's roll, unreadable (the audit, [`design/audit-2026-12-10-p12.md`](../design/audit-2026-12-10-p12.md)). Make it fit at 1280×720 with the question showing; the builder picks how.
+- **Automated:** `groove.spec`'s one-row test adds a Today block; a fit check on a Today three-note result with the question showing, and on Answer the groove's result in a Today block, at 1280×720 and 1536×730.
+- **Manual:** none.
