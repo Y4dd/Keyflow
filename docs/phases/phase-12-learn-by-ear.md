@@ -166,7 +166,12 @@ Each chord tone's tag keeps its colour; a key you've just played shows its degre
 - **Never alone:** the numeral sits 22 px above the name's place (16 px with Spotlight), where Learn's second line goes. When the help level hides names (Off, the keys dark, or Chord tones), the played key's name is drawn with it.
 - **What counts:** a note-on whose pitch class is a tone of the chord drawn in the last frame, while the jam's highlighting shows (Jam, or Song over its chart; never under a drill). It is shown for one bar at the groove's tempo (a `shortcut` in Song), or until the chord changes, since it named the note in the chord it was played on. It shows with the keys dark too: it is feedback after the press, as the user chose, and the sound has already told whether the note fits. The taste step plays it with help Off. The canvas keeps the played notes itself and redraws when the next one's bar is over, so there are no React re-renders. `data-played` on the canvas lists them for e2e.
 
-### P12-T8: Design round (phase end)
+### P12-T8: Design round (phase end) [done 2026-12-10]
 **Depends on:** P12-T1 to P12-T7. **Model:** Opus.
 
 One Impeccable audit of the phase's screens (a dark Today block with Show the keys, Answer the groove, Three-note solo's choosing step, Comp's Hear it, the played-key numerals), at most three fix tasks, the rest to `docs/backlog.md`.
+
+**Built:** the audit is [design/audit-2026-12-10-p12.md](../design/audit-2026-12-10-p12.md), with its cited shots. It scored 15/20 (Good): on-theme, no red, no notation, the detector clean, and every state fits at 1536×730.
+- **One fix task:** at 1280×720 a Today block keeps Show the keys in the transport, which wraps to two rows, so a two-line verdict and the landing question overflow Takes and the verdict goes under the roll.
+- **One question for the user, at P12-T7's taste step:** a played key reads III while the words name it ♭3 (the three-note lines, the landing reply, Learn's keys). That breaks the checklist's rule 1, but I/III/V was the user's ask, so it isn't a fix task.
+- **Learn's Compare in Slots** (7ba94f4) fits at both sizes with a 7th's two-line title. The plain chord's pin has no words when held, which went to the backlog with three other small findings.
