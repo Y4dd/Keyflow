@@ -32,6 +32,7 @@ function onTarget(): SoundAudit {
         id: 'g',
         stems: {} as SoundAudit['grooves'][number]['stems'],
         mix: { rmsDb: -20, peak: 0.5, centroidHz: 400, bandsDb: bands(-26, 6, 0) },
+        lufs: -20,
       },
     ],
     over: ROLES.map(({ id, role }) => ({
@@ -47,6 +48,18 @@ function onTarget(): SoundAudit {
 describe('the sound set’s target (P7-T4)', () => {
   it('finds nothing to fix in a set on target', () => {
     expect(targetMisses(onTarget())).toEqual([])
+  })
+
+  it('holds each groove’s loudness to today’s (P12-T6)', () => {
+    const a = onTarget()
+    const g = a.grooves[0]!
+    g.id = 'medium-swing'
+    g.stems = { drums: { rmsDb: TARGET.drums.at['medium-swing'] } } as typeof g.stems
+    const loud = (m: string) => m.endsWith('loudness')
+    g.lufs = TARGET.lufs.at['medium-swing']! + 0.5
+    expect(targetMisses(a).filter(loud)).toEqual([])
+    g.lufs = TARGET.lufs.at['medium-swing']! - 2
+    expect(targetMisses(a).filter(loud)).toEqual(['medium-swing loudness'])
   })
 
   it('lets a brushes groove be darker than a funk one (P12-T5)', () => {
@@ -85,7 +98,12 @@ describe('the sound set’s target (P7-T4)', () => {
       centroidHz: 500,
       bandsDb: [],
     }
-    a.grooves[0] = { ...a.grooves[0]!, id: 'soul-groove', stems: { ...a.grooves[0]!.stems, drums } }
+    a.grooves[0] = {
+      ...a.grooves[0]!,
+      id: 'soul-groove',
+      stems: { ...a.grooves[0]!.stems, drums },
+      lufs: TARGET.lufs.at['soul-groove']!,
+    }
     a.kit.push(...a.kit.map((k) => ({ ...k, kit: 'soul' as const, rmsDb: k.rmsDb - 30 })))
     expect(targetMisses(a)).toEqual([])
     a.grooves[0].stems.drums.rmsDb += TARGET.drums.spread

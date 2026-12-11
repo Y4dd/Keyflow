@@ -121,7 +121,7 @@ The user, P10-T3's check: "Sounds need to be a bit cleaner, the brushes are too 
 
   Mellow EP, at velocity 0.8: presence (2k band over RMS) −19.7 → −23.8 dB, peak 0.284 → 0.225; in Medium swing its chords stem's 2k band −56.3 → −62.0.
 
-### P12-T6: One room for the band
+### P12-T6: One room for the band [built 2026-12-10, manual check pending]
 **Depends on:** P12-T5. **Model:** Opus.
 
 The sound research's ranks 2 to 5: the parts sit in separate spaces (the brushes' own Freeverb, the grand's own reverb, everything else dry), nothing is panned and nothing high-passes the keys.
@@ -130,6 +130,28 @@ The sound research's ranks 2 to 5: the parts sit in separate spaces (the brushes
 - The amounts (room size, send levels, pan widths) are a taste call: 3 candidate mixes beside today's, one audition step across a funk, a soul and a jazz groove; the pick stays and the rest go.
 - **Automated:** offline renders: no part clips, loudness and headroom hold, each part's level within its target.
 - **Manual:** must-pass in Chrome and Firefox (no clicks or dropouts, the lead sits on top) and taste (the mix).
+
+**Built:** Manual check: [`docs/manual-tests/P12-T6.md`](../manual-tests/P12-T6.md), run in the same sitting as P12-T5's.
+- **The structure** is in `createMixBuses` (`src/audio/tone/mixer.ts`), which the engine and every render share. One `Tone.Reverb` (1 s, 15 ms pre-delay) sits on a send, and its return goes through a 200 Hz high-pass and a low-pass into the groove. The drums and chords buses send to it after their level and mute; the bass stays dry, so the audit's "your bass" subtraction stays exact. The chords bus gets a 12 dB/oct high-pass and a balance; the kit's hats and ride get their own balance. The dry path is the same nodes in every mix, so nothing adds delay.
+- **Four mixes** under Groove options → **Room** (`BAND_MIXES`, threaded like P12-T5's Brushes): **Club room** (the default, so it ships if the step expires), **Close**, **Warm room** and **Today's** (the control). Each sets per genre (funk, or jazz for a jazz backing) the drums and chords sends (funk 0.06–0.22, jazz 0.18–0.42; about 0.3 matches the grand's old room), the chords' and cymbals' spread (funk 0.1–0.22, jazz 0.2–0.4, chords right and cymbals left), the chords' high-pass (100–130 Hz) and the return's top (5.5–3.8 kHz). One room size for all: a new decay rebuilds the impulse mid-play.
+- **The parts' own rooms:** in every mix but Today's, the brushes' Freeverb and the comping grand's reverb go dry (their wet goes to 0, so nothing rebuilds), and the shared room takes their place. The ear prompts' grand keeps its room. P7-T5's candidate kit sets keep theirs, since their audition is still pending. Your synth stays out of the room: its bus also carries the drills and the ear prompts (a `shortcut:`).
+- **The balance law:** the far side comes down by |pan|, and the near side comes up so the power holds. At 0 it passes mono and stereo alike unchanged; a StereoPanner drops a mono source 3 dB a side. A plain balance (far side down, near side unchanged) made the band about 1.5 dB quieter as it spread, so your bass read too loud over Medium swing.
+- **Today's control** matches today's renders to 0.0 dB, with one exception: a 10 Hz high-pass on the chords, in every mix, removes Mellow EP's DC offset. Its 1:1 FM puts a sideband at 0 Hz, which made up about 3 dB of its measured level in Medium swing and is inaudible. The tines sounds' own DC, which also inflates Mellow EP's audit numbers as your sound, goes to the backlog (in the task report).
+- **The audit now reads both sides:** RMS and bands as the power average of left and right, peaks as the louder side's, kit voices, your bass's subtraction and the limiter check included. With the same sounds, levels hold within 0.2 dB, but the reverbs' and noise's right sides raised some peaks over the limiter by up to 4 dB (all still under its 3 dB limit). `renderGroove` checks peaks and dropouts on every side, and the dropout test renders in stereo.
+- **Loudness:** `loudnessLufs` (BS.1770-4: K-weighting derived for the render's rate as libebur128 does, 400 ms blocks, both gates) is unit-tested against the standard's 48 kHz coefficients and its −3.01 LUFS one-sided sine. The new `TARGET.lufs` holds every groove's mix within 1 LU of today's mix, so the backing keeps its headroom.
+- **Measured** (Today's → Club room; LUFS, drums and chords stems RMS dBFS):
+
+  | Groove | Loudness | Drums | Chords |
+  |---|---|---|---|
+  | Electro-funk vamp | −23.6 → −23.6 | −31.5 → −31.5 | −29.7 → −29.1 |
+  | Soul groove | −25.6 → −25.5 | −33.5 → −33.5 | −33.2 → −32.6 |
+  | Slow jam | −26.6 → −26.4 | −34.6 → −34.6 | −35.4 → −34.6 |
+  | Neo-soul drift | −26.5 → −26.4 | −34.2 → −34.2 | −34.9 → −34.1 |
+  | Brushes ballad | −26.7 → −26.1 | −40.0 → −40.7 | −32.2 → −30.6 |
+  | Medium swing | −24.4 → −24.4 | −37.1 → −37.8 | −35.3 → −34.9 |
+  | Minor walk | −24.1 → −23.5 | −37.9 → −38.5 | −31.0 → −29.3 |
+
+  The jazz drums came down about 0.7 dB because the brushes' own room is gone, so `TARGET.drums.at` moved to Club's values (−40.7, −37.8, −38.5). Every candidate's full audit passes, and so do P12-T5's brush candidates under Club. The largest push past the limiter's threshold went from 1.4 to 1.7 dB (the limit is 3).
 
 ### P12-T7: Degree numerals on the keys you play (the user, 2026-12-10) [built 2026-12-10, manual check pending]
 **Depends on:** P12-T1. **Model:** Opus.

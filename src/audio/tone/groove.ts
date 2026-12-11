@@ -24,7 +24,8 @@ import {
 import { BAR_TICKS, barEvents, countInEvents, type GrooveEvent } from '../../grooves/schedule.ts'
 import { createClick, createDrumKit, kitSpec, type DrumKit } from './drums.ts'
 import type { Instrument } from './instrument.ts'
-import type { GroovePartPreset } from './mixer.ts'
+import { BAND_MIX, type Genre, type GroovePartPreset, type MixBuses } from './mixer.ts'
+import { DEFAULT_BAND_MIX, type BandMixId } from '../mixer.ts'
 
 export type GroovePart = 'bass' | 'chords'
 
@@ -44,6 +45,8 @@ export interface GrooveSettings {
   kitSet?: KitSetId
   /** shortcut: P12-T5's audition of brush voicings; goes with the ones not picked. */
   brushes?: BrushSetId
+  /** shortcut: P12-T6's audition of band mixes; goes with the ones not picked. */
+  bandMix?: BandMixId
   /** Jam's scale follows the groove's chords, when it can (P10-T6): off, one scale is picked. */
   chordScales?: boolean
   /** Comp's Hear it (P12-T4): chords-part notes at groove ticks, in the key, with the groove. */
@@ -91,6 +94,8 @@ export function createGroovePlayer(options: {
   onStart(time: number): void
   /** A groove that follows its chords moves Jam's scale at `time`, a chord's change (P10-T6). */
   onScale?(scale: number[], time: number): void
+  /** The band's shared room and spread (P12-T6), set for each groove's genre. */
+  band?: MixBuses['band']
 }): GroovePlayer {
   const transport = Tone.getTransport()
   // The schedule's ticks assume Tone's default PPQ.
@@ -208,11 +213,26 @@ export function createGroovePlayer(options: {
         once((time) => settings?.chordScales !== false && onScale(c.scale, time), c.tick + offset)
   }
 
+  /** The band mix for this groove's genre: the room, the spread and which own rooms stay on. */
+  function chooseMix(s: GrooveSettings) {
+    const id = s.bandMix ?? DEFAULT_BAND_MIX
+    const mix = BAND_MIX[id]
+    const genre: Genre = (s.groove.parts ?? 'funk') === 'funk' ? 'funk' : 'jazz'
+    const now = context.immediate()
+    options.band?.set(id, genre, now)
+    drums?.kit.setCymbalPan(mix.pan[genre].cymbals, now)
+    // only the brushes' room goes to the shared one: P7-T5's kit sets keep theirs (their audition)
+    drums?.kit.setOwnRoom(mix.ownRooms || (s.kit ?? kitOf(s.groove)) !== 'brushes', now)
+    // the comping grand's own room (the ear prompts' grand is another instrument)
+    if (parts?.chords.preset.kind === 'sampled') parts.chords.setKnob('ownRoom', +mix.ownRooms)
+  }
+
   function apply(next: GrooveSettings) {
     settings = next
     groove = transpose(next.groove, next.tonic - next.groove.key.tonic)
     chooseKit(next, next.groove)
     chooseParts(next.groove)
+    chooseMix(next)
     transport.bpm.value = next.bpm
   }
 

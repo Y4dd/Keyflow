@@ -255,3 +255,80 @@ export function noteShape(
     release: gone ? gone[0] - off : null,
   }
 }
+
+/**
+ * ITU-R BS.1770's K-weighting at `rate`: a high shelf (+4 dB above about 1.7 kHz, the head) and a
+ * high-pass at about 38 Hz, as biquads [b0, b1, b2, a1, a2] (a0 = 1). Derived for any rate from the
+ * analogue prototype; at 48 kHz they are the standard's published ones.
+ */
+export function kWeighting(rate: number): [number[], number[]] {
+  // libebur128's derivation, from the standard's analogue prototype
+  const [g, q1, f1] = [3.999843853973347, 0.7071752369554196, 1681.974450955533]
+  const vh = 10 ** (g / 20)
+  const vb = vh ** 0.4996667741545416
+  const k1 = Math.tan((Math.PI * f1) / rate)
+  const s0 = 1 + k1 / q1 + k1 * k1
+  const shelf = [
+    (vh + (vb * k1) / q1 + k1 * k1) / s0,
+    (2 * (k1 * k1 - vh)) / s0,
+    (vh - (vb * k1) / q1 + k1 * k1) / s0,
+    (2 * (k1 * k1 - 1)) / s0,
+    (1 - k1 / q1 + k1 * k1) / s0,
+  ]
+  const [q2, f2] = [0.5003270373238773, 38.13547087602444]
+  const k2 = Math.tan((Math.PI * f2) / rate)
+  const h0 = 1 + k2 / q2 + k2 * k2
+  // the numerator is 1, −2, 1 (the −0.691 dB constant allows for the gain)
+  const highpass = [1, -2, 1, (2 * (k2 * k2 - 1)) / h0, (1 - k2 / q2 + k2 * k2) / h0]
+  return [shelf, highpass]
+}
+
+function biquad(x: ArrayLike<number>, [b0, b1, b2, a1, a2]: number[]): Float64Array {
+  const y = new Float64Array(x.length)
+  let [x1, x2, y1, y2] = [0, 0, 0, 0]
+  for (let i = 0; i < x.length; i++) {
+    const v = b0! * x[i]! + b1! * x1 + b2! * x2 - a1! * y1 - a2! * y2
+    ;[x2, x1, y2, y1] = [x1, x[i]!, y1, v]
+    y[i] = v
+  }
+  return y
+}
+
+/**
+ * Integrated loudness, LUFS (ITU-R BS.1770-4): each side K-weighted, 400 ms blocks every 100 ms,
+ * gated at −70 LUFS and then 10 LU under the gated blocks' loudness; left and right weigh 1.
+ * Null for silence or under one block.
+ */
+export function loudnessLufs(
+  sides: readonly ArrayLike<number>[],
+  rate: number,
+  from: number,
+  to: number,
+): number | null {
+  const [shelf, highpass] = kWeighting(rate)
+  const weighted = sides.map((s) =>
+    biquad(
+      biquad(Array.prototype.slice.call(s, Math.round(from * rate), Math.round(to * rate)), shelf),
+      highpass,
+    ),
+  )
+  const n = weighted[0]?.length ?? 0
+  const block = Math.round(0.4 * rate)
+  const step = Math.round(0.1 * rate)
+  const powers: number[] = []
+  for (let start = 0; start + block <= n; start += step) {
+    let p = 0
+    for (const y of weighted) {
+      let sum = 0
+      for (let i = start; i < start + block; i++) sum += y[i]! * y[i]!
+      p += sum / block
+    }
+    powers.push(p)
+  }
+  const lufs = (p: number) => -0.691 + 10 * Math.log10(p)
+  const mean = (ps: number[]) => ps.reduce((s, p) => s + p, 0) / ps.length
+  const loud = powers.filter((p) => lufs(p) > -70)
+  if (loud.length === 0) return null
+  const gate = lufs(mean(loud)) - 10
+  return lufs(mean(loud.filter((p) => lufs(p) > gate)))
+}

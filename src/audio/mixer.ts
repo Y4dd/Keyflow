@@ -19,6 +19,20 @@ export interface MixerSettings {
   youPlayBass: boolean
 }
 
+/**
+ * P12-T6's taste round: how the band shares one room and spreads out (src/audio/tone/mixer.ts),
+ * auditioned under Groove options. Today's is the control: the parts' own rooms, nothing panned.
+ * shortcut: the audition's candidates; the pick stays as the band's one mix and the rest go.
+ */
+export const BAND_MIXES = [
+  { id: 'club', name: 'Club room' },
+  { id: 'close', name: 'Close' },
+  { id: 'warm', name: 'Warm room' },
+  { id: 'today', name: 'Today’s (control)' },
+] as const
+export type BandMixId = (typeof BAND_MIXES)[number]['id']
+export const DEFAULT_BAND_MIX: BandMixId = 'club'
+
 export const MIN_LEVEL_DB = -24
 export const MAX_LEVEL_DB = 6
 

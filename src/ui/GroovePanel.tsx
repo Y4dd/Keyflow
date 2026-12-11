@@ -1,5 +1,11 @@
 import { Fragment, useEffect, useRef, type ChangeEvent } from 'react'
-import { MAX_LEVEL_DB, MIN_LEVEL_DB, type Channel } from '../audio/mixer.ts'
+import {
+  BAND_MIXES,
+  MAX_LEVEL_DB,
+  MIN_LEVEL_DB,
+  type BandMixId,
+  type Channel,
+} from '../audio/mixer.ts'
 import type { BackingPresetId, PresetId } from '../audio/presets/types.ts'
 import { audio, useAudioStore } from '../state/audio.ts'
 import { GROOVES } from '../grooves/library.ts'
@@ -396,6 +402,7 @@ export function Transport() {
   const { grooveId, tonic, bpm, loop, countIn, playing, scale, prog, step, solo, kit, kitSet } =
     useGrooveStore()
   const brushes = useGrooveStore((s) => s.brushes)
+  const bandMix = useGrooveStore((s) => s.bandMix)
   const eachChord = useGrooveStore((s) => s.chordScales)
   // a Today block's keys start dark (P12-T1); Show the keys lights them for a bar
   const dark = useGrooveStore((s) => s.dark)
@@ -651,6 +658,23 @@ export function Transport() {
               {BRUSH_SETS.map((k) => (
                 <option key={k.id} value={k.id}>
                   {k.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          {/* shortcut: P12-T6's audition, removed with the band mixes not picked */}
+          <label className="field">
+            Room
+            <select
+              value={bandMix}
+              onChange={(e) => {
+                groove.setBandMix(e.target.value as BandMixId)
+                blur(e)
+              }}
+            >
+              {BAND_MIXES.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.name}
                 </option>
               ))}
             </select>

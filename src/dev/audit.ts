@@ -4,7 +4,13 @@
 // samples. tests/e2e/sound-audit.spec.ts runs it and holds it to src/dev/soundTarget.ts.
 
 import * as Tone from 'tone'
-import { DEFAULT_MIXER, type Channel, type MixerSettings } from '../audio/mixer.ts'
+import {
+  DEFAULT_BAND_MIX,
+  DEFAULT_MIXER,
+  type BandMixId,
+  type Channel,
+  type MixerSettings,
+} from '../audio/mixer.ts'
 
 import { createDrumKit, kitSpec } from '../audio/tone/drums.ts'
 import { createMaster, LIMITER } from '../audio/tone/master.ts'
@@ -21,7 +27,7 @@ import {
 } from '../grooves/groove.ts'
 import { GROOVES } from '../grooves/library.ts'
 import { grooveSamples, presetSamples, type RenderNote } from './render.ts'
-import { noteShape, spectrum, windowStats } from './signal.ts'
+import { loudnessLufs, noteShape, spectrum, windowStats } from './signal.ts'
 import {
   ROLES,
   type KitVoiceAudit,
@@ -31,10 +37,32 @@ import {
   type SoundId,
 } from './soundTarget.ts'
 
-const measure = (samples: Float32Array, rate: number, from: number, to: number): Measure => {
-  const w = windowStats(samples, rate, from, to)
-  return { rmsDb: w.rmsDb, peak: w.peak, ...spectrum(samples, rate, from, to) }
+/**
+ * Both sides of a render (P12-T6, for panning): RMS and bands their power average, so an unpanned
+ * render reads as one side did before, and the peak the louder side's.
+ */
+const measure = (sides: Float32Array[], rate: number, from: number, to: number): Measure => {
+  const db = (x: number) => 10 * Math.log10(x)
+  const pow = (d: number) => 10 ** (d / 10)
+  const mean = (xs: number[]) => xs.reduce((s, x) => s + x, 0) / xs.length
+  const each = sides.map((s) => ({
+    w: windowStats(s, rate, from, to),
+    sp: spectrum(s, rate, from, to),
+  }))
+  const power = each.map((e) => pow(e.w.rmsDb))
+  const centroids = each.map((e) => e.sp.centroidHz)
+  return {
+    rmsDb: db(mean(power)),
+    peak: Math.max(...each.map((e) => e.w.peak)),
+    bandsDb: each[0]!.sp.bandsDb.map((_, b) => db(mean(each.map((e) => pow(e.sp.bandsDb[b]!))))),
+    centroidHz: centroids.includes(null)
+      ? null
+      : centroids.reduce((s, c, i) => s! + c! * power[i]!, 0)! / power.reduce((s, p) => s + p, 0),
+  }
 }
+/** Two sides summed sample by sample, each side on its own (`b` loops, as a phrase over a groove). */
+const add = (a: Float32Array[], b: Float32Array[], sign = 1) =>
+  a.map((s, c) => s.map((x, i) => x + sign * b[c]![i % b[c]!.length]!))
 
 /** Each role's phrase from `root` (MIDI), 4 s: leads and basses a line, keys stabs and a held chord. */
 function phrase(role: Role, root: number, minor: boolean): RenderNote[] {
@@ -92,12 +120,13 @@ async function kitVoice(
     2, // the noise is stereo: read one side, as each speaker plays it
   )
   const samples = buffer.getChannelData(0)
+  const sides = [samples, buffer.getChannelData(1)]
   const rate = buffer.sampleRate
   return {
     kit,
     voice,
-    ...measure(samples, rate, 0, 0.55),
-    onsetPeak: windowStats(samples, rate, 0.05, 0.06).peak,
+    ...measure(sides, rate, 0, 0.55),
+    onsetPeak: measure(sides, rate, 0.05, 0.06).peak,
     decay: noteShape(samples, rate, 0.05, 0.07, 1).release,
   }
 }
@@ -117,13 +146,15 @@ const OWN_BAND_DB = 20
 
 /**
  * The audit of the sounds, `presets` a subset to tune a few at a time. The grooves play kit set
- * `kitSet`'s kits (P7-T5's audition) and the `brushes` voicing (P12-T5's); `presets`
+ * `kitSet`'s kits (P7-T5's audition), the `brushes` voicing (P12-T5's) and band mix `bandMix`
+ * (P12-T6's); `presets`
  * empty measures only the kits and grooves.
  */
 export async function soundAudit(
   presets: readonly { id: SoundId; role: Role }[] = ROLES,
   kitSet: KitSetId = DEFAULT_KIT_SET,
   brushes: BrushSetId = DEFAULT_BRUSHES,
+  bandMix: BandMixId = DEFAULT_BAND_MIX,
 ) {
   const audit: SoundAudit = { presets: [], kit: [], grooves: [], over: [] }
   for (const { id, role } of presets) {
@@ -140,7 +171,7 @@ export async function soundAudit(
     audit.presets.push({
       id,
       role,
-      ...measure(alone.samples, alone.rate, 0, PHRASE_S),
+      ...measure(alone.channels, alone.rate, 0, PHRASE_S),
       shape: noteShape(one.samples, one.rate, 0.1, 1.1, 3),
     })
   }
@@ -157,21 +188,27 @@ export async function soundAudit(
         channels: 2,
         kitSet,
         brushes,
+        bandMix,
       })
     const mix = await render('all')
     const end = mix.bar * bars
-    const bass = (await render('bass')).samples
+    const bass = (await render('bass')).channels
     const stems = {
-      drums: measure((await render('drums')).samples, mix.rate, 0, end),
+      drums: measure((await render('drums')).channels, mix.rate, 0, end),
       bass: measure(bass, mix.rate, 0, end),
-      chords: measure((await render('chords')).samples, mix.rate, 0, end),
+      chords: measure((await render('chords')).channels, mix.rate, 0, end),
     }
-    const mixMeasure = measure(mix.samples, mix.rate, 0, end)
-    audit.grooves.push({ id: groove.id, stems, mix: mixMeasure })
+    const mixMeasure = measure(mix.channels, mix.rate, 0, end)
+    audit.grooves.push({
+      id: groove.id,
+      stems,
+      mix: mixMeasure,
+      lufs: loudnessLufs(mix.channels, mix.rate, 0, end),
+    })
     // Your bass plays with the groove's bass off ("you play bass"). Before the limiter the stems
     // add linearly, and the bass is the same in every render, so taking it away is exact.
-    const noBass = mix.samples.map((x, i) => x - bass[i]!)
-    const under = { lead: mix.samples, keys: mix.samples, bass: noBass }
+    const noBass = add(mix.channels, bass, -1)
+    const under = { lead: mix.channels, keys: mix.channels, bass: noBass }
     const underMeasure = {
       lead: mixMeasure,
       keys: mixMeasure,
@@ -180,15 +217,12 @@ export async function soundAudit(
     const minor = groove.key.mode === 'minor'
     for (const { id, role } of presets) {
       const you = await presetIn(id, role, groove.key.tonic, minor, groove.tempo)
-      const yours = measure(you.samples, you.rate, 0, PHRASE_S)
+      const yours = measure(you.channels, you.rate, 0, PHRASE_S)
       // Before the limiter it's all linear gain, so the two add sample by sample; the phrase loops.
-      const backing = under[role]
       const grooveMeasure = underMeasure[role]
       let peak = 0
-      for (let i = 0; i < backing.length; i++) {
-        const sum = backing[i]! + you.samples[i % you.samples.length]!
-        peak = Math.max(peak, Math.abs(sum))
-      }
+      for (const side of add(under[role], you.channels))
+        for (const x of side) peak = Math.max(peak, Math.abs(x))
       audit.over.push({
         preset: id,
         groove: groove.id,

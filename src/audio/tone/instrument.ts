@@ -157,7 +157,11 @@ function sampledInstrument(
     // the piano joins the sound picker (Phase 6).
     bend() {},
     setBendScale() {},
-    setKnob() {},
+    // P12-T6: 'ownRoom' 0 takes its room dry, for the band's shared room; 1 puts it back
+    setKnob(id, value) {
+      if (id === 'ownRoom' && room && preset.room)
+        room.wet.setValueAtTime(value ? preset.room.wet : 0, Tone.immediate())
+    },
     restartLfo() {},
     heldCount: () => held.size,
     dispose() {

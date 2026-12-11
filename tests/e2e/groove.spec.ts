@@ -284,7 +284,8 @@ test('every groove in the menu plays at its own key and tempo', async ({ page })
 // P1-T3b: every groove with its Round Bass stays in the master's linear range (the safety clip bends
 // above 0.9), so nothing in it is heard through clipping. Offline renders of all four bars.
 // And no dropouts: Firefox's limiter kept cutting 6 ms of silence into every groove (heard as
-// ticks in time) until its input channel count was fixed (src/audio/tone/master.ts).
+// ticks in time) until its input channel count was fixed (src/audio/tone/master.ts). Both sides,
+// in the default band mix (P12-T6: its spread makes them differ).
 test('every groove renders clear of the safety clip, with no dropouts', async ({ page }) => {
   // the machine kit's FM hats (P7-T5) about double a groove's render: ~20 s alone, more under load
   test.setTimeout(120_000)
@@ -300,7 +301,7 @@ test('every groove renders clear of the safety clip, with no dropouts', async ({
   ]) {
     const { peak, dropouts } = await page.evaluate(
       (spec) => (window as DevWindow).__keyflow!.renderGroove(spec),
-      { groove, bars: 4 },
+      { groove, bars: 4, channels: 2 },
     )
     test.info().annotations.push({ type: `${groove} peak`, description: peak.toFixed(3) })
     expect(peak, groove).toBeGreaterThan(0.1)

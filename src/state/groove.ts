@@ -11,6 +11,7 @@
 // (the keys, the chord readout, Comp, takes) reads the chart.
 
 import { create } from 'zustand'
+import { DEFAULT_BAND_MIX, type BandMixId } from '../audio/mixer.ts'
 import {
   BEATS_PER_BAR,
   DEFAULT_BRUSHES,
@@ -125,6 +126,8 @@ export interface GrooveState {
   kitSet: KitSetId
   /** shortcut: P12-T5's audition of brush voicings; goes with the ones not picked. */
   brushes: BrushSetId
+  /** shortcut: P12-T6's audition of band mixes; goes with the ones not picked. */
+  bandMix: BandMixId
   /**
    * Jam's own chart (P7-T10), played with `grooveId` CHART_ID. Its tonic follows the key while it
    * plays; its tempo, the tempo slider's.
@@ -159,6 +162,7 @@ export const useGrooveStore = create<GrooveState>(() => ({
   kit: null,
   kitSet: DEFAULT_KIT_SET,
   brushes: DEFAULT_BRUSHES,
+  bandMix: DEFAULT_BAND_MIX,
   chart: DEFAULT_JAM_CHART,
 }))
 
@@ -272,6 +276,7 @@ function settings(): GrooveSettings {
     kit: s.kit ?? undefined,
     kitSet: s.kitSet,
     brushes: s.brushes,
+    bandMix: s.bandMix,
     chordScales: s.chordScales,
     ...(s.hear && { hear: comp() }),
   }
@@ -486,6 +491,7 @@ export const groove = {
   setKit: (kit: KitId | null) => change({ kit }),
   setKitSet: (kitSet: KitSetId) => change({ kitSet }),
   setBrushes: (brushes: BrushSetId) => change({ brushes }),
+  setBandMix: (bandMix: BandMixId) => change({ bandMix }),
   /** Applies from the next play. */
   setCountIn: (countIn: boolean) => set({ countIn }),
   /** The saved chart, as loaded (src/state/settings.ts). */

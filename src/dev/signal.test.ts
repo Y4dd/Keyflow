@@ -7,6 +7,8 @@ import {
   pitchHz,
   spectrum,
   windowStats,
+  kWeighting,
+  loudnessLufs,
 } from './signal.ts'
 
 const RATE = 1000
@@ -155,5 +157,29 @@ describe('noteShape (P7-T4)', () => {
       heldDropDb: null,
       release: null,
     })
+  })
+})
+
+describe('loudness (BS.1770, P12-T6)', () => {
+  it('derives the standard’s K-weighting at 48 kHz', () => {
+    const [shelf, highpass] = kWeighting(48000)
+    const published = [
+      [1.53512485958697, -2.69169618940638, 1.19839281085285, -1.69065929318241, 0.73248077421585],
+      [1, -2, 1, -1.99004745483398, 0.99007225036621],
+    ]
+    for (const [i, c] of [shelf, highpass].entries())
+      c.forEach((x, j) => expect(x).toBeCloseTo(published[i]![j]!, 4))
+  })
+
+  it('reads a full-scale 997 Hz sine in one side as −3.01 LUFS, in both as 0', () => {
+    for (const rate of [44100, 48000]) {
+      const sine = Float32Array.from({ length: rate * 2 }, (_, i) =>
+        Math.sin((2 * Math.PI * 997 * i) / rate),
+      )
+      const silent = new Float32Array(sine.length)
+      expect(loudnessLufs([sine, silent], rate, 0, 2)).toBeCloseTo(-3.01, 1)
+      expect(loudnessLufs([sine, sine], rate, 0, 2)).toBeCloseTo(0, 1)
+      expect(loudnessLufs([silent, silent], rate, 0, 2)).toBeNull()
+    }
   })
 })

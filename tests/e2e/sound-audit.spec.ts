@@ -4,6 +4,7 @@
 import { writeFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
 import { SAFETY_KNEE } from '../../src/audio/curves.ts'
+import { BAND_MIXES, DEFAULT_BAND_MIX, type BandMixId } from '../../src/audio/mixer.ts'
 import { GREY_DB, KNOWN_MISSES, targetMisses, type SoundAudit } from '../../src/dev/soundTarget.ts'
 import {
   BRUSH_SETS,
@@ -16,7 +17,12 @@ import {
 
 interface DevWindow {
   __keyflow?: {
-    soundAudit(presets?: string[], kitSet?: KitSetId, brushes?: BrushSetId): Promise<SoundAudit>
+    soundAudit(
+      presets?: string[],
+      kitSet?: KitSetId,
+      brushes?: BrushSetId,
+      bandMix?: BandMixId,
+    ): Promise<SoundAudit>
   }
 }
 
@@ -96,4 +102,21 @@ for (const { id } of BRUSH_SETS.filter((b) => b.id !== DEFAULT_BRUSHES && b.id !
     const kits = (m: string) =>
       m.startsWith('kit ') || m.endsWith('drums level') || m.endsWith(' tilt')
     expect(targetMisses(audit, GREY_DB).filter(kits)).toEqual([])
+  })
+
+// P12-T6's audition: each candidate band mix meets the whole target, as the default does, so the
+// pick is about the room and the spread. Today's, the control, is exempt: the jazz drums' levels
+// moved with the shared room.
+// shortcut: goes with the band mixes not picked.
+for (const { id } of BAND_MIXES.filter((m) => m.id !== DEFAULT_BAND_MIX && m.id !== 'today'))
+  test(`the ${id} band mix measures up to the target`, async ({ page, browserName }) => {
+    test.skip(browserName !== 'chromium', 'renders once')
+    test.setTimeout(600_000)
+    await page.goto('/')
+    await page.waitForFunction(() => (window as DevWindow).__keyflow !== undefined)
+    const audit = await page.evaluate(
+      (mix) => (window as DevWindow).__keyflow!.soundAudit(undefined, undefined, undefined, mix),
+      id,
+    )
+    expectTarget(audit)
   })

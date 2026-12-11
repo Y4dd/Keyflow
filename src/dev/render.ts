@@ -6,6 +6,7 @@ import * as Tone from 'tone'
 import { defaultKnobs, getPreset } from '../audio/presets/index.ts'
 import type { KnobValues, Preset } from '../audio/presets/types.ts'
 import { channelGains, DEFAULT_MIXER, type MixerSettings } from '../audio/mixer.ts'
+import type { BandMixId } from '../audio/mixer.ts'
 import { createMixBuses, GROOVE_PART_DB, type GroovePartPreset } from '../audio/tone/mixer.ts'
 import { createGroovePlayer, GROOVE_PARTS, type GroovePart } from '../audio/tone/groove.ts'
 import type { Instrument } from '../audio/tone/instrument.ts'
@@ -72,11 +73,15 @@ export interface RenderResult {
   pitches: (number | null)[]
 }
 
+/** Every channel of a render (P12-T6: the audit reads both sides, as panning makes them differ). */
+const allChannels = (b: Tone.ToneAudioBuffer) =>
+  Array.from({ length: b.numberOfChannels }, (_, i) => b.getChannelData(i))
+
 /** A preset render's samples (the first channel) and rate: the audit (./audit.ts) measures them its own way. */
 export async function presetSamples(
   spec: RenderSpec,
   tries = 3,
-): Promise<{ samples: Float32Array; rate: number }> {
+): Promise<{ samples: Float32Array; channels: Float32Array[]; rate: number }> {
   let missed = false
   const preset = getPreset(spec.preset)
   const knobs = { ...defaultKnobs(preset), ...spec.knobs }
@@ -122,7 +127,11 @@ export async function presetSamples(
     if (tries > 1) return presetSamples(spec, tries - 1)
     throw new Error(`${spec.preset}: its samples didn't load`)
   }
-  return { samples: buffer.getChannelData(0), rate: buffer.sampleRate }
+  return {
+    samples: buffer.getChannelData(0),
+    channels: allChannels(buffer),
+    rate: buffer.sampleRate,
+  }
 }
 
 export async function renderPreset(spec: RenderSpec): Promise<RenderResult> {
@@ -161,6 +170,8 @@ export interface GrooveRenderSpec {
   kitSet?: KitSetId
   /** shortcut: P12-T5's audition of brush voicings; goes with the ones not picked. */
   brushes?: BrushSetId
+  /** shortcut: P12-T6's audition of band mixes; goes with the ones not picked. */
+  bandMix?: BandMixId
   /** [from, to] in seconds: each window's pitch (pitchHz), searching `pitchRange`. */
   pitchWindows?: [number, number][]
   pitchRange?: [minHz: number, maxHz: number]
@@ -174,7 +185,7 @@ export interface GrooveRenderSpec {
 export async function grooveSamples(
   spec: GrooveRenderSpec,
   tries = 3,
-): Promise<{ samples: Float32Array; rate: number; bar: number }> {
+): Promise<{ samples: Float32Array; channels: Float32Array[]; rate: number; bar: number }> {
   const base =
     spec.groove === CHART_ID ? grooveOf(CHART_ID) : GROOVES.find((g) => g.id === spec.groove)
   if (!base) throw new Error(`Unknown groove ${spec.groove}`)
@@ -198,11 +209,13 @@ export async function grooveSamples(
       }
       // the comping grand plays once its files are in, as a sampled preset's render (presetSamples)
       for (const p of Object.values(parts)) missed ||= (await p.loaded) === false
+      await buses.band.ready // else the room renders silent
       createGroovePlayer({
         part: (_, part) => parts[part],
         destination: buses.channels.drums,
         click: buses.groove,
         onStart() {},
+        band: buses.band,
       }).play(
         {
           groove,
@@ -213,6 +226,7 @@ export async function grooveSamples(
           kit: spec.kit,
           kitSet: spec.kitSet,
           brushes: spec.brushes,
+          bandMix: spec.bandMix,
         },
         () => {},
       )
@@ -224,7 +238,12 @@ export async function grooveSamples(
     if (tries > 1) return grooveSamples(spec, tries - 1)
     throw new Error(`${spec.groove}: its samples didn't load`)
   }
-  return { samples: buffer.getChannelData(0), rate: buffer.sampleRate, bar }
+  return {
+    samples: buffer.getChannelData(0),
+    channels: allChannels(buffer),
+    rate: buffer.sampleRate,
+    bar,
+  }
 }
 
 /** Renders a groove offline through the engine's mixer buses and master; peak per bar, and its dropouts. */
@@ -235,10 +254,10 @@ export async function renderGroove(spec: GrooveRenderSpec): Promise<{
   pitches: (number | null)[]
   onsets: (number | null)[]
 }> {
-  const { samples, rate, bar } = await grooveSamples(spec)
-  const bars = Array.from(
-    { length: spec.bars },
-    (_, i) => windowStats(samples, rate, i * bar, (i + 1) * bar).peak,
+  const { samples, channels, rate, bar } = await grooveSamples(spec)
+  // peaks and dropouts on every side (P12-T6: a spread band differs left and right)
+  const bars = Array.from({ length: spec.bars }, (_, i) =>
+    Math.max(...channels.map((c) => windowStats(c, rate, i * bar, (i + 1) * bar).peak)),
   )
   const range = spec.pitchRange ?? [40, 1000]
   const peak = Math.max(...bars)
@@ -253,7 +272,7 @@ export async function renderGroove(spec: GrooveRenderSpec): Promise<{
       return at === null ? null : from + at
     }),
     bars,
-    dropouts: dropouts(samples, rate),
+    dropouts: Math.max(...channels.map((c) => dropouts(c, rate))),
     pitches: (spec.pitchWindows ?? []).map(([from, to]) =>
       pitchHz(samples, rate, from, to, ...range),
     ),

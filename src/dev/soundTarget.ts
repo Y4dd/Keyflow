@@ -59,6 +59,8 @@ export interface GrooveAudit {
   stems: Record<Exclude<Channel, 'you'>, Measure>
   /** All three together. */
   mix: Measure
+  /** The mix's integrated loudness, LUFS (BS.1770, P12-T6); null for silence. */
+  lufs: number | null
 }
 
 export interface OverAudit {
@@ -123,10 +125,28 @@ export const TARGET = {
       'slow-jam': -34.5,
       'neo-soul-drift': -34.1,
       // P10-T4's grooves, the ballad's brushes softer at 66 BPM; P12-T5's softer brushes took each
-      // down about 1.5 dB (measured across its three candidates)
-      'brushes-ballad': -39.4,
-      'medium-swing': -36.4,
-      'minor-walk': -37.3,
+      // down about 1.5 dB; P12-T6's shared room, in place of the brushes' own, about 0.8 more
+      // (both sides now: the own room's right side read 0.4 dB under its left)
+      'brushes-ballad': -40.7,
+      'medium-swing': -37.8,
+      'minor-walk': -38.5,
+    } as Record<string, number>,
+    spread: 1,
+  },
+  /**
+   * P12-T6: each groove's mix loudness (BS.1770, LUFS) within `spread` of today's mix's (the
+   * parts' own rooms, nothing panned), so the shared room and the spread change the band's space,
+   * not its level, and the backing keeps its headroom for your lead.
+   */
+  lufs: {
+    at: {
+      'electro-funk-vamp': -23.6,
+      'soul-groove': -25.6,
+      'slow-jam': -26.6,
+      'neo-soul-drift': -26.5,
+      'brushes-ballad': -26.7,
+      'medium-swing': -24.4,
+      'minor-walk': -24.1,
     } as Record<string, number>,
     spread: 1,
   },
@@ -170,6 +190,12 @@ export function targetMisses(audit: SoundAudit, slack = 0): string[] {
     const at = TARGET.drums.at[g.id]
     if (at !== undefined)
       miss(Math.abs(g.stems.drums.rmsDb - at) <= TARGET.drums.spread + slack, `${g.id} drums level`)
+    const lufs = TARGET.lufs.at[g.id]
+    if (lufs !== undefined)
+      miss(
+        g.lufs !== null && Math.abs(g.lufs - lufs) <= TARGET.lufs.spread + slack,
+        `${g.id} loudness`,
+      )
     const brushes = kitOf(GROOVES.find((x) => x.id === g.id) ?? {}) === 'brushes'
     miss(
       g.mix.bandsDb[BAND.hz125]! - g.mix.bandsDb[BAND.k4]! <=

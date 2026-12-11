@@ -240,6 +240,7 @@ export function createEngine(options: EngineOptions): Engine {
         for (const instrument of instruments.values()) instrument.restartLfo(time)
       },
       onScale: chordScale,
+      band: buses.band,
     })
     return groovePlayer
   }

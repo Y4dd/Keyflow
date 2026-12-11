@@ -6,6 +6,7 @@
 // shortcut: no hat choke; add one if an open hat ringing under a closed one reads wrong.
 
 import * as Tone from 'tone'
+import { createBalance } from './mixer.ts'
 import {
   DEFAULT_BRUSHES,
   type BrushSetId,
@@ -382,6 +383,10 @@ export const kitSpec = (
 
 export interface DrumKit {
   hit(voice: DrumVoice, velocity: number, time: number): void
+  /** P12-T6: the hats and ride's balance, −1 left … 1 right (0 leaves them as they are). */
+  setCymbalPan(pan: number, time: number): void
+  /** P12-T6: the kit's own room (spec.room) on, or dry for the band's shared room. */
+  setOwnRoom(on: boolean, time: number): void
   /** Frees its nodes (a room's worklets run on silence too); what's still ringing stops. */
   dispose(): void
 }
@@ -392,8 +397,11 @@ export function createDrumKit(destination: Tone.InputNode, spec: KitSpec): DrumK
   const nodes: { dispose(): unknown }[] = []
   const own = <T extends { dispose(): unknown }>(node: T) => (nodes.push(node), node)
   let out: Tone.InputNode = destination
-  if (spec.room) {
-    const room = own(new Tone.Freeverb({ roomSize: 0.45, dampening: 4000, wet: spec.room }))
+  const room =
+    spec.room === undefined
+      ? null
+      : own(new Tone.Freeverb({ roomSize: 0.45, dampening: 4000, wet: spec.room }))
+  if (room) {
     room.connect(out)
     out = room
   }
@@ -407,6 +415,8 @@ export function createDrumKit(destination: Tone.InputNode, spec: KitSpec): DrumK
     out = own(
       new Tone.Filter({ type: 'peaking', frequency: spec.cut.hz, gain: spec.cut.db, Q: 0.7 }),
     ).connect(out)
+  const cymbals = own(createBalance())
+  cymbals.output.connect(out)
   type Play = (velocity: number, time: number) => number
   const membrane = (s: Membrane): Play => {
     const synth = own(
@@ -422,8 +432,8 @@ export function createDrumKit(destination: Tone.InputNode, spec: KitSpec): DrumK
       return t
     }
   }
-  const noise = (s: Noise): Play => {
-    const f = own(new Tone.Filter({ type: s.filter, frequency: s.hz, Q: s.q ?? 1 })).connect(out)
+  const noise = (s: Noise, to: Tone.InputNode = out): Play => {
+    const f = own(new Tone.Filter({ type: s.filter, frequency: s.hz, Q: s.q ?? 1 })).connect(to)
     const envelope = (decay: number, attack = 0.001) => ({
       attack,
       decay,
@@ -462,7 +472,7 @@ export function createDrumKit(destination: Tone.InputNode, spec: KitSpec): DrumK
       return last
     }
   }
-  const metal = (s: Metal): Play => {
+  const metal = (s: Metal, to: Tone.InputNode): Play => {
     const synth = own(
       new Tone.MetalSynth({
         harmonicity: 5.1,
@@ -472,13 +482,14 @@ export function createDrumKit(destination: Tone.InputNode, spec: KitSpec): DrumK
         volume: s.db,
         envelope: { attack: 0.001, decay: s.decay, release: 0.01 },
       }),
-    ).connect(out)
+    ).connect(to)
     return (v, t) => {
       synth.triggerAttackRelease(s.hz, s.decay, t, v)
       return t
     }
   }
-  const cymbal = (s: Noise | Metal) => ('metal' in s ? metal(s) : noise(s))
+  const cymbal = (s: Noise | Metal) =>
+    'metal' in s ? metal(s, cymbals.input) : noise(s, cymbals.input)
 
   const snareBody = membrane(spec.snare.body)
   const snareNoise = noise(spec.snare.noise)
@@ -502,6 +513,10 @@ export function createDrumKit(destination: Tone.InputNode, spec: KitSpec): DrumK
     hit(voice, velocity, time) {
       const t = Math.max(time, context.immediate(), (last.get(voice) ?? -Infinity) + 0.001)
       last.set(voice, voices[voice](velocity, t))
+    },
+    setCymbalPan: (pan, time) => cymbals.set(pan, time),
+    setOwnRoom(on, time) {
+      if (room) room.wet.setValueAtTime(on ? spec.room! : 0, time)
     },
     dispose: () => {
       for (const n of nodes) n.dispose()

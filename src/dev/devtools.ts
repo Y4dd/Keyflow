@@ -37,7 +37,7 @@ import type { BarSuggestion } from '../analysis/chords.ts'
 import { songHarmony } from '../state/songChart.ts'
 import type { LatencyReadout } from '../audio/latency.ts'
 import type { ZoneId } from '../audio/zones.ts'
-import type { Channel } from '../audio/mixer.ts'
+import type { BandMixId, Channel } from '../audio/mixer.ts'
 import { ROLES, type SoundAudit, type SoundId } from './soundTarget.ts'
 import type { GrooveRenderSpec, RenderResult, RenderSpec } from './render.ts'
 
@@ -155,6 +155,7 @@ export interface KeyflowDevApi {
     presets?: readonly SoundId[],
     kitSet?: KitSetId,
     brushes?: BrushSetId,
+    bandMix?: BandMixId,
   ): Promise<SoundAudit>
   /** The running tap test's clicks (performance ms, audio-clock s), or null (P0-T8). */
   calibrationClicks(): { perf: number[]; context: number[] } | null
@@ -284,9 +285,14 @@ export function installDevTools() {
     // Imported on demand: importing Tone creates the AudioContext, which must wait for a click.
     render: (spec) => import('./render.ts').then((m) => m.renderPreset(spec)),
     renderGroove: (spec) => import('./render.ts').then((m) => m.renderGroove(spec)),
-    soundAudit: (presets, kitSet, brushes) =>
+    soundAudit: (presets, kitSet, brushes, bandMix) =>
       import('./audit.ts').then((m) =>
-        m.soundAudit(presets && ROLES.filter((r) => presets.includes(r.id)), kitSet, brushes),
+        m.soundAudit(
+          presets && ROLES.filter((r) => presets.includes(r.id)),
+          kitSet,
+          brushes,
+          bandMix,
+        ),
       ),
     calibrationClicks: () => calibration.clicks(),
     matchRound: () => {
