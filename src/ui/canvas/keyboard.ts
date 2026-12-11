@@ -66,7 +66,7 @@ export interface KeyboardView {
   hint: ReadonlyMap<number, Mark> | null
   /** Hint step 2's half-step ruler: counts 1…n on the keys above `from`; or null. */
   ruler: { from: number; n: number } | null
-  /** Chord tones just played in Jam, by note: their numeral, shown for a bar (P12-T7). */
+  /** Chord tones just played in Jam, by note: their degree (1, ♭3, 5), shown for a bar (P12-T7). */
   played: ReadonlyMap<number, string>
 }
 
@@ -181,8 +181,8 @@ export function drawKeyboard(ctx: CanvasRenderingContext2D, view: KeyboardView) 
       }
       ctx.font = LABEL_FONT
     }
-    // A chord tone just played (P12-T7): its numeral above its name, the name drawn too if the
-    // help level hides it, so the numeral never stands alone (it would read as a chord)
+    // A chord tone just played (P12-T7): its degree above its name, the name drawn too if the
+    // help level hides it, so the number always says which key it names
     const numeral = played.get(k.note)
     if (numeral) {
       const y = nameY(k, jam.look)

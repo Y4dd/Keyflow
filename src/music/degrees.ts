@@ -9,18 +9,18 @@ export const DEGREES = ['R', '3', '5', '7', '9', 'ext'] as const
 export type Degree = (typeof DEGREES)[number]
 
 /**
- * A played chord tone's numeral (P12-T7): the chord member, whatever its quality (a minor 3rd is
- * III, a ♭7 VII), since the note name beside it says which; no ♭, which would read as a chord
- * (♭III). The 11th and 13th share a degree, so they get none.
+ * A played chord tone's degree as the words write it (P12-T10): 1, ♭3, 5, ♭7, 9 over the chord's
+ * root, the accidental from the interval's quality. The 11th and 13th share a tag, so they get none.
  */
-export const DEGREE_NUMERAL: Record<Degree, string | null> = {
-  R: 'I',
-  '3': 'III',
-  '5': 'V',
-  '7': 'VII',
-  '9': 'IX',
-  ext: null,
-}
+export const degreeNamesOf = (root: number, intervals: readonly string[]): Map<number, string> =>
+  new Map(
+    intervals.flatMap((i) => {
+      const { num, alt } = Interval.get(i)
+      if (degreeOfNumber(num!) === 'ext') return []
+      const sign = alt! < 0 ? '♭'.repeat(-alt!) : '♯'.repeat(alt!)
+      return [[pc(root + Interval.semitones(i)!), sign + (num === 2 ? 9 : num)] as const]
+    }),
+  )
 
 /** From an interval's number (1, 3, 9, 13…): a 2nd is the 9th's, a 4th and 6th the extensions'. */
 export function degreeOfNumber(num: number): Degree {

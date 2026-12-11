@@ -6,7 +6,7 @@ import type { Chart } from '../grooves/chart.ts'
 import { BEATS_PER_BAR, harmonyAt, stepIndexAt, type Groove } from '../grooves/groove.ts'
 import type { KeyboardLayout } from '../audio/zones.ts'
 import { ChordType } from 'tonal'
-import { DEGREE_NUMERAL, degreesOf, type Degree } from '../music/degrees.ts'
+import { degreeNamesOf, degreesOf, type Degree } from '../music/degrees.ts'
 import type { Wheels } from '../music/highlight.ts'
 import { ghostNotes } from '../music/voicing.ts'
 import { ghostChord, ghostLow, runVoicings, stepShape } from '../practice/comprun.ts'
@@ -95,6 +95,7 @@ export function OnscreenPiano({
     let voicedFor = '' // the groove, key, register and ladder step `voicings` were led for
     let shape: Groove['shape'] // the shape `voicings` are in
     let degrees = new Map<number, Degree>()
+    let degreeNames = new Map<number, string>() // a played tone's label: 1, ♭3, 5 (P12-T10)
     let degreesFor = '' // the chord `degrees` was found for: it changes only with the chord
     // Comp's suggested voicing (P3-T1): the chord's voice-led voicing, in the main zone, faded by
     // Help on the keys (named at 3, whole at 2, guide tones at 1), marked like a hint's keys.
@@ -184,7 +185,9 @@ export function OnscreenPiano({
         const intervals = ChordType.get(chordQuality).intervals
         // a rootless run's ø7 is played with the ♮9 it doesn't name, so mark it 9 (P10-T5)
         const ninth = shaped === 'rootless' && !intervals.some((i) => i.startsWith('9'))
-        degrees = degreesOf(chordRoot, ninth ? [...intervals, '9M'] : intervals)
+        const tones = ninth ? [...intervals, '9M'] : intervals
+        degrees = degreesOf(chordRoot, tones)
+        degreeNames = degreeNamesOf(chordRoot, tones)
         degreesFor = `${chordRoot} ${chordQuality} ${shaped}`
       }
       const jam = { harmony, wheels: shown, names, degrees, look }
@@ -277,8 +280,7 @@ export function OnscreenPiano({
       if (event.kind === 'noteOn') {
         held.set(event.note, event.velocity)
         // a chord tone of the chord heard now (the last frame's), named for a bar
-        const degree = degrees.get(event.note % 12)
-        const numeral = jamShown && degree ? DEGREE_NUMERAL[degree] : null
+        const numeral = jamShown ? degreeNames.get(event.note % 12) : undefined
         if (numeral) {
           const bar = (BEATS_PER_BAR * 60_000) / useGrooveStore.getState().bpm
           played.set(event.note, { numeral, until: performance.now() + bar, chord: degreesFor })

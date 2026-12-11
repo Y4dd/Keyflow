@@ -372,9 +372,9 @@ test('chord tones’ tags are coloured by degree', async ({ page }) => {
   await expect(card(page).locator('.degree-key [data-degree]')).toHaveCount(6)
 })
 
-// P12-T7: a chord tone you play shows its numeral beside its name for a bar, as feedback after
+// P12-T7: a chord tone you play shows its degree (1, ♭3) by its name for a bar, as feedback after
 // the try; one you haven't played, or a note outside the chord, shows none.
-test('a played chord tone shows its numeral for a bar; an unplayed one does not', async ({
+test('a played chord tone shows its degree for a bar; an unplayed one does not', async ({
   page,
 }) => {
   await open(page)
@@ -391,7 +391,7 @@ test('a played chord tone shows its numeral for a bar; an unplayed one does not'
       ),
     [D, F, E],
   )
-  await expect(canvas).toHaveAttribute('data-played', `${D}:I ${F}:III`)
+  await expect(canvas).toHaveAttribute('data-played', `${D}:1 ${F}:♭3`)
   // A, the 5th, wasn't played: no numeral; and after a bar they go
   await expect(canvas).toHaveAttribute('data-played', '', { timeout: 10_000 })
 })

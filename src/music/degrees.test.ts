@@ -1,7 +1,7 @@
 import { ChordType, Scale } from 'tonal'
 import { describe, expect, it } from 'vitest'
 import { CHORDS, SCALES } from '../practice/drills.ts'
-import { degreeOfNumber, degreesOf } from './degrees.ts'
+import { degreeNamesOf, degreeOfNumber, degreesOf } from './degrees.ts'
 
 const chord = (q: string, root = 0) => degreesOf(root, ChordType.get(q).intervals)
 
@@ -59,5 +59,29 @@ describe('degreesOf', () => {
     // the blues scale's ♭5 is a 5, its 4 an extension
     const blues = degreesOf(9, Scale.get('minor blues').intervals)
     expect([blues.get(3), blues.get(2)]).toEqual(['5', 'ext'])
+  })
+})
+
+describe('degreeNamesOf (P12-T10)', () => {
+  const names = (q: string, root = 0) => [...degreeNamesOf(root, ChordType.get(q).intervals)]
+  it('writes a played chord tone as the words do, flats and all', () => {
+    expect(names('m7', 2)).toEqual([
+      [2, '1'],
+      [5, '♭3'],
+      [9, '5'],
+      [0, '♭7'],
+    ])
+    expect(names('7#9', 7).map(([, n]) => n)).toEqual(['1', '3', '5', '♭7', '♯9'])
+    expect(names('dim7').map(([, n]) => n)).toEqual(['1', '♭3', '♭5', '♭♭7'])
+    expect(names('maj9').map(([, n]) => n)).toEqual(['1', '3', '5', '7', '9'])
+    expect(names('sus2').map(([, n]) => n)).toEqual(['1', '9', '5'])
+    expect(names('7b9').map(([, n]) => n)).toEqual(['1', '3', '5', '♭7', '♭9'])
+    // a rootless run's ø7 with the ♮9 the piano adds (P10-T5)
+    const half = [...ChordType.get('m7b5').intervals, '9M']
+    expect([...degreeNamesOf(0, half).values()]).toEqual(['1', '♭3', '♭5', '♭7', '9'])
+  })
+  it('names no 11th or 13th, which share a tag', () => {
+    expect(names('sus4').map(([, n]) => n)).toEqual(['1', '5'])
+    expect(names('13').map(([, n]) => n)).toEqual(['1', '3', '5', '♭7', '9'])
   })
 })
