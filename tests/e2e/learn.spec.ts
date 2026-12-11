@@ -543,12 +543,11 @@ test('voicings of a chord are pinned, heard in turn and named as played', async 
 
   // Dm9 rootless, F/G (G under F A C), the guide tones: in the order offered
   await c.getByRole('button', { name: 'Hear each' }).click()
-  // each is named as it sounds, but not as yours
+  // each one's words show as it sounds
   const line = page.getByTestId('voicing-played')
-  await expect(line).toContainText('Dm9, rootless.')
+  await expect(line).toHaveText('The 3rd, 5th, 7th and 9th. The root is optional.')
   // said for a screen reader too, in a live region (P8-T8's backlog)
   await expect(page.getByTestId('voicing-said')).toHaveAttribute('aria-live', 'polite')
-  expect(await line.textContent()).not.toContain('You played')
   // one Stop, Hear each's own; Hear it still offers the chord (P8-T8's backlog)
   await expect(c.getByRole('button', { name: 'Stop' })).toHaveCount(1)
   await expect(c.getByRole('button', { name: 'Hear it', exact: true })).toBeVisible()
@@ -566,7 +565,7 @@ test('voicings of a chord are pinned, heard in turn and named as played', async 
   await inject(on(53, 57, 60, 64))
   // the pin's name with its whole chord's numeral, as every readout has one (P8-T8's backlog)
   await expect(label).toHaveText('Dm9, rootless · ii9')
-  await expect(page.getByTestId('voicing-played')).toContainText('You played Dm9, rootless.')
+  await expect(line).toHaveText('The 3rd, 5th, 7th and 9th. The root is optional.')
   await expect(page.getByTestId('voicing-said')).toHaveText('Dm9, rootless') // the name alone
   await inject(off(53, 57, 60, 64))
   await expect(page.getByTestId('voicing-said')).toHaveText('')
@@ -579,7 +578,7 @@ test('voicings of a chord are pinned, heard in turn and named as played', async 
   await expect(label).toHaveText('F/G · IV')
   // why it's offered for Dm7, naming the keys held (P8-T10)
   await expect(page.getByTestId('voicing-played')).toHaveText(
-    'You played F/G. F A C over G: Dm7’s top three on the G it leads to.',
+    'F A C over G: Dm7’s top three on the G it leads to.',
   )
   await inject(off(43, 53, 57, 60))
 
@@ -591,44 +590,47 @@ test('voicings of a chord are pinned, heard in turn and named as played', async 
   await inject(off(53, 57, 60, 64))
 })
 
-// P8-T7: each taste layout fits at both sizes, with a triad's voicings
-// and the longest title (a 7th in 3rd inversion).
-test('every compare layout fits the view', async ({ page }) => {
+// P8-T7: the compare's slots fit at both sizes, with a triad's voicings and the longest title (a
+// 7th in 3rd inversion), and the held slot is ringed, not filled as a pin is.
+test('the compare fits the view and rings the held slot', async ({ page }) => {
   const c = card(page)
   await c.getByRole('radio', { name: 'F♯', exact: true }).check()
   await c.getByRole('radio', { name: 'Major' }).check()
   await c.getByRole('radio', { name: 'ii G♯m' }).check()
   await c.getByRole('button', { name: 'Voicings' }).click()
-  const layout = c.getByRole('combobox', { name: 'Compare layout' })
-  for (const name of ['Line', 'Slots', 'Big name']) {
-    await layout.selectOption({ label: name })
-    await expectViewFitsEverywhere(page, `with a triad's voicings, ${name}`)
-  }
+  await expectViewFitsEverywhere(page, "with a triad's voicings")
   await c.getByRole('combobox', { name: 'Chord or scale' }).selectOption({ label: 'Minor 7th' })
   await c.getByRole('radio', { name: '3rd' }).check()
-  for (const name of ['Line', 'Slots', 'Big name']) {
-    await layout.selectOption({ label: name })
-    await expectViewFitsEverywhere(page, `with a 7th in 3rd inversion, ${name}`)
-  }
-  // a played voicing's words beside Hear each, under a 7th's two-line title in 3rd inversion; the
+  await expectViewFitsEverywhere(page, 'with a 7th in 3rd inversion')
+  // a played voicing's words under the slots, under a 7th's two-line title in 3rd inversion; the
   // slash chord's why the longest, a minor chord's and a major's (P8-T10)
-  const play = async (words: string, notes: readonly number[], layouts = ['Line', 'Big name']) => {
-    for (const name of layouts) {
-      await layout.selectOption({ label: name })
-      await page.evaluate(
-        (n) => (window as DevWindow).__keyflow!.inject(n.map((note) => ({ kind: 'noteOn', note }))),
-        notes,
-      )
-      await expect(page.getByTestId('voicing-played')).toContainText(words)
-      await expectViewFitsEverywhere(page, `with "${words}" in ${name}`)
-      await page.evaluate(
-        (n) =>
-          (window as DevWindow).__keyflow!.inject(n.map((note) => ({ kind: 'noteOff', note }))),
-        notes,
-      )
-    }
+  const slots = c.locator('.learn-slots li')
+  const boxes = () => slots.evaluateAll((l) => l.map((e) => e.getBoundingClientRect().toJSON()))
+  const play = async (words: string, notes: readonly number[]) => {
+    const was = await boxes()
+    await page.evaluate(
+      (n) => (window as DevWindow).__keyflow!.inject(n.map((note) => ({ kind: 'noteOn', note }))),
+      notes,
+    )
+    await expect(page.getByTestId('voicing-played')).toContainText(words)
+    const held = c.locator('.learn-slots li[data-played]')
+    await expect(held).toHaveCount(1)
+    // a ring, with the fill the other slots have, and nothing moves for it
+    const fill = (e: Element) => getComputedStyle(e).backgroundColor
+    expect(await held.evaluate(fill)).toBe(
+      await c.locator('.learn-slots li:not([data-played])').first().evaluate(fill),
+    )
+    expect(await held.evaluate((e) => getComputedStyle(e).borderTopColor)).not.toBe(
+      'rgba(0, 0, 0, 0)',
+    )
+    expect(await boxes()).toEqual(was)
+    await expectViewFitsEverywhere(page, `with "${words}"`)
+    await page.evaluate(
+      (n) => (window as DevWindow).__keyflow!.inject(n.map((note) => ({ kind: 'noteOff', note }))),
+      notes,
+    )
   }
-  await play('G♯m9, rootless', [59, 63, 66, 70]) // B D♯ F♯ A♯
+  await play('The 3rd, 5th, 7th and 9th.', [59, 63, 66, 70]) // B D♯ F♯ A♯
   await play('B D♯ F♯ over C♯: G♯m7’s top three on the C♯ it leads to.', [49, 59, 63, 66])
   await c.getByRole('radio', { name: 'Imaj7 F♯maj7' }).check()
   await c.getByRole('radio', { name: '3rd' }).check()
@@ -642,10 +644,8 @@ test('every compare layout fits the view', async ({ page }) => {
     expect(new Set(tops).size, `one row at ${size.width}`).toBe(1)
   }
   await page.setViewportSize(FIT_SIZES[0])
-  // shortcut: Big name overflows by 22px here with any words, its pins on two lines (found in
-  // P8-T10); fix it if P8-T7's taste round picks Big name
-  await play('F♯maj9, rootless', [58, 61, 65, 68], ['Line'])
-  await play('E G♯ B over F♯: F♯7 with no A♯, to stay on F♯.', [42, 52, 56, 59], ['Line'])
+  await play('The 3rd, 5th, 7th and 9th.', [58, 61, 65, 68])
+  await play('E G♯ B over F♯: F♯7 with no A♯, to stay on F♯.', [42, 52, 56, 59])
 })
 
 // P8-T9: the keys mark what sounds, by its own degrees: a pin held or heard, and each chord of a
@@ -771,7 +771,6 @@ test('a shell and rootless A and B are named as played, their degrees marked', a
   await expect(page.getByTestId('voicing-played')).toContainText(
     'On a dominant, the 13th (the 6th, an octave up) can take the 5th’s place.',
   )
-  await c.getByRole('combobox', { name: 'Compare layout' }).selectOption('Slots')
   const slot = c.locator('.learn-slots li[data-played] span')
   await expect(slot).toHaveText('B E F A')
   await press('noteOff', [64])
@@ -780,9 +779,9 @@ test('a shell and rootless A and B are named as played, their degrees marked', a
   await press('noteOff', [59, 62, 65, 69])
 })
 
-// P10-T5: the jazz set fits each layout at both sizes, under a 7th's two-line title in 3rd
+// P10-T5: the jazz shapes fit at both sizes, under a 7th's two-line title in 3rd
 // inversion, with a shape played, and with the widest labels: a ø7's and a dominant's
-test('the jazz shapes fit the view in every compare layout', async ({ page }) => {
+test('the jazz shapes fit the view', async ({ page }) => {
   const c = card(page)
   await c.getByRole('radio', { name: 'F♯', exact: true }).check()
   await c.getByRole('radio', { name: 'Major' }).check()
@@ -791,41 +790,34 @@ test('the jazz shapes fit the view in every compare layout', async ({ page }) =>
   await c.getByRole('radio', { name: '3rd' }).check()
   await c.getByRole('button', { name: 'Voicings' }).click()
   await c.getByRole('checkbox', { name: 'Jazz shapes' }).check()
-  const layout = c.getByRole('combobox', { name: 'Compare layout' })
   const b = [66, 70, 71, 75] // rootless B: F♯ A♯ B D♯
-  for (const name of ['Line', 'Slots', 'Big name']) {
-    await layout.selectOption({ label: name })
-    await expectViewFitsEverywhere(page, `with the jazz shapes in 3rd inversion, ${name}`)
-    await page.evaluate(
-      (n) => (window as DevWindow).__keyflow!.inject(n.map((note) => ({ kind: 'noteOn', note }))),
-      b,
-    )
-    await expect(page.getByTestId('voicing-said')).toHaveText('G♯m9, rootless B')
-    await expectViewFitsEverywhere(page, `with rootless B played, ${name}`)
-    await page.evaluate(
-      (n) => (window as DevWindow).__keyflow!.inject(n.map((note) => ({ kind: 'noteOff', note }))),
-      b,
-    )
-  }
+  await expectViewFitsEverywhere(page, 'with the jazz shapes in 3rd inversion')
+  await page.evaluate(
+    (n) => (window as DevWindow).__keyflow!.inject(n.map((note) => ({ kind: 'noteOn', note }))),
+    b,
+  )
+  await expect(page.getByTestId('voicing-said')).toHaveText('G♯m9, rootless B')
+  await expectViewFitsEverywhere(page, 'with rootless B played')
+  await page.evaluate(
+    (n) => (window as DevWindow).__keyflow!.inject(n.map((note) => ({ kind: 'noteOff', note }))),
+    b,
+  )
   for (const chord of ['viiø7 E♯m7♭5', 'V7 C♯7']) {
     await c.getByRole('radio', { name: chord }).check()
     await expect(c.getByRole('group', { name: 'Pin up to 3' }).getByRole('checkbox')).toHaveCount(3)
-    for (const name of ['Line', 'Slots', 'Big name']) {
-      await layout.selectOption({ label: name })
-      await expectViewFitsEverywhere(page, `with ${chord}'s jazz shapes, ${name}`)
-      if (chord !== 'V7 C♯7') continue
-      // P10-T8: the longest words, a dominant's rootless shape with its 13th: E♯ A♯ B D♯
-      const t = [65, 70, 71, 75]
-      const press = (kind: string) =>
-        page.evaluate(
-          ([k, n]) => (window as DevWindow).__keyflow!.inject(n.map((note) => ({ kind: k, note }))),
-          [kind, t] as const,
-        )
-      await press('noteOn')
-      await expect(page.getByTestId('voicing-said')).toHaveText('C♯9, rootless A')
-      await expectViewFitsEverywhere(page, `with C♯9's 13th form played, ${name}`)
-      await press('noteOff')
-    }
+    await expectViewFitsEverywhere(page, `with ${chord}'s jazz shapes`)
+    if (chord !== 'V7 C♯7') continue
+    // P10-T8: the longest words, a dominant's rootless shape with its 13th: E♯ A♯ B D♯
+    const t = [65, 70, 71, 75]
+    const press = (kind: string) =>
+      page.evaluate(
+        ([k, n]) => (window as DevWindow).__keyflow!.inject(n.map((note) => ({ kind: k, note }))),
+        [kind, t] as const,
+      )
+    await press('noteOn')
+    await expect(page.getByTestId('voicing-said')).toHaveText('C♯9, rootless A')
+    await expectViewFitsEverywhere(page, "with C♯9's 13th form played")
+    await press('noteOff')
   }
 })
 

@@ -174,6 +174,8 @@ Pin two or three voicings of one chord (such as Dm7, rootless Dm9 and F/G) and h
   
   The pick becomes the only one, and the menu and the other two go (a `shortcut:` in `LearnPanel.tsx` and `LearnVoicings.tsx`).
 
+**The pick shipped (2026-12-10):** Slots is the only layout; Line, Big name and the menu are gone. The held slot keeps the other slots' fill and gets a 2px `bone` ring, the current step's mark, so it doesn't read as a second pin. Slots now has the held voicing's words, beside Hear each under the slots: the words alone, without “You played …”, since the ring, the dock and the live region already name it and the full line overflowed 1280×720. The pin chips are a little tighter for the same reason.
+
 ### P8-T8: Design round (phase end) [done 2026-12-08]
 **Depends on:** P8-T1 to P8-T7. **Model:** Opus.
 

@@ -2832,35 +2832,42 @@ button kbd {
   padding-block: 2px;
 }
 
-/* A chord's voicings to compare (P8-T7), in the same place, the chips as slim; Hear each ends
-   their row. Three layouts for the taste round: a line, a slot each, or one large name. */
+/* A chord's voicings to compare (P8-T7), in the same place, the chips as slim: the pins, a slot
+   each, then Hear each beside the held one's words. */
 .learn-voicings {
-  margin-top: 8px;
+  margin-top: 2px;
 }
 
-/* two lines at most, beside Hear each, even with a 7th's title on two */
-.learn-played {
+/* two lines held, so nothing below moves as voicings change */
+.learn-voicings .learn-played {
+  flex: 1;
+  min-height: 2.5em;
+  margin-top: 0;
   line-height: 1.25;
 }
 
+.learn-voicings + .actions {
+  margin-top: 8px;
+}
+
+/* tighter than elsewhere, so the four pins hold one line over the slots */
+.learn-voicings .chips {
+  gap: 6px;
+}
+
 .learn-voicings .chip {
-  padding: 2px 10px;
+  padding: 2px 8px;
 }
 
 .learn-voicings-body {
   display: flex;
   align-items: center;
   gap: 16px;
-  margin-top: 8px;
-}
-
-.learn-voicings-body > :not(button) {
-  flex: 1;
-  margin-top: 0;
+  margin-top: 4px;
 }
 
 .learn-slots {
-  margin: 0;
+  margin: 2px 0 0;
   padding: 0;
   list-style: none;
   display: grid;
@@ -2871,9 +2878,10 @@ button kbd {
 .learn-slots li {
   display: grid;
   gap: 0;
-  padding: 4px 10px;
+  padding: 2px 8px;
+  border: 2px solid transparent; /* the held one's ring, so it moves nothing */
   font-size: 14px;
-  line-height: 1.3;
+  line-height: 1.2;
   border-radius: 4px;
   background: var(--card-raised);
   color: var(--bone-muted);
@@ -2885,26 +2893,11 @@ button kbd {
   font-weight: 650;
 }
 
-/* the one the keys hold: filled as a chosen chip is */
+/* the one the keys hold: ringed as the current step is, its notes lit. A bone fill is a pin's
+   (P8-T7) */
 .learn-slots li[data-played] {
-  background: var(--bone);
-  color: var(--bin);
-}
-
-.learn-slots li[data-played] strong {
-  color: var(--bin);
-}
-
-.learn-readout-name {
-  font-size: clamp(22px, 3.2vh, 28px);
-  font-weight: 650;
-  line-height: 1.25;
-}
-
-/* two lines, as Line's played words, so a jazz shape's words fit under its name (P10-T5) */
-.learn-readout-detail {
-  color: var(--bone-muted);
-  line-height: 1.25;
+  border-color: var(--bone);
+  color: var(--bone);
 }
 
 /* A chip row's own name, inline before its chips so it adds no height (P2-T36). */

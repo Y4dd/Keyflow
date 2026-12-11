@@ -34,14 +34,8 @@ import { groove, grooveOf, useGrooveStore } from '../state/groove.ts'
 import { library, sound, useLibraryStore } from '../state/library.ts'
 import { useTakesStore } from '../state/takes.ts'
 import { HelpTip } from './HelpTip.tsx'
-import { LearnVoicings, type CompareLayout } from './LearnVoicings.tsx'
+import { LearnVoicings } from './LearnVoicings.tsx'
 
-// P8-T7's taste round: the compare's layouts, on a temporary menu (shortcut: remove with the pick)
-const COMPARE_LAYOUTS: Record<CompareLayout, string> = {
-  line: 'Line',
-  slots: 'Slots',
-  readout: 'Big name',
-}
 // shortcut: a 9th shows four inversion chips, add a 4th label when 9th inversions are drilled
 const INVERSIONS = ['Root', '1st', '2nd', '3rd']
 const MODES = ['major', 'minor'] as const
@@ -116,7 +110,6 @@ export function LearnPanel() {
   const compared = jazz || !voicings.length ? shapes : voicings
   const showList = panel === 'progs' && pick.type === 'chord'
   const showVoicings = panel === 'voicings' && compared.length > 0
-  const [layout, setLayout] = useState<CompareLayout>('line')
   // above the split, so the main sound voices it and the bass zone takes the bass
   const playing = useRef<Labels[]>([])
   const play = (g: Progression) => {
@@ -337,25 +330,6 @@ export function LearnPanel() {
           {/* the key beside the picker, so a groove's four chords fit one line under it; outside
               the label, so the select's name stays "This groove" */}
           <span className="chips-label">in {grooveRow.name}</span>
-          {/* shortcut: P8-T7's taste round; remove once the user picks a layout */}
-          {showVoicings && (
-            <label className="field">
-              Compare layout
-              <select
-                value={layout}
-                onChange={(e) => {
-                  setLayout(e.target.value as CompareLayout)
-                  e.currentTarget.blur() // a focused select would take the computer keys
-                }}
-              >
-                {Object.entries(COMPARE_LAYOUTS).map(([id, name]) => (
-                  <option key={id} value={id}>
-                    {name}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
           {/* shows its chord without moving Learn's key, so G7 over D minor can be seen */}
           <div className="chips" role="radiogroup" aria-label={`This groove, in ${grooveRow.name}`}>
             {grooveRow.chords.map((c) => (
@@ -415,7 +389,7 @@ export function LearnPanel() {
         {/* the list takes the notes' place too: the keys still mark them, names and degrees, and a
             7th's title in 3rd inversion takes two lines (P8-T6) */}
         {showVoicings ? (
-          <LearnVoicings items={compared} layout={layout} />
+          <LearnVoicings items={compared} />
         ) : !showList ? (
           <>
             {/* P11-T4: the production effect, each name said aloud as it's played, the list its

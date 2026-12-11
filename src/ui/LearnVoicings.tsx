@@ -5,10 +5,6 @@ import { hearEach, heldVoicing, marksOf, voicingOf } from '../practice/library.t
 import { useAudioStore } from '../state/audio.ts'
 import { library, sound, useLibraryStore } from '../state/library.ts'
 
-/** How the pinned voicings show (P8-T7's taste round): a line under the chips, a slot each, or
- *  one large name. shortcut: all three until the taste step picks one, then remove the others. */
-export type CompareLayout = 'line' | 'slots' | 'readout'
-
 const MAX_PINS = 3
 
 /** Sets the pin the keys hold, only when it changes, so nothing renders per note; the keys mark
@@ -30,7 +26,7 @@ function name(held: HeldNotes, pins: ReturnType<typeof voicingOf>[]) {
  * to three of those offered, hear each in turn, then play each; the one the keys hold is named here
  * and in the live label. The store changes only when what's held starts or stops matching a pin.
  */
-export function LearnVoicings({ items, layout }: { items: string[]; layout: CompareLayout }) {
+export function LearnVoicings({ items }: { items: string[] }) {
   const { split, splitNote } = useAudioStore((s) => s.layout)
   const offered = useMemo(
     () => items.map((i) => voicingOf(i, split ? splitNote : null, items[0])),
@@ -42,7 +38,6 @@ export function LearnVoicings({ items, layout }: { items: string[]; layout: Comp
   const pinned = pins.for === id ? pins.items : items.slice(0, MAX_PINS)
   const shown = offered.filter((v) => pinned.includes(v.item))
   const played = useLibraryStore((s) => s.played)
-  const hearing = useLibraryStore((s) => s.hearing)
   // only the button that started it reads Stop (P8-T8's backlog: two Stops for one sound)
   const each = useLibraryStore((s) => s.hearing && s.heard === 'each')
   const now = shown.find((v) => v.item === played?.item)
@@ -72,7 +67,7 @@ export function LearnVoicings({ items, layout }: { items: string[]; layout: Comp
     })
 
   return (
-    <div className="learn-voicings" data-layout={layout}>
+    <div className="learn-voicings">
       <div className="chips" role="group" aria-labelledby="learn-voicings-label">
         <span className="chips-label" id="learn-voicings-label">
           Pin up to {MAX_PINS}
@@ -89,7 +84,15 @@ export function LearnVoicings({ items, layout }: { items: string[]; layout: Comp
           </label>
         ))}
       </div>
-      {/* Hear each beside what shows, so the compare is two rows */}
+      <ul className="learn-slots" aria-label="Pinned voicings">
+        {shown.map((v) => (
+          <li key={v.item} data-played={v === now || undefined}>
+            <strong>{v.label}</strong>
+            <span>{(v === now && played?.alt ? v.altNames! : v.names).join(' ')}</span>
+          </li>
+        ))}
+      </ul>
+      {/* Hear each beside the words, so the slots get the width and their names one line */}
       <div className="learn-voicings-body">
         <button
           type="button"
@@ -100,37 +103,10 @@ export function LearnVoicings({ items, layout }: { items: string[]; layout: Comp
         >
           {each ? 'Stop' : 'Hear each'}
         </button>
-        {layout === 'line' && (
-          <p className="learn-explain learn-played" data-testid="voicing-played">
-            {now ? (
-              <>
-                {/* Hear each sounds through the same bus: it isn't you playing (review) */}
-                {!hearing && 'You played '}
-                <strong>{now.label}</strong>.{now.detail && ` ${now.detail}`}
-              </>
-            ) : (
-              'Then play each on the keys.'
-            )}
-          </p>
-        )}
-        {layout === 'slots' && (
-          <ul className="learn-slots" aria-label="Pinned voicings">
-            {shown.map((v) => (
-              <li key={v.item} data-played={v === now || undefined}>
-                <strong>{v.label}</strong>
-                <span>{(v === now && played?.alt ? v.altNames! : v.names).join(' ')}</span>
-              </li>
-            ))}
-          </ul>
-        )}
-        {layout === 'readout' && (
-          <div className="learn-readout" data-testid="voicing-played">
-            <p className="learn-readout-name">{now?.label ?? 'Play one on the keys'}</p>
-            <p className="learn-readout-detail">
-              {now ? (now.detail ?? now.names.join(' ')) : 'Hear each, then play each.'}
-            </p>
-          </div>
-        )}
+        {/* the words alone: the ring, the dock and the live region name which one it is */}
+        <p className="learn-explain learn-played" data-testid="voicing-played">
+          {now ? (now.detail ?? now.label) : 'Then play each on the keys.'}
+        </p>
       </div>
       {/* the one held or heard, said for a screen reader whatever the layout (P8-T8's backlog) */}
       <p className="visually-hidden" aria-live="polite" data-testid="voicing-said">
