@@ -184,3 +184,8 @@ In a Today block, Show the keys stays in the transport, which at 1280 pushes Gro
 - **Manual:** none.
 
 **Built:** the transport keeps one row with Show the keys, so the Takes card gets its room back. Show the keys takes 12 px side padding in place of 20, and while it shows, the tempo slider's least width drops from 64 to 32 px. At 1280 the row was 20 px short, and is now about 28 px to spare in Chromium and Firefox, with the slider about 60 px wide. Nothing moves out of the transport, and free Jam's row is unchanged. The fit checks (`apply.spec`) play each run with Show the keys pressed, so the verdict is its two-line longest, and also assert that the verdict lies inside Takes, on screen. With the CSS reverted, the Three-note check overflows by 21 px and the one-row check fails.
+
+### P12-T10: Played-key degrees as numbers (the user, after P12-T8)
+**Depends on:** P12-T7. **Model:** Opus.
+
+The audit found one key with two names on a screen: Three-note solo says “You chose 1, ♭3 and 5” while the keys read I, III and V, and Learn’s keys say ♭3. The user chose numbers (2026-12-10): P12-T7’s played-key label reads the degree as the words do (1, ♭3, 5, ♭7, 9), so the minor third is ♭3, not III. Update P12-T7’s tests and its manual-test script to match; no new check.
