@@ -121,7 +121,8 @@ test('a 15-minute day runs Core, then its solo block in Jam, and ends; the minut
     [events, origin!] as const,
   )
 
-  // Three-note solo's question (P12-T3): the block ends once it's answered on the keys
+  // Three-note solo's question (P12-T3): the block ends once it's answered on the keys (a beat
+  // past the run's end, so a last note on the next downbeat isn't the answer)
   await expect(page.getByTestId('exercise-land')).toHaveText(
     'Which did you land on most? Play it.',
     { timeout: 30_000 },
@@ -129,8 +130,8 @@ test('a 15-minute day runs Core, then its solo block in Jam, and ends; the minut
   await page.evaluate(
     () =>
       void (window as DevWindow).__keyflow!.inject([
-        { kind: 'noteOn', note: 64, velocity: 0.6, at: 0 },
-        { kind: 'noteOff', note: 64, at: 150 },
+        { kind: 'noteOn', note: 64, velocity: 0.6, at: 600 },
+        { kind: 'noteOff', note: 64, at: 750 },
       ]),
   )
   // the run recorded: back to Today, its result said, the day over

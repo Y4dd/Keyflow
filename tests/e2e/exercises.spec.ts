@@ -331,8 +331,8 @@ test('Three-note solo names the three you chose, grades on them, and asks where 
   await page.evaluate(
     () =>
       void (window as DevWindow).__keyflow!.inject([
-        { kind: 'noteOn', note: 53, velocity: 0.6, at: 0 }, // F, an octave down
-        { kind: 'noteOff', note: 53, at: 150 },
+        { kind: 'noteOn', note: 53, velocity: 0.6, at: 600 }, // F, an octave down
+        { kind: 'noteOff', note: 53, at: 750 },
       ]),
   )
   await expect(land).toHaveText('Yes: 6 of your 8 phrases ended on ♭3.')

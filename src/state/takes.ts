@@ -214,30 +214,40 @@ export const LAND_QUESTION = 'Which did you land on most? Play it.'
  * block) waits for it. shortcut: a guess; tune it if the question goes before it's answered.
  */
 const LAND_WAIT_MS = 12_000
-/** Ends a question still waiting (a new run starts), with no answer. */
-let unask: (() => void) | null = null
+/** How long an answer shows before its run's `saved` ends a Today block, ms. */
+const LAND_READ_MS = 2500
+/**
+ * Ends a question still waiting, unanswered: its run's `saved` bumps then (leaving Jam, a replay),
+ * or with `keep` false never (a new run, whose own `saved` ends a Today block).
+ */
+let unask: ((keep?: boolean) => void) | null = null
 
 /**
  * Asks which note the run's phrases landed on most and waits for one key pressed from `from`
  * (performance ms: as it shows and past the run's end, so the solo's last note isn't the answer), or LAND_WAIT_MS.
  */
-function ask(landed: Map<number, number>, tonic: number, from: number): Promise<void> {
+function ask(landed: Map<number, number>, tonic: number, from: number): Promise<boolean> {
   set({ land: LAND_QUESTION })
   return new Promise((done) => {
-    const close = (line: string | null) => {
+    const close = (line: string | null, keep = true) => {
       unask = null
       off()
       window.clearTimeout(timer)
       set({ land: line })
-      done()
+      // an answer stays a moment before a Today block takes over
+      if (line && keep) window.setTimeout(() => done(true), LAND_READ_MS)
+      else done(keep)
     }
     const off = inputBus.subscribe((e) => {
       if (e.kind === 'noteOn' && e.time >= from) close(landingLine(e.note, landed, tonic))
     })
     const timer = window.setTimeout(() => close(null), LAND_WAIT_MS)
-    unask = () => close(null)
+    unask = (keep) => close(null, keep)
   })
 }
+
+/** Three-note solo's question is waiting for its answer (leaving Jam closes it: apply.ts). */
+export const asking = () => unask !== null
 
 /** Checks an exercise run's take, shows the verdict and logs the rating on its item. */
 function rate(
@@ -259,15 +269,19 @@ function rate(
   })
   // Three-note solo's question (P12-T3): a key pressed once it shows, past the run's end
   const landed = run.exercise === 'three' ? landings(a, run.bars) : new Map<number, number>()
+  // with two phrases or more, once no new run has started; a beat past the end, so a solo that
+  // resolves on the downbeat after its last bar doesn't answer it
   const asked =
-    landed.size > 0 ? ask(landed, take.tonic, Math.max(end, performance.now())) : Promise.resolve()
+    [...landed.values()].reduce((x, y) => x + y, 0) > 1 && !recording
+      ? ask(landed, take.tonic, Math.max(end + 60_000 / take.bpm, performance.now()))
+      : Promise.resolve(true)
   const { rating, attempt, text } = exerciseResult(check, run.hint)
   set({ result: { take: id, exercise: run.exercise, met: check.met, text } })
   // on demand: state/items.ts loads the FSRS scheduler, which the app doesn't need at start
   import('./items.ts')
     .then((m) => m.recordAttempt(exerciseItem(run.exercise), rating, attempt))
     .then(() => asked) // a Today block ends once the question is answered (or has gone)
-    .then(() => set((s) => ({ saved: s.saved + 1 })))
+    .then((keep) => keep && set((s) => ({ saved: s.saved + 1 })))
     .catch((err: unknown) => console.error('Keyflow: could not save the exercise run', err))
 }
 
@@ -358,7 +372,7 @@ export const takes = {
     // and Three-note solo's count-in, where you choose your three by ear (P12-T3)
     const darkened =
       (exercise === 'answer' || exercise === 'three') && !useGrooveStore.getState().dark
-    unask?.()
+    unask?.(false) // this run's own verdict ends a Today block
     if (darkened) groove.setDark(true)
     if (exercise) useGrooveStore.setState({ solo: true })
     const started = playFromTop()
@@ -499,6 +513,7 @@ export const takes = {
 
   /** Replays a take over its groove or its song; Stop (or its end) stops both. */
   replay(id: number) {
+    unask?.() // the take's own notes would answer it
     const take = get().takes.find((t) => t.id === id)
     if (!take || !canReplay(take) || recording || starting) return
     endReplay()
@@ -540,6 +555,9 @@ export const takes = {
    * while one records (e2e times input).
    */
   origin: () => recording?.run?.origin ?? (songTake() ? songZero : null),
+
+  /** Closes Three-note solo's waiting question, unanswered (P12-T3). */
+  unask: () => unask?.(),
 
   /** Chooses the exercise Record runs (null: a free take). Not while recording. */
   setExercise(exercise: ExerciseId | null) {

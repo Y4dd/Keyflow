@@ -15,7 +15,7 @@ import { groove, useGrooveStore } from './groove.ts'
 import { lab, MATCH_STEP } from './lab.ts'
 import { licks, useLickStore } from './licks.ts'
 import { useShellStore } from './route.ts'
-import { takes, useTakesStore } from './takes.ts'
+import { asking, takes, useTakesStore } from './takes.ts'
 
 export type ApplyEnd = 'recorded' | 'played' | 'left'
 
@@ -61,7 +61,8 @@ export const apply = {
     }
     ending = end
     const here = `#/${opens.route}`
-    const onHash = () => location.hash !== here && end('left')
+    // a run whose question waits (P12-T3) is logged: closing it lets its `saved` end the block
+    const onHash = () => location.hash !== here && (asking() ? takes.unask() : end('left'))
     window.addEventListener('hashchange', onHash)
     subs.push(() => window.removeEventListener('hashchange', onHash))
     // each mode bumps its `saved` once an attempt is logged

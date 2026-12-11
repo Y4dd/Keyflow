@@ -94,17 +94,10 @@ test('a soloing exercise opens in today’s key and scale, records its run, and 
   await groove.getByLabel('Tempo').fill('140')
   await groove.getByRole('button', { name: 'Record', exact: true }).click()
   await playBars(page, 140, 8, [[64, 67, 69]]) // E, G, A: three notes
-  // Three-note solo's question (P12-T3): the block ends once it's answered on the keys
+  // Three-note solo's question (P12-T3), left unanswered: it goes, and the block still ends
   await expect(page.getByTestId('exercise-land')).toHaveText(
     'Which did you land on most? Play it.',
     { timeout: 30_000 },
-  )
-  await page.evaluate(
-    () =>
-      void (window as DevWindow).__keyflow!.inject([
-        { kind: 'noteOn', note: 64, velocity: 0.6, at: 0 },
-        { kind: 'noteOff', note: 64, at: 150 },
-      ]),
   )
   await expect(page).toHaveURL(/#\/practice$/, { timeout: 30_000 })
   expect(await ended(page)).toBe('recorded')
