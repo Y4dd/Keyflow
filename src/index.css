@@ -1844,7 +1844,19 @@ kbd {
   justify-content: center;
 }
 
-/* Show the keys (P12-T1), an ordinary button too, lit like Record while the keys are lit. */
+/* Show the keys (P12-T1), an ordinary button too, lit like Record while the keys are lit. While it
+   shows, it and the tempo slider give up the room it takes, so the transport keeps one row at
+   1280 (P12-T9).
+   shortcut: the slider can shrink to 32px (about 60px at 1280 now); move Show the keys out of the
+   transport if a wider label or font squeezes it further. */
+.transport-peek {
+  padding-inline: 12px;
+}
+
+.transport:has(.transport-peek) .tempo {
+  grid-template-columns: max-content minmax(32px, 1fr) 4.6em;
+}
+
 .transport-record[data-on='true'],
 .transport-peek[data-on='true'] {
   border-color: var(--bone);

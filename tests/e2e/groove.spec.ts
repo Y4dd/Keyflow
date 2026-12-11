@@ -448,6 +448,41 @@ for (const [width, height] of [
   })
 }
 
+// P12-T9: a Today block's dark keys add Show the keys to the transport, which still keeps one row
+for (const [width, height] of [
+  [1280, 720],
+  [1536, 730],
+] as const) {
+  test(`at ${width}×${height} a Today block's transport, with Show the keys, is one row`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height })
+    await open(page)
+    await page.evaluate(
+      () =>
+        void (
+          window as unknown as { __keyflow: { apply(o: unknown): Promise<string> } }
+        ).__keyflow.apply({
+          route: 'jam',
+          grooveId: 'electro-funk-vamp',
+          tonic: 2,
+          scale: 'minor pentatonic',
+          exercise: 'three',
+          lick: null,
+        }),
+    )
+    const peek = card(page).getByRole('button', { name: 'Show the keys' })
+    await expect(peek).toBeVisible()
+    expect(await oneRow(page)).toBe(true)
+    await startSound(page)
+    await card(page).getByRole('button', { name: 'Record', exact: true }).click()
+    await expect(card(page).getByRole('button', { name: 'Save take' })).toBeVisible()
+    await peek.click()
+    expect(await oneRow(page)).toBe(true)
+    await card(page).getByRole('button', { name: 'Save take' }).click()
+  })
+}
+
 // P12-T6: the band mix reaches the buses: Today's leaves a jazz backing's chords centred, Warm room
 // spreads them right. shortcut: goes with the band mixes not picked (check the pick's spread).
 test('a band mix spreads the chords, and Today’s leaves them centred', async ({ page }) => {

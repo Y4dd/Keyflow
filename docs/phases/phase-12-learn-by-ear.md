@@ -176,9 +176,11 @@ One Impeccable audit of the phase's screens (a dark Today block with Show the ke
 - **One question for the user, at P12-T7's taste step:** a played key reads III while the words name it ♭3 (the three-note lines, the landing reply, Learn's keys). That breaks the checklist's rule 1, but I/III/V was the user's ask, so it isn't a fix task.
 - **Learn's Compare in Slots** (7ba94f4) fits at both sizes with a 7th's two-line title. The plain chord's pin has no words when held, which went to the backlog with three other small findings.
 
-### P12-T9: A Today block's result fits at 1280×720 (P12-T8's fix task 1)
+### P12-T9: A Today block's result fits at 1280×720 (P12-T8's fix task 1) [done 2026-12-10]
 **Depends on:** P12-T8. **Model:** Opus.
 
 In a Today block, Show the keys stays in the transport, which at 1280 pushes Groove options to a second row. After a three-note run, the two-line verdict and the landing question then overflow the Takes card by 33 px, and the verdict sits under the take's roll, unreadable (the audit, [`design/audit-2026-12-10-p12.md`](../design/audit-2026-12-10-p12.md)). Make it fit at 1280×720 with the question showing; the builder picks how.
 - **Automated:** `groove.spec`'s one-row test adds a Today block; a fit check on a Today three-note result with the question showing, and on Answer the groove's result in a Today block, at 1280×720 and 1536×730.
 - **Manual:** none.
+
+**Built:** the transport keeps one row with Show the keys, so the Takes card gets its room back. Show the keys takes 12 px side padding in place of 20, and while it shows, the tempo slider's least width drops from 64 to 32 px. At 1280 the row was 20 px short, and is now about 28 px to spare in Chromium and Firefox, with the slider about 60 px wide. Nothing moves out of the transport, and free Jam's row is unchanged. The fit checks (`apply.spec`) play each run with Show the keys pressed, so the verdict is its two-line longest, and also assert that the verdict lies inside Takes, on screen. With the CSS reverted, the Three-note check overflows by 21 px and the one-row check fails.

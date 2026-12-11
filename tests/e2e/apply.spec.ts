@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { expectViewFitsEverywhere } from './fit.ts'
 
 // Apply with today's material (P7-T3): a Today block's `opens` (src/practice/today.ts) opens its
 // mode already set to the block's scale, chords or lick; an attempt records as the mode always
@@ -233,4 +234,96 @@ test('Match a sound opens on its step, and leaving ends a block unrecorded', asy
   await page.goto('/#/jam')
   await expect(page).toHaveURL(/#\/practice$/)
   expect(await ended(page)).toBe('left')
+})
+
+// P12-T9: a Today block's result fits at 1280×720 (and 1536×730), Show the keys still in the
+// transport: Three-note solo's two-line verdict with its question, and Answer the groove's.
+/** Opens a block as Today does and stays in its mode, as a learner reading the result does. */
+async function openBlock(page: Page, opens: Opens) {
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await page.goto('/#/practice')
+  await page.waitForFunction(() => (window as DevWindow).__keyflow !== undefined)
+  await page.evaluate((opens) => void (window as DevWindow).__keyflow!.apply(opens), opens)
+  await expect(page).toHaveURL(/#\/jam$/)
+  await startSound(page)
+  const groove = page.getByTestId('groove')
+  await groove.getByLabel('Tempo').fill('140')
+  await groove.getByRole('button', { name: 'Record', exact: true }).click()
+  // help used, so the verdict is its longest: it says help held the run
+  await groove.getByRole('button', { name: 'Show the keys' }).click()
+}
+
+/** The verdict lies inside the Takes card, on screen. */
+async function expectVerdictShown(page: Page) {
+  const result = page.getByTestId('exercise-result')
+  await expect(result).toBeInViewport({ ratio: 1 })
+  const [r, card] = await Promise.all([
+    result.boundingBox(),
+    page.getByTestId('takes').boundingBox(),
+  ])
+  expect(r!.y + r!.height).toBeLessThanOrEqual(card!.y + card!.height)
+}
+
+test('a Today Three-note result and its question fit, the verdict on screen', async ({ page }) => {
+  test.setTimeout(90_000)
+  await openBlock(page, {
+    route: 'jam',
+    grooveId: VAMP,
+    tonic: 4,
+    scale: 'minor pentatonic',
+    exercise: 'three',
+    lick: null,
+  })
+  await playBars(page, 140, 8, [[64, 67, 69]])
+  await expect(page.getByTestId('exercise-land')).toHaveText(
+    'Which did you land on most? Play it.',
+    { timeout: 30_000 },
+  )
+  await expect(page.getByTestId('exercise-result')).toContainText('Help on the keys was on')
+  await expectViewFitsEverywhere(page, 'with the three-note verdict and its question')
+  await expectVerdictShown(page)
+})
+
+test('a Today Answer the groove result fits, the verdict on screen', async ({ page }) => {
+  test.setTimeout(90_000)
+  await openBlock(page, {
+    route: 'jam',
+    grooveId: VAMP,
+    tonic: 2,
+    scale: 'minor pentatonic',
+    exercise: 'answer',
+    lick: null,
+  })
+  type Call = { notes: number[]; gap: [number, number] }
+  const { origin, calls } = await page
+    .waitForFunction(() => {
+      const g = (window as DevWindow).__keyflow!.groove as unknown as {
+        runOrigin(): number | null
+        answerCalls(): Call[] | null
+      }
+      const origin = g.runOrigin()
+      const calls = g.answerCalls()
+      return origin !== null && calls && { origin, calls }
+    })
+    .then((h) => h.jsonValue() as Promise<{ origin: number; calls: Call[] }>)
+  const beat = 60_000 / 140
+  const events = calls.flatMap((c) =>
+    c.notes.flatMap((note, i) => {
+      const at = (4 + c.gap[0] + 0.25 + i * 0.5) * beat
+      return [
+        { kind: 'noteOn', note, velocity: 0.6, at },
+        { kind: 'noteOff', note, at: at + beat / 3 },
+      ]
+    }),
+  )
+  await page.evaluate(
+    ([events, origin]) => void (window as DevWindow).__keyflow!.inject(events, origin),
+    [events, origin] as const,
+  )
+  await expect(page.getByTestId('exercise-result')).toContainText(
+    'calls played back. Help on the keys was on',
+    { timeout: 30_000 },
+  )
+  await expectViewFitsEverywhere(page, 'with Answer the groove’s verdict')
+  await expectVerdictShown(page)
 })
