@@ -66,6 +66,8 @@ export interface KeyboardView {
   hint: ReadonlyMap<number, Mark> | null
   /** Hint step 2's half-step ruler: counts 1…n on the keys above `from`; or null. */
   ruler: { from: number; n: number } | null
+  /** Chord tones just played in Jam, by note: their numeral, shown for a bar (P12-T7). */
+  played: ReadonlyMap<number, string>
 }
 
 function zoneLabel({ presetId, octave }: ZoneSound) {
@@ -86,7 +88,7 @@ function splitX(view: KeyboardView): number {
 }
 
 export function drawKeyboard(ctx: CanvasRenderingContext2D, view: KeyboardView) {
-  const { width, height, keys, held, layout, letters, jam, hint, ruler } = view
+  const { width, height, keys, held, layout, letters, jam, hint, ruler, played } = view
   const [BIN, BONE, LETTER, KRAFT] = [
     palette.bin,
     palette.bone,
@@ -177,6 +179,17 @@ export function drawKeyboard(ctx: CanvasRenderingContext2D, view: KeyboardView) 
         ctx.fillStyle = light ? BIN : BONE
         ctx.fillText(over, k.x + k.w / 2, y - (jam.look === 'tags' ? 22 : 16), nameWidth(k))
       }
+      ctx.font = LABEL_FONT
+    }
+    // A chord tone just played (P12-T7): its numeral above its name, the name drawn too if the
+    // help level hides it, so the numeral never stands alone (it would read as a chord)
+    const numeral = played.get(k.note)
+    if (numeral) {
+      const y = nameY(k, jam.look)
+      ctx.font = '700 12px system-ui, sans-serif'
+      ctx.fillStyle = light ? BIN : BONE
+      if (!(marked && named)) ctx.fillText(jam.names[k.note % 12]!, k.x + k.w / 2, y, nameWidth(k))
+      ctx.fillText(numeral, k.x + k.w / 2, y - (jam.look === 'tags' ? 22 : 16), nameWidth(k))
       ctx.font = LABEL_FONT
     }
     // The brown letter on idle ivory; bin on other light fills (dimmed and lit keys).

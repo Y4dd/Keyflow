@@ -131,13 +131,18 @@ The sound research's ranks 2 to 5: the parts sit in separate spaces (the brushes
 - **Automated:** offline renders: no part clips, loudness and headroom hold, each part's level within its target.
 - **Manual:** must-pass in Chrome and Firefox (no clicks or dropouts, the lead sits on top) and taste (the mix).
 
-### P12-T7: Degree numerals on the keys you play (the user, 2026-12-10)
+### P12-T7: Degree numerals on the keys you play (the user, 2026-12-10) [built 2026-12-10, manual check pending]
 **Depends on:** P12-T1. **Model:** Opus.
 
 Each chord tone's tag keeps its colour; a key you've just played shows its degree in Roman numerals (root I, 3rd III, 5th V, 7th VII, as the user asked) for a bar, as feedback after the try (the user's choice, 2026-12-10, from the research's rank 5). Tags ahead of the play keep only their colour and note name.
 - Roman numerals also name chords in this app (ii7, V7), so the numeral always sits with the key's note name, never alone; the builder decides how a ♭3 or ♭7 is written and records it.
 - **Automated:** e2e: a played chord tone shows its numeral for a bar, an unplayed one doesn't.
 - **Manual:** taste (readable from the stand, not mistaken for a chord numeral).
+
+**Built:** a chord tone you play in Jam (or Song, over its chart) shows its numeral above its note name for a bar; tags ahead are unchanged, colour and name only.
+- **How a ♭3 or ♭7 is written:** as the chord member, with no ♭ (`DEGREE_NUMERAL`: I, III, V, VII, IX for a 9th; none for an 11th or 13th, which share a degree). The note name under it says which pitch, and a ♭III would read as a chord in this app.
+- **Never alone:** the numeral sits 22 px above the name's place (16 px with Spotlight), where Learn's second line goes. When the help level hides names (Off, the keys dark, or Chord tones), the played key's name is drawn with it.
+- **What counts:** a note-on whose pitch class is a tone of the chord drawn in the last frame, while the jam's highlighting shows (Jam, or Song over its chart; never under a drill). It is shown for one bar at the groove's tempo (a `shortcut` in Song), or until the chord changes, since it named the note in the chord it was played on. It shows with the keys dark too: it is feedback after the press, as the user chose, and the sound has already told whether the note fits. The taste step plays it with help Off. The canvas keeps the played notes itself and redraws when the next one's bar is over, so there are no React re-renders. `data-played` on the canvas lists them for e2e.
 
 ### P12-T8: Design round (phase end)
 **Depends on:** P12-T1 to P12-T7. **Model:** Opus.

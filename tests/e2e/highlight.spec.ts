@@ -371,3 +371,27 @@ test('chord tones’ tags are coloured by degree', async ({ page }) => {
     .toBe(true)
   await expect(card(page).locator('.degree-key [data-degree]')).toHaveCount(6)
 })
+
+// P12-T7: a chord tone you play shows its numeral beside its name for a bar, as feedback after
+// the try; one you haven't played, or a note outside the chord, shows none.
+test('a played chord tone shows its numeral for a bar; an unplayed one does not', async ({
+  page,
+}) => {
+  await open(page)
+  const canvas = page.locator('canvas.piano-canvas')
+  await expect(canvas).toHaveAttribute('data-played', '')
+  // stopped, the vamp shows its first chord, Dm7: D is its root, F its 3rd, E no chord tone
+  await page.evaluate(
+    ([d, f, e]) =>
+      (window as DevWindow).__keyflow!.inject(
+        [d, f, e].flatMap((note) => [
+          { kind: 'noteOn' as const, note },
+          { kind: 'noteOff' as const, note },
+        ]),
+      ),
+    [D, F, E],
+  )
+  await expect(canvas).toHaveAttribute('data-played', `${D}:I ${F}:III`)
+  // A, the 5th, wasn't played: no numeral; and after a bar they go
+  await expect(canvas).toHaveAttribute('data-played', '', { timeout: 10_000 })
+})

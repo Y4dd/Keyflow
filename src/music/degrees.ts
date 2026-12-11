@@ -8,6 +8,20 @@ import { pc } from './harmony.ts'
 export const DEGREES = ['R', '3', '5', '7', '9', 'ext'] as const
 export type Degree = (typeof DEGREES)[number]
 
+/**
+ * A played chord tone's numeral (P12-T7): the chord member, whatever its quality (a minor 3rd is
+ * III, a ♭7 VII), since the note name beside it says which; no ♭, which would read as a chord
+ * (♭III). The 11th and 13th share a degree, so they get none.
+ */
+export const DEGREE_NUMERAL: Record<Degree, string | null> = {
+  R: 'I',
+  '3': 'III',
+  '5': 'V',
+  '7': 'VII',
+  '9': 'IX',
+  ext: null,
+}
+
 /** From an interval's number (1, 3, 9, 13…): a 2nd is the 9th's, a 4th and 6th the extensions'. */
 export function degreeOfNumber(num: number): Degree {
   const d = ((num - 1) % 7) + 1

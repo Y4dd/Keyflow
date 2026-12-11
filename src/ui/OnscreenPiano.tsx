@@ -3,10 +3,10 @@ import { inputBus } from '../input/bus.ts'
 import { attachWheelBend } from '../input/computer/bend.ts'
 import { KEY_OFFSETS } from '../input/computer/keyboard.ts'
 import type { Chart } from '../grooves/chart.ts'
-import { harmonyAt, stepIndexAt, type Groove } from '../grooves/groove.ts'
+import { BEATS_PER_BAR, harmonyAt, stepIndexAt, type Groove } from '../grooves/groove.ts'
 import type { KeyboardLayout } from '../audio/zones.ts'
 import { ChordType } from 'tonal'
-import { degreesOf, type Degree } from '../music/degrees.ts'
+import { DEGREE_NUMERAL, degreesOf, type Degree } from '../music/degrees.ts'
 import type { Wheels } from '../music/highlight.ts'
 import { ghostNotes } from '../music/voicing.ts'
 import { ghostChord, ghostLow, runVoicings, stepShape } from '../practice/comprun.ts'
@@ -77,6 +77,13 @@ export function OnscreenPiano({
     const held = new Map<number, number>()
     let size = { width: 0, height: 0 }
     let frame = 0
+    // Chord tones just played (P12-T7): note → numeral and until when (performance ms), named
+    // after the try for a bar. `jamShown`: the last frame drew the jam's highlighting.
+    // shortcut: the bar is the groove's tempo, in Song too; take the song's if it reads wrong.
+    // A numeral goes early when the chord changes: it named the note in the chord it was played on.
+    const played = new Map<number, { numeral: string; until: number; chord: string }>()
+    let jamShown = false
+    let expire = 0 // the timer that redraws as the next numeral's bar is over
     let watch = 0
     let shownStep = -1
     let shownChart: Chart | null = null // the song's chart the keys show, in Song
@@ -181,6 +188,19 @@ export function OnscreenPiano({
         degreesFor = `${chordRoot} ${chordQuality} ${shaped}`
       }
       const jam = { harmony, wheels: shown, names, degrees, look }
+      jamShown = (mode === 'jam' || over !== null) && !drill
+      const now = performance.now()
+      for (const [n, p] of played)
+        if (p.until <= now || !jamShown || p.chord !== degreesFor) played.delete(n)
+      const numerals = new Map([...played].map(([n, p]) => [n, p.numeral]))
+      window.clearTimeout(expire)
+      if (played.size) {
+        const next = Math.min(...[...played.values()].map((p) => p.until))
+        expire = window.setTimeout(redraw, next - now + 20)
+      }
+      // for e2e (the canvas is aria-hidden): written only when it changes
+      const shownNumerals = [...numerals].map(([n, s]) => `${n}:${s}`).join(' ')
+      if (canvas.dataset.played !== shownNumerals) canvas.dataset.played = shownNumerals
       // a miss's action marks its keys (P4-T18) until a hint step or the answer replaces them
       // after the answer, the why's chord sounding (P4-T22)
       const keyed = fix ?? whyKeys
@@ -212,6 +232,7 @@ export function OnscreenPiano({
         jam,
         hint: marks,
         ruler,
+        played: numerals,
       })
     }
     const redraw = () => {
@@ -253,8 +274,16 @@ export function OnscreenPiano({
     resize()
 
     const unsubscribe = inputBus.subscribe((event) => {
-      if (event.kind === 'noteOn') held.set(event.note, event.velocity)
-      else if (event.kind === 'noteOff') held.delete(event.note)
+      if (event.kind === 'noteOn') {
+        held.set(event.note, event.velocity)
+        // a chord tone of the chord heard now (the last frame's), named for a bar
+        const degree = degrees.get(event.note % 12)
+        const numeral = jamShown && degree ? DEGREE_NUMERAL[degree] : null
+        if (numeral) {
+          const bar = (BEATS_PER_BAR * 60_000) / useGrooveStore.getState().bpm
+          played.set(event.note, { numeral, until: performance.now() + bar, chord: degreesFor })
+        }
+      } else if (event.kind === 'noteOff') held.delete(event.note)
       else return
       redraw()
     })
@@ -299,6 +328,7 @@ export function OnscreenPiano({
       detachWheel()
       cancelAnimationFrame(frame)
       cancelAnimationFrame(watch)
+      window.clearTimeout(expire)
       redrawRef.current = () => {}
       pointerPiano.releaseAll(performance.now())
     }
