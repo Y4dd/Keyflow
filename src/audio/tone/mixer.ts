@@ -18,7 +18,7 @@ export const GROOVE_PART_DB = {
   'round-bass': -9,
   'ep-keys': -5.2,
   'upright-bass': -3,
-  'mellow-ep': -10,
+  'mellow-ep': -9.4, // P12-T5: darker, so 0.6 dB up keeps its stem where it was
   'comp-grand': 9,
 } as const
 export type GroovePartPreset = keyof typeof GROOVE_PART_DB

@@ -47,6 +47,20 @@ export type KitSetId = (typeof KIT_SETS)[number]['id']
 export const DEFAULT_KIT_SET: KitSetId = 'dry-room'
 
 /**
+ * P12-T5's taste round: three softer voicings of the brushes kit and today's (the control), the
+ * swish and tap moved down from the ear's most sensitive band, quieter and slower in.
+ * shortcut: the audition's candidates; the pick folds into the brushes kit and this goes.
+ */
+export const BRUSH_SETS = [
+  { id: 'felt', name: 'Felt' },
+  { id: 'soft', name: 'Soft' },
+  { id: 'dark', name: 'Dark' },
+  { id: 'today', name: 'Today’s (control)' },
+] as const
+export type BrushSetId = (typeof BRUSH_SETS)[number]['id']
+export const DEFAULT_BRUSHES: BrushSetId = 'felt'
+
+/**
  * Which sounds play a groove's bass and chords (P10-T3), resolved in src/audio/tone/groove.ts: funk
  * is Round Bass and EP Keys; the jazz backing is the upright bass under the mellow EP or the grand.
  */

@@ -13,10 +13,12 @@
 import { create } from 'zustand'
 import {
   BEATS_PER_BAR,
+  DEFAULT_BRUSHES,
   DEFAULT_KIT_SET,
   harmonyAt,
   previewTick,
   transpose,
+  type BrushSetId,
   type Groove,
   type KitId,
   type KitSetId,
@@ -121,6 +123,8 @@ export interface GrooveState {
   kit: KitId | null
   /** shortcut: P7-T5's audition of kit sets; goes with the sets not picked. */
   kitSet: KitSetId
+  /** shortcut: P12-T5's audition of brush voicings; goes with the ones not picked. */
+  brushes: BrushSetId
   /**
    * Jam's own chart (P7-T10), played with `grooveId` CHART_ID. Its tonic follows the key while it
    * plays; its tempo, the tempo slider's.
@@ -154,6 +158,7 @@ export const useGrooveStore = create<GrooveState>(() => ({
   lick: null,
   kit: null,
   kitSet: DEFAULT_KIT_SET,
+  brushes: DEFAULT_BRUSHES,
   chart: DEFAULT_JAM_CHART,
 }))
 
@@ -266,6 +271,7 @@ function settings(): GrooveSettings {
     countIn: s.countIn || s.prog !== null || s.solo || s.lick !== null,
     kit: s.kit ?? undefined,
     kitSet: s.kitSet,
+    brushes: s.brushes,
     chordScales: s.chordScales,
     ...(s.hear && { hear: comp() }),
   }
@@ -479,6 +485,7 @@ export const groove = {
   /** The drum kit, null for the groove's own; a playing groove switches at its next hit. */
   setKit: (kit: KitId | null) => change({ kit }),
   setKitSet: (kitSet: KitSetId) => change({ kitSet }),
+  setBrushes: (brushes: BrushSetId) => change({ brushes }),
   /** Applies from the next play. */
   setCountIn: (countIn: boolean) => set({ countIn }),
   /** The saved chart, as loaded (src/state/settings.ts). */

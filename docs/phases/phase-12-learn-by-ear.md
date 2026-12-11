@@ -76,13 +76,32 @@ The research's rank 3. Before the run, the count-in asks you to play your three 
 - **Never logged:** `compRun` starts no scored run or ladder pass while `hear` is set (no recorder, wait, `passes` or `saved`), and clears the last run's marks and result as it starts. `hear` is cleared on every stop (`groove.stop`, sound stopping, the hear pass ending).
 - Automated: `comprun.test.ts` (Hear it scores right, each step's chord, `ghostChord`), `jamLine.test.ts`, `topbar-line.spec` (the new line fits), and `comp.spec` (Stop during Hear it leaves no note and no run; played through, the groove's chord log has exactly Funk pushes' onsets, the pickup included, then the run starts a beat after it, in time, and the button reads Hear it; nothing logged) in Chromium and Firefox. A capped chord log on the player and the transport's start are the e2e's probes (`__keyflow.groove.chordLog()`, `startedAt()`). The keys' ghost and Hear it leave out a bass under the lowest key (MIDI 36). No schema change.
 
-### P12-T5: Softer brushes and a cleaner Club set
+### P12-T5: Softer brushes and a cleaner Club set [built 2026-12-10, manual check pending]
 **Depends on:** P10-T3. **Model:** Opus.
 
 The user, P10-T3's check: "Sounds need to be a bit cleaner, the brushes are too harsh." The sound research finds the brush swish and tap are pink noise through wide band-passes centred at 2.2 and 3.2 kHz, inside the 2–5 kHz band the ear is most sensitive to, loud and with a click at the start; and the "mellow" EP sits at Brightness 1, the knob's maximum.
 - Lower and narrow the brushes' band, soften their attack and level; darken the backing EP; measure each change offline (spectrum in 2–5 kHz, the attack's peak) before and after, and record the numbers.
 - The brush voicing itself is a taste call: build 3 candidates beside today's (selectable for one audition step), the pick stays and the rest go.
 - **Manual:** taste (the brushes and the EP over Medium swing and Brushes ballad).
+
+**Built:** Manual check: [`docs/manual-tests/P12-T5.md`](../manual-tests/P12-T5.md).
+- **Three brush candidates beside today's**, picked under Groove options → **Brushes** (`BRUSH_SETS`): **Felt** (the default, so it ships if the step expires), **Soft** (the smallest change) and **Dark** (the furthest), plus **Today's** as the control. Each moves the swish from 2.2 kHz Q 0.6 to 1.6/1.3/1.1 kHz at Q 0.9–1.2 and swells it in over 10/15/20 ms (was 4); the swirl goes down with it; the tap moves up to 5–6 kHz, about 3 dB quieter, with a 3–5 ms onset (was 1); one peaking cut of −3/−4.5/−6 dB at 3.5 kHz (Q 0.7) sits on the kit before its clip (`KitSpec.cut`); Felt and Dark take the ride 2–3 dB down with a darker resonance. The room is untouched: P12-T6 replaces it.
+  - The pick is threaded like P7-T5's kit set (groove state → `GrooveSettings.brushes` → the kit's key `brushes <pick>`), so a switch swaps the kit live with its ring-out. Not saved, like the kit set: a reload plays Felt. `shortcut:` comments mark every piece that goes with the voicings not picked.
+- **Levels:** `TARGET.kitUnderKick` sets how far the brushes could come down: the snare sits at its 6 dB limit under the feathered kick (today's was 4.8) and the tap about 19 under (limit 20), so the softening is mostly in band and onset, not level. The jazz grooves' drums stems came down about 1.5 dB; `TARGET.drums.at` moved to the three candidates' middle (ballad −39.4, Medium swing −36.4, Minor walk −37.3 dBFS), and every candidate sits within its spread.
+- **Tilt:** the brushes were the jazz mixes' only 2–5 kHz source, so softened they fail the 18 dB tilt (Medium swing 16.8 → 21.8–26.5). Brushes grooves get their own `TARGET.brushesTiltDb` of 28: darker by design, as the user asked.
+- **The backing EP:** Mellow EP's Brightness default 1 → 0.75 (peak FM index 6.5 → 5) and its 200 Hz body boost +4 → 0 dB. Brightness 0.5 (the research's figure) measured 13 dB under the keys' presence floor, dull; 0.75 is about 2 dB under it, listed in `KNOWN_MISSES` as `mellow-ep presence` (a backing-only sound; the taste step can move it). Its part level −10 → −9.4 dB keeps Medium swing's chords stem where it was.
+- **Measured** offline (the sound audit, Chromium; octave bands: "2k" is 1.4–2.8 kHz, "4k" 2.8–5.7 kHz; dBFS before the limiter; onset = the peak in a hit's first 10 ms at full velocity; the noise voices vary by about 0.5 dB a render):
+
+  | | Today's | Soft | Felt | Dark |
+  |---|---|---|---|---|
+  | Swish: 2k / 4k band, onset peak | −39.7 / −42.2, 0.155 | −42.0 / −48.2, 0.138 | −44.8 / −52.1, 0.08–0.10 | −46.2 / −55.5, 0.077 |
+  | Tap: RMS, 4k band, onset peak | −47.1, −50.2, 0.102 | −49.4, −53.4, 0.077 | −50.4, −54.8, 0.063 | −49.9, −55.8, 0.074 |
+  | Medium swing drums: RMS, 2k / 4k band | −35.2, −44.1 / −46.4 | −35.7, −45.7 / −51.3 | −36.6, −47.6 / −54.3 | −36.9, −49.2 / −56.4 |
+  | Brushes ballad drums: RMS, 2k / 4k band | −38.0, −45.2 / −47.7 | −38.8, −46.8 / −52.9 | −39.5, −48.7 / −56.2 | −39.7, −50.4 / −59.0 |
+  | Minor walk drums: RMS, 2k / 4k band | −36.0, −45.4 / −47.4 | −36.5, −46.7 / −52.4 | −37.7, −48.5 / −55.2 | −38.0, −50.2 / −57.1 |
+  | Mix tilt (125 Hz − 4k): ballad, Medium swing, Minor walk | 9.8, 16.8, 14.3 | 14.3, 21.8, 18.4 | 16.9, 24.7, 20.8 | 18.4, 26.5, 22.1 |
+
+  Mellow EP, at velocity 0.8: presence (2k band over RMS) −19.7 → −23.8 dB, peak 0.284 → 0.225; in Medium swing its chords stem's 2k band −56.3 → −62.0.
 
 ### P12-T6: One room for the band
 **Depends on:** P12-T5. **Model:** Opus.

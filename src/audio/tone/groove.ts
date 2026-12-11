@@ -9,6 +9,7 @@
 
 import * as Tone from 'tone'
 import {
+  DEFAULT_BRUSHES,
   DEFAULT_KIT_SET,
   kitOf,
   PPQ,
@@ -18,6 +19,7 @@ import {
   type KitId,
   GROOVE_PARTS,
   type KitSetId,
+  type BrushSetId,
 } from '../../grooves/groove.ts'
 import { BAR_TICKS, barEvents, countInEvents, type GrooveEvent } from '../../grooves/schedule.ts'
 import { createClick, createDrumKit, kitSpec, type DrumKit } from './drums.ts'
@@ -40,6 +42,8 @@ export interface GrooveSettings {
   kit?: KitId
   /** shortcut: P7-T5's audition of kit sets; goes with the sets not picked. */
   kitSet?: KitSetId
+  /** shortcut: P12-T5's audition of brush voicings; goes with the ones not picked. */
+  brushes?: BrushSetId
   /** Jam's scale follows the groove's chords, when it can (P10-T6): off, one scale is picked. */
   chordScales?: boolean
   /** Comp's Hear it (P12-T4): chords-part notes at groove ticks, in the key, with the groove. */
@@ -100,13 +104,14 @@ export function createGroovePlayer(options: {
   const chooseKit = (s: GrooveSettings, g: Groove) => {
     const set = s.kitSet ?? DEFAULT_KIT_SET
     const id = s.kit ?? kitOf(g)
-    const key = id === 'brushes' ? id : `${set} ${id}`
+    const brushes = s.brushes ?? DEFAULT_BRUSHES
+    const key = id === 'brushes' ? `${id} ${brushes}` : `${set} ${id}`
     if (drums?.key === key) return
     // The replaced kit rings out (a ride, a room's tail) and plays the hits already handed to it;
     // then it's freed.
     const old = drums?.kit
     if (old) setTimeout(() => old.dispose(), 1500)
-    drums = { key, kit: createDrumKit(options.destination, kitSpec(set, id)) }
+    drums = { key, kit: createDrumKit(options.destination, kitSpec(set, id, brushes)) }
   }
   let parts: Record<GroovePart, Instrument> | null = null
   // Every part played since the last stop: a groove change can switch sounds mid-note.

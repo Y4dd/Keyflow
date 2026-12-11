@@ -196,7 +196,8 @@ test('renders the chart in its style, chord by chord, with the drums and bass on
 })
 
 // P10-T3: a jazz backing plays the brushes kit and the upright bass and comping grand, and stops
-// with nothing held. The sound audit holds them to the target.
+// with nothing held. The sound audit holds them to the target. P12-T5's Brushes audition switches
+// the kit while it plays.
 test('a jazz backing plays the brushes and its own sounds', async ({ page }) => {
   test.setTimeout(60_000)
   await open(page)
@@ -215,7 +216,12 @@ test('a jazz backing plays the brushes and its own sounds', async ({ page }) => 
   const chords = () =>
     page.evaluate(() => (window as DevWindow).__keyflow!.groove.heldCount('chords'))
   await expect.poll(chords, { timeout: 15_000 }).toBeGreaterThan(0)
-  expect(await kit()).toBe('brushes')
+  expect(await kit()).toBe('brushes felt')
+  // shortcut: P12-T5's audition; goes with the brush voicings not picked
+  await page.locator('.groove-options').evaluate((d) => ((d as HTMLDetailsElement).open = true))
+  await transport(page).getByRole('combobox', { name: 'Brushes' }).selectOption({ label: 'Dark' })
+  await expect.poll(kit).toBe('brushes dark')
+  await expect.poll(chords, { timeout: 15_000 }).toBeGreaterThan(0) // plays on
   await transport(page)
     .getByRole('button', { name: /^(Play|Stop)$/ })
     .click()

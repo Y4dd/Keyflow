@@ -20,7 +20,7 @@ import { dumpAll, loadItem, loadReviewLogs } from '../storage/db.ts'
 import type { Dump } from '../storage/backup.ts'
 import type { Grade } from 'ts-fsrs'
 import { groove, shownGroove, shownHarmony, shownWheels } from '../state/groove.ts'
-import type { KitSetId } from '../grooves/groove.ts'
+import type { BrushSetId, KitSetId } from '../grooves/groove.ts'
 import { flushSettings } from '../state/settings.ts'
 import { tierOf, type Tier } from '../music/highlight.ts'
 import { ZONE_STRIP } from '../ui/canvas/keyboard.ts'
@@ -145,7 +145,11 @@ export interface KeyflowDevApi {
    * The sound audit (P7-T4, src/dev/audit.ts): every built-in sound, the kits and the grooves, for
    * a kit set (P7-T5's audition).
    */
-  soundAudit(presets?: readonly SoundId[], kitSet?: KitSetId): Promise<SoundAudit>
+  soundAudit(
+    presets?: readonly SoundId[],
+    kitSet?: KitSetId,
+    brushes?: BrushSetId,
+  ): Promise<SoundAudit>
   /** The running tap test's clicks (performance ms, audio-clock s), or null (P0-T8). */
   calibrationClicks(): { perf: number[]; context: number[] } | null
   /** Match this sound's round (P6-T7): what it asks and its target, which the page never shows. */
@@ -273,9 +277,9 @@ export function installDevTools() {
     // Imported on demand: importing Tone creates the AudioContext, which must wait for a click.
     render: (spec) => import('./render.ts').then((m) => m.renderPreset(spec)),
     renderGroove: (spec) => import('./render.ts').then((m) => m.renderGroove(spec)),
-    soundAudit: (presets, kitSet) =>
+    soundAudit: (presets, kitSet, brushes) =>
       import('./audit.ts').then((m) =>
-        m.soundAudit(presets && ROLES.filter((r) => presets.includes(r.id)), kitSet),
+        m.soundAudit(presets && ROLES.filter((r) => presets.includes(r.id)), kitSet, brushes),
       ),
     calibrationClicks: () => calibration.clicks(),
     matchRound: () => {

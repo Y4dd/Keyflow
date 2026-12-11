@@ -3,7 +3,8 @@
 
 import type { Channel } from '../audio/mixer.ts'
 import type { Preset } from '../audio/presets/types.ts'
-import type { DrumVoice, KitId } from '../grooves/groove.ts'
+import { kitOf, type DrumVoice, type KitId } from '../grooves/groove.ts'
+import { GROOVES } from '../grooves/library.ts'
 import type { NoteShape } from './signal.ts'
 
 export type SoundId = Preset['id']
@@ -49,6 +50,8 @@ export interface KitVoiceAudit extends Measure {
   voice: DrumVoice
   /** From 20 ms after the hit until 30 dB under its level there, s. */
   decay: number | null
+  /** The peak in the hit's first 10 ms: its click (P12-T5). */
+  onsetPeak: number
 }
 
 export interface GrooveAudit {
@@ -99,6 +102,13 @@ export const TARGET = {
   releaseRange: { lead: [0.03, 0.3], bass: [0.03, 0.25], keys: [0.15, 0.8] },
   /** Each groove's mix: its 4 kHz band no more than this under its 125 Hz band (a dark mix). */
   tiltDb: 18,
+  /**
+   * P12-T5: a brushes groove's tilt. Its brushes were its only 2–5 kHz source, and the user found
+   * them harsh there; softened, its mix is darker by design, and that leaves the lead room.
+   * shortcut: set over the three candidates (Dark's Medium swing, 26.5, the darkest); tighten to
+   * the pick's darkest plus a dB once P12-T5's taste step lands.
+   */
+  brushesTiltDb: 28,
   /** Each kit voice's RMS at most this far under the kick's, at full velocity. */
   kitUnderKick: { snare: 6, clap: 8, rim: 15, hat: 20, openHat: 18 },
   /**
@@ -112,10 +122,11 @@ export const TARGET = {
       'soul-groove': -33.3,
       'slow-jam': -34.5,
       'neo-soul-drift': -34.1,
-      // P10-T4's grooves as measured: the ballad's brushes softer at 66 BPM, the swings 0.5–1.5 dB under
-      'brushes-ballad': -38.1,
-      'medium-swing': -35.1,
-      'minor-walk': -36.0,
+      // P10-T4's grooves, the ballad's brushes softer at 66 BPM; P12-T5's softer brushes took each
+      // down about 1.5 dB (measured across its three candidates)
+      'brushes-ballad': -39.4,
+      'medium-swing': -36.4,
+      'minor-walk': -37.3,
     } as Record<string, number>,
     spread: 1,
   },
@@ -159,8 +170,10 @@ export function targetMisses(audit: SoundAudit, slack = 0): string[] {
     const at = TARGET.drums.at[g.id]
     if (at !== undefined)
       miss(Math.abs(g.stems.drums.rmsDb - at) <= TARGET.drums.spread + slack, `${g.id} drums level`)
+    const brushes = kitOf(GROOVES.find((x) => x.id === g.id) ?? {}) === 'brushes'
     miss(
-      g.mix.bandsDb[BAND.hz125]! - g.mix.bandsDb[BAND.k4]! <= TARGET.tiltDb + slack,
+      g.mix.bandsDb[BAND.hz125]! - g.mix.bandsDb[BAND.k4]! <=
+        (brushes ? TARGET.brushesTiltDb : TARGET.tiltDb) + slack,
       `${g.id} tilt`,
     )
   }
@@ -179,4 +192,8 @@ export function targetMisses(audit: SoundAudit, slack = 0): string[] {
  * nobody listed fails the test until it's deleted here. P7-T6 fixed every sound's (in each of its
  * candidate sets); the kit's and the grooves' tilt are P7-T5's.
  */
-export const KNOWN_MISSES: readonly string[] = []
+export const KNOWN_MISSES: readonly string[] = [
+  // P12-T5: the backing EP darkened (Brightness 0.75) about 2 dB past the keys' floor, as asked
+  // for ("cleaner"); it's never your sound, and its taste step can move it
+  'mellow-ep presence',
+]

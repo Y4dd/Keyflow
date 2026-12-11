@@ -381,10 +381,10 @@ export const MELLOW_EP: TinesPreset<'mellow-ep'> = {
   harmonicity: 1,
   amp: { attack: 0.003, decay: 4, sustain: 0.2, release: 0.5 },
   modulation: { attack: 0.002, decay: 0.4, sustain: 0.15, release: 0.4 },
-  body: { hz: 200, db: 4 },
+  body: { hz: 200, db: 0 },
   tremoloHz: 3.5,
   knobs: {
-    brightness: { label: 'Brightness', min: 0, max: 1, default: 1, curve: 'linear', unit: '%' },
+    brightness: { label: 'Brightness', min: 0, max: 1, default: 0.75, curve: 'linear', unit: '%' },
     tone: { label: 'Tone', min: 500, max: 8000, default: 4000, curve: 'log', unit: 'Hz' },
     tremolo: { label: 'Tremolo', min: 0, max: 0.8, default: 0.12, curve: 'linear', unit: '%' },
   },

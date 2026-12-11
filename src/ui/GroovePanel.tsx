@@ -8,12 +8,14 @@ import type { Wheels } from '../music/highlight.ts'
 import {
   GROOVE_PARTS,
   harmonyAt,
+  BRUSH_SETS,
   KIT_SETS,
   KITS,
   kitOf,
   nextChangeAt,
   stepIndexAt,
   type KitId,
+  type BrushSetId,
   type KitSetId,
 } from '../grooves/groove.ts'
 import { isTextEntry } from '../input/computer/keyboard.ts'
@@ -390,6 +392,7 @@ export function GrooveChord() {
 export function Transport() {
   const { grooveId, tonic, bpm, loop, countIn, playing, scale, prog, step, solo, kit, kitSet } =
     useGrooveStore()
+  const brushes = useGrooveStore((s) => s.brushes)
   const eachChord = useGrooveStore((s) => s.chordScales)
   // a Today block's keys start dark (P12-T1); Show the keys lights them for a bar
   const dark = useGrooveStore((s) => s.dark)
@@ -626,6 +629,23 @@ export function Transport() {
               }}
             >
               {KIT_SETS.map((k) => (
+                <option key={k.id} value={k.id}>
+                  {k.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          {/* shortcut: P12-T5's audition, removed with the brush voicings not picked */}
+          <label className="field">
+            Brushes
+            <select
+              value={brushes}
+              onChange={(e) => {
+                groove.setBrushes(e.target.value as BrushSetId)
+                blur(e)
+              }}
+            >
+              {BRUSH_SETS.map((k) => (
                 <option key={k.id} value={k.id}>
                   {k.name}
                 </option>

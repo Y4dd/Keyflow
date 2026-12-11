@@ -6,7 +6,13 @@
 // shortcut: no hat choke; add one if an open hat ringing under a closed one reads wrong.
 
 import * as Tone from 'tone'
-import type { DrumVoice, KitId, KitSetId } from '../../grooves/groove.ts'
+import {
+  DEFAULT_BRUSHES,
+  type BrushSetId,
+  type DrumVoice,
+  type KitId,
+  type KitSetId,
+} from '../../grooves/groove.ts'
 
 interface Membrane {
   hz: number
@@ -23,7 +29,7 @@ interface Noise {
   q?: number
   decay: number
   db: number
-  /** A brush's swirl swells in over this, s; 1 ms when unset. */
+  /** A brush's swish or swirl swells in over this, s; 1 ms when unset. */
   attack?: number
   /** A clap's quick bursts before its tail, this many seconds apart (the first at the hit). */
   bursts?: { count: number; gap: number }
@@ -47,6 +53,8 @@ export interface KitSpec {
   rim: Membrane
   /** A small room on the whole kit (Freeverb, which is deterministic): its wet share. */
   room?: number
+  /** A peaking cut on the whole kit, before its clip (Q 0.7): the brushes' high mids (P12-T5). */
+  cut?: { hz: number; db: number }
   /**
    * The kit's soft clip, tanh(clip·x)/clip: unity for quiet hits, the loudest held under 1/clip.
    * It keeps the kit's peaks near the old kit's while its snare and hats come up (a mix's peak is
@@ -267,7 +275,7 @@ export const KIT_SPECS: Record<KitSetId, Record<Exclude<KitId, 'brushes'>, KitSp
  * shortcut: the voices are the funk kits' names; add ride and swirl voices if a groove needs both a
  * ride and an open hat.
  */
-const BRUSHES: KitSpec = {
+const TODAY: KitSpec = {
   kick: m(48, 0.3, 0.02, 1.5, -5),
   snare: {
     body: m(190, 0.08, 0.01, 1, -12),
@@ -289,9 +297,88 @@ const BRUSHES: KitSpec = {
   clip: 1.1,
 }
 
-/** Kit `id` as kit set `set` voices it; the brushes are the same in every set. */
-export const kitSpec = (set: KitSetId, id: KitId): KitSpec =>
-  id === 'brushes' ? BRUSHES : KIT_SPECS[set][id]
+/**
+ * P12-T5's candidates, the smallest change first: today's swish (2.2 kHz, Q 0.6: about 1–5 kHz, the ear's most
+ * sensitive band) moved down and narrowed and swelled in over 10–20 ms instead of 4; the tap down
+ * and up into the air above 5 kHz with a soft onset; a peaking cut at 3.5 kHz on the kit; the ride
+ * a little lower and darker. Levels: docs/phases/phase-12-learn-by-ear.md, P12-T5's Built line.
+ * shortcut: the audition's candidates, with kitSpec's `brushes` and the audit's; the pick becomes
+ * the one brushes kit and the rest go.
+ */
+const BRUSHES: Record<BrushSetId, KitSpec> = {
+  today: TODAY,
+  soft: {
+    ...TODAY,
+    snare: {
+      body: TODAY.snare.body,
+      noise: {
+        type: 'pink',
+        filter: 'bandpass',
+        hz: 1600,
+        q: 0.9,
+        attack: 0.01,
+        decay: 0.22,
+        db: 12.3,
+      },
+    },
+    clap: { type: 'pink', filter: 'bandpass', hz: 1400, q: 0.7, attack: 0.18, decay: 0.3, db: 5 },
+    hat: { type: 'pink', filter: 'bandpass', hz: 5000, q: 1, attack: 0.003, decay: 0.04, db: 8.3 },
+    cut: { hz: 3500, db: -3 },
+  },
+  felt: {
+    ...TODAY,
+    snare: {
+      body: TODAY.snare.body,
+      noise: {
+        type: 'pink',
+        filter: 'bandpass',
+        hz: 1300,
+        q: 1,
+        attack: 0.015,
+        decay: 0.22,
+        db: 11.9,
+      },
+    },
+    clap: { type: 'pink', filter: 'bandpass', hz: 1250, q: 0.8, attack: 0.18, decay: 0.3, db: 5 },
+    hat: { type: 'pink', filter: 'bandpass', hz: 5500, q: 1, attack: 0.004, decay: 0.04, db: 8.1 },
+    openHat: { metal: true, hz: 340, resonance: 3500, decay: 1.1, db: -20 },
+    cut: { hz: 3500, db: -4.5 },
+  },
+  dark: {
+    ...TODAY,
+    snare: {
+      body: TODAY.snare.body,
+      noise: {
+        type: 'pink',
+        filter: 'bandpass',
+        hz: 1100,
+        q: 1.2,
+        attack: 0.02,
+        decay: 0.24,
+        db: 12.5,
+      },
+    },
+    clap: { type: 'pink', filter: 'bandpass', hz: 1100, q: 0.9, attack: 0.2, decay: 0.3, db: 5 },
+    hat: {
+      type: 'pink',
+      filter: 'bandpass',
+      hz: 6000,
+      q: 1.2,
+      attack: 0.005,
+      decay: 0.04,
+      db: 9.9,
+    },
+    openHat: { metal: true, hz: 330, resonance: 3000, decay: 1.1, db: -21 },
+    cut: { hz: 3500, db: -6 },
+  },
+}
+
+/** Kit `id` as kit set `set` voices it; the brushes as `brushes` (P12-T5's audition) voices them. */
+export const kitSpec = (
+  set: KitSetId,
+  id: KitId,
+  brushes: BrushSetId = DEFAULT_BRUSHES,
+): KitSpec => (id === 'brushes' ? BRUSHES[brushes] : KIT_SPECS[set][id])
 
 export interface DrumKit {
   hit(voice: DrumVoice, velocity: number, time: number): void
@@ -316,6 +403,10 @@ export function createDrumKit(destination: Tone.InputNode, spec: KitSpec): DrumK
     new Tone.WaveShaper((x) => Math.tanh(spec.clip * 2 * x) / spec.clip, 4096),
   ).connect(out)
   out = own(new Tone.Gain(0.5)).connect(clip)
+  if (spec.cut)
+    out = own(
+      new Tone.Filter({ type: 'peaking', frequency: spec.cut.hz, gain: spec.cut.db, Q: 0.7 }),
+    ).connect(out)
   type Play = (velocity: number, time: number) => number
   const membrane = (s: Membrane): Play => {
     const synth = own(

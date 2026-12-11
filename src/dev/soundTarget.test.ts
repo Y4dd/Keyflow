@@ -22,6 +22,7 @@ function onTarget(): SoundAudit {
       voice,
       rmsDb: -20,
       peak: 0.3,
+      onsetPeak: 0.3,
       centroidHz: 500,
       bandsDb: bands(-20, 0, 0),
       decay: 0.1,
@@ -46,6 +47,20 @@ function onTarget(): SoundAudit {
 describe('the sound set’s target (P7-T4)', () => {
   it('finds nothing to fix in a set on target', () => {
     expect(targetMisses(onTarget())).toEqual([])
+  })
+
+  it('lets a brushes groove be darker than a funk one (P12-T5)', () => {
+    const a = onTarget()
+    const mix = a.grooves[0]!.mix.bandsDb
+    mix[6] = mix[1]! - (TARGET.tiltDb + 2) // 125 Hz band over the 4 kHz band
+    expect(targetMisses(a)).toEqual(['g tilt'])
+    a.grooves[0]!.id = 'medium-swing'
+    a.grooves[0]!.stems = {
+      drums: { rmsDb: TARGET.drums.at['medium-swing'] },
+    } as (typeof a.grooves)[0]['stems']
+    expect(targetMisses(a).filter((m) => m.endsWith('tilt'))).toEqual([])
+    mix[6] = mix[1]! - (TARGET.brushesTiltDb + 1)
+    expect(targetMisses(a).filter((m) => m.endsWith('tilt'))).toEqual(['medium-swing tilt'])
   })
 
   it('names each miss by sound and measure', () => {
