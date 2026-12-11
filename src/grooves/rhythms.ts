@@ -37,33 +37,13 @@ export const RHYTHMS: Rhythm[] = [
     about: 'Strike on 1 and hold, then again softer on the “and” of 3.',
     hits: [h(0, 10, true), h(10, 6)],
   },
-  // P3-T17's audition: three reworks of Soul pushes, whose push on the "and" of 4 sat for an 8th
-  // over the Soul bass's approach note (the old chord's 7th), on most changes a half step from the
-  // new chord's 3rd. shortcut: temporary candidates; the pick becomes `soul-push` / "Soul pushes"
-  // and the other two go (all three if none sounds good).
   {
-    id: 'soul-push-a',
-    name: 'Soul pushes A',
+    id: 'soul-push',
+    name: 'Soul pushes',
     style: 'Soul',
     about:
       'Strike on 1 and hold, then push in again early on the “a” of 2, ahead of beat 3 (with the Soul groove’s kick); no push over the bar line.',
     hits: [h(0, 6, true), h(7, 5, true)],
-  },
-  {
-    id: 'soul-push-b',
-    name: 'Soul pushes B',
-    style: 'Soul',
-    about:
-      'Push the next chord in just a 16th early, on the “a” of 4, and hold it to beat 2, then strike it again softer on beat 3.',
-    hits: [h(8, 4), h(15, 5, true)],
-  },
-  {
-    id: 'soul-push-c',
-    name: 'Soul pushes C',
-    style: 'Soul',
-    about:
-      'One push a bar: the next chord early on the “and” of 4, held until beat 4, and nothing else.',
-    hits: [h(14, 14, true)],
   },
   {
     id: 'funk-stabs',
