@@ -10,7 +10,6 @@ import { createDrumKit, kitSpec } from '../audio/tone/drums.ts'
 import { createMaster, LIMITER } from '../audio/tone/master.ts'
 import { GROOVE_LEVEL_DB } from '../audio/tone/mixer.ts'
 import { dbToGain } from '../audio/curves.ts'
-import { currentJazzSet, setJazzSet, type JazzSetId } from '../audio/presets/index.ts'
 import {
   DEFAULT_KIT_SET,
   KITS,
@@ -110,21 +109,14 @@ const OWN_BAND_DB = 20
 
 /**
  * The audit of the sounds, `presets` a subset to tune a few at a time. The grooves play kit set
- * `kitSet`'s kits (P7-T5's audition) and jazz set `jazzSet`'s backing (P10-T3's); `presets`
+ * `kitSet`'s kits (P7-T5's audition); `presets`
  * empty measures only the kits and grooves.
  */
 export async function soundAudit(
   presets: readonly { id: SoundId; role: Role }[] = ROLES,
   kitSet: KitSetId = DEFAULT_KIT_SET,
-  jazzSet: JazzSetId = currentJazzSet(),
 ) {
-  const was = currentJazzSet()
-  setJazzSet(jazzSet)
-  try {
-    return await auditNow(presets, kitSet)
-  } finally {
-    setJazzSet(was)
-  }
+  return auditNow(presets, kitSet)
 }
 
 async function auditNow(presets: readonly { id: SoundId; role: Role }[], kitSet: KitSetId) {

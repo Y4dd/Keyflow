@@ -1,6 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
 import { expectViewFits, FIT_SIZES } from './fit.ts'
-import { sound } from './sound.ts'
 
 // Jam's own chart (P7-T10): typed or built from the chord buttons, it plays as Jam's groove, in a
 // chord style over a groove's drums and bass or alone, and the keys, the chord readout and the
@@ -196,13 +195,9 @@ test('renders the chart in its style, chord by chord, with the drums and bass on
   expect((await render(page, { groove: 'chart', bars: 1, mixer })).peak).toBeGreaterThan(0.05)
 })
 
-// P10-T3's taste round: a jazz groove (P10-T4's Brushes ballad) plays the brushes and the grand, and a new jazz
-// set rebuilds them under the groove (one kit at a time), leaving nothing held; it stays after a
-// reload, and the Mix sliders wear its sounds' colours. Each set's sounds are held to the target
-// by the sound audit.
-test('a jazz backing plays the brushes, and Jazz set switches them while it plays', async ({
-  page,
-}) => {
+// P10-T3: a jazz backing plays the brushes kit and the upright bass and comping grand, and stops
+// with nothing held. The sound audit holds them to the target.
+test('a jazz backing plays the brushes and its own sounds', async ({ page }) => {
   test.setTimeout(60_000)
   await open(page)
   await chooseChart(page)
@@ -214,27 +209,17 @@ test('a jazz backing plays the brushes, and Jazz set switches them while it play
   const mix = page.getByTestId('mix')
   await expect(mix.locator('[data-sound="upright-bass"]')).toContainText('Bass')
   await expect(mix.locator('[data-sound="comp-grand"]')).toContainText('Chords')
-  const jazzSet = async () =>
-    (await sound(page, 'Main sound')).getByRole('combobox', { name: 'Jazz set' }) // starts sound
-  await expect(await jazzSet()).toHaveValue('club')
   const kit = () => page.evaluate(() => (window as DevWindow).__keyflow!.groove.kit())
   await transport(page).getByRole('button', { name: 'Play' }).click()
   // the grand's chords sound once its files are in (slow on a loaded run)
   const chords = () =>
     page.evaluate(() => (window as DevWindow).__keyflow!.groove.heldCount('chords'))
   await expect.poll(chords, { timeout: 15_000 }).toBeGreaterThan(0)
-  expect(await kit()).toBe('club brushes')
-  await (await jazzSet()).selectOption('studio')
-  expect(await kit()).toBe('studio brushes')
-  // it plays on through the new parts, the new grand's chords too, and stopping leaves nothing held
-  await expect.poll(chords, { timeout: 15_000 }).toBeGreaterThan(0)
+  expect(await kit()).toMatch(/ brushes$/)
   await transport(page)
     .getByRole('button', { name: /^(Play|Stop)$/ })
     .click()
   await expect.poll(() => held(page)).toBe(0)
-  await page.reload()
-  await page.waitForFunction(() => (window as DevWindow).__keyflow !== undefined)
-  await expect(await jazzSet()).toHaveValue('studio')
 })
 
 // P10-T4: the jazz comp over a jazz groove's brushes and walking bass; its rhythm is unit-tested

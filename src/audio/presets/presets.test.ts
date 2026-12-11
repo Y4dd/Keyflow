@@ -1,16 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import script from '../../../scripts/encode-piano.sh?raw'
-import {
-  currentJazzSet,
-  DEFAULT_JAZZ_SET,
-  defaultKnobs,
-  getPreset,
-  GRAND_PIANO,
-  layerAt,
-  JAZZ_SETS,
-  PRESETS,
-  setJazzSet,
-} from './index.ts'
+import { defaultKnobs, getPreset, GRAND_PIANO, layerAt, PRESETS } from './index.ts'
 
 describe('presets', () => {
   it('are the Phase 0 presets, Round Bass and Warm Tines (P1-T3b), Lab Synth (P6-T1) and P7-T6’s four, leads to keys', () => {
@@ -74,33 +64,6 @@ describe('presets', () => {
     expect(getPreset('funk-pluck')).toMatchObject({ width: 0.4, filter: { q: 1.5 } })
     // Between's Funk Lead
     expect(getPreset('funk-lead')).toMatchObject({ levelDb: 0, filter: { q: 3, envOctaves: 2.5 } })
-  })
-
-  it('voice each jazz set over the backing sounds alone, names and knobs kept (P10-T3)', () => {
-    const was = currentJazzSet()
-    const backing = ['upright-bass', 'mellow-ep', 'comp-grand'] as const
-    const others = [...PRESETS.map((p) => p.id), 'grand-piano'] as const
-    const json = (ids: readonly Parameters<typeof getPreset>[0][]) =>
-      ids.map((id) => JSON.stringify(getPreset(id)))
-    try {
-      setJazzSet(DEFAULT_JAZZ_SET)
-      const rest = json(others)
-      const own = json(backing)
-      for (const { id } of JAZZ_SETS) {
-        setJazzSet(id)
-        expect(json(others), id).toEqual(rest) // the ear prompts' grand included
-        for (const [i, b] of backing.entries()) {
-          const p = getPreset(b)
-          expect([p.name, p.knobs], `${id} ${b}`).toEqual([
-            JSON.parse(own[i]!).name,
-            JSON.parse(own[i]!).knobs,
-          ])
-          if (id !== DEFAULT_JAZZ_SET) expect(JSON.stringify(p), `${id} ${b}`).not.toBe(own[i])
-        }
-      }
-    } finally {
-      setJazzSet(was)
-    }
   })
 
   it('defaultKnobs lists every knob', () => {

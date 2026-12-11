@@ -475,45 +475,22 @@ test('the setup steps mark sound done once it runs, and its card follows', async
   await expect(page.locator('#timing')).toHaveAttribute('data-state', 'todo')
 })
 
-// P7-T6 and P7-T7's picks shipped (2026-12-08): a stale pick from their taste rounds loads cleanly
-// and no picker is left. A jazz set switch rebuilds the sounds as a sound set's did: it lets go of
-// every held note, the groove's too.
-test('an old taste pick loads cleanly, and a jazz set switch lets go of every held note (P7-T6)', async ({
-  page,
-}) => {
+// P7-T6, P7-T7 and P10-T3's picks shipped: a stale pick from their taste rounds loads cleanly and
+// no picker is left.
+test('an old taste pick loads cleanly (P7-T6, P10-T3)', async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem('keyflow-sound-set', 'bite')
     localStorage.setItem('keyflow-bend-feel', 'snappy')
+    localStorage.setItem('keyflow-jazz-set', 'studio')
   })
   await page.goto('/#/jam')
   await page.waitForFunction(() => (window as DevWindow).__keyflow !== undefined)
   const drawer = await sound(page, 'Main sound') // the pill's click starts sound
+  await expect(drawer.getByRole('combobox', { name: 'Octave' })).toBeVisible()
   await expect(drawer.getByRole('combobox', { name: 'Sound set' })).toHaveCount(0)
-  const set = drawer.getByRole('combobox', { name: 'Jazz set' })
-  await page.getByTestId('groove').getByRole('button', { name: 'Play' }).click()
-  const grooveHeld = () => page.evaluate(() => (window as DevWindow).__keyflow!.groove.heldCount())
-  await expect.poll(grooveHeld, { timeout: 15_000 }).toBeGreaterThan(0) // slow on a loaded run
-  await inject(page, [
-    { kind: 'noteOn', note: 60 },
-    { kind: 'noteOn', note: 64 },
-  ])
-  await expect.poll(() => held(page)).toBeGreaterThan(0)
-  await set.selectOption('studio')
-  await expect.poll(() => held(page)).toBe(0)
-  // the keys still down let go to nothing, and the next press plays the rebuilt sound
-  await inject(page, [
-    { kind: 'noteOff', note: 60 },
-    { kind: 'noteOff', note: 64 },
-    { kind: 'noteOn', note: 67 },
-  ])
+  await expect(drawer.getByRole('combobox', { name: 'Jazz set' })).toHaveCount(0)
+  await inject(page, [{ kind: 'noteOn', note: 60 }])
   await expect.poll(() => held(page)).toBe(1)
-  await inject(page, [{ kind: 'noteOff', note: 67 }])
+  await inject(page, [{ kind: 'noteOff', note: 60 }])
   await expect.poll(() => held(page)).toBe(0)
-  // the groove plays on through its new parts, and stopping leaves nothing held
-  await expect.poll(grooveHeld, { timeout: 15_000 }).toBeGreaterThan(0) // slow on a loaded run
-  await page
-    .getByTestId('groove')
-    .getByRole('button', { name: /^(Play|Stop)$/ })
-    .click()
-  await expect.poll(grooveHeld).toBe(0)
 })

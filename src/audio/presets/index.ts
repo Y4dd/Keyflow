@@ -410,68 +410,11 @@ export function layerAt(layers: SampledPreset['layers'], velocity: number): numb
   )
 }
 
-/** A preset as the jazz set playing voices it (its fields; names and knobs never change). */
 export function getPreset(id: Preset['id']): Preset {
   const preset = [...PRESETS, GRAND_PIANO, ...BACKING_PRESETS].find((p) => p.id === id)
   if (!preset) throw new Error(`Unknown preset ${id}`)
-  return voiced(preset, JAZZ_VOICINGS[jazzSet][id])
+  return preset
 }
-
-type Voicing = Record<string, unknown>
-
-/**
- * P10-T3's taste round: three voicings of the jazz backing (the brushes kit, the upright bass
- * and both comping keys), auditioned from the sound drawer over a ii-V-I. Each meets the target.
- * shortcut: the round's scaffolding; the pick folds into the presets above and BRUSHES' one kit,
- * and this goes.
- */
-export const JAZZ_SETS = [
-  { id: 'hush', name: 'Hush' },
-  { id: 'club', name: 'Club' },
-  { id: 'studio', name: 'Studio' },
-] as const
-export type JazzSetId = (typeof JAZZ_SETS)[number]['id']
-export const DEFAULT_JAZZ_SET: JazzSetId = 'club'
-let jazzSet: JazzSetId = DEFAULT_JAZZ_SET
-
-/** Which jazz set getPreset (and the brushes kit) voices; the engine rebuilds after a change. */
-export const currentJazzSet = () => jazzSet
-export function setJazzSet(id: JazzSetId) {
-  jazzSet = id
-}
-
-/** Each jazz set's changes from the backing presets above (Club is them as written). */
-const JAZZ_VOICINGS: Record<JazzSetId, Partial<Record<Preset['id'], Voicing>>> = {
-  club: {},
-  // darker and closer: less string, a slower tremolo, the grand dry
-  hush: {
-    'upright-bass': { saw: { level: 0.42 }, filter: { q: 0.6, envOctaves: 2.2 } },
-    'mellow-ep': { modulation: { decay: 0.35, sustain: 0.13 }, tremoloHz: 2.8 },
-    'comp-grand': { room: undefined },
-  },
-  // brighter: more finger on the string, more bell, the grand's hard layer when dug in
-  studio: {
-    'upright-bass': { levelDb: -10.7, saw: { level: 0.6 }, filter: { q: 1, envOctaves: 2.8 } },
-    'mellow-ep': {
-      levelDb: -11,
-      modulation: { decay: 0.45, sustain: 0.18 },
-      body: { hz: 200, db: 2 },
-      tremoloHz: 4.5,
-    },
-    'comp-grand': { levelDb: 3, layers: GRAND_PIANO.layers },
-  },
-}
-
-/** The preset with a voicing's fields over its own, objects merged a level down. */
-function voiced<P extends Preset>(preset: P, voicing: Voicing | undefined): P {
-  if (!voicing) return preset
-  const out: Record<string, unknown> = { ...preset }
-  for (const [k, v] of Object.entries(voicing))
-    out[k] = isPlain(v) && isPlain(out[k]) ? { ...out[k], ...v } : v
-  return out as P
-}
-const isPlain = (x: unknown): x is Record<string, unknown> =>
-  typeof x === 'object' && x !== null && !Array.isArray(x)
 
 /**
  * A preset's knob values read from untrusted data (saved settings, a sound file): each of its

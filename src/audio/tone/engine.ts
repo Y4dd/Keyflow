@@ -61,11 +61,6 @@ export interface Engine {
   setExpression(settings: ExpressionSettings): void
   /** Dev tools: what the pedal and bends are doing now. */
   expression(): ExpressionTargets
-  /**
-   * Rebuilds every instrument from getPreset after the jazz set changed (P10-T3's taste round),
-   * releasing what they held: the zones', the groove's and the cues' (the sampled piano stays).
-   */
-  rebuildSounds(): void
   /** The solo scale's pitch classes, which "to next scale tone" bends count steps of. */
   setSoloScale(scale: readonly number[]): void
   /** Dev tools: the pitch classes the main sound's bends count steps of, or null in semitones. */
@@ -129,7 +124,6 @@ export function createEngine(options: EngineOptions): Engine {
   // voices. Kept once built, so switching back doesn't rebuild. Built on layout changes, never
   // on a note.
   const instruments = new Map<string, Instrument>()
-  const retiring = new Set<Instrument>()
   const instrumentFor = (zone: ZoneId | 'cue', id: Preset['id']) => {
     const key = `${zone}:${id}`
     let instrument = instruments.get(key)
@@ -225,9 +219,6 @@ export function createEngine(options: EngineOptions): Engine {
   // They're in `instruments`, so knob changes (your bass and EP Keys sound) and
   // releaseAll reach them too.
   let groovePlayer: GroovePlayer | null = null
-  /** Whether a sound's preset is still what the current sets voice (its level aside: a part's is its own). */
-  const sameVoicing = (p: Preset) =>
-    JSON.stringify({ ...getPreset(p.id), levelDb: 0 }) === JSON.stringify({ ...p, levelDb: 0 })
   // Each sound once, built when a groove first plays it; the jazz backing's have no saved knobs.
   const part = (id: GroovePartPreset, channel: GroovePart) => {
     const key = `groove:${id}`
@@ -346,44 +337,6 @@ export function createEngine(options: EngineOptions): Engine {
       apply(next)
     },
     expression: () => applied,
-    rebuildSounds() {
-      // A look-ahead on, past the groove notes the transport has already handed over (as the
-      // groove's stop does): a release before a note's attack does nothing.
-      const at = Tone.immediate() + Tone.getContext().lookAhead
-      const old: Instrument[] = []
-      for (const [key, instrument] of instruments) {
-        // Lab Synth no set voices, and a sampled sound only when its voicing changed (the ear
-        // prompts' piano never; the comping grand on some jazz set switches): a new one loads its
-        // files again, and drops its notes until then.
-        // shortcut: the comping grand's chords drop out while a changed one loads (cached files, a
-        // beat or so); keep the old one playing until the new one is ready if that's heard.
-        if (
-          instrument.preset.kind === 'lab' ||
-          (instrument.preset.kind === 'sampled' && sameVoicing(instrument.preset))
-        )
-          continue
-        instrument.releaseAll(at)
-        old.push(instrument)
-        retiring.add(instrument)
-        instruments.delete(key)
-      }
-      // shortcut: the old ones go once their releases are done (the comping grand's room tail, the
-      // longest, about 2.4 s); a
-      // switch is a rare, deliberate act in the taste round, so no tail is cross-faded, and an ear
-      // prompt playing through it goes silent at the dispose; keep the cue's instrument if that shows
-      window.setTimeout(() => {
-        for (const i of old) {
-          retiring.delete(i)
-          i.dispose()
-        }
-      }, 3000)
-      for (const zone of ZONE_IDS) {
-        router.releaseZone(zone)
-        current[zone] = instrumentFor(zone, current[zone].preset.id)
-        adopt(zone, current[zone])
-      }
-      groovePlayer?.rebuilt()
-    },
     setSoloScale(scale) {
       takeScale(scale, Tone.immediate())
     },
@@ -419,7 +372,6 @@ export function createEngine(options: EngineOptions): Engine {
       let n = 0
       for (const [key, instrument] of instruments)
         if (key === zone || key.startsWith(`${zone}:`)) n += instrument.heldCount()
-      for (const instrument of retiring) n += instrument.heldCount() // a set switch's old ones
       return n
     },
     currentTime: () => Tone.immediate(),

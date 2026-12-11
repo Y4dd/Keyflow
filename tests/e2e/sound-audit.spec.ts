@@ -4,13 +4,12 @@
 import { writeFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
 import { SAFETY_KNEE } from '../../src/audio/curves.ts'
-import { DEFAULT_JAZZ_SET, JAZZ_SETS, type JazzSetId } from '../../src/audio/presets/index.ts'
 import { GREY_DB, KNOWN_MISSES, targetMisses, type SoundAudit } from '../../src/dev/soundTarget.ts'
 import { DEFAULT_KIT_SET, KIT_SETS, type KitSetId } from '../../src/grooves/groove.ts'
 
 interface DevWindow {
   __keyflow?: {
-    soundAudit(presets?: string[], kitSet?: KitSetId, jazzSet?: JazzSetId): Promise<SoundAudit>
+    soundAudit(presets?: string[], kitSet?: KitSetId): Promise<SoundAudit>
   }
 }
 
@@ -70,29 +69,4 @@ for (const { id } of KIT_SETS.filter((k) => k.id !== DEFAULT_KIT_SET))
     const kits = (m: string) =>
       m.startsWith('kit ') || m.endsWith('drums level') || m.endsWith(' tilt')
     expect(targetMisses(audit, GREY_DB).filter(kits)).toEqual([])
-  })
-
-// P10-T3's audition: every candidate jazz set's backing sounds and brushes meet their targets, the
-// audition backing keeps its drums' level and tilt, so the pick is character, not level.
-// shortcut: goes with the jazz sets not picked; the tests above run the default set's, and every
-// other sound over the audition backing.
-const JAZZ_SOUNDS = ['upright-bass', 'mellow-ep', 'comp-grand']
-for (const { id } of JAZZ_SETS.filter((j) => j.id !== DEFAULT_JAZZ_SET))
-  test(`the ${id} jazz set measures up to its target`, async ({ page, browserName }) => {
-    test.skip(browserName !== 'chromium', 'renders once')
-    test.setTimeout(600_000)
-    await page.goto('/')
-    await page.waitForFunction(() => (window as DevWindow).__keyflow !== undefined)
-    const audit = await page.evaluate(
-      ([presets, jazzSet]) =>
-        (window as DevWindow).__keyflow!.soundAudit(presets, undefined, jazzSet),
-      [JAZZ_SOUNDS, id] as const,
-    )
-    for (const p of audit.presets) expect(p.peak, p.id).toBeLessThan(1)
-    for (const g of audit.grooves) expect(g.mix.peak, g.id).toBeLessThan(SAFETY_KNEE)
-    const jazz = (m: string) =>
-      JAZZ_SOUNDS.some((p) => m.startsWith(`${p} `)) ||
-      m.startsWith('kit brushes') ||
-      ['brushes-ballad ', 'medium-swing ', 'minor-walk '].some((id) => m.startsWith(id))
-    expect(targetMisses(audit, GREY_DB).filter(jazz)).toEqual([])
   })

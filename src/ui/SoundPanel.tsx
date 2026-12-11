@@ -2,7 +2,7 @@ import { knobToPosition, positionToKnob } from '../audio/curves.ts'
 import { Fragment, useEffect, useId, useSyncExternalStore, type ChangeEvent } from 'react'
 import { Note } from 'tonal'
 import { MAX_BEND_TIME_MS, type PedalMode } from '../audio/expression.ts'
-import { getPreset, JAZZ_SETS, PRESETS, type JazzSetId } from '../audio/presets/index.ts'
+import { getPreset, PRESETS } from '../audio/presets/index.ts'
 import type { KnobSpec, PresetId } from '../audio/presets/types.ts'
 import { GLIDE_HOLD_MIN_S } from '../audio/voices.ts'
 import { MAX_OCTAVE, MIN_OCTAVE, type ZoneId } from '../audio/zones.ts'
@@ -327,7 +327,6 @@ export function ZoneControls({ zone }: { zone: ZoneId }) {
         ? `${name(splitNote)} and up`
         : 'whole keyboard'
   const { presetId, octave } = useAudioStore((s) => s.layout[zone])
-  const jazzSet = useAudioStore((s) => s.jazzSet)
   return (
     <fieldset className="card" data-sound={presetId}>
       <legend className="tab">
@@ -365,24 +364,6 @@ export function ZoneControls({ zone }: { zone: ZoneId }) {
             {OCTAVES.map((o) => (
               <option key={o} value={o}>
                 {signed(o)}
-              </option>
-            ))}
-          </select>
-        </label>
-        {/* shortcut: P10-T3's taste round, heard through Jam's chart over its jazz backing; goes
-            once the pick ships */}
-        <label className="field">
-          Jazz set
-          <select
-            value={jazzSet}
-            onChange={(e) => {
-              audio.setJazzSet(e.target.value as JazzSetId)
-              blur(e)
-            }}
-          >
-            {JAZZ_SETS.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name}
               </option>
             ))}
           </select>

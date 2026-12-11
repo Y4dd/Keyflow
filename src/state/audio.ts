@@ -9,15 +9,7 @@
 import { create } from 'zustand'
 import { DEFAULT_EXPRESSION, type ExpressionSettings } from '../audio/expression.ts'
 import type { LatencyReadout } from '../audio/latency.ts'
-import {
-  defaultKnobs,
-  DEFAULT_JAZZ_SET,
-  getPreset,
-  JAZZ_SETS,
-  PRESETS,
-  setJazzSet,
-  type JazzSetId,
-} from '../audio/presets/index.ts'
+import { defaultKnobs, getPreset, PRESETS } from '../audio/presets/index.ts'
 import type { KnobValues, PresetId } from '../audio/presets/types.ts'
 import type { ContextState, Engine } from '../audio/tone/engine.ts'
 import {
@@ -55,8 +47,6 @@ export interface AudioState {
   latencyHint: string | null
   /** Sound ran on an earlier visit (saved settings), so the page can say a click brings it back. */
   startedBefore: boolean
-  /** P10-T3's taste round: which candidate voicing of the jazz backing plays. */
-  jazzSet: JazzSetId
 }
 
 /** What saved settings restore (src/state/settings.ts). */
@@ -64,24 +54,6 @@ export type RestoredSound = Pick<
   AudioState,
   'layout' | 'knobs' | 'expression' | 'mixer' | 'startedBefore'
 >
-
-/**
- * P10-T3's audition of three jazz sets. shortcut: kept in localStorage, outside the settings and
- * the backup, as P4-T7's degree colours were: a taste round's pick, gone once it ships. (P7-T6's
- * `keyflow-sound-set` and P7-T7's `keyflow-bend-feel` shipped; a stale value is never read.)
- */
-const JAZZ_SET_KEY = 'keyflow-jazz-set'
-function storedJazzSet(): JazzSetId {
-  let id: JazzSetId = DEFAULT_JAZZ_SET
-  try {
-    const s = localStorage.getItem(JAZZ_SET_KEY)
-    if (JAZZ_SETS.some((x) => x.id === s)) id = s as JazzSetId
-  } catch {
-    // no storage (tests in node, a locked-down browser)
-  }
-  setJazzSet(id) // before anything builds a sound
-  return id
-}
 
 const hasWebAudio = () =>
   typeof window !== 'undefined' &&
@@ -103,7 +75,6 @@ export const useAudioStore = create<AudioState>(() => ({
   latency: null,
   latencyHint: null,
   startedBefore: false,
-  jazzSet: storedJazzSet(),
 }))
 
 let engine: Engine | null = null
@@ -217,19 +188,6 @@ export const audio = {
     getPreset(id) // throws on an unknown id
     const { layout } = get()
     setLayout({ ...layout, [zone]: { ...layout[zone], presetId: id } })
-  },
-
-  /** Plays a jazz set from now on: the sounds and the brushes are rebuilt, what they held let go. */
-  setJazzSet(id: JazzSetId) {
-    if (id === get().jazzSet) return
-    setJazzSet(id)
-    try {
-      localStorage.setItem(JAZZ_SET_KEY, id)
-    } catch {
-      // not kept; the sounds still change
-    }
-    set({ jazzSet: id })
-    engine?.rebuildSounds()
   },
 
   setZoneOctave(zone: ZoneId, octave: number) {

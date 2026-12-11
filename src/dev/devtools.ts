@@ -38,7 +38,6 @@ import type { LatencyReadout } from '../audio/latency.ts'
 import type { ZoneId } from '../audio/zones.ts'
 import type { Channel } from '../audio/mixer.ts'
 import { ROLES, type SoundAudit, type SoundId } from './soundTarget.ts'
-import type { JazzSetId } from '../audio/presets/index.ts'
 import type { GrooveRenderSpec, RenderResult, RenderSpec } from './render.ts'
 
 export const simPlayer = createSimPlayer(
@@ -140,13 +139,9 @@ export interface KeyflowDevApi {
   }>
   /**
    * The sound audit (P7-T4, src/dev/audit.ts): every built-in sound, the kits and the grooves, for
-   * a kit set (P7-T5's audition) and a jazz set (P10-T3's).
+   * a kit set (P7-T5's audition).
    */
-  soundAudit(
-    presets?: readonly SoundId[],
-    kitSet?: KitSetId,
-    jazzSet?: JazzSetId,
-  ): Promise<SoundAudit>
+  soundAudit(presets?: readonly SoundId[], kitSet?: KitSetId): Promise<SoundAudit>
   /** The running tap test's clicks (performance ms, audio-clock s), or null (P0-T8). */
   calibrationClicks(): { perf: number[]; context: number[] } | null
   /** Match this sound's round (P6-T7): what it asks and its target, which the page never shows. */
@@ -272,9 +267,9 @@ export function installDevTools() {
     // Imported on demand: importing Tone creates the AudioContext, which must wait for a click.
     render: (spec) => import('./render.ts').then((m) => m.renderPreset(spec)),
     renderGroove: (spec) => import('./render.ts').then((m) => m.renderGroove(spec)),
-    soundAudit: (presets, kitSet, jazzSet) =>
+    soundAudit: (presets, kitSet) =>
       import('./audit.ts').then((m) =>
-        m.soundAudit(presets && ROLES.filter((r) => presets.includes(r.id)), kitSet, jazzSet),
+        m.soundAudit(presets && ROLES.filter((r) => presets.includes(r.id)), kitSet),
       ),
     calibrationClicks: () => calibration.clicks(),
     matchRound: () => {

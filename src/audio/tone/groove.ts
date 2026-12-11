@@ -20,7 +20,6 @@ import {
   type KitSetId,
 } from '../../grooves/groove.ts'
 import { BAR_TICKS, barEvents, countInEvents, type GrooveEvent } from '../../grooves/schedule.ts'
-import { currentJazzSet } from '../presets/index.ts'
 import { createClick, createDrumKit, kitSpec, type DrumKit } from './drums.ts'
 import type { Instrument } from './instrument.ts'
 import type { GroovePartPreset } from './mixer.ts'
@@ -58,11 +57,6 @@ export interface GroovePlayer {
   ticks(): number | null
   /** Notes held by the parts, or by one part's current sound. */
   heldCount(part?: GroovePart): number
-  /**
-   * After the caller has released and rebuilt the sounds (a new sound or jazz set): takes the
-   * parts and the kit afresh.
-   */
-  rebuilt(): void
   /** The kit last chosen, `<set> <kit>` (the dev probe's); null before the first play. */
   kit(): string | null
   /**
@@ -100,7 +94,7 @@ export function createGroovePlayer(options: {
   const chooseKit = (s: GrooveSettings, g: Groove) => {
     const set = s.kitSet ?? DEFAULT_KIT_SET
     const id = s.kit ?? kitOf(g)
-    const key = `${id === 'brushes' ? currentJazzSet() : set} ${id}`
+    const key = `${set} ${id}`
     if (drums?.key === key) return
     // The replaced kit rings out (a ride, a room's tail) and plays the hits already handed to it;
     // then it's freed.
@@ -261,15 +255,6 @@ export function createGroovePlayer(options: {
     ticks: () => (settings ? transport.getTicksAtTime(Tone.immediate()) - offset : null),
     heldCount: (part) =>
       part ? (parts?.[part].heldCount() ?? 0) : [...used].reduce((n, p) => n + p.heldCount(), 0),
-    rebuilt() {
-      // The caller has released the old parts: their offs have nothing left to end.
-      sounding.clear()
-      used.clear()
-      parts = null
-      if (!settings) return
-      chooseKit(settings, settings.groove)
-      chooseParts(settings.groove)
-    },
     kit: () => drums?.key ?? null,
     holdAt(ticks, wait) {
       // Decided half a beat ahead, so the pause is in the transport's timeline before its clock

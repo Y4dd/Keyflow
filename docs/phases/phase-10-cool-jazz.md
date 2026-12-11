@@ -227,6 +227,8 @@ One Impeccable audit of the phase's screens, at most three fix tasks, the rest t
 
 **Built:** a "?" (`HelpTip`, beside the Scale label like Loop's) shows only on a groove with `chordScales`, the same test that offers the option: "With Each chord’s scale picked, the keys’ scale changes with each chord, as the Groove line names it." It names the option, so it stays true whichever scale is picked, and the chord readout by its on-screen label, Groove. `highlight.spec` reads the tip on Minor walk and finds none on the funk groove.
 
+**The pick shipped (2026-12-10):** Club is the only set: the backing presets and the brushes kit as written, unchanged in sound. Hush, Studio, the **Jazz set** field and `rebuildSounds` (nothing else called it) are gone. A stored `keyflow-jazz-set` is never read, so any old value plays Club, and it was never in a backup.
+
 ---
 
 ## Open questions

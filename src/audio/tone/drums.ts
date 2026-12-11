@@ -7,7 +7,6 @@
 
 import * as Tone from 'tone'
 import type { DrumVoice, KitId, KitSetId } from '../../grooves/groove.ts'
-import { currentJazzSet, type JazzSetId } from '../presets/index.ts'
 
 interface Membrane {
   hz: number
@@ -261,88 +260,38 @@ export const KIT_SPECS: Record<KitSetId, Record<Exclude<KitId, 'brushes'>, KitSp
 
 /** One kit's voices. */
 /**
- * P10-T3's brushes kit, one per jazz set (the taste round's candidates): a feathered kick, the
+ * P10-T3's brushes kit: a feathered kick, the
  * snare a brush slap with a swish (on 2 and 4), the clap a swirl that swells in, the hat a brush tap
  * and the open hat a soft ride; the rim a cross-stick. A groove's own voice names, so a brushes
  * groove writes its ride as `openHat` and its swirl as `clap`.
  * shortcut: the voices are the funk kits' names; add ride and swirl voices if a groove needs both a
  * ride and an open hat.
  */
-const BRUSHES: Record<JazzSetId, KitSpec> = {
-  hush: {
-    kick: m(46, 0.3, 0.02, 1.5, -5),
-    snare: {
-      body: m(180, 0.08, 0.01, 1, -13),
-      noise: {
-        type: 'pink',
-        filter: 'bandpass',
-        hz: 1800,
-        q: 0.6,
-        attack: 0.006,
-        decay: 0.24,
-        db: 12,
-      },
-    },
-    clap: { type: 'pink', filter: 'bandpass', hz: 1400, q: 0.5, attack: 0.2, decay: 0.3, db: 6 },
-    hat: { type: 'pink', filter: 'bandpass', hz: 2600, q: 0.8, decay: 0.04, db: 10 },
-    openHat: { metal: true, hz: 320, resonance: 3500, decay: 1, db: -18 },
-    rim: m(480, 0.04, 0.004, 1.5, -6),
-    clip: 1.1,
-  },
-  club: {
-    kick: m(48, 0.3, 0.02, 1.5, -5),
-    snare: {
-      body: m(190, 0.08, 0.01, 1, -12),
-      noise: {
-        type: 'pink',
-        filter: 'bandpass',
-        hz: 2200,
-        q: 0.6,
-        attack: 0.004,
-        decay: 0.22,
-        db: 11,
-      },
-    },
-    clap: { type: 'pink', filter: 'bandpass', hz: 1600, q: 0.5, attack: 0.18, decay: 0.3, db: 5 },
-    hat: { type: 'pink', filter: 'bandpass', hz: 3200, q: 0.8, decay: 0.04, db: 9 },
-    openHat: { metal: true, hz: 340, resonance: 4500, decay: 1.1, db: -18 },
-    rim: m(520, 0.04, 0.004, 1.5, -6),
-    room: 0.15,
-    clip: 1.1,
-  },
-  studio: {
-    kick: m(50, 0.28, 0.02, 2, -5),
-    snare: {
-      body: m(200, 0.08, 0.01, 1.2, -11),
-      noise: {
-        type: 'white',
-        filter: 'bandpass',
-        hz: 3000,
-        q: 0.7,
-        attack: 0.003,
-        decay: 0.2,
-        db: 5.5,
-      },
-    },
-    clap: {
-      type: 'white',
+const BRUSHES: KitSpec = {
+  kick: m(48, 0.3, 0.02, 1.5, -5),
+  snare: {
+    body: m(190, 0.08, 0.01, 1, -12),
+    noise: {
+      type: 'pink',
       filter: 'bandpass',
-      hz: 2400,
+      hz: 2200,
       q: 0.6,
-      attack: 0.15,
-      decay: 0.28,
-      db: -0.5,
+      attack: 0.004,
+      decay: 0.22,
+      db: 11,
     },
-    hat: { type: 'white', filter: 'bandpass', hz: 4500, q: 0.9, decay: 0.035, db: 2.5 },
-    openHat: { metal: true, hz: 360, resonance: 6000, decay: 1.2, db: -18 },
-    rim: m(560, 0.035, 0.004, 1.5, -6),
-    clip: 1.2,
   },
+  clap: { type: 'pink', filter: 'bandpass', hz: 1600, q: 0.5, attack: 0.18, decay: 0.3, db: 5 },
+  hat: { type: 'pink', filter: 'bandpass', hz: 3200, q: 0.8, decay: 0.04, db: 9 },
+  openHat: { metal: true, hz: 340, resonance: 4500, decay: 1.1, db: -18 },
+  rim: m(520, 0.04, 0.004, 1.5, -6),
+  room: 0.15,
+  clip: 1.1,
 }
 
-/** Kit `id` as kit set `set` voices it; the brushes as the jazz set playing voices them. */
+/** Kit `id` as kit set `set` voices it; the brushes are the same in every set. */
 export const kitSpec = (set: KitSetId, id: KitId): KitSpec =>
-  id === 'brushes' ? BRUSHES[currentJazzSet()] : KIT_SPECS[set][id]
+  id === 'brushes' ? BRUSHES : KIT_SPECS[set][id]
 
 export interface DrumKit {
   hit(voice: DrumVoice, velocity: number, time: number): void
