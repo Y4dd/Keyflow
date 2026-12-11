@@ -52,7 +52,9 @@ jobs:
   # One job per browser, so they run in parallel with each other and with `check`.
   e2e:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # the suite runs about 18 min in Chromium on a runner now (the sound audits take most);
+    # shortcut: 30 min only buys room, shard the job or slim the audits when it nears 30 again.
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:

@@ -121,6 +121,8 @@ test('a lick is heard, played from memory, rated; a miss names its key; a stop r
   // and C5 show (P6-T4's manual step 3, automated)
   const key = (note: number) =>
     page.evaluate((n) => (window as DevWindow).__keyflow!.pianoKey(n)!, note)
+  // the numerals the pass left on the keys it played (P12-T7) end with the bar; then only marks show
+  await expect(page.locator('canvas[data-played]').first()).toHaveAttribute('data-played', '')
   await expect.poll(async () => (await key(74)).tag).not.toEqual((await key(69)).tag)
   expect((await key(72)).tag).toEqual((await key(69)).tag) // the lick's other keys aren't
 
