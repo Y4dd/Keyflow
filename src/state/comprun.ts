@@ -63,6 +63,7 @@ import {
   runItem,
   shownGroove,
   shownRhythm,
+  shownWheels,
   twoHanded,
   useGrooveStore,
 } from './groove.ts'
@@ -256,7 +257,7 @@ function begin() {
     pattern: shownRhythm(),
     split: twoHanded() ? useAudioStore.getState().layout.splitNote : null,
     recorder,
-    hint: g.wheels,
+    hint: shownWheels(g), // a Today block's dark keys, or Show the keys (P12-T1)
     ramp: g.ramp,
     timer: window.setInterval(score, SCORE_EVERY_MS),
     unsubscribe: inputBus.subscribe(recorder.add),
@@ -268,7 +269,7 @@ function begin() {
 function score() {
   const r = run
   if (!r) return
-  r.hint = Math.max(r.hint, useGrooveStore.getState().wheels)
+  r.hint = Math.max(r.hint, shownWheels())
   const take = takeOf(r, r.recorder.snapshot(performance.now()))
   const msPerTick = 60_000 / (take.bpm * PPQ)
   const final = tickAt(take, heard(take, take.lengthMs)) - settleMs(take.bpm) / msPerTick

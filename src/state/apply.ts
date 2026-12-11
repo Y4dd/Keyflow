@@ -27,8 +27,9 @@ export const apply = {
   /**
    * Opens a block's mode set to its material. `onEnd` is called once; opening another block
    * first ends this one as left (so Today stops naming a block Learn's "as Comp" replaced).
+   * `dark` (Today's blocks, P12-T1): Jam's and Comp's keys show no help until the block ends.
    */
-  open(opens: Opens, onEnd: (end: ApplyEnd) => void = () => {}) {
+  open(opens: Opens, onEnd: (end: ApplyEnd) => void = () => {}, dark = false) {
     ending?.('left')
     if (useGrooveStore.getState().playing) groove.stop()
     if (opens.route === 'jam' || opens.route === 'comp') {
@@ -45,6 +46,10 @@ export const apply = {
     if (opens.route === 'lab' && opens.step === 'match') lab.open(MATCH_STEP)
 
     const subs: (() => void)[] = []
+    if (dark && opens.route !== 'lab') {
+      groove.setDark(true)
+      subs.push(() => groove.setDark(false)) // free Jam after the block shows the saved level
+    }
     const end = (how: ApplyEnd) => {
       stop?.()
       onEnd(how)

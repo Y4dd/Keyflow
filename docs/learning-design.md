@@ -63,7 +63,7 @@ Items unlock along a **curriculum graph** of prerequisites (Phase 2), in **stage
 7. Soul voicings (P3-T3): guide tones of the 7ths, the 7ths in 2nd inversion (a root moving up a 4th, the commonest move in the progressions, lands smoothest there from root position and back), rootless 9ths after their guide tones, and 7sus4
 8. Progressions (`prog:`, P3-T4): six chord changes in all 12 keys, the grooves' keys first (D, E♭, D♭, F), then around the circle of fifths. They need the Roman-numeral 7ths. Comp's runs play them (P3-T11): a session skips them, and Comp's Chords picker marks the due ones.
 
-**Soloing exercises** (P4-T2) are in no stage or track: each `solo:` item is made by its first run in Jam and comes back spaced, marked due in Jam's Exercise picker, never in a session (they are opt-in). Met is Good, not yet Again, and their ratings don't pace the drills' new items.
+**Soloing exercises** (P4-T2) are in no stage or track: each `solo:` item is made by its first run in Jam and comes back spaced, marked due in Jam's Exercise picker, never in a session (they are opt-in). Met is Good (Hard with help on the keys, P12-T1), not yet Again, and their ratings don't pace the drills' new items.
 
 **Licks** (P6-T4) are opt-in in the same way: a `lick:` item is made by its first from-memory pass in Jam's Licks panel and comes back spaced, marked due in its picker, never in a session, and its ratings don't pace the drills' new items. A lick is learned on a ladder (listen, play along slowly with the keys shown on the tempo ramp, at tempo as the keys fade, from memory, then jam with it), and only the from-memory pass is rated. Going back to the keys shown (a play-along pass) before it is hint level 2, not 3, though the keys are the answer: the from-memory pass itself shows nothing, so it is still recall. Listening first is 3, the lick heard just before.
 
@@ -106,7 +106,7 @@ Using a hint caps the rating (see the table). The goal is that the learner can *
 
 - **Core (about 5 min):** due reviews first, then 2–4 new items. This is the daily habit.
 - **A new item reaches one unaided success before the session ends** (P11-T2: retrieval to a criterion, then spaced relearning). A new item not played unaided (below Good), or any item rated Again, comes back after two other drills, up to three tries a session. Only the first try is rated; repeats are logged as practice and move no schedule.
-- **Apply (optional):** jam or comp with today's material, for example soloing with the scale just reviewed. Apply uses only what the learner has opened (P11-T1): no comping before a groove's chords or a progression are open, and a slot nothing open fills is an ungraded jam.
+- **Apply (optional):** jam or comp with today's material, for example soloing with the scale just reviewed. Apply uses only what the learner has opened (P11-T1): no comping before a groove's chords or a progression are open, and a slot nothing open fills is an ungraded jam. Practice blocks start dark (P12-T1): help on the keys is asked for (Show the keys) and counted as the run's hint level.
 - **Free play (optional, open-ended):** jam mode, sound lab, songs.
 - Keep streaks gentle: show consistency, but never punish a missed day.
 

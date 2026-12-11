@@ -323,11 +323,25 @@ describe('blue note', () => {
 
 describe('the rating', () => {
   it('is Good when met and Again when not, the misses as its wrong notes', () => {
-    expect(exerciseResult({ met: true, misses: 0, text: '' })).toEqual({
+    expect(exerciseResult({ met: true, misses: 0, text: 'Met.' }, 0)).toEqual({
       rating: 3,
       attempt: { ms: null, hintLevel: 0, wrongNotes: 0 },
+      text: 'Met.',
     })
-    expect(exerciseResult({ met: false, misses: 2, text: '' }).rating).toBe(1)
-    expect(exerciseResult({ met: false, misses: 2, text: '' }).attempt.wrongNotes).toBe(2)
+    expect(exerciseResult({ met: false, misses: 2, text: '' }, 0).rating).toBe(1)
+    expect(exerciseResult({ met: false, misses: 2, text: '' }, 0).attempt.wrongNotes).toBe(2)
+  })
+
+  // P12-T1: the keys' help level during the run is its hint level, as Comp's
+  it('caps a run met with help on the keys at Hard, and says so; not yet stays Again', () => {
+    expect(exerciseResult({ met: true, misses: 0, text: 'Met.' }, 2)).toEqual({
+      rating: 2,
+      attempt: { ms: null, hintLevel: 2, wrongNotes: 0 },
+      text: 'Met. Help on the keys was on, so it comes back sooner.',
+    })
+    const notYet = exerciseResult({ met: false, misses: 1, text: 'Not yet.' }, 3)
+    expect(notYet.rating).toBe(1)
+    expect(notYet.attempt.hintLevel).toBe(3)
+    expect(notYet.text).toBe('Not yet.') // Again anyway: help changed nothing about when it's back
   })
 })

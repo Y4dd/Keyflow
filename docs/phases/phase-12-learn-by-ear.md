@@ -27,7 +27,7 @@ After a 30-minute Today (2026-12-10), the user said: "I'm playing the music by l
 
 **Order** (planned 2026-12-10): wave 1 is P12-T1, P12-T4 and P12-T5, which share no file (Today and the exercises; Comp; the jazz kit and keys). P12-T2 and P12-T3 follow P12-T1 (they build on its dark start and its hint argument), P12-T7 follows P12-T1 (both touch what the keys draw), and P12-T6 follows P12-T5 (both touch the jazz kit's sound). P12-T8 last. Every learner-facing line follows the Instructional-design checklist.
 
-### P12-T1: Today's practice starts with the keys dark
+### P12-T1: Today's practice starts with the keys dark [built 2026-12-10, manual check pending]
 **Depends on:** P11-T1. **Model:** Opus.
 
 The research's rank 1. An Apply block in Today, and any soloing exercise it runs, starts with Help on the keys **Off**, whatever the saved level; free Jam keeps the saved level (the user's choice, 2026-12-10).
@@ -36,6 +36,12 @@ The research's rank 1. An Apply block in Today, and any soloing exercise it runs
 - `learning-design.md` gets one line: practice blocks start dark, help is asked for and counted.
 - **Automated:** unit tests for the hint level reaching the rating; e2e: a Today Apply block opens with no tags drawn, Show the keys draws them for a bar and the run logs a hint, free Jam still opens at the saved level.
 - **Manual:** one must-pass step (a Today block from the stand: dark at the start, the button lights the keys, and the result says help was used).
+
+**Built:** Today's Jam and Comp blocks open with the keys dark; Show the keys lights them for a bar, and an exercise run now logs the help it had.
+- **Dark isn't saved:** `useGrooveStore` gains `dark` and `peek`, never written to the settings, so the saved level survives. Every reader of the shown level (the canvas, Comp's ghost and run hint, the dev `pianoKey`) goes through `shownWheels()`. `apply.open` takes a `dark` flag, which `today.run` and the dev `apply` pass, so Learn's "as Comp" stays at the saved level. Dark covers every Jam or Comp Apply block (solo, lick, comp, the ungraded jam) and ends when the block ends, however it ends; Today's Free play jam keeps the saved level, as free Jam does.
+- **Show the keys:** a button in the transport, shown only while dark, lighting the keys for one bar at the tempo (works the same stopped or playing, with the hands left free). It lights the saved level, or full help when that is Off, since the button asked for help. While dark, the Help on the keys menu reads Off, and picking a level there (not `setWheels`, which the settings load also calls) ends the dark for the block. The button blurs after a press so Enter stays Play's. While dark, Groove options' help line says so instead of describing the saved level.
+- **The hint level:** an exercise run's hint is the most help the keys showed from Record on, count-in included; a peek before Record doesn't count. `exerciseResult(check, hintLevel)` rates met with help Hard (as Comp caps a run) and adds Comp's line, "Help on the keys was on, so it comes back sooner.", only then; not yet stays Again with no line. Free Jam's runs now log the saved level too, so with Names on (the default) a met run is Hard: `exercises.spec` expects that.
+- **Not covered:** a lick block's pass rating has its own help ladder and doesn't read a peek.
 
 ### P12-T2: Answer the groove
 **Depends on:** P12-T1. **Model:** Opus.

@@ -12,6 +12,7 @@ interface DevApi {
   flushSettings(): Promise<void>
   apply(opens: Record<string, unknown>): Promise<string>
   groove: { runOrigin(): number | null }
+  pianoKey(note: number): { lit: boolean; tier: string | null } | null
   items: {
     record(
       id: string,
@@ -19,7 +20,7 @@ interface DevApi {
       attempt: { ms: number | null; hintLevel: number; wrongNotes: number },
       now?: number,
     ): Promise<unknown>
-    logs(id: string): Promise<unknown[]>
+    logs(id: string): Promise<{ rating: number; hintLevel: number }[]>
   }
 }
 type DevWindow = Window & { __keyflow?: DevApi }
@@ -32,6 +33,9 @@ test.beforeEach(async ({ page }) => {
 const card = (page: Page) => page.getByTestId('drills')
 const blocks = (page: Page) => page.getByTestId('today-blocks').locator('li')
 const line = (page: Page) => page.getByTestId('today-line')
+/** What the canvas keyboard shows on `note` (`lit: false`: drawn as the help level says). */
+const key = (page: Page, note: number) =>
+  page.evaluate((n) => (window as DevWindow).__keyflow!.pianoKey(n), note)
 const tap = (page: Page, note: number) =>
   page.evaluate(
     (note) =>
@@ -95,7 +99,13 @@ test('a 15-minute day runs Core, then its solo block in Jam, and ends; the minut
   await expect(page.getByTestId('audio-status')).toHaveAttribute('data-status', 'running')
   const groove = page.getByTestId('groove')
   await groove.getByLabel('Tempo').fill('140')
+  // P12-T1: the block's keys start dark, whatever the saved level (Names, the default)
+  await expect.poll(() => key(page, 62)).toMatchObject({ tier: null, lit: false })
   await groove.getByRole('button', { name: 'Record', exact: true }).click()
+  // Show the keys lights them at the saved level for a bar (1.7 s at 140), then dark again
+  await groove.getByRole('button', { name: 'Show the keys' }).click()
+  await expect.poll(() => key(page, 62).then((k) => k?.tier && !k.lit)).toBeTruthy()
+  await expect.poll(() => key(page, 62)).toMatchObject({ tier: null, lit: false })
   const origin = await page
     .waitForFunction(() => (window as DevWindow).__keyflow!.groove.runOrigin())
     .then((h) => h.jsonValue())
@@ -116,9 +126,18 @@ test('a 15-minute day runs Core, then its solo block in Jam, and ends; the minut
   await expect(line(page)).toContainText('Three-note solo')
   await expect(line(page)).toContainText('That’s today.')
   for (const li of await blocks(page).all()) await expect(li).toHaveAttribute('data-state', 'done')
-  expect(
-    await page.evaluate(() => (window as DevWindow).__keyflow!.items.logs('solo:three')),
-  ).toHaveLength(1)
+  // help shown during the run is its hint level, which holds it at Hard (P12-T1)
+  const logged = await page.evaluate(() =>
+    (window as DevWindow).__keyflow!.items.logs('solo:three'),
+  )
+  expect(logged).toHaveLength(1)
+  expect(logged[0]).toMatchObject({ rating: 2, hintLevel: 3 })
+  await expect(line(page)).toContainText('Help on the keys was on')
+
+  // free Jam keeps the saved level: lit, and no Show the keys
+  await page.evaluate(() => (location.hash = '#/jam'))
+  await expect.poll(() => key(page, 62).then((k) => k?.tier && !k.lit)).toBeTruthy()
+  await expect(page.getByRole('button', { name: 'Show the keys' })).toHaveCount(0)
 })
 
 test('ending Core early leaves it next; a skip moves on, and Enter takes the step', async ({

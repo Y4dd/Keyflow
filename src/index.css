@@ -1833,13 +1833,16 @@ kbd {
   justify-content: center;
 }
 
-.transport-record[data-on='true'] {
+/* Show the keys (P12-T1), an ordinary button too, lit like Record while the keys are lit. */
+.transport-record[data-on='true'],
+.transport-peek[data-on='true'] {
   border-color: var(--bone);
   background: var(--bone);
   color: var(--bin);
 }
 
-.transport-record[data-on='true']:hover:not(:disabled) {
+.transport-record[data-on='true']:hover:not(:disabled),
+.transport-peek[data-on='true']:hover:not(:disabled) {
   border-color: var(--bone-muted);
   background: var(--bone-muted);
 }

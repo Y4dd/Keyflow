@@ -19,7 +19,7 @@ type Opens =
 interface DevApi {
   inject(events: unknown[], start?: number): Promise<void>
   groove: { runOrigin(): number | null }
-  items: { logs(id: string): Promise<{ rating: number }[]> }
+  items: { logs(id: string): Promise<{ rating: number; hintLevel: number }[]> }
   apply(opens: Opens): Promise<string>
 }
 type DevWindow = Window & { __keyflow?: DevApi; __ended?: string | null }
@@ -96,7 +96,10 @@ test('a soloing exercise opens in today’s key and scale, records its run, and 
   await playBars(page, 140, 8, [[64, 67, 69]]) // E, G, A: three notes
   await expect(page).toHaveURL(/#\/practice$/, { timeout: 30_000 })
   expect(await ended(page)).toBe('recorded')
-  expect(await logs(page, 'solo:three')).toHaveLength(1)
+  // the block's keys were dark and Show the keys wasn't pressed: no help, Good (P12-T1)
+  expect(await logs(page, 'solo:three')).toEqual([
+    expect.objectContaining({ rating: 3, hintLevel: 0 }),
+  ])
 })
 
 test('a comp run opens on today’s progression in its key, records, and returns', async ({
@@ -122,7 +125,10 @@ test('a comp run opens on today’s progression in its key, records, and returns
   ])
   await expect(page).toHaveURL(/#\/practice$/, { timeout: 30_000 })
   expect(await ended(page)).toBe('recorded')
-  expect(await logs(page, 'prog:dorian-vamp:E')).toHaveLength(1)
+  // dark keys, no Show the keys: no help on the run (P12-T1)
+  expect(await logs(page, 'prog:dorian-vamp:E')).toEqual([
+    expect.objectContaining({ hintLevel: 0 }),
+  ])
 })
 
 // P11-T7: a new progression's block counts a ladder pass, so the smaller steps count for the day

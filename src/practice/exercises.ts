@@ -316,10 +316,20 @@ export function checkExercise(
   }
 }
 
-/** The run's rating and its log entry: met is Good, not yet is Again (it comes back soon). */
-export function exerciseResult(check: ExerciseCheck): { rating: Grade; attempt: AttemptResult } {
+/**
+ * The run's rating, log entry and line: met is Good, or Hard with help on the keys shown during
+ * the run (P12-T1, its `hintLevel`, as Comp's help caps a run); not yet is Again (it comes back
+ * soon).
+ */
+export function exerciseResult(
+  check: ExerciseCheck,
+  hintLevel: number,
+): { rating: Grade; attempt: AttemptResult; text: string } {
+  const capped = check.met && hintLevel > 0
   return {
-    rating: check.met ? RATING.good : RATING.again,
-    attempt: { ms: null, hintLevel: 0, wrongNotes: check.misses },
+    rating: !check.met ? RATING.again : capped ? RATING.hard : RATING.good,
+    attempt: { ms: null, hintLevel, wrongNotes: check.misses },
+    // only when help is what held it at Hard (checklist 3: true of this attempt)
+    text: capped ? `${check.text} Help on the keys was on, so it comes back sooner.` : check.text,
   }
 }

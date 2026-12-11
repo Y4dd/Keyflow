@@ -28,6 +28,7 @@ import {
   scalesOf,
   shownGroove,
   shownTick,
+  shownWheels,
   tempoRange,
   useGrooveStore,
 } from '../state/groove.ts'
@@ -147,15 +148,17 @@ const blur = (e: ChangeEvent<HTMLSelectElement>) => e.currentTarget.blur()
 /** The Help on the keys menu: Groove options, and the Song view's Chords panel (P5-T6). */
 export function HelpOnKeys({ describedBy }: { describedBy?: string }) {
   const { value } = useHelp()
+  const dark = useGrooveStore((s) => s.dark) // a Today block's dark keys read Off (P12-T1)
   return (
     <label className="field">
       Help on the keys
       <select
-        value={value}
+        value={dark ? '0' : value}
         aria-describedby={describedBy}
         onChange={(e) => {
           const h = HELP.find((x) => helpValue(x.wheels, x.look) === e.target.value)!
           groove.setWheels(h.wheels)
+          groove.setDark(false) // a level picked lights the keys for the block (P12-T1)
           if (h.look) view.setLook(h.look)
           blur(e)
         }}
@@ -387,6 +390,9 @@ export function Transport() {
   const { grooveId, tonic, bpm, loop, countIn, playing, scale, prog, step, solo, kit, kitSet } =
     useGrooveStore()
   const eachChord = useGrooveStore((s) => s.chordScales)
+  // a Today block's keys start dark (P12-T1); Show the keys lights them for a bar
+  const dark = useGrooveStore((s) => s.dark)
+  const lit = useGrooveStore((s) => shownWheels(s) > 0)
   const held = prog !== null ? RUN_HOLDS.prog : solo && RUN_HOLDS.solo
   const running = useAudioStore((s) => s.status === 'running')
   const g = grooveOf(grooveId)
@@ -491,6 +497,20 @@ export function Transport() {
         <RecordIcon />
         {recording ? 'Save take' : 'Record'}
       </button>
+      {dark && (
+        <button
+          type="button"
+          className="transport-peek"
+          data-on={lit}
+          title="Lights the keys for one bar."
+          onClick={(e) => {
+            groove.peek()
+            e.currentTarget.blur() // Enter stays Play's
+          }}
+        >
+          Show the keys
+        </button>
+      )}
       <label className="field">
         Groove
         <select
@@ -613,9 +633,13 @@ export function Transport() {
           </label>
           <HelpOnKeys describedBy="help-text" />
           <p className="help-text" id="help-text">
-            {route === 'comp' ? compHelp(wheelsNow, prog === null ? 'time' : step) : help.text}
+            {dark
+              ? 'Today’s block starts with the keys dark. Show the keys lights them for a bar; pick a level to keep them lit.'
+              : route === 'comp'
+                ? compHelp(wheelsNow, prog === null ? 'time' : step)
+                : help.text}
           </p>
-          {look === 'tags' && wheelsNow > 0 && (
+          {look === 'tags' && lit && (
             <p className="degree-key">
               <span>Tag colours by degree:</span>
               {DEGREE_KEY.map(([d, text]) => (

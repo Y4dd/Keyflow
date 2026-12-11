@@ -98,7 +98,13 @@ test('an exercise run is checked at its end, shown and rated; one stopped early 
   await expect(result).toHaveAttribute('data-met', 'true')
   await expect(result).toHaveText(/^Space: met\. No bar over 4 notes/)
   await expect.poll(() => logs(page, 'solo:space').then((l) => l.length)).toBe(2)
-  expect((await logs(page, 'solo:space')).at(-1)).toMatchObject({ rating: 3, wrongNotes: 0 })
+  // free Jam's saved help (Names) was on the keys: it's the run's hint, held at Hard (P12-T1)
+  expect((await logs(page, 'solo:space')).at(-1)).toMatchObject({
+    rating: 2,
+    hintLevel: 3,
+    wrongNotes: 0,
+  })
+  await expect(result).toContainText('Help on the keys was on, so it comes back sooner.')
   await expect(picker.locator('option', { hasText: 'Space (due)' })).toHaveCount(0)
 
   // Too busy: not yet, rated Again, the busiest bar named.

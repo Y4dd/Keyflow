@@ -19,7 +19,7 @@ import type { AttemptResult, Item, ReviewLog } from '../practice/items.ts'
 import { dumpAll, loadItem, loadReviewLogs } from '../storage/db.ts'
 import type { Dump } from '../storage/backup.ts'
 import type { Grade } from 'ts-fsrs'
-import { shownGroove, shownHarmony, useGrooveStore } from '../state/groove.ts'
+import { shownGroove, shownHarmony, shownWheels } from '../state/groove.ts'
 import type { KitSetId } from '../grooves/groove.ts'
 import { flushSettings } from '../state/settings.ts'
 import { tierOf, type Tier } from '../music/highlight.ts'
@@ -177,7 +177,7 @@ function pianoKey(note: number) {
   // from its first downbeat (P5-T6)
   const over = /^#\/?song$/.test(location.hash) ? songHarmony() : null
   const jam = /^#\/?jam$/.test(location.hash) || over !== null
-  const wheels = jam ? useGrooveStore.getState().wheels : 0
+  const wheels = jam ? shownWheels() : 0
   const tier = tierOf(note, over ?? shownHarmony(), wheels)
   const idle = idleFill(key.black, tier, useViewStore.getState().look, wheels)
   return {
@@ -276,7 +276,7 @@ export function installDevTools() {
       const r = useMatchStore.getState().round
       return r && { asks: r.context.asks, target: r.target }
     },
-    apply: (opens) => new Promise((ended) => apply.open(opens, ended)),
+    apply: (opens) => new Promise((ended) => apply.open(opens, ended, true)), // as Today does
     dump: dumpAll,
     flushSettings,
     pianoKey,

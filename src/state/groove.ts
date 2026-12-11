@@ -2,7 +2,8 @@
 // whether it's playing. No Tone import: the player lives in the engine (src/audio/tone/groove.ts),
 // loaded with it. The store changes on control changes, never per beat.
 // It also holds jam mode's solo scale and training-wheels level, which the canvas keyboard reads.
-// The training-wheels level (Help on the keys) is saved with the settings (P2-T37).
+// The training-wheels level (Help on the keys) is saved with the settings (P2-T37); a Today block
+// shows it dark (P12-T1, `dark`), which isn't saved, so read the shown level through `shownWheels`.
 // shortcut: the groove, key, tempo and scale aren't saved; save them once coming back to them
 // matters (a "last jam" setting).
 // Jam's own chart (P7-T10) is a groove too, `CHART_ID`: its text, key, tempo, style and backing are
@@ -11,6 +12,7 @@
 
 import { create } from 'zustand'
 import {
+  BEATS_PER_BAR,
   DEFAULT_KIT_SET,
   harmonyAt,
   previewTick,
@@ -62,6 +64,12 @@ export interface GrooveState {
    */
   chordScales: boolean
   wheels: Wheels
+  /**
+   * A Today block's keys start dark (P12-T1): help shows Off whatever `wheels` is, until a level
+   * is picked. `peek` is Show the keys lighting them for a bar. Neither is saved.
+   */
+  dark: boolean
+  peek: boolean
   /**
    * Comp's chosen progression (P3-T11), by id, or null for the groove's own chords. Its item is
    * in the key above (`runItem`); while set, the groove plays the progression's chords as one
@@ -128,6 +136,8 @@ export const useGrooveStore = create<GrooveState>(() => ({
   // Full help until the saved level is applied (src/state/settings.ts).
   // shortcut: the learner fades it by hand; fade it from drill progress if they forget to.
   wheels: 3,
+  dark: false,
+  peek: false,
   prog: null,
   rhythm: null,
   ramp: false,
@@ -299,6 +309,14 @@ export const jamScale = (): ScaleId | undefined =>
 
 export const shownHarmony = (): HarmonyAt => harmonyAt(shownGroove(), shownTick(), jamScale())
 
+/**
+ * The help level the keys show (P12-T1): Off in a dark block; while Show the keys peeks, the
+ * saved level, or full help when that is Off (the button asked for help).
+ */
+export const shownWheels = (s: Pick<GrooveState, 'wheels' | 'dark' | 'peek'> = get()): Wheels =>
+  s.peek ? s.wheels || 3 : s.dark ? 0 : s.wheels
+
+let peekTimer: ReturnType<typeof setTimeout> | undefined
 let startedAt: number | null = null
 /** Two hands turned the split on, so turning them off turns it off again. */
 let splitForTwoHand = false
@@ -371,6 +389,18 @@ export const groove = {
   /** The Scale menu's "Each chord's scale" (P10-T6): `setScale` turns it off. */
   eachChordsScale: () => change({ chordScales: true }),
   setWheels: (wheels: Wheels) => set({ wheels }),
+  /** Starts or ends a Today block's dark keys (P12-T1: src/state/apply.ts, the Help menu). */
+  setDark(dark: boolean) {
+    clearTimeout(peekTimer)
+    set({ dark, peek: false })
+  },
+  /** Show the keys (P12-T1): a dark block's keys at the saved level for one bar at the tempo. */
+  peek() {
+    if (!get().dark) return
+    clearTimeout(peekTimer)
+    set({ peek: true })
+    peekTimer = setTimeout(() => set({ peek: false }), (BEATS_PER_BAR * 60_000) / get().bpm)
+  },
   /**
    * Comp's progression (null: the groove's own chords), in the key with tonic `tonic` when given.
    * A playing groove stops: a run starts from Play, with its count-in.

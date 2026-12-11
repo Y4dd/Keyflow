@@ -170,7 +170,9 @@ export const today = {
     set({ result: null, stay: null })
     if (b.kind === 'core') return void session.start()
     if (useSessionStore.getState().status !== 'off') session.leave() // from the session's end
-    apply.open(b.opens, (end) => onEnd(b, end)) // first, as it ends a block still open as left
+    // first, as it ends a block still open as left; a practice block's keys start dark, Free
+    // play's jam keeps the saved level (P12-T1)
+    apply.open(b.opens, (end) => onEnd(b, end), b.kind === 'apply')
     set({ open: b.opens.route })
   },
   /** Back to no day: a finished day's list gives way to the plan for the minutes chosen. */

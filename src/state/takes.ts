@@ -55,7 +55,7 @@ import {
 } from '../practice/exercises.ts'
 import { audio, useAudioStore } from './audio.ts'
 import { useCalibrationStore } from './calibration.ts'
-import { groove, grooveOf, jamScale, useGrooveStore } from './groove.ts'
+import { groove, grooveOf, jamScale, shownWheels, useGrooveStore } from './groove.ts'
 import { song, useSongStore } from './song.ts'
 import { chartTick, songChart, useSongChartStore } from './songChart.ts'
 import { useSongKeyStore } from './songKey.ts'
@@ -100,8 +100,17 @@ let recording: {
   recorder: ReturnType<typeof createTakeRecorder>
   header: Omit<Take, 'events' | 'lengthMs' | 'createdAt'>
   unsubscribe: () => void
-  /** An exercise's run: which, its bars, and the split point it started with (null: none). */
-  run: { exercise: ExerciseId; origin: number; bars: number; split: number | null } | null
+  /**
+   * An exercise's run: which, its bars, the split point it started with (null: none), and the
+   * most help the keys showed from Record on, its hint level (P12-T1).
+   */
+  run: {
+    exercise: ExerciseId
+    origin: number
+    bars: number
+    split: number | null
+    hint: number
+  } | null
 } | null = null
 /** A song take is starting: its pass has been asked for and isn't playing yet. */
 let starting = false
@@ -192,8 +201,8 @@ function rate(take: Take, id: number, run: NonNullable<NonNullable<typeof record
     scale: take.scale,
     bars: run.bars,
   })
-  set({ result: { take: id, exercise: run.exercise, met: check.met, text: check.text } })
-  const { rating, attempt } = exerciseResult(check)
+  const { rating, attempt, text } = exerciseResult(check, run.hint)
+  set({ result: { take: id, exercise: run.exercise, met: check.met, text } })
   // on demand: state/items.ts loads the FSRS scheduler, which the app doesn't need at start
   import('./items.ts')
     .then((m) => m.recordAttempt(exerciseItem(run.exercise), rating, attempt))
@@ -287,7 +296,16 @@ export const takes = {
         origin: started.origin,
         bars: exerciseGroove(grooveOf(g.grooveId)).bars,
         split: split ? splitNote : null,
+        hint: shownWheels(g),
       },
+    }
+    if (exercise) {
+      const r = recording
+      const offInput = r.unsubscribe
+      const offHelp = useGrooveStore.subscribe((s) => {
+        if (r.run) r.run.hint = Math.max(r.run.hint, shownWheels(s))
+      })
+      r.unsubscribe = () => (offInput(), offHelp())
     }
     set({ recording: true, error: null, result: null })
   },

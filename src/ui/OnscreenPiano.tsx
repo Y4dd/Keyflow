@@ -16,7 +16,14 @@ import { useDrillStore } from '../state/drills.ts'
 import { useLibraryStore } from '../state/library.ts'
 import { licks, useLickStore } from '../state/licks.ts'
 import { keyboardConnected, useMidiStore } from '../state/midi.ts'
-import { jamScale, shownGroove, shownTick, twoHanded, useGrooveStore } from '../state/groove.ts'
+import {
+  jamScale,
+  shownGroove,
+  shownTick,
+  shownWheels,
+  twoHanded,
+  useGrooveStore,
+} from '../state/groove.ts'
 import { laptopBend, pointerPiano } from '../state/input.ts'
 import { songAt } from '../state/songChart.ts'
 import { toggleDrawer } from '../state/route.ts'
@@ -149,7 +156,7 @@ export function OnscreenPiano({
       // Song shows its chart over the key's pentatonic, from its first downbeat (P5-T6)
       const over = mode === 'song' ? songAt() : null
       const groove = useGrooveStore.getState()
-      const { wheels } = groove
+      const wheels = shownWheels(groove) // dark in a Today block (P12-T1)
       const scale = over ? over.chart.soloScale : groove.scale
       const tonic = over ? over.chart.key.tonic : groove.tonic
       const own = shownGroove()
