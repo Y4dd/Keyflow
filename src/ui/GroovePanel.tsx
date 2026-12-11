@@ -39,7 +39,7 @@ import { useRoute, useShellStore } from '../state/route.ts'
 import { takes, useTakesStore } from '../state/takes.ts'
 import { today } from '../state/today.ts'
 import { useDayStep } from './useDayStep.ts'
-import { EXERCISE, EXERCISES } from '../practice/exercises.ts'
+import { EXERCISE, EXERCISES, exerciseFits } from '../practice/exercises.ts'
 import { STEP_NAMES, stepShape, type CompStep } from '../practice/comprun.ts'
 import { HelpTip } from './HelpTip.tsx'
 import { useLocked } from './useLocked.ts'
@@ -293,9 +293,12 @@ export function GrooveNote() {
   const replaying = useTakesStore((s) => s.replaying !== null)
   const soloRun = useGrooveStore((s) => s.solo) // a free take started in Comp is no run
   const route = useRoute()
-  // an exercise (P4-T2) is Jam's: Comp's Record is a free take
+  // an exercise (P4-T2) is Jam's: Comp's Record is a free take, and so is one that doesn't fit
+  // the groove (Answer the groove on swing 8, P12-T2)
   const exercise = useTakesStore((s) =>
-    route === 'jam' ? EXERCISES.find((e) => e.id === s.exercise) : undefined,
+    route === 'jam'
+      ? EXERCISES.find((e) => e.id === s.exercise && exerciseFits(e.id, grooveOf(grooveId)))
+      : undefined,
   )
   const mode = shownGroove().key.mode // a run's progression has its own
   useGrooveStore((s) => s.chart) // its blocker follows the chart's text
@@ -655,7 +658,7 @@ export function Transport() {
           <HelpOnKeys describedBy="help-text" />
           <p className="help-text" id="help-text">
             {dark
-              ? 'Today’s block starts with the keys dark. Show the keys lights them for a bar; pick a level to keep them lit.'
+              ? 'The keys start dark here. Show the keys lights them for a bar; pick a level to keep them lit.'
               : route === 'comp'
                 ? compHelp(wheelsNow, prog === null ? 'time' : step)
                 : help.text}

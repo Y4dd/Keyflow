@@ -9,6 +9,7 @@ import { audio } from '../state/audio.ts'
 import { calibration } from '../state/calibration.ts'
 import { compRun } from '../state/comprun.ts'
 import { apply, type ApplyEnd } from '../state/apply.ts'
+import { answer } from '../state/answer.ts'
 import { licks } from '../state/licks.ts'
 import type { Opens } from '../practice/today.ts'
 import { useMatchStore } from '../state/match.ts'
@@ -117,6 +118,11 @@ export interface KeyflowDevApi {
      * start, or a song take's first downbeat (P5-T6), performance ms, while one plays, else null.
      */
     runOrigin(): number | null
+    /**
+     * Answer the groove's calls (P12-T2) while its run plays, else null: each call's notes, their
+     * onsets and its gap, in beats from the run's first bar (after the count-in).
+     */
+    answerCalls(): { notes: number[]; at: number[]; gap: [number, number] }[] | null
     /** The chord stabs a bar of the groove plays: none while a rhythm pattern is set (P3-T5). */
     chordHits(): number
     /** The bass notes a bar of the groove plays: none with two hands (P3-T7). */
@@ -268,6 +274,7 @@ export function installDevTools() {
       ticks: () => audio.engine()?.groove().ticks() ?? null,
       heldCount: (part) => audio.engine()?.groove().heldCount(part) ?? 0,
       runOrigin: () => compRun.origin() ?? takes.origin() ?? licks.origin(),
+      answerCalls: () => answer.calls(),
       chordHits: () => shownGroove().chords.hits.length,
       bassNotes: () => shownGroove().bass.notes.length,
       kit: () => audio.engine()?.groove().kit() ?? null,

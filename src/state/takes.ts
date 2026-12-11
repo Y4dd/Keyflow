@@ -48,11 +48,14 @@ import { createSimPlayer } from '../input/sim/player.ts'
 import { deleteTake, loadTakes, saveTake, type StoredTake } from '../storage/db.ts'
 import {
   checkExercise,
+  exerciseFits,
   exerciseGroove,
   exerciseItem,
   exerciseResult,
   type ExerciseId,
 } from '../practice/exercises.ts'
+import { answerGrade, answerRun, type Answer } from '../practice/answer.ts'
+import { answer } from './answer.ts'
 import { audio, useAudioStore } from './audio.ts'
 import { useCalibrationStore } from './calibration.ts'
 import { groove, grooveOf, jamScale, shownWheels, useGrooveStore } from './groove.ts'
@@ -110,6 +113,8 @@ let recording: {
     bars: number
     split: number | null
     hint: number
+    /** Answer the groove's answers (P12-T2), in once the run ends. */
+    answers?: Answer[]
   } | null
 } | null = null
 /** A song take is starting: its pass has been asked for and isn't playing yet. */
@@ -193,6 +198,7 @@ async function finishRecording() {
 
 /** Checks an exercise run's take, shows the verdict and logs the rating on its item. */
 function rate(take: Take, id: number, run: NonNullable<NonNullable<typeof recording>['run']>) {
+  if (run.answers) return rateAnswers(id, run, run.answers)
   const own = grooveOf(take.grooveId)
   const shown = transpose(own, take.tonic - own.key.tonic)
   const played = run.split === null ? take : rightHand(take, run.split)
@@ -208,6 +214,31 @@ function rate(take: Take, id: number, run: NonNullable<NonNullable<typeof record
     .then((m) => m.recordAttempt(exerciseItem(run.exercise), rating, attempt))
     .then(() => set((s) => ({ saved: s.saved + 1 })))
     .catch((err: unknown) => console.error('Keyflow: could not save the exercise run', err))
+}
+
+/**
+ * Answer the groove's run (P12-T2): rated once on its item, each answer logged beside it as
+ * practice (the call's length reads them), then `saved` bumps once, which ends a Today block.
+ */
+function rateAnswers(id: number, run: { exercise: ExerciseId; hint: number }, answers: Answer[]) {
+  const r = answerRun(answers, run.hint)
+  set({ result: { take: id, exercise: run.exercise, met: r.met, text: r.text } })
+  const item = exerciseItem(run.exercise)
+  import('./items.ts')
+    .then(async (m) => {
+      await m.recordAttempt(item, r.rating, r.attempt)
+      for (const a of answers)
+        await m.recordRepeat(item, answerGrade(a), {
+          ms: null,
+          hintLevel: run.hint,
+          wrongNotes: a.slips,
+        })
+    })
+    .then(() => {
+      answer.prepare() // the next run's calls read these answers
+      set((s) => ({ saved: s.saved + 1 }))
+    })
+    .catch((err: unknown) => console.error('Keyflow: could not save the run', err))
 }
 
 function restoreLoop() {
@@ -264,11 +295,18 @@ export const takes = {
    */
   record(jam = false) {
     if (recording || get().replaying !== null) return
-    const exercise = jam ? get().exercise : null
+    const chosen = jam ? get().exercise : null
+    // Answer the groove needs 16th swing (P12-T2): elsewhere Record is a free take
+    const exercise =
+      chosen && exerciseFits(chosen, grooveOf(useGrooveStore.getState().grooveId)) ? chosen : null
+    // its gaps are played with the keys dark, a Today block's dark or its own (P12-T2)
+    const darkened = exercise === 'answer' && !useGrooveStore.getState().dark
+    if (darkened) groove.setDark(true)
     if (exercise) useGrooveStore.setState({ solo: true })
     const started = playFromTop()
     if (!started) {
       useGrooveStore.setState({ solo: false })
+      if (darkened) groove.setDark(false)
       return
     }
     const g = useGrooveStore.getState()
@@ -306,6 +344,16 @@ export const takes = {
         if (r.run) r.run.hint = Math.max(r.run.hint, shownWheels(s))
       })
       r.unsubscribe = () => (offInput(), offHelp())
+    }
+    if (exercise === 'answer') {
+      const r = recording
+      const off = r.unsubscribe
+      answer.start(started.origin, r.header, r.run!.bars)
+      r.unsubscribe = () => {
+        off()
+        r.run!.answers = answer.finish()
+        if (darkened) groove.setDark(false)
+      }
     }
     set({ recording: true, error: null, result: null })
   },
@@ -408,7 +456,9 @@ export const takes = {
 
   /** Chooses the exercise Record runs (null: a free take). Not while recording. */
   setExercise(exercise: ExerciseId | null) {
-    if (!recording) set({ exercise, result: null })
+    if (recording) return
+    set({ exercise, result: null })
+    if (exercise === 'answer') answer.prepare()
   },
 
   /**

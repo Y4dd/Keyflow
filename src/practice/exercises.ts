@@ -37,7 +37,8 @@ export const EXERCISE = {
   slidePhrases: 2,
 }
 
-export type ExerciseId = 'three' | 'rest' | 'motif' | 'third' | 'slide' | 'space' | 'blue'
+export type ExerciseId =
+  'three' | 'rest' | 'motif' | 'third' | 'slide' | 'space' | 'blue' | 'answer'
 
 export interface Exercise {
   id: ExerciseId
@@ -87,7 +88,18 @@ export const EXERCISES: readonly Exercise[] = [
     about:
       'Use the blue note, the key’s ♭5, on the way between two notes, never as the note you stop on.',
   },
+  // P12-T2: graded by its calls (src/practice/answer.ts), not by checkExercise
+  {
+    id: 'answer',
+    name: 'Answer the groove',
+    about:
+      'The groove plays a short call, then leaves a gap as long: play the call back in it, in any octave, with the keys dark. Each call’s degrees are named after your answer.',
+  },
 ]
+
+/** Whether an exercise runs over a groove: Answer the groove's calls need 16th swing (P12-T2). */
+export const exerciseFits = (id: ExerciseId, g: Pick<Groove, 'swingUnit'>) =>
+  id !== 'answer' || g.swingUnit !== 8
 
 export const exerciseItem = (id: ExerciseId) => `solo:${id}`
 
@@ -140,6 +152,8 @@ export function checkExercise(
   const perBar = Array.from({ length: bars }, (_, b) => notes.filter((n) => n.bar === b).length)
 
   switch (id) {
+    case 'answer':
+      throw new Error('Answer the groove is graded by its calls (src/practice/answer.ts)')
     case 'three': {
       // pitch classes in the order first played; the three played most are the ones to keep
       const used = [...new Set(notes.map((n) => pc(n.note.note)))]

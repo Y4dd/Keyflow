@@ -25,7 +25,15 @@ import type { Chart } from '../grooves/chart.ts'
 import { pc } from '../music/harmony.ts'
 import { GROOVES } from '../grooves/library.ts'
 import { keyName, noteNames } from '../music/spelling.ts'
-import { EXERCISE, EXERCISES, exerciseItem, type ExerciseId } from '../practice/exercises.ts'
+import {
+  EXERCISE,
+  EXERCISES,
+  exerciseFits,
+  exerciseItem,
+  type ExerciseId,
+} from '../practice/exercises.ts'
+import { CALL_TRIES, type CallTry } from '../practice/answer.ts'
+import { answer, useAnswerStore } from '../state/answer.ts'
 import { loadItems, type StoredTake } from '../storage/db.ts'
 import { useAudioStore } from '../state/audio.ts'
 import { grooveOf, useGrooveStore } from '../state/groove.ts'
@@ -542,6 +550,9 @@ function ExerciseRow({ recording }: { recording: boolean }) {
   const exercise = useTakesStore((s) => s.exercise)
   const saved = useTakesStore((s) => s.saved)
   const chosen = EXERCISES.find((e) => e.id === exercise)
+  // Answer the groove runs over 16th swing only (P12-T2)
+  const g = grooveOf(useGrooveStore((s) => s.grooveId))
+  const callTry = useAnswerStore((s) => s.callTry)
   const [due, setDue] = useState(new Set<string>())
   useEffect(() => {
     let live = true
@@ -570,7 +581,7 @@ function ExerciseRow({ recording }: { recording: boolean }) {
             }}
           >
             <option value="">Free play</option>
-            {EXERCISES.map((x) => (
+            {EXERCISES.filter((x) => exerciseFits(x.id, g) || x.id === exercise).map((x) => (
               <option key={x.id} value={x.id}>
                 {x.name}
                 {due.has(exerciseItem(x.id)) ? ' (due)' : ''}
@@ -583,6 +594,27 @@ function ExerciseRow({ recording }: { recording: boolean }) {
           text={chosen ? `${chosen.name}: ${chosen.about}` : ABOUT_EXERCISES}
         />
       </span>
+      {/* shortcut: P12-T2's audition of the call's sound and length, removed once one is picked */}
+      {exercise === 'answer' && (
+        <label className="field">
+          Call
+          <select
+            value={callTry}
+            disabled={recording}
+            onChange={(e) => {
+              useAnswerStore.setState({ callTry: e.target.value as CallTry['id'] })
+              answer.prepare() // loads its sound
+              e.currentTarget.blur()
+            }}
+          >
+            {CALL_TRIES.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       <DayPlace route="jam" />
     </div>
   )
@@ -599,6 +631,8 @@ export function TakesPanel() {
   const run = useGrooveStore((s) => s.solo)
   const goal = recording && run ? EXERCISES.find((e) => e.id === exercise) : undefined
   const verdict = EXERCISES.find((e) => e.id === result?.exercise)?.name
+  // Answer the groove's line after each answer, naming the call (P12-T2)
+  const answerLine = useAnswerStore((s) => s.line)
 
   return (
     <section className="card takes" aria-label="Takes" data-testid="takes">
@@ -610,7 +644,12 @@ export function TakesPanel() {
       </p>
       {goal ? (
         <p className="take-goal" data-testid="exercise-goal">
-          <strong>{goal.name}.</strong> {goal.about} Then it stops and checks the take.
+          <strong>{goal.name}.</strong>{' '}
+          {goal.id === 'answer' ? (
+            <span data-testid="answer-line">{answerLine ?? goal.about}</span>
+          ) : (
+            <>{goal.about} Then it stops and checks the take.</>
+          )}
         </p>
       ) : !take ? (
         // one span, so the framed line stays one flowing sentence (a flex item each otherwise)

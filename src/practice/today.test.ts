@@ -106,8 +106,9 @@ describe('planToday', () => {
         }
   })
 
-  // P11-T1: no chord is open on a first day, so no comping: an ungraded jam fills the slot
-  it('gives an empty history a solo first, then a free jam, and no comping', () => {
+  // P11-T1: no chord is open on a first day, so no comping: Answer the groove fills the slot
+  // (P12-T2)
+  it('gives an empty history a solo first, then Answer the groove, and no comping', () => {
     const core = planSession([], [], NOW)
     const blocks = planToday(input({ minutes: 60, core, items: [] }))
     expect(blocks.map((b) => b.pillar)).toEqual(['core', 'solo', 'jam', 'sound'])
@@ -122,9 +123,9 @@ describe('planToday', () => {
       lick: null,
     })
     expect(soloBlock!.why).toBe(`New to you, over ${vamp.name}, in its own scale.`)
-    // an Apply slot only solo could fill: a jam in the same key, ungraded
-    expect(jam!).toMatchObject({ kind: 'apply', title: 'Jam: D minor pentatonic' })
-    expect(jam!.opens).toEqual({ ...soloBlock!.opens, exercise: null })
+    // an Apply slot only solo could fill: call and response in the same key
+    expect(jam!).toMatchObject({ kind: 'apply', title: 'Answer the groove: D minor' })
+    expect(jam!.opens).toEqual({ ...soloBlock!.opens, exercise: 'answer' })
     // after a jam, not another: the Sound lab
     expect(free!.opens).toEqual({ route: 'lab', step: null })
   })

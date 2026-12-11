@@ -210,3 +210,73 @@ async function expectLineFits(page: Page, text: string) {
   expect(font).toContain('Source Sans 3') // measured in the line's own face
   expect(width, `"${text}" in ${room}px`).toBeLessThanOrEqual(room)
 }
+
+// P12-T2: Answer the groove plays a call, leaves a gap as long, and grades the answer played in
+// it, naming the call after; the run is rated once on solo:answer, each answer logged beside it.
+test('Answer the groove: calls play, answers are graded and named, the run is rated', async ({
+  page,
+}) => {
+  test.setTimeout(90_000)
+  await open(page)
+  await page.keyboard.press('Enter') // starts sound
+  await expect(page.getByTestId('audio-status')).toHaveAttribute('data-status', 'running')
+  const groove = page.getByTestId('groove')
+  await groove.getByLabel('Tempo').fill(String(BPM))
+  const takes = page.getByTestId('takes')
+  await takes
+    .getByRole('combobox', { name: 'Exercise' })
+    .selectOption({ label: 'Answer the groove' })
+  await groove.getByRole('button', { name: 'Record', exact: true }).click()
+
+  type Call = { notes: number[]; at: number[]; gap: [number, number] }
+  const { origin, calls } = await page
+    .waitForFunction(() => {
+      const api = (
+        window as unknown as { __keyflow: DevApi & { groove: { answerCalls(): Call[] | null } } }
+      ).__keyflow
+      const origin = api.groove.runOrigin()
+      const calls = api.groove.answerCalls()
+      return origin !== null && calls && { origin, calls }
+    })
+    .then((h) => h.jsonValue() as Promise<{ origin: number; calls: Call[] }>)
+  expect(calls).toHaveLength(4) // 1-bar calls over 8 bars
+  // the call sounds on the prompt sound, apart from your lead, and the keys stay dark
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        (
+          window as unknown as { __keyflow: { audio: { cueHeld(s: string): number } } }
+        ).__keyflow.audio.cueHeld('ep-keys'),
+      ),
+    )
+    .toBeGreaterThan(0)
+
+  // calls 1, 3 and 4 played back (an octave up for 1), call 2 a wrong note
+  const beat = BAR / 4
+  const events = calls.flatMap((c, k) => {
+    const notes = k === 1 ? [c.notes[0]! + 1] : c.notes.map((n) => n + (k === 0 ? 12 : 0))
+    return notes.flatMap((note, i) => {
+      const at = BAR + (c.gap[0] + 0.25 + i * 0.5) * beat
+      return [
+        { kind: 'noteOn', note, velocity: 0.6, at },
+        { kind: 'noteOff', note, at: at + beat / 3 },
+      ]
+    })
+  })
+  await page.evaluate(
+    ([events, origin]) => void (window as DevWindow).__keyflow!.inject(events, origin),
+    [events, origin] as const,
+  )
+  const line = takes.getByTestId('answer-line')
+  await expect(line).toHaveText(/^Right: [^.]+\.$/, { timeout: 15_000 })
+  await expect(line).toHaveText(/^It was [^.]+\. You played \S+\.$/, { timeout: 15_000 })
+
+  const result = takes.getByTestId('exercise-result')
+  await expect(result).toHaveText(/^Answer the groove: met\. 3 of 4 calls played back\.$/, {
+    timeout: 30_000,
+  })
+  // rated Hard (one call missed), and each answer logged as practice beside it
+  await expect.poll(() => logs(page, 'solo:answer').then((l) => l.length)).toBe(5)
+  const logged = await logs(page, 'solo:answer')
+  expect(logged.map((l) => l.rating)).toEqual([2, 3, 1, 3, 3])
+})

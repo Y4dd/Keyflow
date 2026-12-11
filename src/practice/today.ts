@@ -10,7 +10,7 @@ import type { Lick } from '../grooves/lick.ts'
 import { chordOf, pc, type ScaleId } from '../music/harmony.ts'
 import { progOf, PROG_KEYS } from '../music/progressions.ts'
 import { pretty } from '../music/spelling.ts'
-import { EXERCISES, exerciseItem, type ExerciseId } from './exercises.ts'
+import { EXERCISES, exerciseFits, exerciseItem, type ExerciseId } from './exercises.ts'
 import { drillOf, SCALE_BPM } from './drills.ts'
 import { RATING } from './grading.ts'
 import type { Item, ReviewLog } from './items.ts'
@@ -200,18 +200,21 @@ interface Candidate {
   opens: Opens
 }
 
+// the soloing exercises the Solo block offers: Answer the groove is the fill slot's (P12-T2)
+const SOLO_EXERCISES = EXERCISES.filter((e) => e.id !== 'answer')
+
 function solo(input: TodayInput): Candidate {
   const { items, now } = input
   const { jam, groove, tonic, scale } = todayKey(input)
   // a soloing exercise is opt-in (P4-T2), but this block is the offer: running it opts in
   const tried = items.filter(
-    (i) => i.card.reps > 0 && EXERCISES.some((e) => exerciseItem(e.id) === i.id),
+    (i) => i.card.reps > 0 && SOLO_EXERCISES.some((e) => exerciseItem(e.id) === i.id),
   )
-  const next = EXERCISES.find((e) => !tried.some((i) => i.id === exerciseItem(e.id)))
+  const next = SOLO_EXERCISES.find((e) => !tried.some((i) => i.id === exerciseItem(e.id)))
   const best = pick(tried, now)
   const ex =
     best && (isDue(best, now) || !next)
-      ? EXERCISES.find((e) => exerciseItem(e.id) === best.id)!
+      ? SOLO_EXERCISES.find((e) => exerciseItem(e.id) === best.id)!
       : next!
   const which =
     best?.id === exerciseItem(ex.id)
@@ -332,6 +335,22 @@ function jam(input: TodayInput) {
   }
 }
 
+/**
+ * The slot no pillar fills (P11-T1): Answer the groove in today's key (P12-T2), call and response
+ * with the keys dark, or on a swing-8 groove, where it doesn't run, the ungraded jam.
+ */
+function fill(input: TodayInput) {
+  const { groove, tonic } = todayKey(input)
+  const j = jam(input)
+  if (!exerciseFits('answer', groove)) return j
+  return {
+    ...j,
+    title: `Answer the groove: ${keyName(tonic)} ${groove.key.mode}`,
+    why: 'The groove plays a short call, then leaves a gap: play it back by ear.',
+    opens: { ...j.opens, exercise: 'answer' } as Opens,
+  }
+}
+
 // ---- Ranking ----
 
 const PILLAR_OF: Record<string, ApplyPillar> = {
@@ -406,10 +425,10 @@ export function planToday(input: TodayInput): Block[] {
   const used = blocks.reduce((s, b) => s + b.minutes, 0)
   const free = minutes === 60 ? TODAY.free : 0
 
-  const all = { solo: solo(input), comping: comping(input), leads: leads(input), jam: jam(input) }
+  const all = { solo: solo(input), comping: comping(input), leads: leads(input), jam: fill(input) }
   const ranked = rankPillars(logs, now).filter((p) => all[p])
-  // a slot no pillar fills is an ungraded jam in today's scale (P11-T1): solo always qualifies,
-  // so it's a day's second slot, when nothing but solo is open
+  // a slot no pillar fills is Answer the groove, or an ungraded jam, in today's key (P11-T1,
+  // fill): solo always qualifies, so it's a day's second slot, when nothing but solo is open
   const slots = [
     ...ranked,
     ...Array<'jam'>(Math.max(0, TODAY.applies[minutes] - ranked.length)).fill('jam'),
