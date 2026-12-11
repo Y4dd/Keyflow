@@ -7,6 +7,7 @@ import { dbToGain, midiToHz, velocityToGain } from '../curves.ts'
 import { createSustainLatch } from '../expression.ts'
 import { scaleBend } from '../../music/bend.ts'
 import { layerAt } from '../presets/index.ts'
+import { MIX_RAMP_S } from './mixer.ts'
 import type { KnobValues, Preset } from '../presets/types.ts'
 import {
   createMonoNoteStack,
@@ -160,7 +161,7 @@ function sampledInstrument(
     // P12-T6: 'ownRoom' 0 takes its room dry, for the band's shared room; 1 puts it back
     setKnob(id, value) {
       if (id === 'ownRoom' && room && preset.room)
-        room.wet.setValueAtTime(value ? preset.room.wet : 0, Tone.immediate())
+        room.wet.rampTo(value ? preset.room.wet : 0, MIX_RAMP_S, Tone.immediate())
     },
     restartLfo() {},
     heldCount: () => held.size,

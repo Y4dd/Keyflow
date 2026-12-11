@@ -6,7 +6,7 @@
 // shortcut: no hat choke; add one if an open hat ringing under a closed one reads wrong.
 
 import * as Tone from 'tone'
-import { createBalance } from './mixer.ts'
+import { createBalance, MIX_RAMP_S } from './mixer.ts'
 import {
   DEFAULT_BRUSHES,
   type BrushSetId,
@@ -516,7 +516,7 @@ export function createDrumKit(destination: Tone.InputNode, spec: KitSpec): DrumK
     },
     setCymbalPan: (pan, time) => cymbals.set(pan, time),
     setOwnRoom(on, time) {
-      if (room) room.wet.setValueAtTime(on ? spec.room! : 0, time)
+      if (room) room.wet.rampTo(on ? spec.room! : 0, MIX_RAMP_S, time)
     },
     dispose: () => {
       for (const n of nodes) n.dispose()

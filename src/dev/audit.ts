@@ -14,7 +14,7 @@ import {
 
 import { createDrumKit, kitSpec } from '../audio/tone/drums.ts'
 import { createMaster, LIMITER } from '../audio/tone/master.ts'
-import { GROOVE_LEVEL_DB } from '../audio/tone/mixer.ts'
+import { BAND_MIX, GROOVE_LEVEL_DB } from '../audio/tone/mixer.ts'
 import { dbToGain } from '../audio/curves.ts'
 import {
   DEFAULT_BRUSHES,
@@ -107,6 +107,7 @@ const KIT: readonly DrumVoice[] = ['kick', 'snare', 'clap', 'hat', 'openHat', 'r
 async function kitVoice(
   set: KitSetId,
   brushes: BrushSetId,
+  bandMix: BandMixId,
   kit: KitId,
   voice: DrumVoice,
 ): Promise<KitVoiceAudit> {
@@ -114,10 +115,13 @@ async function kitVoice(
     () => {
       const master = createMaster({ limiter: false })
       const groove = new Tone.Gain(dbToGain(GROOVE_LEVEL_DB)).connect(master.input)
-      createDrumKit(groove, kitSpec(set, kit, brushes)).hit(voice, 1, 0.05)
+      const drums = createDrumKit(groove, kitSpec(set, kit, brushes))
+      // as the band mix plays it: the brushes' own room off for the shared one (the player's rule)
+      drums.setOwnRoom(BAND_MIX[bandMix].ownRooms || kit !== 'brushes', 0)
+      drums.hit(voice, 1, 0.05)
     },
     1,
-    2, // the noise is stereo: read one side, as each speaker plays it
+    2, // the noise is stereo: both sides, as the speakers play them
   )
   const samples = buffer.getChannelData(0)
   const sides = [samples, buffer.getChannelData(1)]
@@ -176,7 +180,7 @@ export async function soundAudit(
     })
   }
   for (const { id } of KITS)
-    for (const voice of KIT) audit.kit.push(await kitVoice(kitSet, brushes, id, voice))
+    for (const voice of KIT) audit.kit.push(await kitVoice(kitSet, brushes, bandMix, id, voice))
   for (const groove of GROOVES) {
     const bars = groove.bars
     const render = (keep: Channel | 'all') =>

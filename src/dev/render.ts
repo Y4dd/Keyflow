@@ -249,6 +249,8 @@ export async function grooveSamples(
 /** Renders a groove offline through the engine's mixer buses and master; peak per bar, and its dropouts. */
 export async function renderGroove(spec: GrooveRenderSpec): Promise<{
   peak: number
+  /** Each side's RMS over the render, dBFS (P12-T6: the band's spread). */
+  sidesRmsDb: number[]
   bars: number[]
   dropouts: number
   pitches: (number | null)[]
@@ -263,6 +265,7 @@ export async function renderGroove(spec: GrooveRenderSpec): Promise<{
   const peak = Math.max(...bars)
   return {
     peak,
+    sidesRmsDb: channels.map((c) => windowStats(c, rate, 0, c.length / rate).rmsDb),
     onsets: (spec.onsetWindows ?? []).map(([from, to]) => {
       const at = onsetTime(
         samples.subarray(Math.round(from * rate), Math.round(to * rate)),

@@ -14,7 +14,10 @@ interface DevApi {
     kit?: string
     with?: Record<string, unknown>
     onsetWindows?: [number, number][]
-  }): Promise<{ peak: number; dropouts: number; onsets: (number | null)[] }>
+    channels?: number
+    mixer?: unknown
+    bandMix?: string
+  }): Promise<{ peak: number; dropouts: number; onsets: (number | null)[]; sidesRmsDb: number[] }>
 }
 type DevWindow = Window & { __keyflow?: DevApi }
 
@@ -444,3 +447,21 @@ for (const [width, height] of [
     await expect(options).not.toHaveAttribute('open')
   })
 }
+
+// P12-T6: the band mix reaches the buses: Today's leaves a jazz backing's chords centred, Warm room
+// spreads them right. shortcut: goes with the band mixes not picked (check the pick's spread).
+test('a band mix spreads the chords, and Today’s leaves them centred', async ({ page }) => {
+  await open(page)
+  const on = { db: 0, muted: false }
+  const off = { db: 0, muted: true }
+  const mixer = { channels: { drums: off, bass: off, chords: on, you: on }, youPlayBass: false }
+  const sides = (bandMix: string) =>
+    page.evaluate(
+      (spec) => (window as DevWindow).__keyflow!.renderGroove(spec).then((r) => r.sidesRmsDb),
+      { groove: 'medium-swing', bars: 2, channels: 2, mixer, bandMix },
+    )
+  const [l0, r0] = await sides('today')
+  expect(Math.abs(r0! - l0!)).toBeLessThan(0.1)
+  const [l1, r1] = await sides('warm')
+  expect(r1! - l1!).toBeGreaterThan(3)
+})
