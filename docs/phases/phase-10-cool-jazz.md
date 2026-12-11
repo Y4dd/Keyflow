@@ -102,6 +102,8 @@ Synthesized like P7-T5's kits, levelled to `TARGET` at the -9 dB master. A **bru
 - **Audit:** the grooves' loop includes the audition backings. `sound-audit.spec` holds Hush and Studio to the jazz sounds', brushes' and audition's targets in their own tests, as it holds P7-T5's kit sets; they go with the sets not picked.
 - **e2e:** `jam-chart.spec` plays the grand audition, switches Jazz set while it plays (the kit changes, the grand's chords sound again: `groove.heldCount('chords')`), stops with nothing held and finds the set after a reload.
 
+**The pick shipped (2026-12-10):** Club is the only set: the backing presets and the brushes kit as written, unchanged in sound. Hush, Studio, the **Jazz set** field and `rebuildSounds` (nothing else called it) are gone. A stored `keyflow-jazz-set` is never read, so any old value plays Club, and it was never in a backup.
+
 ### P10-T4: Three cool-jazz grooves and a jazz comp style [done 2026-12-10]
 _Manual check results (2026-12-10, deployed page, Chrome, YPT-380): taste: the grooves are really good, kept as built. The user: the sound choice and how the parts sit together still isn’t coherent, so a research pass on the sounds and mastering professionals use runs next._
 **Depends on:** P10-T1, P10-T2, P10-T3. **Model:** Opus.
@@ -226,8 +228,6 @@ One Impeccable audit of the phase's screens, at most three fix tasks, the rest t
 - **Manual:** none.
 
 **Built:** a "?" (`HelpTip`, beside the Scale label like Loop's) shows only on a groove with `chordScales`, the same test that offers the option: "With Each chord’s scale picked, the keys’ scale changes with each chord, as the Groove line names it." It names the option, so it stays true whichever scale is picked, and the chord readout by its on-screen label, Groove. `highlight.spec` reads the tip on Minor walk and finds none on the funk groove.
-
-**The pick shipped (2026-12-10):** Club is the only set: the backing presets and the brushes kit as written, unchanged in sound. Hush, Studio, the **Jazz set** field and `rebuildSounds` (nothing else called it) are gone. A stored `keyflow-jazz-set` is never read, so any old value plays Club, and it was never in a backup.
 
 ---
 

@@ -397,8 +397,8 @@ export const THIRTEENTH =
 /**
  * Why a slash chord is offered for a chord (P8-T10), naming the keys it marks, in place of the
  * drill's hands: F A C over G is a minor 7th's top three over the root it leads to (Dm7 to G);
- * B♭ D F over C is the chord's own 7th with no 3rd, to stay on it. One line, as the Big name
- * layout has no room for two under a 7th's two-line title in 3rd inversion (the fit test).
+ * B♭ D F over C is the chord's own 7th with no 3rd, to stay on it. Short, as the compare has
+ * little room under a 7th's two-line title in 3rd inversion (the fit test).
  */
 function slashWhy(seventh: string, triad: readonly string[], bass: string): string {
   const [, root, quality] = seventh.split(':')

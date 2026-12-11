@@ -104,11 +104,20 @@ export function LearnVoicings({ items }: { items: string[] }) {
           {each ? 'Stop' : 'Hear each'}
         </button>
         {/* the words alone: the ring, the dock and the live region name which one it is */}
-        <p className="learn-explain learn-played" data-testid="voicing-played">
-          {now ? (now.detail ?? now.label) : 'Then play each on the keys.'}
-        </p>
+        {/* room for the longest pinned one's words, unseen under the shown ones: nothing below
+            moves while you play */}
+        <div className="learn-played">
+          <p className="learn-explain" data-testid="voicing-played">
+            {now ? now.detail : 'Then play each on the keys.'}
+          </p>
+          {shown.map((v) => (
+            <p key={v.item} className="learn-explain" aria-hidden="true">
+              {v.detail}
+            </p>
+          ))}
+        </div>
       </div>
-      {/* the one held or heard, said for a screen reader whatever the layout (P8-T8's backlog) */}
+      {/* the one held or heard, said for a screen reader (P8-T8's backlog) */}
       <p className="visually-hidden" aria-live="polite" data-testid="voicing-said">
         {/* the name alone, short as voicings change; the words stay on screen */}
         {now?.label}

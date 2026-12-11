@@ -2838,12 +2838,24 @@ button kbd {
   margin-top: 2px;
 }
 
-/* two lines held, so nothing below moves as voicings change */
-.learn-voicings .learn-played {
+/* every pinned voicing's words in one cell, one showing: two lines at least, and nothing below
+   moves as voicings change */
+.learn-played {
+  display: grid;
   flex: 1;
   min-height: 2.5em;
-  margin-top: 0;
+  align-content: start;
   line-height: 1.25;
+}
+
+.learn-played > p {
+  grid-area: 1 / 1;
+  margin: 0;
+  line-height: inherit;
+}
+
+.learn-played > [aria-hidden] {
+  visibility: hidden;
 }
 
 .learn-voicings + .actions {

@@ -94,7 +94,7 @@ export function createGroovePlayer(options: {
   const chooseKit = (s: GrooveSettings, g: Groove) => {
     const set = s.kitSet ?? DEFAULT_KIT_SET
     const id = s.kit ?? kitOf(g)
-    const key = `${set} ${id}`
+    const key = id === 'brushes' ? id : `${set} ${id}`
     if (drums?.key === key) return
     // The replaced kit rings out (a ride, a room's tail) and plays the hits already handed to it;
     // then it's freed.

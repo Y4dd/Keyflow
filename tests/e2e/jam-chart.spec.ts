@@ -215,7 +215,7 @@ test('a jazz backing plays the brushes and its own sounds', async ({ page }) => 
   const chords = () =>
     page.evaluate(() => (window as DevWindow).__keyflow!.groove.heldCount('chords'))
   await expect.poll(chords, { timeout: 15_000 }).toBeGreaterThan(0)
-  expect(await kit()).toMatch(/ brushes$/)
+  expect(await kit()).toBe('brushes')
   await transport(page)
     .getByRole('button', { name: /^(Play|Stop)$/ })
     .click()

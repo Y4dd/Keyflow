@@ -814,8 +814,12 @@ test('the jazz shapes fit the view', async ({ page }) => {
         ([k, n]) => (window as DevWindow).__keyflow!.inject(n.map((note) => ({ kind: k, note }))),
         [kind, t] as const,
       )
+    // the words hold their two lines, so the buttons under them stay put
+    const actions = c.locator('.learn-shown > .actions')
+    const was = await actions.boundingBox()
     await press('noteOn')
     await expect(page.getByTestId('voicing-said')).toHaveText('C♯9, rootless A')
+    expect(await actions.boundingBox()).toEqual(was)
     await expectViewFitsEverywhere(page, "with C♯9's 13th form played")
     await press('noteOff')
   }

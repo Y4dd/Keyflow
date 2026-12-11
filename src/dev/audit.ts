@@ -116,10 +116,6 @@ export async function soundAudit(
   presets: readonly { id: SoundId; role: Role }[] = ROLES,
   kitSet: KitSetId = DEFAULT_KIT_SET,
 ) {
-  return auditNow(presets, kitSet)
-}
-
-async function auditNow(presets: readonly { id: SoundId; role: Role }[], kitSet: KitSetId) {
   const audit: SoundAudit = { presets: [], kit: [], grooves: [], over: [] }
   for (const { id, role } of presets) {
     const alone = await presetIn(id, role, 0, true, 120)
