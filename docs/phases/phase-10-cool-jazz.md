@@ -73,7 +73,8 @@ The harmony model reads and spells the jazz qualities as symbols and numerals: `
 - **Range:** every note stays from two semitones under the register (an approach into its lowest root) to 19 above (`LINE_BELOW`, `LINE_ABOVE`).
 - **Automated:** `walk.test.ts` walks ii–V–I (one and two bars each), the turnaround (two beats each), minor iiø7–V7–i7, a slash chord, and P10-T1's 6/9, maj7♯11, 11, 7alt and 7♭9 in five keys and three seeds over 16 bars, checking beat 1 a chord tone, a new chord on its root or bass, the step into each change and each bar line, the range, the same line for a seed and a bar built alone; and two-feel's half notes. `schedule.test.ts` checks the line swung on 8ths, its on/off pairing over loops and the mute. `groove.spec.ts` renders a rim on swung 8ths offline at 120 BPM in Chromium and Firefox: the "and" lands two thirds through each beat (16th swing leaves it halfway). The render's first beat has no hit, so it measures from beat 2. The dev render takes a groove patch (`with`) and onset windows for it.
 
-### P10-T3: Brushes, upright bass and comping keys (taste round) [built 2026-12-08, manual check pending]
+### P10-T3: Brushes, upright bass and comping keys (taste round) [done 2026-12-10]
+_Manual check results (2026-12-10, deployed page, Chrome, YPT-380): taste: **Club** for both the EP and the grand; Hush and Studio go (side job). The user: the sounds need to be a bit cleaner, and the brushes are too harsh (follow-up, after the sound research)._
 **Depends on:** P7-T5, P7-T6. **Model:** Opus.
 
 Synthesized like P7-T5's kits, levelled to `TARGET` at the -9 dB master. A **brushes kit** (a swirled snare on 2 and 4, taps, a feathered kick, a soft ride), a round **upright-like bass** (a short pluck that fades, no buzz), and soft **comping keys** (a mellow electric piano and the grand, voiced low). Three candidate sets for the taste round, selectable in the drawer; the pick becomes the default and the others go in the same task, as with P7-T6.
@@ -101,7 +102,8 @@ Synthesized like P7-T5's kits, levelled to `TARGET` at the -9 dB master. A **bru
 - **Audit:** the grooves' loop includes the audition backings. `sound-audit.spec` holds Hush and Studio to the jazz sounds', brushes' and audition's targets in their own tests, as it holds P7-T5's kit sets; they go with the sets not picked.
 - **e2e:** `jam-chart.spec` plays the grand audition, switches Jazz set while it plays (the kit changes, the grand's chords sound again: `groove.heldCount('chords')`), stops with nothing held and finds the set after a reload.
 
-### P10-T4: Three cool-jazz grooves and a jazz comp style [built 2026-12-08, manual check pending]
+### P10-T4: Three cool-jazz grooves and a jazz comp style [done 2026-12-10]
+_Manual check results (2026-12-10, deployed page, Chrome, YPT-380): taste: the grooves are really good, kept as built. The user: the sound choice and how the parts sit together still isn’t coherent, so a research pass on the sounds and mastering professionals use runs next._
 **Depends on:** P10-T1, P10-T2, P10-T3. **Model:** Opus.
 
 Original grooves, each with its key, tempo and solo scale:
@@ -124,7 +126,8 @@ A **jazz comp style** joins `CHORD_STYLES`: short, sparse chords on and before b
 - **Kept:** the chart's default style (P7-T10's taste is pending). A session test's `chord:C:dim` item became `chord:C:aug`, since a groove now holds a C diminished triad (Minor walk's iiø7 played in B♭ minor is Cø7).
 - **Tests:** `styles.test` (the figure, the anticipation, short spans, every hit on an 8th inside its span), `schedule.test` (the swung grid with late off-beats, each change struck once, a bar the same whatever was built before it, a one-chord and a three-chord bar, a sus chart), `library.test` (the chord-tone rule above), `comprun.test` (a swung "and" of 2 named so), `voicing.test` (the extended chords), and `jam-chart.spec` (the chart in Jazz comp over Medium swing on the brushes, stopping with nothing held). `sound-audit.spec` renders the new grooves with the rest.
 
-### P10-T5: Learn and comp the jazz voicings [built 2026-12-08, manual check pending]
+### P10-T5: Learn and comp the jazz voicings [done 2026-12-10]
+_Manual check results (2026-12-10, deployed page, Chrome, YPT-380): passes: the user really likes it, kept as built._
 **Depends on:** P10-T1, P10-T4, P8-T4. **Model:** Opus.
 
 Learn units and Comp items for shells and rootless A/B voicings over ii–V–I in major and minor, in the keys the learner already knows first. Comp scores them with `scoreComping`, accepting either A or B shape where both are right. Progress rows and the curriculum place them after Phase 8's slash voicings. Wording follows the checklist: degrees and chord symbols, no notation.

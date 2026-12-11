@@ -148,7 +148,8 @@ In Learn, tapping a numeral in the key row lists the library progressions that u
 - **Playing:** `progressionHear` voice-leads the chords (`voiceLead`) from the split when it's on, so the main sound voices them. Each sounds over its bass (a slash chord's own) in the octave under the voicing, so it stays in the bass zone under any split, two beats at Hear it's tempo. The keys keep the shown chord's marks while it plays, and light what sounds as for Hear it.
 - **Comp it** opens the chosen chip through `apply.open`, as Today's Comp block does: Learn's key, and the current groove if its mode matches, else the first groove of the progression's mode. It is disabled while a run or a take holds the groove.
 
-### P8-T7: Compare voicings by ear [built 2026-12-08, manual check pending]
+### P8-T7: Compare voicings by ear [done 2026-12-10]
+_Manual check results (2026-12-10, deployed page, Chrome, YPT-380): taste: **Slots** is the Compare layout; Line and Big name and the menu go (side job), and Slots’ held slot gets a mark of its own, as the P8 audit asked._
 **Depends on:** P8-T4. **Model:** Opus.
 
 Pin two or three voicings of one chord (such as Dm7, rootless Dm9 and F/G) and hear each in turn. Then play each on the keys, with the chord label showing which one you played. A taste round sets the default layout.

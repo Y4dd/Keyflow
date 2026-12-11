@@ -58,14 +58,14 @@ Each phase file stands alone: goal, scope, tasks with IDs and acceptance criteri
 | 0 | Foundation: hardware check, MIDI, synth, split, pedal, latency | Done (2026-11-25) | [phase-0-foundation.md](docs/phases/phase-0-foundation.md) |
 | 1 | Jam mode: grooves, highlighting, record and replay | Done (2026-11-27) | [phase-1-jam-mode.md](docs/phases/phase-1-jam-mode.md) |
 | 2 | Drills and curriculum: spaced review, soloing scales, chords | Done (2026-12-04) | [phase-2-drills-curriculum.md](docs/phases/phase-2-drills-curriculum.md) |
-| 3 | Comping mode | Done (2026-12-04); P3-T16, T17 taste checks deferred | [phase-3-comping.md](docs/phases/phase-3-comping.md) |
+| 3 | Comping mode | Done (2026-12-10) | [phase-3-comping.md](docs/phases/phase-3-comping.md) |
 | 4 | Solo coaching and ear training | Built (2026-12-05), P4-T15–T22 from the user's checks and the P4-T19 audit; 8 taste checks pending | [phase-4-solo-coaching-ear-training.md](docs/phases/phase-4-solo-coaching-ear-training.md) |
 | 5 | Song import | Checked (2026-12-08): every must-pass passed; P5-T12 open (readability, from the taste steps) | [phase-5-song-import.md](docs/phases/phase-5-song-import.md) |
 | 6 | Sound lab and leads | Checked (2026-12-08): every must-pass passed; P6-T12 taste queued | [phase-6-sound-lab-leads.md](docs/phases/phase-6-sound-lab-leads.md) |
 | 7 | Practice coach and sound set | Built (2026-12-08): T2, T5, T10, T12 checks queued; the rest done | [phase-7-practice-coach-sound-set.md](docs/phases/phase-7-practice-coach-sound-set.md) |
-| 8 | Harmony for comping | Built (2026-12-08): T6, T7 taste checks queued; the rest done | [phase-8-harmony-for-comping.md](docs/phases/phase-8-harmony-for-comping.md) |
+| 8 | Harmony for comping | Built (2026-12-08): T6 taste queued; the rest done | [phase-8-harmony-for-comping.md](docs/phases/phase-8-harmony-for-comping.md) |
 | 9 | Charts from the song | Built (2026-12-08): T2, T4, T8 taste queued; the rest done (T5: Beat This! measured, not adopted) | [phase-9-charts-from-the-song.md](docs/phases/phase-9-charts-from-the-song.md) |
-| 10 | Cool jazz, voicings and grooves | Built (2026-12-08): T3–T5 taste queued; the rest done | [phase-10-cool-jazz.md](docs/phases/phase-10-cool-jazz.md) |
+| 10 | Cool jazz, voicings and grooves | Done (2026-12-10) | [phase-10-cool-jazz.md](docs/phases/phase-10-cool-jazz.md) |
 | 11 | Smaller steps: open material only, items to criterion, a comping ladder, say the names | Done (2026-12-08) | [phase-11-smaller-steps.md](docs/phases/phase-11-smaller-steps.md) |
 
 Status values: `Not started`, `In progress (task X)`, `Done`, `Revised (see log)`.
