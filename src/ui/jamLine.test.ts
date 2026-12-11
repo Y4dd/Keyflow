@@ -26,6 +26,10 @@ describe('jamLine', () => {
     expect(jamLine({ ...base, route: 'comp', run: 'Minor i–iv', step: 'Shells' })).toBe(
       'Shells: comp Minor i–iv in F♯ minor.',
     )
+    // Hear it (P12-T4) plays the run for you first
+    expect(jamLine({ ...base, route: 'comp', run: 'Minor i–iv', step: 'Shells', hear: true })).toBe(
+      'Listen, then comp Minor i–iv in F♯ minor.',
+    )
   })
 
   it('names what keeps Play from starting in place of Play (P7-T11)', () => {

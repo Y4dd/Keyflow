@@ -437,6 +437,7 @@ const ABOUT = {
   ramp: `Starts a progression at ${percent(RUN.ramp.start)} of the groove’s tempo and goes ${percent(RUN.ramp.step)} faster after each run that passes.`,
   steps:
     'Learn a progression in steps: each chord’s root, then its shell (root, 3rd and 7th), then its full voicing, with the backing waiting on each chord until you play it. In time is the scored run.',
+  hear: 'Plays this step for you once over the groove, as your run will ask for it; then your run starts.',
   locked: 'Stop the run to change this.',
   noProg: 'Choose a progression in Chords to use this.',
 }
@@ -608,6 +609,9 @@ function StepRow() {
   const prog = useGrooveStore((s) => s.prog)
   const step = useGrooveStore((s) => s.step)
   const locked = useGrooveStore((s) => s.playing && s.prog !== null)
+  const running = useAudioStore((s) => s.status === 'running')
+  // offered before the rung's first run (P12-T4), on request after
+  const first = useCompRunStore((s) => !s.tried.has(`${prog} ${step}`))
   if (prog === null) return null
   return (
     <div className="along-steps">
@@ -629,6 +633,20 @@ function StepRow() {
         ))}
       </div>
       <HelpTip about="Steps" text={why(locked && ABOUT.locked, ABOUT.steps)} />
+      {/* Hear it (P12-T4): outlined, never yellow, so Play stays the one next step */}
+      <span className="tipped along-hear">
+        <button
+          type="button"
+          disabled={locked || !running}
+          onClick={(e) => {
+            groove.hear()
+            e.currentTarget.blur() // Enter keeps Play's job (Stop), the computer keys theirs
+          }}
+        >
+          {first ? 'Hear it first' : 'Hear it'}
+        </button>
+        <HelpTip about="Hear it" text={ABOUT.hear} />
+      </span>
     </div>
   )
 }

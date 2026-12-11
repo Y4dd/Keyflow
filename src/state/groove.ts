@@ -37,7 +37,8 @@ import {
 import { rhythmOf, rhythmPattern } from '../grooves/rhythms.ts'
 import type { RhythmPattern } from '../analysis/comping.ts'
 import { progItem } from '../music/progressions.ts'
-import { rampStart, runGroove, type CompStep } from '../practice/comprun.ts'
+import { ghostLow, hearEvents, rampStart, runGroove, type CompStep } from '../practice/comprun.ts'
+import { HIGH_NOTE, LOW_NOTE } from '../ui/canvas/keys.ts'
 import { exerciseGroove } from '../practice/exercises.ts'
 import { lickGroove } from '../practice/licks.ts'
 import type { GrooveSettings } from '../audio/tone/groove.ts'
@@ -93,6 +94,11 @@ export interface GrooveState {
    */
   step: CompStep
   /**
+   * Comp's Hear it (P12-T4) is playing: the run once round with the chords part playing the comp
+   * (hearEvents), unscored, then the learner's run. Set before Play and cleared on any stop.
+   */
+  hear: boolean
+  /**
    * Comp's two hands (P3-T7): with the split on, the left zone is the bass and the right the
    * voicings. The backing's bass drops out, a run scores the root under each change, and only
    * the right hand counts as the voicing. Read it through `twoHanded()`.
@@ -142,6 +148,7 @@ export const useGrooveStore = create<GrooveState>(() => ({
   rhythm: null,
   ramp: false,
   step: 'roots',
+  hear: false,
   twoHand: false,
   solo: false,
   lick: null,
@@ -212,10 +219,10 @@ export const looping = (): boolean =>
 // built again only when the choice changes, since the keyboard reads it every frame.
 let based: { at: string; chart: JamChart; groove: Groove } | null = null
 function baseGroove(): Groove {
-  const { grooveId, rhythm, solo, lick } = get()
+  const { grooveId, rhythm, solo, lick, hear } = get()
   const item = runItem()
   const two = twoHanded()
-  const at = `${grooveId} ${item} ${rhythm} ${two} ${solo} ${lick}`
+  const at = `${grooveId} ${item} ${rhythm} ${two} ${solo} ${lick} ${hear}`
   if (based?.at !== at || (grooveId === CHART_ID && based.chart !== get().chart)) {
     const own = item ? runGroove(grooveOf(grooveId), item) : grooveOf(grooveId)
     const licked = lick && allLicks().find((l) => l.id === lick)
@@ -225,8 +232,8 @@ function baseGroove(): Groove {
       chart: get().chart,
       groove: {
         ...g,
-        // you are the chord part to a pattern, and the bass with two hands
-        chords: rhythm ? { ...g.chords, hits: [] } : g.chords,
+        // you are the chord part to a pattern, and the bass with two hands; Hear it plays yours
+        chords: rhythm || hear ? { ...g.chords, hits: [] } : g.chords,
         bass: two ? { ...g.bass, notes: [] } : g.bass,
       },
     }
@@ -260,7 +267,16 @@ function settings(): GrooveSettings {
     kit: s.kit ?? undefined,
     kitSet: s.kitSet,
     chordScales: s.chordScales,
+    ...(s.hear && { hear: comp() }),
   }
+}
+
+/** Comp's run as Hear it plays it (P12-T4): the keys' chords at the step, in the rhythm. */
+function comp() {
+  const { layout } = useAudioStore.getState()
+  const split = twoHanded() ? layout.splitNote : null
+  const low = ghostLow(layout.split ? layout.splitNote : null, HIGH_NOTE)
+  return hearEvents(shownGroove(), get().step, rhythmOf(get().rhythm), split, low, LOW_NOTE)
 }
 
 /** Sends a control change to the player while it plays, and the tempo even when it doesn't. */
@@ -322,6 +338,34 @@ let startedAt: number | null = null
 let splitForTwoHand = false
 let endedByItself = false
 
+/** groove.play, from audio-clock time `at` when given (Hear it's run after it), else at once. */
+function start(at?: number): number | null {
+  const engine = audio.engine()
+  if (!engine || engine.state() !== 'running') return null
+  if (get().grooveId === CHART_ID && !jamChart().chart) return null // a bar doesn't read
+  endedByItself = false
+  const hear = get().hear
+  const begun = engine.groove().play(
+    settings(),
+    (time) => {
+      endedByItself = true
+      set({ playing: false, hear: false })
+      // Hear it's end: the learner's run, counted in a beat after its last bar line, so the pulse
+      // goes on (a start at the bar line itself is already inside the clock's look-ahead). Started
+      // once this clock window is done: a start inside it would fire the count-in's first click
+      // at the old transport's tick 0, early.
+      if (hear)
+        queueMicrotask(() => {
+          if (!get().playing) start(time + 60 / get().bpm)
+        })
+    },
+    at,
+  )
+  startedAt = begun
+  set({ playing: true })
+  return begun
+}
+
 export const groove = {
   /** The audio-clock time the last play's transport started at (tick 0, the count-in). */
   startedAt: () => startedAt,
@@ -331,22 +375,17 @@ export const groove = {
    * Plays from the top; does nothing unless sound is running. Returns the audio-clock time the
    * transport starts at (a take's origin), or null when it didn't start.
    */
-  play(): number | null {
-    const engine = audio.engine()
-    if (!engine || engine.state() !== 'running') return null
-    if (get().grooveId === CHART_ID && !jamChart().chart) return null // a bar doesn't read
-    endedByItself = false
-    const start = engine.groove().play(settings(), () => {
-      endedByItself = true
-      set({ playing: false })
-    })
-    startedAt = start
-    set({ playing: true })
-    return start
+  play: (): number | null => start(),
+  /** Comp's Hear it (P12-T4), with a progression chosen: plays the run for you, then yours. */
+  hear() {
+    if (get().prog === null) return
+    if (get().playing) groove.stop()
+    set({ hear: true })
+    if (start() === null) set({ hear: false })
   },
   stop() {
     audio.engine()?.groove().stop()
-    set({ playing: false })
+    set({ playing: false, hear: false })
   },
   /**
    * Picks a groove at its own key and tempo. While playing it restarts from the top: the old
@@ -483,7 +522,7 @@ export const groove = {
 // (up to a bar and a half) still change to the old key's chords, as their notes do (shownTick).
 const sendScale = () => audio.engine()?.setSoloScale(shownHarmony().soloScale)
 useAudioStore.subscribe((s, prev) => {
-  if (s.status !== 'running' && get().playing) set({ playing: false })
+  if (s.status !== 'running' && get().playing) set({ playing: false, hear: false })
   // the split moves two hands' bass part in or out: as setTwoHand, a playing groove stops
   if (s.layout.split !== prev.layout.split && get().twoHand && get().playing) groove.stop()
   if (s.status === 'running' && prev.status !== 'running') {

@@ -23,11 +23,13 @@ import {
   type SpanScore,
   type Verdict,
 } from '../analysis/comping.ts'
-import { BEATS_PER_BAR, PPQ, type Groove } from '../grooves/groove.ts'
-import { countName } from '../grooves/rhythms.ts'
+import { BEATS_PER_BAR, PPQ, STEPS_PER_BEAT, type Groove } from '../grooves/groove.ts'
+import { laneOnsets } from '../grooves/lane.ts'
+import { countName, rhythmPattern, type Rhythm } from '../grooves/rhythms.ts'
+import type { GrooveEvent } from '../grooves/schedule.ts'
 import { chordOf } from '../music/harmony.ts'
 import { progOf } from '../music/progressions.ts'
-import { partsOf, voicingsFor } from '../music/voicing.ts'
+import { partsOf, VOICING, voicingsFor } from '../music/voicing.ts'
 import { RATING } from './grading.ts'
 import type { AttemptResult } from './items.ts'
 
@@ -451,6 +453,96 @@ export const stepShape = (
   g.progression.every((s) => seventhOf(chordOf(s.rn, g.key.tonic).tones) !== undefined)
     ? 'shell'
     : g.shape
+
+/** Where the keys' suggested voicings start: VOICING.low, or the split above it, never so high
+ *  that a voicing runs past `top`, the top key. */
+export const ghostLow = (split: number | null, top: number): number =>
+  Math.min(Math.max(VOICING.low, split ?? 0), top - VOICING.span)
+
+/**
+ * A chord as the keys suggest it at full help (P3-T1, P3-T7, P8-T4, P11-T3): the right hand's
+ * `voicing` (none on Roots; with two hands, `split`, a shell's root is the left hand's), and the
+ * bass under it, the highest one below `split` or `low` (a slash chord's own, else the root),
+ * with two hands, a slash chord or Roots, and not under `bottom`, the lowest key. Hear it (P12-T4)
+ * plays the same notes.
+ */
+export function ghostChord(
+  voicing: readonly number[],
+  root: number,
+  slash: number | undefined,
+  step: CompStep,
+  shape: Groove['shape'],
+  split: number | null,
+  low: number,
+  bottom: number,
+): { hand: number[]; bass: number | null } {
+  const hand =
+    step === 'roots' ? [] : shape === 'shell' && split !== null ? voicing.slice(1) : [...voicing]
+  const under = split ?? low
+  const bass = under - 1 - ((under - 1 - (slash ?? root) + 120) % 12)
+  const shown = (split !== null || slash !== undefined || step === 'roots') && bass >= bottom
+  return { hand, bass: shown ? bass : null }
+}
+
+/** Hear it's velocities: an accent from COMPING.accentFrom, any other hit between a ghost and an
+ *  accent, and the left hand's root. */
+const HEAR_VELOCITY = { accent: 0.85, hit: 0.55, bass: 0.7 }
+
+/**
+ * Comp's Hear it (P12-T4): the run played for you on the groove's chords part. Each span gets the
+ * keys' chord at `step` (ghostChord), in the rhythm as the run scores it: each pattern onset
+ * (laneOnsets: a pickup push in the count-in, none into the run's end) strikes the chord it
+ * belongs to, the next one from a push, held as long as the pattern's hit; with no pattern, each
+ * change, held to a 16th before the next. With two hands the root is struck on each change, held
+ * the same; with one, a bass the keys show joins the chord. Groove ticks; every id starts `hear:`.
+ */
+export function hearEvents(
+  g: Groove,
+  step: CompStep,
+  rhythm: Rhythm | null,
+  split: number | null,
+  low: number,
+  bottom: number,
+): Extract<GrooveEvent, { kind: 'on' | 'off' }>[] {
+  const spans = runSpans(g)
+  const shape = stepShape(g, step)
+  const voicings = runVoicings({ ...g, shape }, low)
+  const chords = spans.map((s, i) => {
+    const c = ghostChord(voicings[i]!, s.tones[0]!, s.bass, step, shape, split, low, bottom)
+    return split === null && c.bass !== null ? { hand: [c.bass, ...c.hand], bass: null } : c
+  })
+  const end = spans.at(-1)!.end
+  const sixteenth = PPQ / STEPS_PER_BEAT
+  const events: Extract<GrooveEvent, { kind: 'on' | 'off' }>[] = []
+  const strike = (id: string, notes: readonly number[], on: number, off: number, v: number) =>
+    notes.forEach((note, n) => {
+      const key = `hear:${id}:${n}`
+      events.push(
+        { tick: on, kind: 'on', part: 'chords', id: key, note, velocity: v },
+        { tick: Math.min(off, end), kind: 'off', part: 'chords', id: key, note },
+      )
+    })
+  spans.forEach((s, i) => {
+    const { hand, bass } = chords[i]!
+    if (bass !== null) strike(`bass:${i}`, [bass], s.start, s.end - sixteenth, HEAR_VELOCITY.bass)
+    if (!rhythm) strike(`${i}`, hand, s.start, s.end - sixteenth, HEAR_VELOCITY.accent)
+  })
+  if (rhythm) {
+    const pattern = rhythmPattern(rhythm, g.swing, g.swingUnit)
+    for (const o of laneOnsets(pattern, -Infinity, Infinity, end, true)) {
+      const at = ((o.tick % pattern.length) + pattern.length) % pattern.length
+      const hit = rhythm.hits[pattern.onsets.findIndex((x) => x.tick === at)]!
+      // the span it's for: the next one from a push ahead of its change, as scoreComping's spanAt
+      const i = spans.findIndex((s) => o.tick + COMPING.pushTicks < s.end)
+      const v = o.accent ? HEAR_VELOCITY.accent : HEAR_VELOCITY.hit
+      strike(`${o.tick}`, chords[i]!.hand, o.tick, o.tick + hit.length * sixteenth, v)
+    }
+  }
+  // offs first at a tick, as barEvents sorts them: a chord struck again ends before it sounds
+  return events.sort(
+    (a, b) => a.tick - b.tick || (a.kind === 'off' ? -1 : b.kind === 'off' ? 1 : 0),
+  )
+}
 
 /**
  * A span's shell as pitch classes: its bass (a slash chord's own, else the root), 3rd and 7th

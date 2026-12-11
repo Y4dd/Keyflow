@@ -8,8 +8,8 @@ import type { KeyboardLayout } from '../audio/zones.ts'
 import { ChordType } from 'tonal'
 import { degreesOf, type Degree } from '../music/degrees.ts'
 import type { Wheels } from '../music/highlight.ts'
-import { ghostNotes, VOICING } from '../music/voicing.ts'
-import { runVoicings, stepShape } from '../practice/comprun.ts'
+import { ghostNotes } from '../music/voicing.ts'
+import { ghostChord, ghostLow, runVoicings, stepShape } from '../practice/comprun.ts'
 import { noteNames } from '../music/spelling.ts'
 import { useAudioStore } from '../state/audio.ts'
 import { useDrillStore } from '../state/drills.ts'
@@ -102,10 +102,7 @@ export function OnscreenPiano({
       wheels: Wheels,
     ): Map<number, Mark> => {
       // In the main zone, but never past the top key (a split above F♯5 leaves under 2 octaves)
-      const low = Math.min(
-        Math.max(VOICING.low, layout.split ? layout.splitNote : 0),
-        HIGH_NOTE - VOICING.span,
-      )
+      const low = ghostLow(layout.split ? layout.splitNote : null, HIGH_NOTE)
       // Comp's ladder (P11-T3): a run's Shells step shows shells, its Roots step the root alone
       const { prog, step: rung } = useGrooveStore.getState()
       const ladder = prog === null ? 'time' : rung
@@ -117,21 +114,19 @@ export function OnscreenPiano({
       }
       // a shell's root is the left hand's with two (shown as the bass). A jazz shape is graded
       // whole, so help's guide tones (1) show all of it: its 3rd and 7th alone would be wrong
-      const voicing = shape === 'shell' && twoHanded() ? voicings[step]!.slice(1) : voicings[step]!
-      const notes =
-        ladder === 'roots'
-          ? []
-          : shape && wheels === 1
-            ? [...voicing]
-            : ghostNotes(voicing, tones, wheels)
-      const under = twoHanded() ? layout.splitNote : low
-      const bass = under - 1 - ((under - 1 - (slash ?? tones[0]!) + 120) % 12)
-      if (
-        wheels > 0 &&
-        (twoHanded() || slash !== undefined || ladder === 'roots') &&
-        bass >= LOW_NOTE
+      const split = twoHanded() ? layout.splitNote : null
+      const { hand, bass } = ghostChord(
+        voicings[step]!,
+        tones[0]!,
+        slash,
+        ladder,
+        shape,
+        split,
+        low,
+        LOW_NOTE,
       )
-        notes.unshift(bass)
+      const notes = shape && wheels === 1 ? hand : ghostNotes(hand, tones, wheels)
+      if (wheels > 0 && bass !== null) notes.unshift(bass)
       return new Map(
         notes.map((n) => [
           n,

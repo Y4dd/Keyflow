@@ -19,7 +19,7 @@ import type { AttemptResult, Item, ReviewLog } from '../practice/items.ts'
 import { dumpAll, loadItem, loadReviewLogs } from '../storage/db.ts'
 import type { Dump } from '../storage/backup.ts'
 import type { Grade } from 'ts-fsrs'
-import { shownGroove, shownHarmony, shownWheels } from '../state/groove.ts'
+import { groove, shownGroove, shownHarmony, shownWheels } from '../state/groove.ts'
 import type { KitSetId } from '../grooves/groove.ts'
 import { flushSettings } from '../state/settings.ts'
 import { tierOf, type Tier } from '../music/highlight.ts'
@@ -123,6 +123,10 @@ export interface KeyflowDevApi {
     bassNotes(): number
     /** The kit the player last chose, `<set> <kit>` (P7-T5); null before the first play. */
     kit(): string | null
+    /** The audio-clock time (s) the last play's transport started at; null before one. */
+    startedAt(): number | null
+    /** The chords part's notes struck lately, across plays (Hear it's ids start `hear:`, P12-T4). */
+    chordLog(): readonly { id: string; tick: number; note: number }[]
   }
   /** Renders a preset offline and measures it (src/dev/render.ts). Loads Tone.js. */
   render(spec: RenderSpec): Promise<RenderResult>
@@ -263,6 +267,8 @@ export function installDevTools() {
       chordHits: () => shownGroove().chords.hits.length,
       bassNotes: () => shownGroove().bass.notes.length,
       kit: () => audio.engine()?.groove().kit() ?? null,
+      startedAt: () => groove.startedAt(),
+      chordLog: () => audio.engine()?.groove().chordLog() ?? [],
     },
     // Imported on demand: importing Tone creates the AudioContext, which must wait for a click.
     render: (spec) => import('./render.ts').then((m) => m.renderPreset(spec)),

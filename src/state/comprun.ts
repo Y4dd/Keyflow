@@ -92,6 +92,12 @@ export interface CompRunState {
   saved: number
   /** Waiting-step passes played to their end this visit (P11-T7: one ends a Today block). */
   passes: number
+  /**
+   * The rungs played or heard this visit, `<prog> <step>` (a rated progression's In time from
+   * load): Hear it is offered before a rung's first run (P12-T4).
+   * shortcut: kept for the visit, not saved; save it per item if Hear it is offered too often.
+   */
+  tried: ReadonlySet<string>
 }
 
 export const useCompRunStore = create<CompRunState>(() => ({
@@ -101,9 +107,15 @@ export const useCompRunStore = create<CompRunState>(() => ({
   result: null,
   saved: 0,
   passes: 0,
+  tried: new Set(),
 }))
 
 const set = useCompRunStore.setState
+
+function tried(rung: string) {
+  const { tried } = useCompRunStore.getState()
+  if (!tried.has(rung)) set({ tried: new Set(tried).add(rung) })
+}
 
 let run: {
   item: string
@@ -210,6 +222,7 @@ function openLadder(prog: string) {
   loadItems()
     .then((items) => {
       const known = items.some((i) => i.id.startsWith(`prog:${prog}:`) && i.card.reps > 0)
+      if (known) tried(`${prog} time`)
       const g = useGrooveStore.getState()
       if (ask === asked && g.prog === prog && !g.playing) groove.setStep(firstStep(known))
     })
@@ -361,7 +374,10 @@ export const compRun = {
 useGrooveStore.subscribe((s, prev) => {
   if (s.prog !== prev.prog && s.prog !== null) openLadder(s.prog)
   if (s.playing && !prev.playing && s.prog !== null) {
-    if (s.step === 'time') begin()
+    tried(`${s.prog} ${s.step}`)
+    // Hear it (P12-T4) is never scored, waited on or logged: the run after it is
+    if (s.hear) set({ marks: [], result: null })
+    else if (s.step === 'time') begin()
     else beginLadder(s.step)
   } else if (!s.playing && prev.playing) {
     if (ladder) endLadder(ladder)
@@ -375,6 +391,7 @@ useGrooveStore.subscribe((s, prev) => {
       s.twoHand !== prev.twoHand ||
       s.tonic !== prev.tonic ||
       s.step !== prev.step ||
+      s.hear !== prev.hear ||
       s.grooveId !== prev.grooveId)
   )
     set({ marks: [], result: null })

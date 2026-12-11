@@ -373,6 +373,17 @@ strong {
   gap: 8px;
 }
 
+/* Hear it (P12-T4): after the steps' "?", set apart from the chips it isn't one of. */
+.along-hear {
+  margin-left: 16px;
+}
+
+/* the chips' 40px, so the row keeps its height (not padding: Firefox's line box is 2px taller) */
+.along-hear button {
+  height: 40px;
+  padding-block: 0;
+}
+
 /* After a run, the same progression in the next key, at the row's right end, sized to the row's
    36px, so the lane never moves when it shows. */
 .along-again {

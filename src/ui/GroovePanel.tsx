@@ -285,7 +285,7 @@ export function Mix() {
 
 /** Jam's top line: what is playing, or the one next step. */
 export function GrooveNote() {
-  const { grooveId, tonic, playing, prog, step } = useGrooveStore()
+  const { grooveId, tonic, playing, prog, step, hear } = useGrooveStore()
   const running = useAudioStore((s) => s.status === 'running')
   const recording = useTakesStore((s) => s.recording)
   const replaying = useTakesStore((s) => s.replaying !== null)
@@ -306,6 +306,7 @@ export function GrooveNote() {
     scale: jamScale() ?? 'each chord',
     run: PROGRESSIONS.find((p) => p.id === prog)?.title,
     step: step === 'time' ? undefined : STEP_NAMES[step],
+    hear,
     exercise: exercise?.name,
     soloRun,
     running,

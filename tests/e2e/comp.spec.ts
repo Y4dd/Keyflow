@@ -1,4 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
+import { GROOVES } from '../../src/grooves/library.ts'
+import { rhythmOf, rhythmPattern } from '../../src/grooves/rhythms.ts'
 import { expectViewFitsEverywhere, FIT_SIZES } from './fit.ts'
 
 // Comp's chord-along view (P3-T1). The lane's arithmetic and the voicings are unit-tested
@@ -700,4 +702,90 @@ test('the ladder waits on each chord until it’s played, then offers the next s
   await expect(step('Roots')).toBeChecked()
   await page.getByRole('combobox', { name: 'Chords' }).selectOption({ label: 'Dorian funk vamp' })
   await expect(step('In time')).toBeChecked()
+})
+
+// P12-T4: Hear it plays the run's comp for you once round, in the chosen rhythm, on the groove's
+// chords part (its event log), unscored; then the learner's run starts. Stop during it stops all.
+test('Hear it plays the run in its rhythm, then your run starts, and logs nothing', async ({
+  page,
+}) => {
+  test.setTimeout(120_000)
+  type HearWindow = Window & {
+    __keyflow?: {
+      groove: {
+        runOrigin(): number | null
+        heldCount(): number
+        ticks(): number | null
+        startedAt(): number | null
+        chordLog(): { id: string; tick: number; note: number }[]
+      }
+      items: { logs(id: string): Promise<unknown[]> }
+    }
+  }
+  const origin = () => page.evaluate(() => (window as HearWindow).__keyflow!.groove.runOrigin())
+  const hearTicks = () =>
+    page.evaluate(() => [
+      ...new Set(
+        (window as HearWindow)
+          .__keyflow!.groove.chordLog()
+          .filter((e) => e.id.startsWith('hear:'))
+          .map((e) => e.tick),
+      ),
+    ])
+  await open(page)
+  await page.keyboard.press('Enter') // starts sound
+  await expect(page.getByTestId('audio-status')).toHaveAttribute('data-status', 'running')
+  await card(page).getByLabel('Tempo').fill('140')
+  await page.getByRole('combobox', { name: 'Chords' }).selectOption({ label: 'Dorian funk vamp' })
+  await inTime(page)
+  await page.getByRole('combobox', { name: 'Rhythm' }).selectOption({ label: 'Funk pushes' })
+  const hear = page.getByRole('button', { name: 'Hear it first' })
+  await expect(hear).toBeVisible()
+
+  // Stopped during Hear it: nothing sounds on, and no run starts.
+  await hear.click()
+  await expect(page.getByTestId('jam-line')).toHaveText(
+    'Listen, then comp Dorian funk vamp in D minor.',
+  )
+  await expect
+    .poll(() => page.evaluate(() => (window as HearWindow).__keyflow!.groove.ticks() ?? -1e9))
+    .toBeGreaterThan(192)
+  expect(await origin()).toBeNull() // not a run
+  await page.keyboard.press('Enter')
+  await expect(card(page).locator('.transport-play')).toHaveAttribute('data-on', 'false')
+  await expect
+    .poll(() => page.evaluate(() => (window as HearWindow).__keyflow!.groove.heldCount()))
+    .toBe(0)
+  await page.waitForTimeout(500)
+  expect(await origin()).toBeNull()
+
+  // Played through: every onset of Funk pushes over the eight bars (the pickup push in the
+  // count-in, none into the end), then the learner's run starts.
+  const startedAt = () => page.evaluate(() => (window as HearWindow).__keyflow!.groove.startedAt())
+  await page.getByRole('button', { name: /^Hear it/ }).click()
+  const heard = await startedAt()
+  await expect.poll(origin, { timeout: 30_000 }).not.toBeNull()
+  // in time: its count-in and eight bars at 140 BPM, then a beat's rest before the run's count-in
+  expect((await startedAt())! - heard!).toBeCloseTo((37 * 60) / 140, 2)
+  await expect(page.getByTestId('jam-line')).toHaveText(
+    'Scored run: comp Dorian funk vamp in D minor.',
+  )
+  // as the lane draws them and the run scores them
+  const g = GROOVES[0]! // the run's groove: its drums and swing
+  const end = 8 * 4 * 192 // eight bars, a chord each
+  const pattern = rhythmPattern(rhythmOf('funk-push')!, g.swing, g.swingUnit)
+  // laneOnsets' (its module loads the take's MIDI library, which Node can't): a pickup push up to
+  // half a beat into the count-in, none within half a beat of the end
+  const expected = [-1, 0, 1, 2, 3, 4, 5, 6, 7]
+    .flatMap((b) => pattern.onsets.map((o) => b * pattern.length + o.tick))
+    .filter((t) => t >= -96 && t < end - 96)
+  expect(expected[0]).toBeLessThan(0) // the pickup push, in the count-in
+  expect((await hearTicks()).sort((a, b) => a - b)).toEqual(expected)
+  // the run started counts as this rung's first: Hear it is now on request
+  await expect(page.getByRole('button', { name: 'Hear it', exact: true })).toBeVisible()
+  await page.keyboard.press('Enter')
+  await expect(card(page).locator('.transport-play')).toHaveAttribute('data-on', 'false')
+  expect(
+    await page.evaluate(() => (window as HearWindow).__keyflow!.items.logs('prog:dorian-vamp:D')),
+  ).toHaveLength(0)
 })

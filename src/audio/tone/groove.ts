@@ -42,14 +42,18 @@ export interface GrooveSettings {
   kitSet?: KitSetId
   /** Jam's scale follows the groove's chords, when it can (P10-T6): off, one scale is picked. */
   chordScales?: boolean
+  /** Comp's Hear it (P12-T4): chords-part notes at groove ticks, in the key, with the groove. */
+  hear?: readonly GrooveEvent[]
 }
 
 export interface GroovePlayer {
   /**
-   * Starts from the top (after a stop, if it was playing). Calls `onEnd` if it ends by itself.
-   * Returns the audio-clock time (s) the transport starts at: tick 0, the count-in when on.
+   * Starts from the top (after a stop, if it was playing), at `at` (audio-clock s) when that's past
+   * one look-ahead, else one look-ahead out. Calls `onEnd` with the time it ends at if it ends by
+   * itself, from inside the transport's clock window: play again only once that callback returns. Returns the audio-clock
+   * time (s) the transport starts at: tick 0, the count-in when on.
    */
-  play(settings: GrooveSettings, onEnd: () => void): number
+  play(settings: GrooveSettings, onEnd: (time: number) => void, at?: number): number
   /** Key, tempo and loop changes while playing; the count-in applies from the next play. */
   update(settings: GrooveSettings): void
   stop(): void
@@ -59,6 +63,8 @@ export interface GroovePlayer {
   heldCount(part?: GroovePart): number
   /** The kit last chosen, `<set> <kit>` (the dev probe's); null before the first play. */
   kit(): string | null
+  /** The chords part's last notes struck, by event id and groove tick, across plays (e2e). */
+  chordLog(): readonly { id: string; tick: number; note: number }[]
   /**
    * Comp's ladder (P11-T3), after `play`: at each groove tick of `ticks` the backing waits, its
    * transport paused there, if `wait(i, canHold)` says so half a beat before (`canHold` false when
@@ -118,7 +124,9 @@ export function createGroovePlayer(options: {
   let groove: Groove | null = null
   let offset = 0
   let nextBar = 0
-  let ended: (() => void) | null = null
+  let ended: ((time: number) => void) | null = null
+  // shortcut: kept for the e2e probe only, capped; drop it once a spec can read the transport
+  const chordLog: { id: string; tick: number; note: number }[] = []
   // the audio time a hold pauses the transport at (P11-T3), until resumed
   let pausedAt: number | null = null
 
@@ -145,6 +153,10 @@ export function createGroovePlayer(options: {
         if (!part) break
         sounding.set(e.id, { note: e.note, part })
         part.noteOn(e.note, e.velocity, time)
+        if (e.part === 'chords') {
+          chordLog.push({ id: e.id, tick: e.tick, note: e.note })
+          if (chordLog.length > 512) chordLog.shift()
+        }
         break
       }
       case 'off': {
@@ -179,6 +191,9 @@ export function createGroovePlayer(options: {
       )
     }
     const events = bar < 0 ? countInEvents() : barEvents(groove, bar)
+    // Hear it's notes in this bar, already in the key (its pickup push is in the count-in)
+    for (const e of settings?.hear ?? [])
+      if (e.tick >= bar * BAR_TICKS && e.tick < (bar + 1) * BAR_TICKS) events.push(e)
     for (const e of events) once((time) => fire(e, time), e.tick + offset)
     // At the sounding change, where the keys show it half a beat before (previewTick): a bend
     // goes to a tone of the chord under it. Read at the change, so picking one scale stops them.
@@ -215,7 +230,7 @@ export function createGroovePlayer(options: {
     const done = ended
     ended = null
     halt(time)
-    done?.()
+    done?.(time)
   }
 
   function stop() {
@@ -226,7 +241,7 @@ export function createGroovePlayer(options: {
   }
 
   return {
-    play(next, onEnd) {
+    play(next, onEnd, at) {
       stop()
       apply(next)
       ended = onEnd
@@ -243,7 +258,7 @@ export function createGroovePlayer(options: {
       )
       // One look-ahead out: the Clock runs ticks from where it last got to, which is up to a
       // look-ahead past the audio clock, so an earlier start would skip tick 0.
-      const start = Tone.immediate() + context.lookAhead
+      const start = Math.max(Tone.immediate() + context.lookAhead, at ?? 0)
       transport.start(start)
       options.onStart(start)
       return start
@@ -256,6 +271,7 @@ export function createGroovePlayer(options: {
     heldCount: (part) =>
       part ? (parts?.[part].heldCount() ?? 0) : [...used].reduce((n, p) => n + p.heldCount(), 0),
     kit: () => drums?.key ?? null,
+    chordLog: () => chordLog,
     holdAt(ticks, wait) {
       // Decided half a beat ahead, so the pause is in the transport's timeline before its clock
       // reaches it: one set inside the clock's current window would repeat that tick's events.

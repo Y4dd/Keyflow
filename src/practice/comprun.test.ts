@@ -19,6 +19,9 @@ import { chordSymbol, noteNames } from '../music/spelling.ts'
 import {
   COMP_STEPS,
   firstStep,
+  ghostChord,
+  ghostLow,
+  hearEvents,
   holdTick,
   ladderResult,
   markOf,
@@ -1035,5 +1038,122 @@ describe('the comping ladder', () => {
     expect(at('voicing').text).toBe(
       'The backing waited most on G7: play it with B and F on the change.',
     )
+  })
+})
+
+describe('Hear it (P12-T4)', () => {
+  const BEAT = 500
+  const SPLIT = 55
+  /** Hear it's events as a take: what a learner playing them exactly would have played. */
+  function heard(g: Groove, events: ReturnType<typeof hearEvents>): Take {
+    const msOf = (tick: number) => ((tick + BAR_TICKS) / PPQ) * BEAT
+    return {
+      format: TAKE_FORMAT,
+      createdAt: 1,
+      grooveId: g.id,
+      tonic: g.key.tonic,
+      bpm: 120,
+      scale: 'major',
+      countIn: true,
+      lengthMs: msOf(runSpans(g).at(-1)!.end),
+      events: events.map((e): TakeEvent =>
+        e.kind === 'on'
+          ? { kind: 'noteOn', note: e.note, velocity: e.velocity, at: msOf(e.tick) }
+          : { kind: 'noteOff', note: e.note, at: msOf(e.tick) },
+      ),
+      offsetMs: null,
+      offsetLeadMs: null,
+      leadMs: null,
+    }
+  }
+  const bases = [SOUL_GROOVE, ELECTRO_FUNK_VAMP, GROOVES.find((g) => g.swingUnit === 8)!]
+
+  it('plays a run that scores right on every change: every rhythm, progression and hand', () => {
+    for (const base of bases)
+      for (const r of [null, ...RHYTHMS])
+        for (const p of PROGRESSIONS)
+          for (const split of [null, SPLIT]) {
+            const g = runGroove(base, progItemsOf(p)[0]!)
+            const spans = runSpans(g)
+            const low = ghostLow(split, 96)
+            const events = hearEvents(g, 'time', r, split, low, 36)
+            const take = heard(g, events)
+            const pattern = r && rhythmPattern(r, g.swing, g.swingUnit)
+            const voicing = split === null ? take : rightHand(take, split)
+            const scores = scoreComping(voicing, spans, pattern, split !== null)
+            const bass = split === null ? undefined : scoreBass(take, spans, split)
+            const marks = scores.map((s, i) => markOf(s, bass?.[i]))
+            expect(
+              marks.every((m) => m === 'good'),
+              `${base.id} ${r?.id} ${p.id} ${split}`,
+            ).toBe(true)
+            expect(events.every((e) => e.id.startsWith('hear:') && e.part === 'chords')).toBe(true)
+            // every note it starts it ends, by the run's end
+            const ons = events.filter((e) => e.kind === 'on').map((e) => e.id)
+            const offs = events.filter((e) => e.kind === 'off')
+            expect(offs.map((e) => e.id).sort()).toEqual(ons.sort())
+            expect(Math.max(...offs.map((e) => e.tick))).toBeLessThanOrEqual(spans.at(-1)!.end)
+          }
+  })
+
+  it('plays what each waiting step asks for, the keys’ chord at that step', () => {
+    for (const p of PROGRESSIONS)
+      for (const step of stepsFor(p.voicing).filter((s) => s !== 'time'))
+        for (const split of [null, SPLIT]) {
+          const g = runGroove(SOUL_GROOVE, progItemsOf(p)[0]!)
+          const events = hearEvents(g, step, rhythmOf('funk-push'), split, ghostLow(split, 96), 36)
+          runSpans(g).forEach((s, i) => {
+            // some strike from half a beat before the change sounds the chord, as stepPlayed reads keys
+            const ticks = events
+              .filter((e) => e.kind === 'on' && e.tick >= s.start - PPQ / 2 && e.tick < s.end)
+              .map((e) => e.tick)
+            const sounding = (t: number) =>
+              events
+                .filter(
+                  (e) =>
+                    e.kind === 'on' &&
+                    e.tick <= t &&
+                    events.some((o) => o.kind === 'off' && o.id === e.id && o.tick > t),
+                )
+                .map((e) => e.note)
+            expect(
+              ticks.some((t) => stepPlayed(step, s, sounding(t), split)),
+              `${p.id} ${step} ${split} span ${i}`,
+            ).toBe(true)
+          })
+          // Roots with one hand plays the root alone
+          if (step === 'roots' && split === null)
+            expect(
+              events.every(
+                (e) =>
+                  e.kind !== 'on' ||
+                  events.filter((o) => o.kind === 'on' && o.tick === e.tick).length === 1,
+              ),
+            ).toBe(true)
+        }
+  })
+
+  it('shows the ghost’s bass with two hands, a slash chord or Roots, and gives a shell’s root to the left hand', () => {
+    const v = [48, 52, 59] // C E B
+    expect(ghostChord(v, 0, undefined, 'time', undefined, null, 53, 36)).toEqual({
+      hand: v,
+      bass: null,
+    })
+    expect(ghostChord(v, 0, undefined, 'time', 'shell', 55, 55, 36)).toEqual({
+      hand: [52, 59],
+      bass: 48,
+    })
+    expect(ghostChord(v, 0, 7, 'time', undefined, null, 53, 36)).toEqual({ hand: v, bass: 43 })
+    expect(ghostChord(v, 0, undefined, 'roots', undefined, null, 53, 36)).toEqual({
+      hand: [],
+      bass: 48,
+    })
+    // none under the lowest key
+    expect(ghostChord(v, 0, undefined, 'time', undefined, 36, 53, 36)).toEqual({
+      hand: v,
+      bass: null,
+    })
+    expect(ghostLow(null, 96)).toBe(VOICING.low)
+    expect(ghostLow(84, 96)).toBe(96 - VOICING.span)
   })
 })
