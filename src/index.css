@@ -2085,6 +2085,11 @@ select:disabled,
   min-height: calc(2 * 1.25 * var(--result-size));
 }
 
+/* Three-note solo's question after the run, then its answer (P12-T3), on a line of its own. */
+.take-land {
+  display: block;
+}
+
 /* A run's goal while it plays (P4-T13), in the take's place: what it listens for. */
 .take-goal {
   margin: 0;

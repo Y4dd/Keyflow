@@ -328,6 +328,7 @@ function Tip({
   cutting: boolean
 }) {
   const result = useTakesStore((s) => (s.result?.take === take.id ? s.result : null))
+  const land = useTakesStore((s) => s.land) // Three-note solo's question, then its answer (P12-T3)
   const name = EXERCISES.find((e) => e.id === result?.exercise)?.name
   return (
     <>
@@ -346,6 +347,11 @@ function Tip({
             {name}: {result.met ? 'met' : 'not yet'}.
           </strong>{' '}
           {result.text}
+          {land && (
+            <span className="take-land" data-testid="exercise-land">
+              {land}
+            </span>
+          )}
         </p>
       ) : (
         <p className="take-tip" data-held={cutting || undefined}>
@@ -623,7 +629,16 @@ function ExerciseRow({ recording }: { recording: boolean }) {
 /** Saved takes: pick one to see its piano roll, replay it over its groove, or export it. No tab:
  *  Jam's Takes · Mix chips name the panel (P2-T25). */
 export function TakesPanel() {
-  const { takes: list, selected, recording, error, exercise, result } = useTakesStore()
+  const {
+    takes: list,
+    selected,
+    recording,
+    error,
+    exercise,
+    result,
+    chosen,
+    land,
+  } = useTakesStore()
   const running = useAudioStore((s) => s.status === 'running')
   const take = list.find((t) => t.id === selected) ?? list[0]
   // a run's goal, read from the stand while it plays, in the take's place (P4-T13); a free take
@@ -640,13 +655,18 @@ export function TakesPanel() {
       {error && <p className="hint">{error}</p>}
       {/* never unmounted, so a run's verdict is announced as it lands; the take shows it */}
       <p className="visually-hidden" aria-live="polite">
-        {result && `${verdict}: ${result.met ? 'met' : 'not yet'}. ${result.text}`}
+        {result && `${verdict}: ${result.met ? 'met' : 'not yet'}. ${result.text}`} {land}
       </p>
       {goal ? (
         <p className="take-goal" data-testid="exercise-goal">
           <strong>{goal.name}.</strong>{' '}
           {goal.id === 'answer' ? (
             <span data-testid="answer-line">{answerLine ?? goal.about}</span>
+          ) : chosen ? (
+            // your three, named as you chose them (P12-T3)
+            <span data-testid="three-chosen">
+              {chosen} Solo on them; then it stops and checks the take.
+            </span>
           ) : (
             <>{goal.about} Then it stops and checks the take.</>
           )}

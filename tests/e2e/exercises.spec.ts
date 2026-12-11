@@ -280,3 +280,62 @@ test('Answer the groove: calls play, answers are graded and named, the run is ra
   const logged = await logs(page, 'solo:answer')
   expect(logged.map((l) => l.rating)).toEqual([2, 3, 1, 3, 3])
 })
+
+// P12-T3: Three-note solo's count-in, keys dark, is where you choose your three: they're named as
+// degrees, the run is graded on them, and after it one question is answered on the keys.
+test('Three-note solo names the three you chose, grades on them, and asks where you landed', async ({
+  page,
+}) => {
+  test.setTimeout(90_000)
+  await open(page)
+  await page.keyboard.press('Enter') // starts sound
+  await expect(page.getByTestId('audio-status')).toHaveAttribute('data-status', 'running')
+  const groove = page.getByTestId('groove')
+  await groove.getByLabel('Tempo').fill(String(BPM))
+  const takes = page.getByTestId('takes')
+  await takes.getByRole('combobox', { name: 'Exercise' }).selectOption({ label: 'Three-note solo' })
+  await groove.getByRole('button', { name: 'Record', exact: true }).click()
+  const origin = await page
+    .waitForFunction(() => (window as DevWindow).__keyflow!.groove.runOrigin())
+    .then((h) => h.jsonValue())
+  // the count-in is dark (free Jam's saved help comes back for the solo)
+  await expect(groove.getByRole('button', { name: 'Show the keys' })).toBeVisible()
+  // D, F and A in the count-in, then the solo: D, F, A and a C in the first bar, each bar's
+  // phrase ending on F but the last two, which end on D
+  const beat = BAR / 4
+  const press = (note: number, at: number) => [
+    { kind: 'noteOn', note, velocity: 0.6, at },
+    { kind: 'noteOff', note, at: at + 150 },
+  ]
+  const events = [
+    ...[62, 65, 69].flatMap((n, i) => press(n, i * beat + 20)),
+    ...Array.from({ length: 8 }, (_, b) =>
+      [69, ...(b === 0 ? [72] : []), b < 6 ? 65 : 62].flatMap((n, i) =>
+        press(n, (b + 1) * BAR + i * beat + 20),
+      ),
+    ).flat(),
+  ]
+  await page.evaluate(
+    ([events, origin]) => void (window as DevWindow).__keyflow!.inject(events, origin),
+    [events, origin!] as const,
+  )
+  await expect(takes.getByTestId('three-chosen')).toHaveText(
+    'You chose 1, ♭3 and 5. Solo on them; then it stops and checks the take.',
+  )
+  await expect(groove.getByRole('button', { name: 'Show the keys' })).toHaveCount(0)
+  const result = takes.getByTestId('exercise-result')
+  await expect(result).toHaveAttribute('data-met', 'false', { timeout: 30_000 })
+  await expect(result).toContainText('You chose 1, ♭3 and 5, and played ♭7 too: keep to your three')
+  const land = takes.getByTestId('exercise-land')
+  await expect(land).toHaveText('Which did you land on most? Play it.')
+  await page.evaluate(
+    () =>
+      void (window as DevWindow).__keyflow!.inject([
+        { kind: 'noteOn', note: 53, velocity: 0.6, at: 0 }, // F, an octave down
+        { kind: 'noteOff', note: 53, at: 150 },
+      ]),
+  )
+  await expect(land).toHaveText('Yes: 6 of your 8 phrases ended on ♭3.')
+  await expect.poll(() => logs(page, 'solo:three').then((l) => l.length)).toBe(1)
+  expect((await logs(page, 'solo:three'))[0]).toMatchObject({ rating: 1, wrongNotes: 1 })
+})

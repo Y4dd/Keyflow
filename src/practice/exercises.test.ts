@@ -10,6 +10,9 @@ import {
   exerciseGroove,
   exerciseItem,
   exerciseResult,
+  landings,
+  landingLine,
+  threeLine,
   type ExerciseId,
 } from './exercises.ts'
 
@@ -116,6 +119,69 @@ describe('three-note solo', () => {
     )
     expect(r).toMatchObject({ met: false, misses: 2 })
     expect(r.text).toBe('You used D: add two more notes and keep to the three.')
+  })
+})
+
+describe('three-note solo on the three you chose (P12-T3)', () => {
+  const chose = (events: TakeEvent[], chosen = [2, 5, 9]) =>
+    checkExercise('three', analyzeSolo(take(events), VAMP), {
+      groove: VAMP,
+      scale: 'minor blues',
+      chosen,
+    })
+
+  it('names your three as degrees of the key', () => {
+    expect(threeLine([2, 5, 9], 2)).toBe('You chose 1, ♭3 and 5.')
+  })
+
+  it('meets on your three in any octave', () => {
+    expect(chose(bars((b) => [D4, F4, b % 2 ? A4 - 12 : A4]))).toMatchObject({
+      met: true,
+      misses: 0,
+      text: 'Your three, 1, ♭3 and 5, for 8 bars: the rhythm carried it.',
+    })
+  })
+
+  it('grades on your three, not the three played most', () => {
+    // C, D and F most, A once: the old rule would keep C and count A as the miss
+    const r = chose(bars((b) => (b === 0 ? [A4, C5, D4, F4] : [C5, D4, F4])))
+    expect(r).toMatchObject({ met: false, misses: 8 })
+    expect(r.text).toBe(
+      'You chose 1, ♭3 and 5, and played ♭7 too: keep to your three, and let the rhythm do the work.',
+    )
+  })
+
+  it('asks for the one of your three never played', () => {
+    const r = chose(bars(() => [D4, F4, D4 + 12]))
+    expect(r).toMatchObject({ met: false, misses: 1 })
+    expect(r.text).toBe('You chose 1, ♭3 and 5, but never played 5: use all three.')
+  })
+})
+
+describe('which did you land on most (P12-T3)', () => {
+  // a phrase a bar: two notes on beats 1 and 2, then a rest; it ends on F in bars 0–4, on D after
+  const solo = analyzeSolo(take(bars((b) => [A4, b < 5 ? F4 : D4])), VAMP)
+
+  it('counts each phrase’s last note in the run’s bars', () => {
+    expect(solo.phrases).toHaveLength(8)
+    expect([...landings(solo, 8)]).toEqual([
+      [5, 5],
+      [2, 3],
+    ])
+    expect([...landings(solo, 4)]).toEqual([[5, 4]]) // only the run's bars
+  })
+
+  it('says yes to the note landed on most, in any octave, and gives the count', () => {
+    const l = landings(solo, 8)
+    expect(landingLine(F4 - 12, l, 2)).toBe('Yes: 5 of your 8 phrases ended on ♭3.')
+    expect(landingLine(D4, l, 2)).toBe('Most of your phrases ended on ♭3: 5 of 8, and 3 on 1.')
+    expect(landingLine(C5, l, 2)).toBe('Most of your phrases ended on ♭3: 5 of 8, and none on ♭7.')
+    // a tie: either is right
+    const tie = new Map([
+      [5, 2],
+      [2, 2],
+    ])
+    expect(landingLine(D4, tie, 2)).toBe('Yes: 2 of your 4 phrases ended on 1.')
   })
 })
 

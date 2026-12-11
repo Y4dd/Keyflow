@@ -15,6 +15,7 @@ import { BEATS_PER_BAR, harmonyAt, PPQ, type Groove } from '../grooves/groove.ts
 import { BAR_TICKS } from '../grooves/schedule.ts'
 import { heardTones, pc, type ScaleId } from '../music/harmony.ts'
 import { chordSymbol, noteNames } from '../music/spelling.ts'
+import { degreeLabel } from './ear/shell.ts'
 import { RATING } from './grading.ts'
 import type { AttemptResult } from './items.ts'
 
@@ -53,7 +54,7 @@ export const EXERCISES: readonly Exercise[] = [
   {
     id: 'three',
     name: 'Three-note solo',
-    about: `Solo for ${B} bars on three notes of your choice, in any octave, and make it move with rhythm alone.`,
+    about: `Play your three notes once in the count-in, keys dark, then solo on them for ${B} bars, in any octave, and make it move with rhythm alone.`,
   },
   {
     id: 'rest',
@@ -128,15 +129,24 @@ const list = (names: readonly string[]) =>
 const notesCount = (n: number) => (n === 1 ? 'a note' : `${n} notes`)
 const times = (n: number) => (n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`)
 
+/** Pitch classes as degrees of the key with tonic `tonic`: "1, ♭3 and 5". */
+const degrees = (pcs: readonly number[], tonic: number) =>
+  list(pcs.map((p) => degreeLabel(pc(p - tonic))))
+
+/** Three-note solo's choice, named (P12-T3): "You chose 1, ♭3 and 5." */
+export const threeLine = (chosen: readonly number[], tonic: number) =>
+  `You chose ${degrees(chosen, tonic)}.`
+
 /**
  * Whether the run met the exercise's goal. `a` is analyzeSolo of the take over the take's groove
  * in its key (`ctx.groove`), with the left hand left out when it was split off; `bars` is the
- * run's length, EXERCISE.bars unless the groove's chords make it longer.
+ * run's length, EXERCISE.bars unless the groove's chords make it longer. `chosen`: Three-note
+ * solo's three pitch classes, played in the count-in (P12-T3); without them, the three played most.
  */
 export function checkExercise(
   id: ExerciseId,
   a: SoloAnalysis,
-  ctx: { groove: Groove; scale: ScaleId; bars?: number },
+  ctx: { groove: Groove; scale: ScaleId; bars?: number; chosen?: readonly number[] },
 ): ExerciseCheck {
   const bars = ctx.bars ?? B
   const g = ctx.groove
@@ -161,6 +171,30 @@ export function checkExercise(
       const keep = [...used].sort((x, y) => count(y) - count(x)).slice(0, 3)
       const misses = notes.filter((n) => !keep.includes(pc(n.note.note))).length
       const named = (ps: number[]) => list(ps.map((p) => names[p]!))
+      const chosen = ctx.chosen
+      if (chosen) {
+        const yours = degrees(chosen, g.key.tonic)
+        const extra = used.filter((p) => !chosen.includes(p))
+        const unused = chosen.filter((p) => !used.includes(p))
+        const off = notes.filter((n) => !chosen.includes(pc(n.note.note))).length
+        if (off > 0)
+          return {
+            met: false,
+            misses: off,
+            text: `You chose ${yours}, and played ${degrees(extra, g.key.tonic)} too: keep to your three, and let the rhythm do the work.`,
+          }
+        if (unused.length > 0)
+          return {
+            met: false,
+            misses: unused.length,
+            text: `You chose ${yours}, but never played ${degrees(unused, g.key.tonic)}: use all three.`,
+          }
+        return {
+          met: true,
+          misses: 0,
+          text: `Your three, ${yours}, for ${bars} bars: the rhythm carried it.`,
+        }
+      }
       if (used.length < 3)
         return {
           met: false,
@@ -328,6 +362,33 @@ export function checkExercise(
       }
     }
   }
+}
+
+/**
+ * Three-note solo's question after the run (P12-T3), "Which did you land on most?": each pitch
+ * class a phrase in the run's `bars` ended on, and how many phrases did.
+ */
+export function landings(a: SoloAnalysis, bars: number): Map<number, number> {
+  const landed = new Map<number, number>()
+  for (const p of a.phrases) {
+    const n = a.notes[p.last]!
+    if (n.bar < 0 || n.bar >= bars) continue
+    const k = pc(n.note.note)
+    landed.set(k, (landed.get(k) ?? 0) + 1)
+  }
+  return landed
+}
+
+/** The question's answer, `played` (a MIDI note) against the landings: any note tied for most is
+ *  right. The count only, no advice: the run's verdict is the one suggestion. */
+export function landingLine(played: number, landed: ReadonlyMap<number, number>, tonic: number) {
+  const total = [...landed.values()].reduce((a, b) => a + b, 0)
+  const most = Math.max(...landed.values())
+  const tops = [...landed].filter(([, n]) => n === most).map(([p]) => p)
+  const mine = landed.get(pc(played)) ?? 0
+  if (mine === most)
+    return `Yes: ${most} of your ${total} phrases ended on ${degrees([pc(played)], tonic)}.`
+  return `Most of your phrases ended on ${degrees(tops, tonic)}: ${most} of ${total}, and ${mine || 'none'} on ${degrees([pc(played)], tonic)}.`
 }
 
 /**

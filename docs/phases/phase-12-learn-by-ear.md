@@ -63,12 +63,21 @@ The research's rank 2. An opt-in exercise in Jam, and an early learner's second 
 - **Taste:** a temporary Call menu beside the exercise offers EP Keys with 1-bar calls (the default), EP Keys with 2-bar calls, and Grand Piano with 1-bar calls (`CALL_TRIES`, a `shortcut`). The pick stays and the rest go.
 - **Not covered:** the run's end fires a look-ahead early, so the last gap loses its half-beat grace (a `shortcut`; manual step 1 judges it). The jam line and Record treat Answer the groove on a swing-8 groove as no exercise. A run with nothing played saves no take and so isn't rated, as other exercises behave. The call's rhythm isn't asked back (pitch only, as the ear phrases).
 
-### P12-T3: Three-note solo: name your three, then play
+### P12-T3: Three-note solo: name your three, then play [built 2026-12-10, manual check pending]
 **Depends on:** P12-T1. **Model:** Opus.
 
 The research's rank 3. Before the run, the count-in asks you to play your three notes once, keys dark, and names them as degrees ("You chose 1, ♭3 and 5"). The run is graded on those three (`checkExercise('three')` takes the chosen set). After the run, one question answered on the keys: "Which did you land on most?"
 - **Automated:** unit tests for the chosen-set grading and the question; e2e through the simulated source.
 - **Manual:** one must-pass step (the choosing step reads from the stand and the grade matches what was played).
+
+**Built:** The first three different notes you play in the count-in are your three. The run's goal line names them as degrees ("You chose 1, ♭3 and 5. Solo on them; then it stops and checks the take."), the run is graded on them, and the question comes after the verdict. Decisions:
+- **Asked before Record:** a bar is too short to read a prompt and play three notes, so the exercise's sentence says it ("Play your three notes once in the count-in, keys dark, then solo on them…"). It reaches the "?", the goal line and Today's block.
+- **Choosing:** the first three pitch classes pressed before a 32nd ahead of bar 1 (a pickup into it is the solo), right hand only with a split, as the grade. The store is written once, when the third lands. Choosing nothing, or fewer than three, grades as before (the three played most), so a run played without the step still works.
+- **Graded on your three** (`checkExercise`'s `chosen`): a note outside them is a miss ("You chose 1, ♭3 and 5, and played ♭7 too: keep to your three, and let the rhythm do the work."); one of them never played isn't met ("…but never played 5: use all three."); met reads "Your three, 1, ♭3 and 5, for 8 bars: the rhythm carried it." Your three are named as degrees everywhere this task speaks of them (checklist 1); the older fallback lines keep letters.
+- **Dark count-in:** free Jam goes dark for the count-in only and lifts at the choosing window's end, only if the run set it, so its saved help returns for the solo (the user's free-Jam choice). A Today block is already dark and stays so.
+- **The question** (`landings`, `landingLine`): a landing is a phrase's last note in the run's bars. After the verdict, "Which did you land on most? Play it." on a line of its own; the first key pressed once it shows (after the run's end, so the solo's last note isn't it) answers, any octave, any note tied for most right: "Yes: 6 of your 8 phrases ended on ♭3." or "Most of your phrases ended on ♭3: 6 of 8, and 2 on 1." The count only, no advice (checklist 11). Not asked with no phrase.
+- **Today:** a block ends on `saved`, which now waits for the answer, so the question is seen and answered in Jam before Today takes over; the attempt is logged at once. shortcut: unanswered, the question goes after 12 s and the block ends; tune it if it goes before it's answered. A new run or another exercise drops a waiting question.
+- Automated: `exercises.test.ts` (the line, met on your three in any octave, a fourth note graded against your three where the old rule kept it, one never played, the landings in the run's bars, yes in any octave, the count, none, a tie); `exercises.spec` (the count-in dark, the three named, graded on them, the question answered an octave down, logged Again with one miss) and `apply.spec`/`today.spec` (a Today three-note block ends once the question is answered) in Chromium and Firefox. No schema change: the choice lives for the visit, as the verdict does.
 
 ### P12-T4: Hear it before you comp (the user, P3-T17's check) [built 2026-12-10, manual check pending]
 **Depends on:** P11-T3. **Model:** Opus.

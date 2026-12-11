@@ -52,6 +52,9 @@ import {
   exerciseGroove,
   exerciseItem,
   exerciseResult,
+  landingLine,
+  landings,
+  threeLine,
   type ExerciseId,
 } from '../practice/exercises.ts'
 import { answerGrade, answerRun, type Answer } from '../practice/answer.ts'
@@ -83,6 +86,10 @@ export interface TakesState {
   result: { take: number; exercise: ExerciseId; met: boolean; text: string } | null
   /** Exercise runs logged this visit: bumped once each is saved, so a due list can re-read. */
   saved: number
+  /** Three-note solo's three, named once played in the count-in (P12-T3): "You chose 1, ♭3 and 5." */
+  chosen: string | null
+  /** Three-note solo's question after the run (P12-T3), then its answer; null with none. */
+  land: string | null
 }
 
 export const useTakesStore = create<TakesState>(() => ({
@@ -94,6 +101,8 @@ export const useTakesStore = create<TakesState>(() => ({
   exercise: null,
   result: null,
   saved: 0,
+  chosen: null,
+  land: null,
 }))
 
 const set = useTakesStore.setState
@@ -115,6 +124,8 @@ let recording: {
     hint: number
     /** Answer the groove's answers (P12-T2), in once the run ends. */
     answers?: Answer[]
+    /** Three-note solo's three pitch classes, played in the count-in (P12-T3). */
+    chosen?: number[]
   } | null
 } | null = null
 /** A song take is starting: its pass has been asked for and isn't playing yet. */
@@ -193,25 +204,69 @@ async function finishRecording() {
     })
   }
   set((s) => ({ takes: [{ ...take, id }, ...s.takes].slice(0, TAKE_LIST_LIMIT), selected: id }))
-  if (run) rate(take, id, run)
+  if (run) rate(take, id, run, end)
+}
+
+/** Three-note solo's question (P12-T3), asked once the run is checked. */
+export const LAND_QUESTION = 'Which did you land on most? Play it.'
+/**
+ * How long the question waits for a key before it goes, ms: its run's `saved` (which ends a Today
+ * block) waits for it. shortcut: a guess; tune it if the question goes before it's answered.
+ */
+const LAND_WAIT_MS = 12_000
+/** Ends a question still waiting (a new run starts), with no answer. */
+let unask: (() => void) | null = null
+
+/**
+ * Asks which note the run's phrases landed on most and waits for one key pressed from `from`
+ * (performance ms: as it shows and past the run's end, so the solo's last note isn't the answer), or LAND_WAIT_MS.
+ */
+function ask(landed: Map<number, number>, tonic: number, from: number): Promise<void> {
+  set({ land: LAND_QUESTION })
+  return new Promise((done) => {
+    const close = (line: string | null) => {
+      unask = null
+      off()
+      window.clearTimeout(timer)
+      set({ land: line })
+      done()
+    }
+    const off = inputBus.subscribe((e) => {
+      if (e.kind === 'noteOn' && e.time >= from) close(landingLine(e.note, landed, tonic))
+    })
+    const timer = window.setTimeout(() => close(null), LAND_WAIT_MS)
+    unask = () => close(null)
+  })
 }
 
 /** Checks an exercise run's take, shows the verdict and logs the rating on its item. */
-function rate(take: Take, id: number, run: NonNullable<NonNullable<typeof recording>['run']>) {
+function rate(
+  take: Take,
+  id: number,
+  run: NonNullable<NonNullable<typeof recording>['run']>,
+  end: number,
+) {
   if (run.answers) return rateAnswers(id, run, run.answers)
   const own = grooveOf(take.grooveId)
   const shown = transpose(own, take.tonic - own.key.tonic)
   const played = run.split === null ? take : rightHand(take, run.split)
-  const check = checkExercise(run.exercise, analyzeSolo(played, shown), {
+  const a = analyzeSolo(played, shown)
+  const check = checkExercise(run.exercise, a, {
     groove: shown,
     scale: take.scale,
     bars: run.bars,
+    ...(run.chosen && { chosen: run.chosen }),
   })
+  // Three-note solo's question (P12-T3): a key pressed once it shows, past the run's end
+  const landed = run.exercise === 'three' ? landings(a, run.bars) : new Map<number, number>()
+  const asked =
+    landed.size > 0 ? ask(landed, take.tonic, Math.max(end, performance.now())) : Promise.resolve()
   const { rating, attempt, text } = exerciseResult(check, run.hint)
   set({ result: { take: id, exercise: run.exercise, met: check.met, text } })
   // on demand: state/items.ts loads the FSRS scheduler, which the app doesn't need at start
   import('./items.ts')
     .then((m) => m.recordAttempt(exerciseItem(run.exercise), rating, attempt))
+    .then(() => asked) // a Today block ends once the question is answered (or has gone)
     .then(() => set((s) => ({ saved: s.saved + 1 })))
     .catch((err: unknown) => console.error('Keyflow: could not save the exercise run', err))
 }
@@ -300,7 +355,10 @@ export const takes = {
     const exercise =
       chosen && exerciseFits(chosen, grooveOf(useGrooveStore.getState().grooveId)) ? chosen : null
     // its gaps are played with the keys dark, a Today block's dark or its own (P12-T2)
-    const darkened = exercise === 'answer' && !useGrooveStore.getState().dark
+    // and Three-note solo's count-in, where you choose your three by ear (P12-T3)
+    const darkened =
+      (exercise === 'answer' || exercise === 'three') && !useGrooveStore.getState().dark
+    unask?.()
     if (darkened) groove.setDark(true)
     if (exercise) useGrooveStore.setState({ solo: true })
     const started = playFromTop()
@@ -355,7 +413,36 @@ export const takes = {
         if (darkened) groove.setDark(false)
       }
     }
-    set({ recording: true, error: null, result: null })
+    if (exercise === 'three') {
+      const r = recording
+      const run = r.run!
+      const off = r.unsubscribe
+      const bar = (BEATS_PER_BAR * 60_000) / g.bpm
+      // a 32nd before bar 1: a pickup into it is the solo, not a choice
+      const close = started.origin + bar - bar / 32
+      const picked: number[] = []
+      const offPick = inputBus.subscribe((e) => {
+        if (e.kind !== 'noteOn' || e.time >= close || run.chosen) return
+        if (run.split !== null && e.note < run.split) return // the left hand isn't graded
+        if (picked.includes(e.note % 12)) return
+        picked.push(e.note % 12)
+        if (picked.length < 3) return
+        run.chosen = picked
+        set({ chosen: threeLine(picked, g.tonic) })
+      })
+      // free Jam keeps its saved help for the solo itself: the dark is the count-in's only
+      const lift = window.setTimeout(
+        () => darkened && groove.setDark(false),
+        close - performance.now(),
+      )
+      r.unsubscribe = () => {
+        off()
+        offPick()
+        window.clearTimeout(lift)
+        if (darkened) groove.setDark(false)
+      }
+    }
+    set({ recording: true, error: null, result: null, chosen: null, land: null })
   },
 
   /**
@@ -457,7 +544,8 @@ export const takes = {
   /** Chooses the exercise Record runs (null: a free take). Not while recording. */
   setExercise(exercise: ExerciseId | null) {
     if (recording) return
-    set({ exercise, result: null })
+    unask?.()
+    set({ exercise, result: null, land: null })
     if (exercise === 'answer') answer.prepare()
   },
 
