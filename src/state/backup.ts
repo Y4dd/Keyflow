@@ -36,5 +36,6 @@ export async function importBackup(data: BackupData): Promise<void> {
   // written back over it; stop the settings writer first if that's ever seen.
   await flushSettings()
   await replaceAll(data)
+  history.replaceState({ imported: true }, '') // outlives the reload, so Setup can say so once
   location.reload()
 }

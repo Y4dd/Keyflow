@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { expectViewFitsEverywhere } from './fit.ts'
+import { expectTextFont, expectViewFitsEverywhere } from './fit.ts'
 
 // Setup and the first visit (P2-T21, audit task F).
 type DevWindow = Window & { __keyflow?: { flushSettings(): Promise<void> } }
@@ -117,11 +117,38 @@ test('a settled Setup has no folds and fits the view', async ({ page }) => {
   // the four cards share one row.
   await page.locator('.panel.dev').evaluate((d) => ((d as HTMLElement).style.display = 'none'))
   await expectViewFitsEverywhere(page, 'on a settled Setup')
+  await expect(page.getByText('More below')).toHaveCount(0)
   const tops = await page
     .locator('.setup > .card')
     .evaluateAll((cards) => cards.map((c) => Math.round(c.getBoundingClientRect().top)))
   expect(new Set(tops).size, `card tops ${tops.join(', ')}`).toBe(1)
 })
+
+// Laptop heights (critique round 3): the dock left Calibrate cut off, or hidden, with no sign of it.
+for (const [width, height] of [
+  [1366, 768],
+  [1536, 730],
+  [1366, 650],
+  [1366, 500], // zoomed: the whole page scrolls, not the view
+] as const) {
+  test(`Setup at ${width}×${height} shows Calibrate and says there is more below`, async ({
+    page,
+  }) => {
+    await fakeMidi(page, 'refused')
+    await page.setViewportSize({ width, height })
+    await page.goto('/#/setup')
+    await ready(page)
+    await page.locator('.panel.dev').evaluate((d) => ((d as HTMLElement).style.display = 'none'))
+    await expectTextFont(page)
+    const calibrate = page
+      .getByRole('region', { name: 'Timing' })
+      .getByRole('button', { name: 'Calibrate' })
+    await expect(calibrate).toBeInViewport({ ratio: 1 })
+    await expect(page.getByText('More below')).toBeInViewport()
+    await page.locator('.view-end').evaluate((e) => e.scrollIntoView({ block: 'center' }))
+    await expect(page.getByText('More below')).toHaveCount(0)
+  })
+}
 
 test('one yellow action at a time on Setup while the keyboard is next', async ({ page }) => {
   // Keyboard next: the card's ring and button; the top bar's sticker drops its ring.
@@ -184,7 +211,7 @@ test('one yellow action at a time when sound or timing is next', async ({ page }
   await expect.poll(() => yellow(page)).toEqual({ fills: 1, rings: 1 })
 })
 
-test('the walk-through: the job in one line, the browser error on request, then Jam', async ({
+test('the walk-through: the job in one line, the browser error on request, then Practice', async ({
   page,
 }) => {
   await fakeMidi(page, 'refused')
@@ -192,6 +219,8 @@ test('the walk-through: the job in one line, the browser error on request, then 
   const welcome = page.getByRole('dialog', { name: 'Keyflow' })
   await expect(welcome.getByText(/^Solo and comp over funk and soul grooves/)).toBeVisible()
   await expect.poll(() => yellow(page)).toEqual({ fills: 1, rings: 1 })
+  await expect(welcome.getByText(/computer’s keys and the on-screen piano can play/)).toBeVisible()
+  await expect(welcome.getByText(/Import your backup in Setup/)).toBeVisible()
 
   await welcome.getByRole('button', { name: 'Connect' }).click()
   await expect(welcome.getByRole('heading', { name: 'MIDI access was refused' })).toBeVisible()
@@ -203,6 +232,18 @@ test('the walk-through: the job in one line, the browser error on request, then 
 
   await welcome.getByRole('button', { name: 'Next' }).click()
   await expect.poll(async () => (await yellow(page)).fills).toBe(1)
-  await welcome.getByRole('button', { name: 'Start playing' }).click()
-  await expect(page).toHaveURL(/#\/jam$/)
+  await welcome.getByRole('button', { name: 'Go to Practice' }).click()
+  await expect(page).toHaveURL(/#\/practice$/)
+})
+
+test('with a keyboard connected the welcome drops the line, and Skip setup opens Practice', async ({
+  page,
+}) => {
+  await fakeMidi(page, 'keyboard')
+  await page.goto('/')
+  const welcome = page.getByRole('dialog', { name: 'Keyflow' })
+  await expect(welcome.getByRole('heading', { name: 'Keyboard connected' })).toBeVisible()
+  await expect(welcome.getByText(/computer’s keys/)).toHaveCount(0)
+  await welcome.getByRole('button', { name: 'Skip setup' }).click()
+  await expect(page).toHaveURL(/#\/practice$/)
 })

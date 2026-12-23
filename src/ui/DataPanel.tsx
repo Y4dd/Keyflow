@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { exportBackup, importBackup, readBackup } from '../state/backup.ts'
 
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
@@ -10,15 +10,26 @@ function fileName() {
   return `keyflow-backup-${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}.json`
 }
 
+/** True on the page an import reloaded (importBackup). */
+const justImported = () => (history.state as { imported?: boolean } | null)?.imported === true
+
+// Under 1208px the card wraps below the fold, and a reload starts at the top.
+const reveal = (el: HTMLElement | null) => el?.scrollIntoView({ block: 'nearest' })
+
 /** Export all user data to one file, or replace it all from one (P2-T8). */
 export function DataPanel() {
   const fileRef = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
+  const [imported, setImported] = useState(justImported)
+  useEffect(() => {
+    if (justImported()) history.replaceState(null, '')
+  }, [])
 
   async function onExport() {
     setBusy(true)
     setMessage(null)
+    setImported(false)
     try {
       const url = URL.createObjectURL(await exportBackup())
       const a = document.createElement('a')
@@ -37,6 +48,7 @@ export function DataPanel() {
   async function onImport(file: File) {
     setBusy(true)
     setMessage(null)
+    setImported(false)
     try {
       const data = await readBackup(file)
       if (typeof data === 'string') {
@@ -72,6 +84,12 @@ export function DataPanel() {
       <h2 className="tab" id="data-tab">
         Your data
       </h2>
+      {/* first in the card, so it's in sight on a short screen */}
+      {imported && (
+        <p className="title" role="status" ref={reveal}>
+          Backup imported
+        </p>
+      )}
       <p className="blurb">
         Your settings, takes, practice history, each song’s key and chords, your saved sounds and
         your licks live only in this browser. Export a copy to keep or move; importing one replaces

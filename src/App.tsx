@@ -14,6 +14,7 @@ import { JamChart } from './ui/JamChart.tsx'
 import { KeysHelp } from './ui/KeysHelp.tsx'
 import { LicksPanel } from './ui/LicksPanel.tsx'
 import { MidiPanel } from './ui/MidiPanel.tsx'
+import { MoreBelow } from './ui/MoreBelow.tsx'
 import { SetupSticker } from './ui/SetupSteps.tsx'
 import { SoundStatus } from './ui/SoundPanel.tsx'
 import { TakesPanel } from './ui/TakesPanel.tsx'
@@ -219,6 +220,7 @@ function SetupView() {
         <CalibrationPanel />
         <DataPanel />
       </div>
+      <MoreBelow />
       {Inspector && (
         <Suspense fallback={null}>
           <Inspector />

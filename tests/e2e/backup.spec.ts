@@ -190,10 +190,14 @@ test('export, wipe and import bring every table back', async ({ page }) => {
 
   page.once('dialog', (d) => void d.accept())
   const reloaded = page.waitForEvent('load')
+  await page.setViewportSize({ width: 1093, height: 614 }) // 125% zoom: the card wraps below
   await importFile(page, json)
   await reloaded
   await ready(page)
+  await expect(page.getByText('Backup imported')).toBeInViewport()
+  await page.setViewportSize({ width: 1280, height: 720 })
   await expect(page.getByLabel('Computer-key letters without a keyboard')).not.toBeChecked()
+  await expect(page.getByTestId('data').getByRole('status')).toHaveText('Backup imported')
   const after = await dump(page)
   expect(withoutIds(after)).toEqual(withoutIds(before))
   expect(after.sounds[0]!.knobs).toMatchObject(SOUND.knobs)
@@ -201,6 +205,14 @@ test('export, wipe and import bring every table back', async ({ page }) => {
   await expect(
     page.getByRole('combobox', { name: 'Take', exact: true }).locator('option'),
   ).toHaveCount(1)
+  // said once: not again on the next visit to Setup, nor after a reload there
+  await page.getByRole('link', { name: 'Setup', exact: true }).click()
+  await expect(page.getByTestId('data')).toBeVisible()
+  await expect(page.getByText('Backup imported')).toHaveCount(0)
+  await page.reload()
+  await ready(page)
+  await expect(page.getByTestId('data')).toBeVisible()
+  await expect(page.getByText('Backup imported')).toHaveCount(0)
 
   // an imported card still schedules
   await page.evaluate(
@@ -235,6 +247,7 @@ test('a file that can’t be imported leaves the data as it was', async ({ page 
   page.once('dialog', (d) => void d.dismiss())
   await importFile(page, JSON.stringify({ ...good, takes: [] }))
   await expect(status).toHaveCount(0)
+  await expect(page.getByText('Backup imported')).toHaveCount(0)
   expect(await dump(page)).toEqual(before)
 })
 

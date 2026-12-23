@@ -80,25 +80,6 @@ export function CalibrationPanel() {
             {TAP_TEST.beats} beats; listen to the first {TAP_TEST.countIn}, then tap any key on each
             click.
           </p>
-          <ul className="muted small">
-            <li>Use wired headphones in the laptop; Bluetooth adds delay.</li>
-            <li>
-              Turn the keyboard&apos;s Local Control off so its own sound doesn&apos;t double the
-              app&apos;s.
-            </li>
-            <li>Close other music apps.</li>
-          </ul>
-          {status === 'running' ? (
-            <p className="muted small" data-testid="calibration-latency">
-              Output latency:{' '}
-              {outputLatencyMs != null
-                ? `${ms(outputLatencyMs)} (the browser's estimate)`
-                : 'not reported by this browser'}
-              {lead != null && `; output timestamp ${signedMs(lead)}`}.
-            </p>
-          ) : (
-            <p className="muted small">Start audio to calibrate.</p>
-          )}
           {running ? (
             <>
               <p role="status" className="title" style={{ marginTop: 16 }}>
@@ -119,7 +100,25 @@ export function CalibrationPanel() {
               onClick={calibration.start}
             />
           )}
+          {status !== 'running' && <p className="muted small">Start audio to calibrate.</p>}
           <Result />
+          <ul className="muted small">
+            <li>Use wired headphones in the laptop; Bluetooth adds delay.</li>
+            <li>
+              Turn the keyboard&apos;s Local Control off so its own sound doesn&apos;t double the
+              app&apos;s.
+            </li>
+            <li>Close other music apps.</li>
+          </ul>
+          {status === 'running' && (
+            <p className="muted small" data-testid="calibration-latency">
+              Output latency:{' '}
+              {outputLatencyMs != null
+                ? `${ms(outputLatencyMs)} (the browser's estimate)`
+                : 'not reported by this browser'}
+              {lead != null && `; output timestamp ${signedMs(lead)}`}.
+            </p>
+          )}
         </>
       )}
     </section>

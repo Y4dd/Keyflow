@@ -1162,7 +1162,7 @@ strong {
   }
 }
 
-/* First visit: two screens over everything, Keyboard then Sound, then Jam. */
+/* First visit: two screens over everything, Keyboard then Sound, then Practice. */
 .welcome {
   position: fixed;
   inset: 0;
@@ -1195,6 +1195,10 @@ strong {
   margin-top: 24px;
 }
 
+.welcome-note {
+  margin-top: 16px;
+}
+
 .wordmark {
   font: 800 44px/1 var(--display);
   text-transform: uppercase;
@@ -1225,6 +1229,33 @@ strong {
   .setup {
     grid-template-columns: 2fr repeat(3, 1fr);
   }
+}
+
+/* Setup is taller than a short laptop's view: a pill over its bottom edge says so until the cards'
+   end is in sight. It takes no room, so a Setup that fits still doesn't scroll. */
+.view > .view-end,
+.view > .more-below {
+  margin-top: 0;
+}
+
+.more-below {
+  position: sticky;
+  bottom: -10px; /* into the view's 16px of bottom padding */
+  height: 0;
+  pointer-events: none;
+}
+
+.more-below > span {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  translate: -50%;
+  padding: 3px 14px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--card-raised);
+  font-size: 14px;
+  white-space: nowrap;
 }
 
 /* The browser's own error, for whoever needs it, behind its native disclosure triangle. */

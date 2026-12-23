@@ -80,7 +80,7 @@ test('every view keeps the one keyboard on screen, and a playing groove plays on
   expect(await ticks(page)).toBeNull()
 })
 
-test('first visit: Keyboard, Sound, then Jam; the next visit opens Practice', async ({ page }) => {
+test('first visit: Keyboard, Sound, then Practice, as on the next visit', async ({ page }) => {
   await page.goto('/')
   const welcome = page.getByRole('dialog', { name: 'Keyflow' })
   await expect(welcome).toBeVisible()
@@ -91,11 +91,11 @@ test('first visit: Keyboard, Sound, then Jam; the next visit opens Practice', as
   await expect(welcome.locator('#sound')).toBeVisible()
   // The pointerdown on Next has already started sound (attachAudioUnlock), so Start audio is gone.
   await expect(welcome.getByTestId('audio-status')).toHaveAttribute('data-status', 'running')
-  await expect(welcome.getByRole('button', { name: 'Start playing' })).toHaveClass('primary')
-  await welcome.getByRole('button', { name: 'Start playing' }).click()
-  await expect(page).toHaveURL(/#\/jam$/)
+  await expect(welcome.getByRole('button', { name: 'Go to Practice' })).toHaveClass('primary')
+  await welcome.getByRole('button', { name: 'Go to Practice' }).click()
+  await expect(page).toHaveURL(/#\/practice$/)
   await expect(welcome).toHaveCount(0)
-  await expect(page.getByTestId('groove')).toBeInViewport({ ratio: 1 })
+  await expect(page.getByRole('button', { name: 'Start today’s session' })).toBeInViewport()
 
   // Sound has run here now, so an empty hash opens Practice from then on (P13-T8).
   await page.waitForTimeout(400) // the settings save is debounced 300 ms
