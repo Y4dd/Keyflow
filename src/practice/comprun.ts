@@ -329,10 +329,13 @@ export function runResult(
     // which bars or how many, so one change off doesn't read as every change off
     const when =
       side.length === n ? 'on every change' : inBars(side) || `on ${side.length} of ${n} changes`
+    // the groove's own stabs come off the beat: with no pattern to time them by, say what is
+    // timed, or playing them is just called late (P13-T9)
+    const onBeat = !bassy && !rhythms.length && 'with no Rhythm chosen, only beat 1 is timed, so'
     text =
       side === late
-        ? `${who} came in late ${when}, about ${ms} ms: land each ${what} right on the change.`
-        : `${who} came in early ${when}, about ${ms} ms: wait for the change.`
+        ? `${who} came in late ${when}, about ${ms} ms: ${onBeat ? `${onBeat} land there` : `land each ${what} right on the change`}.`
+        : `${who} came in early ${when}, about ${ms} ms: ${onBeat ? `${onBeat} wait for it` : 'wait for the change'}.`
   } else if (weakest === 'leaps') {
     // the big leap that moved the most (a smooth move can total more over four voices)
     const size = (s: SpanScore) => (s.leap?.big ? s.leap.semitones : -1)

@@ -18,7 +18,7 @@ import { useTakesStore } from '../state/takes.ts'
 import { today, useTodayStore } from '../state/today.ts'
 import { useAudioStore } from '../state/audio.ts'
 import { RATING } from '../practice/grading.ts'
-import { BlockStep } from './DayNote.tsx'
+import { BlockStep, DayPlace } from './DayNote.tsx'
 import { HelpTip } from './HelpTip.tsx'
 import { BendIcon, SlideIcon, TrashIcon } from './icons.tsx'
 
@@ -304,6 +304,7 @@ export function LicksPanel() {
             </label>
           ))}
         </div>
+        <DayPlace route="jam" />
       </div>
       {/* a Today block's verdict takes this line's room (P13-T6) */}
       <p className="lick-about" hidden={blockStep !== null}>

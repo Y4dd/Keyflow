@@ -1,8 +1,9 @@
 // Apply with today's material (P7-T3): a Today block's `opens` (src/practice/today.ts) sets its
 // mode to the block's material and goes there. The caller hears each run that played to its end
 // (`onRun`, P13-T6): an exercise run checked (P4-T2), a comp run rated (P3-T11) or a Comp
-// ladder's waiting step (Roots, Shells, Full voicing) played through (P11-T7), a lick's
-// from-memory pass rated (P6-T4). It hears once how the block ended:
+// ladder's waiting step (Roots, Shells, Full voicing) played through (P11-T7), a lick's pass
+// played along or from memory (P6-T4), of which only the last is rated. It hears once how the
+// block ended:
 // - 'practised': closed (Today's Next) or its view left, after such a run;
 // - 'played': a free jam, or Comp on a groove's own chords (unscored, so nothing is logged),
 //   stopped after it played;
@@ -106,7 +107,9 @@ export const apply = {
     else if (opens.route === 'jam' && opens.lick)
       subs.push(
         useLickStore.subscribe(
-          (s, prev) => s.rated !== null && prev.rated === null && ran(s.rated >= RATING.good),
+          // each pass played to its end, along or from memory: a new lick's ladder may not reach
+          // its rated pass in the block, and Next has to come all the same (P13-T9)
+          (s, prev) => s.grade && s.grade !== prev.grade && ran((s.rated ?? 0) >= RATING.good),
         ),
       )
     else if (opens.route === 'comp' && opens.prog)

@@ -22,7 +22,7 @@ import { CHART_TEMPO, CHART_TEXT_MAX, DEFAULT_JAM_CHART, type JamChart } from '.
 import { GROOVES } from '../grooves/library.ts'
 import { CHORD_STYLES } from '../grooves/styles.ts'
 import type { Wheels } from '../music/highlight.ts'
-import type { Minutes } from '../practice/today.ts'
+import type { LastSolo, Minutes } from '../practice/today.ts'
 import { LOOKS, type Look } from '../ui/canvas/keys.ts'
 
 export interface Settings {
@@ -48,6 +48,8 @@ export interface Settings {
   chordName: boolean
   /** Today's minutes (P7-T2), remembered. */
   todayMinutes: Minutes
+  /** The solo block Today last opened or skipped (P13-T9). */
+  lastSolo: LastSolo | null
   /** Sound was started on an earlier visit, so the page can say a click brings it back. */
   audioStarted: boolean
   /** Jam's own chart (P7-T10): its text, key, tempo, style and backing. */
@@ -73,6 +75,7 @@ export const DEFAULT_SETTINGS: Settings = {
   wheels: 3,
   chordName: true,
   todayMinutes: 5,
+  lastSolo: null,
   audioStarted: false,
   jamChart: DEFAULT_JAM_CHART,
 }
@@ -178,6 +181,9 @@ function mixer(v: unknown): MixerSettings {
   return { channels, youPlayBass: bool(v.youPlayBass, d.youPlayBass) }
 }
 
+const lastSolo = (v: unknown): LastSolo | null =>
+  isObj(v) && typeof v.id === 'string' && num(v.at) ? { id: v.id, at: v.at } : null
+
 function calibration(v: unknown): Settings['calibration'] {
   if (!isObj(v) || !num(v.offsetMs)) return null
   return {
@@ -238,6 +244,7 @@ export function parseSettings(raw: unknown): Settings {
     wheels: WHEELS.find((w) => w === v.wheels) ?? d.wheels,
     chordName: bool(v.chordName, d.chordName),
     todayMinutes: MINUTES.find((m) => m === v.todayMinutes) ?? d.todayMinutes,
+    lastSolo: lastSolo(v.lastSolo),
     audioStarted: bool(v.audioStarted, d.audioStarted),
     jamChart: jamChart(v.jamChart),
   }

@@ -337,10 +337,10 @@ function finish(p: Pass) {
         : `Clean, with help${repeat ? '' : ', so it comes back sooner'}.` // no rating word on screen (checklist 10)
       : null
   const first = said?.text ?? helped ?? (good ? 'Clean.' : null)
-  set({ ladder, passing: false, grade: g.marks, firstAsked: false })
+  // the rating with the marks: a Today block reads both as the run ends (apply.ts)
+  set({ ladder, passing: false, grade: g.marks, rated: rated ?? null, firstAsked: false })
   set({
     line: [first, next].filter(Boolean).join(' '),
-    rated: rated ?? null,
     // a miss marks the key to play until the next pass
     marks: said?.keys.length
       ? new Map(said.keys.map((k) => [k.note, { label: k.label }]))

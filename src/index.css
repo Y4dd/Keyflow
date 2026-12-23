@@ -671,8 +671,14 @@ strong {
 }
 
 /* Comp's row spaces its items by its gap; Jam's exercise row has none */
-.exercise-row > :is(.day-place, button):not(:first-child) {
+.exercise-row > :is(.day-place, button):not(:first-child),
+.lick-head > .day-place {
   margin-left: 24px;
+}
+
+/* a Today block hides the panel chips (P13-T7), so the day's place takes their room */
+.view[data-view='jam'] .lick-head:has(.day-place) {
+  padding-right: 0;
 }
 
 /* as tall as the picker, so the take under it keeps its room */

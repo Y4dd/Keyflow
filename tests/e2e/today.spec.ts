@@ -493,7 +493,7 @@ test('the Comp block opens the groove’s progression at Roots, and an In time r
   // the longest line a run can get, with the ramp's
   await page.getByTestId('along-result').evaluate((e) => {
     e.lastChild!.textContent =
-      ' Play Dm7 in bars 1, 3 and 5 rootless: F A C E from the 3rd, or C E F A from the 7th. Stays at 84 BPM until a cleaner run.'
+      ' You came in early on 5 of 8 changes, about 120 ms: with no Rhythm chosen, only beat 1 is timed, so wait for it. Stays at 84 BPM until a cleaner run.'
   })
   await expectViewFitsEverywhere(page, 'with a rated run’s longest result')
   await expect.poll(logs).toHaveLength(1)
@@ -535,6 +535,74 @@ test('a lick block’s pass from memory offers its button and Next (P13-T6)', as
   await expect(panel).toBeVisible()
   await expect(step.getByRole('button', { name: /^Play along at / })).toHaveClass(/primary/)
 })
+
+// P13-T9: set 1's phrase is new, so its block starts at Listen, and may end before its rated pass
+for (const late of [false, true])
+  test(`the first groove’s phrase opens in the dark, and Next comes unrated, ${late ? 'on Enter once the minutes are up' : 'beside Again before that'}`, async ({
+    page,
+  }) => {
+    test.setTimeout(90_000)
+    await page.evaluate(async () => {
+      const good = { ms: null, hintLevel: 0, wrongNotes: 0 }
+      const { record } = (window as DevWindow).__keyflow!.items
+      await record('solo:three', 4, good, Date.now() - 86_400_000)
+    })
+    await page.reload()
+    await page.waitForFunction(() => (window as DevWindow).__keyflow !== undefined)
+    await minutes(page, 60)
+    await expect(blocks(page).filter({ hasText: 'Pocket pickup in D' })).toContainText(
+      'Not yet played from memory, a phrase on three notes.',
+    )
+    // a block's minutes count from its opening: to this one, that was 20 minutes ago
+    if (late)
+      await page.evaluate(() => {
+        const now = performance.now.bind(performance)
+        performance.now = () => now() - (location.hash === '#/practice' ? 20 * 60_000 : 0)
+      })
+    await openBlock(page, /Pocket pickup in D/)
+    await expect(page).toHaveURL(/#\/jam$/)
+    await startSound(page)
+    const panel = page.getByTestId('licks')
+    const step = page.getByTestId('block-step')
+    await expect(panel.getByRole('combobox', { name: 'Lick' })).toHaveValue('pocket-pickup')
+    await expect(page.getByTestId('day-block')).toHaveText(/^Today, block 2 of /)
+    await expect.poll(() => key(page, 69)).toMatchObject({ tier: null, lit: false })
+
+    // heard, then played along at half a go: a pass nobody rates still brings the way on
+    await panel.getByRole('button', { name: /^Listen/ }).click()
+    const along = panel.getByRole('button', { name: /^Play along at / })
+    await expect(along).toBeVisible({ timeout: 20_000 })
+    await expect(step).toHaveCount(0) // only heard: not a run yet
+    await along.click()
+    await expect(step.getByRole('button', { name: /^Next: / })).toBeVisible({ timeout: 20_000 })
+    const next = step.getByRole('button', { name: /^Next: / })
+    const again = step.getByRole('button', { name: /^Play along at / })
+    await expect(late ? next : again).toHaveClass(/primary/)
+    await expect(page.locator('button.primary')).toHaveCount(1)
+    await expect(panel.getByTestId('lick-line')).toContainText('Note 1 is A')
+    await expectViewFitsEverywhere(page, 'with a play-along pass’s result')
+    await page.screenshot({ path: test.info().outputPath('phrase-block.png') })
+    if (late) await page.keyboard.press('Enter')
+    else await next.click()
+    await expect(page.getByTestId('day-block')).toHaveText(/^Today, block 3 of /)
+    const logs = () =>
+      page.evaluate(() => (window as DevWindow).__keyflow!.items.logs('lick:pocket-pickup:D'))
+    expect(await logs()).toHaveLength(0)
+
+    // the next day's solo block goes past the phrase left unrated, and past a skipped one back to it
+    const nextDay = async (title: string) => {
+      await page.evaluate(() => (window as DevWindow).__keyflow!.flushSettings())
+      await page.goto('/#/practice')
+      await page.reload()
+      await page.waitForFunction(() => (window as DevWindow).__keyflow !== undefined)
+      await expect(blocks(page).filter({ hasText: title })).toHaveCount(1)
+    }
+    await nextDay('Rhythm motif: D minor pentatonic')
+    await expect(blocks(page).filter({ hasText: 'Pocket pickup' })).toHaveCount(0)
+    if (late) return
+    await openBlock(page, /Answer the groove/)
+    await nextDay('Pocket pickup in D')
+  })
 
 // Your licks load on demand; the plan has to read them itself, as the Licks panel may not have shown
 test('a due lick of yours is in the plan on a fresh page, and a failed read leaves the rest', async ({

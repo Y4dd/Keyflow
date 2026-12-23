@@ -55,6 +55,7 @@ function collect(): Settings {
     wheels: useGrooveStore.getState().wheels,
     chordName: useViewStore.getState().chordName,
     todayMinutes: useViewStore.getState().todayMinutes,
+    lastSolo: useViewStore.getState().lastSolo,
     audioStarted: a.startedBefore || a.status === 'running',
     jamChart: useGrooveStore.getState().chart,
   }
@@ -77,6 +78,7 @@ function apply(s: Settings) {
   groove.setWheels(s.wheels)
   view.setChordName(s.chordName)
   view.setTodayMinutes(s.todayMinutes)
+  view.setLastSolo(s.lastSolo)
   groove.setChart(s.jamChart)
 }
 

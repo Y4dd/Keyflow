@@ -25,7 +25,7 @@ import { allLicks, myLicks } from './mylicks.ts'
 import { useShellStore } from './route.ts'
 import { session, useSessionStore } from './session.ts'
 import { LAND_QUESTION, takes, useTakesStore } from './takes.ts'
-import { useViewStore } from './view.ts'
+import { useViewStore, view } from './view.ts'
 
 /** The attempts the plan reads: today.ts's TODAY.days, which only loads with the planner. */
 const LOG_DAYS = 14
@@ -74,8 +74,18 @@ async function plan(minutes: Minutes): Promise<TodayPlan> {
     myLicks.load().catch(() => undefined), // for allLicks; unreadable, the shipped ones still plan
   ])
   return {
-    blocks: planToday({ minutes, core, items, logs, now, grooves: GROOVES, licks: allLicks() }),
+    blocks: planToday({
+      ...{ minutes, core, items, logs, now, grooves: GROOVES, licks: allLicks() },
+      lastSolo: useViewStore.getState().lastSolo,
+    }),
   }
+}
+
+/** Remembers a solo block as it opens or is skipped, so the next day's takes its turn (P13-T9). */
+function noteSolo(b: Block | undefined) {
+  if (b?.kind !== 'apply' || b.pillar !== 'solo' || b.opens.route !== 'jam') return
+  const id = b.opens.exercise ?? b.opens.lick // the planner's soloId; it loads on demand
+  if (id) view.setLastSolo({ id, at: Date.now() })
 }
 
 const toPractice = () => {
@@ -184,6 +194,7 @@ export const today = {
     if (status !== 'on' || !b) return
     set({ stay: null })
     if (b.kind === 'core') return void session.start()
+    noteSolo(b)
     if (useSessionStore.getState().status !== 'off') session.leave() // from the session's end
     const opened = performance.now()
     // first, as it closes a block still open; a practice block's keys start dark, Free play's jam
@@ -214,7 +225,10 @@ export const today = {
   reset: () =>
     set({ status: 'off', blocks: [], ends: [], when: null, stay: null, open: null, step: null }),
   /** Moves past the next block without running it. */
-  skip: () => finish('skipped'),
+  skip() {
+    noteSolo(get().blocks[get().ends.length])
+    finish('skipped')
+  },
   /**
    * Whether `route`'s top line says the day (P7-T12): an unscored block counted there, the
    * groove is stopped and sound is on (else the mode's own line says to start it).

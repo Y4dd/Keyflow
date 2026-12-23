@@ -1,9 +1,10 @@
 // How the canvas keyboard looks: whether it shows the computer-key letters, and the highlighting
-// look (Tags or Spotlight, P1-T4b), and Today's minutes (P7-T2). All are saved with the settings.
+// look (Tags or Spotlight, P1-T4b), Today's minutes (P7-T2) and its last solo block (P13-T9). All
+// are saved with the settings.
 // Changes on a click, never per note.
 
 import { create } from 'zustand'
-import type { Minutes } from '../practice/today.ts'
+import type { LastSolo, Minutes } from '../practice/today.ts'
 import type { Look } from '../ui/canvas/keys.ts'
 
 export interface ViewState {
@@ -14,6 +15,8 @@ export interface ViewState {
   chordName: boolean
   /** Today's minutes (P7-T2): the day's length, remembered. */
   todayMinutes: Minutes
+  /** The solo block Today last opened or skipped, so the next one takes its turn (P13-T9). */
+  lastSolo: LastSolo | null
 }
 
 export const useViewStore = create<ViewState>(() => ({
@@ -21,6 +24,7 @@ export const useViewStore = create<ViewState>(() => ({
   look: 'tags',
   chordName: true,
   todayMinutes: 5,
+  lastSolo: null,
 }))
 
 export const view = {
@@ -28,4 +32,5 @@ export const view = {
   setLook: (look: Look) => useViewStore.setState({ look }),
   setChordName: (chordName: boolean) => useViewStore.setState({ chordName }),
   setTodayMinutes: (todayMinutes: Minutes) => useViewStore.setState({ todayMinutes }),
+  setLastSolo: (lastSolo: LastSolo | null) => useViewStore.setState({ lastSolo }),
 }

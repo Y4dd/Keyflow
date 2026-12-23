@@ -249,7 +249,7 @@ test('a scored run marks each chord as it goes, then rates it and gives one sugg
   // A late run: every chord 120 ms after its change.
   await playRun(page, 140, 120)
   await expect(page.getByTestId('along-result')).toHaveText(
-    '0 of 8 changes clean. You came in late on every change, about 120 ms: land each chord right on the change.',
+    '0 of 8 changes clean. You came in late on every change, about 120 ms: with no Rhythm chosen, only beat 1 is timed, so land there.',
     { timeout: 25_000 },
   )
   await expect(lane).toHaveAttribute('data-marks', Array(8).fill('late').join(' '))
@@ -265,7 +265,7 @@ test('a scored run marks each chord as it goes, then rates it and gives one sugg
   await result.evaluate((p) => {
     p.firstChild!.textContent = '15 of 16 changes clean.'
     p.lastChild!.textContent =
-      ' Catch the push on the “and” of 4: play the next chord there, ahead of the change. Help on the keys was on, so it comes back sooner. Stays at 76 BPM until a cleaner run.'
+      ' You came in early on 10 of 16 changes, about 120 ms: with no Rhythm chosen, only beat 1 is timed, so wait for it. Help on the keys was on, so it comes back sooner. Stays at 76 BPM until a cleaner run.'
   })
   for (const size of FIT_SIZES) {
     await page.setViewportSize(size)

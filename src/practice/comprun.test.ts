@@ -175,11 +175,11 @@ describe('runResult', () => {
     const r = resultOf(run(() => 120))
     expect(r.rating).toBe(RATING.hard)
     expect(r.text).toBe(
-      'You came in late on every change, about 120 ms: land each chord right on the change.',
+      'You came in late on every change, about 120 ms: with no Rhythm chosen, only beat 1 is timed, so land there.',
     )
     expect(r.attempt.ms).toBe(120)
     expect(resultOf(run(() => -90)).text).toBe(
-      'You came in early on every change, about 90 ms: wait for the change.',
+      'You came in early on every change, about 90 ms: with no Rhythm chosen, only beat 1 is timed, so wait for it.',
     )
   })
 
@@ -191,7 +191,7 @@ describe('runResult', () => {
     const r = resultOf(scores, 3)
     expect(r.rating).toBe(RATING.hard)
     expect(r.text).toBe(
-      'You came in late in bar 5, about 40 ms: land each chord right on the change. Help on the keys was on, so it comes back sooner.',
+      'You came in late in bar 5, about 40 ms: with no Rhythm chosen, only beat 1 is timed, so land there. Help on the keys was on, so it comes back sooner.',
     )
     // without help the same run is Good, and the line doesn't mention help
     expect(resultOf(scores).rating).toBe(RATING.good)
@@ -201,7 +201,7 @@ describe('runResult', () => {
   it('names the commoner side, by its own mean, when chords are both early and late', () => {
     const offsets = [-90, 90, -90, 0, 0, 0, -90, 90, 0]
     expect(resultOf(run((i) => offsets[i]!)).text).toBe(
-      'You came in early in bars 1, 3 and 7, about 90 ms: wait for the change.',
+      'You came in early in bars 1, 3 and 7, about 90 ms: with no Rhythm chosen, only beat 1 is timed, so wait for it.',
     )
   })
 

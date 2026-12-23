@@ -97,7 +97,7 @@ describe('three-note solo', () => {
       'three',
       bars((b) => [D4, F4, b % 2 ? A4 - 12 : A4]),
     )
-    expect(r).toMatchObject({ met: true, misses: 0 })
+    expect(r).toMatchObject({ met: true, misses: 0, text: 'Only three notes: 1, ♭3 and 5.' })
   })
 
   it('names the notes used and the three to keep', () => {
@@ -138,7 +138,7 @@ describe('three-note solo on the three you chose (P12-T3)', () => {
     expect(chose(bars((b) => [D4, F4, b % 2 ? A4 - 12 : A4]))).toMatchObject({
       met: true,
       misses: 0,
-      text: 'Your three, 1, ♭3 and 5, for 8 bars: the rhythm carried it.',
+      text: 'Only your three: 1, ♭3 and 5.',
     })
   })
 

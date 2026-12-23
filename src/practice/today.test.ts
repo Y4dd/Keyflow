@@ -5,6 +5,7 @@ import { LICKS } from '../grooves/licks.ts'
 import { CURRICULUM, UNLOCK } from './curriculum.ts'
 import { drillOf, SCALE_BPM } from './drills.ts'
 import { newItem, review, type Item, type ReviewLog } from './items.ts'
+import { chordOf, scalePcs } from '../music/harmony.ts'
 import { planSession, SESSION, type Plan } from './session.ts'
 import { MINUTES, planToday, rankPillars, TODAY, type Block, type TodayInput } from './today.ts'
 
@@ -45,6 +46,7 @@ const input = (over: Partial<TodayInput> = {}): TodayInput => ({
   now: NOW,
   grooves: GROOVES,
   licks: LICKS,
+  lastSolo: null,
   ...over,
 })
 /** The groove sets behind the learner (P13-T2): Today then follows what the session drills. */
@@ -157,6 +159,37 @@ describe('planToday', () => {
     const [, s] = planToday(input({ minutes: 15, items: [...pastSets, ...items] }))
     expect(s!.opens).toMatchObject({ exercise: 'space' })
     expect(s!.why).toMatch(/^Due again,/)
+  })
+
+  // P13-T9: the goal is 3 changes in 4, so the scale it names has to hold them
+  it('opens Target the 3rd only in a scale with every chord’s 3rd, over any groove', () => {
+    const rest = ['three', 'rest', 'motif', 'slide', 'space', 'blue'].map((e) =>
+      tried(`solo:${e}`, 5),
+    )
+    const scales = ['minPent', 'blues', 'dorian', 'majPent', 'mixolydian', 'major']
+    const opened = new Set<string>()
+    for (const g of GROOVES)
+      for (const root of ['D', 'Eb', 'G'])
+        for (const drills of [[], ...scales.map((s) => [`scale:${root}:${s}:asc1`])]) {
+          const core = { ...coreOf(0), drills: drills.map((id) => drillOf(id)) }
+          const items = [...pastSets, ...rest]
+          const s = planToday(input({ core, items, grooves: [g] })).find(
+            (b) => b.pillar === 'solo',
+          )!
+          const o = s.opens
+          if (o.route !== 'jam' || o.exercise !== 'third') {
+            // none of its scales holds them all: another exercise, never one that can't be met
+            expect(['neo-soul-drift', 'minor-walk']).toContain(g.id)
+            continue
+          }
+          opened.add(g.id)
+          expect([g.soloScale, ...g.altScales]).toContain(o.scale)
+          for (const { rn } of g.progression)
+            expect(scalePcs(o.scale, o.tonic), `${rn} over ${g.id}`).toContain(
+              chordOf(rn, o.tonic).tones[1],
+            )
+        }
+    expect(opened.size).toBe(GROOVES.length - 2)
   })
 
   it('comps a due progression as a scored run', () => {
@@ -301,17 +334,83 @@ describe('a groove set', () => {
     expect(solo({ items: names }).opens).toMatchObject({ tonic: 2, scale: 'minor pentatonic' })
   })
 
-  it('offers two exercises in the first set, however due another is, and all in the second', () => {
-    const space = tried('solo:space', -9)
-    expect(solo({ items: [...names, space] }).opens).toMatchObject({ exercise: 'three' })
-    const three = tried('solo:three', 5)
-    expect(solo({ items: [...names, space, three] }).opens).toMatchObject({ exercise: 'third' })
-    const both = [space, three, tried('solo:third', -1)]
-    expect(solo({ items: [...names, ...both] }).opens).toMatchObject({ exercise: 'third' })
-    expect(solo({ items: [...names, ...set1, ...both] }).opens).toMatchObject({
-      grooveId: 'soul-groove',
-      tonic: 3,
-      exercise: 'space',
+  // P13-T9
+  it('offers a phrase, a rhythm and the 3rds after three notes in the first set, all in the second', () => {
+    const later = (id: string) => tried(id, 5)
+    const space = tried('solo:space', -9) // however due, it waits for the second set
+    const at = (...items: Item[]) => solo({ items: [...names, space, ...items] })
+    const three = later('solo:three')
+    const phrase = later('lick:pocket-pickup:D')
+    const motif = later('solo:motif')
+    expect(at().opens).toMatchObject({ exercise: 'three' })
+    expect(at(three)).toEqual({
+      ...{ kind: 'apply', pillar: 'solo', minutes: expect.any(Number) },
+      title: 'Pocket pickup in D',
+      why: 'Not yet played from memory, a phrase on three notes.',
+      opens: {
+        ...{ route: 'jam', grooveId: 'electro-funk-vamp', tonic: 2, scale: 'minor pentatonic' },
+        ...{ exercise: null, lick: 'pocket-pickup' },
+      },
+    })
+    // rated in another key only, it's still new in the groove's
+    expect(at(three, later('lick:pocket-pickup:E')).opens).toMatchObject({ lick: 'pocket-pickup' })
+    expect(at(three, phrase).opens).toMatchObject({ exercise: 'motif', lick: null })
+    expect(at(three, phrase, motif)).toMatchObject({
+      title: 'Target the 3rd: D dorian', // neither D minor pentatonic nor blues has G7's B
+      why: 'New to you, in a scale with every chord’s 3rd.',
+      opens: { exercise: 'third', scale: 'dorian' },
+    })
+    expect(at(three, tried('lick:pocket-pickup:D', -1), motif)).toMatchObject({
+      ...{ title: 'Pocket pickup in D', why: 'Due again, a phrase on three notes.' },
+    })
+    expect(at(three, phrase, motif, tried('solo:third', -1)).opens).toMatchObject({
+      exercise: 'third',
+    })
+    expect(at(...set1, three, tried('solo:third', -1)).opens).toMatchObject({
+      ...{ grooveId: 'soul-groove', tonic: 3, exercise: 'space' },
+    })
+  })
+
+  describe('taking turns', () => {
+    const reps = (i: Item, n: number): Item => ({ ...i, card: { ...i.card, reps: n } })
+    /** The block's exercise or lick and its why's first words, after a last solo block on `id`
+     *  `d` days ago, rated then or left (`rated` false). */
+    const after = (id: string, d: number, items: Item[], rated = true) => {
+      const item = id === 'pocket-pickup' ? 'lick:pocket-pickup:D' : `solo:${id}`
+      const b = solo({
+        items: [...names, ...items],
+        logs: rated ? [log(item, 1, d)] : [],
+        lastSolo: { id, at: daysAgo(d).getTime() },
+      })
+      const why = b.why.split(',')[0]
+      return b.opens.route === 'jam' ? [b.opens.exercise ?? b.opens.lick, why] : null
+    }
+    const three = tried('solo:three', -1)
+    const phrase = tried('lick:pocket-pickup:D', -0.5)
+    const PHRASE = ['pocket-pickup', 'Not yet played from memory']
+
+    it('gives a new one the block after a miss, then a due one, then the next new one', () => {
+      expect(after('three', 1, [three])).toEqual(PHRASE)
+      expect(after('pocket-pickup', 1, [three, phrase])).toEqual(['three', 'Due again'])
+      expect(after('three', 1, [reps(three, 2), phrase])).toEqual(['motif', 'New to you'])
+      // solo blocks, not days: 5-minute days between have none
+      expect(after('pocket-pickup', 9, [three, phrase])).toEqual(['three', 'Due again'])
+      // a due one skipped was still its turn
+      expect(after('three', 1, [three, phrase], false)).toEqual(['motif', 'New to you'])
+      // with nothing new left, what's due comes however often
+      const all = [reps(three, 2), phrase, tried('solo:motif', 5), tried('solo:third', 5)]
+      expect(after('three', 1, all)).toEqual(['three', 'Due again'])
+    })
+
+    it('lets the next new one past a phrase left before its rated pass, once', () => {
+      expect(after('pocket-pickup', 1, [three], false)).toEqual(['motif', 'New to you'])
+      expect(after('motif', 1, [tried('solo:three', 5), tried('solo:motif', 5)])).toEqual(PHRASE)
+      // the only new one left: it takes turns with what's due, and comes when nothing is
+      const rest = [tried('solo:motif', 5), tried('solo:third', 5)]
+      expect(after('pocket-pickup', 1, [three, ...rest], false)).toEqual(['three', 'Due again'])
+      expect(after('three', 1, [reps(three, 2), ...rest])).toEqual(PHRASE)
+      const later = tried('solo:three', 5)
+      expect(after('pocket-pickup', 1, [later, ...rest], false)).toEqual(PHRASE)
     })
   })
 
@@ -375,25 +474,39 @@ describe('a groove set', () => {
 describe('opt-in items', () => {
   // the priorities put solo and comping first; the lick's misses lately rank leads first, so
   // only the opt-in rule can keep a lick out
-  const logs = Array.from({ length: 3 }, () => log('lick:pocket-pickup:D', 1))
+  const logs = Array.from({ length: 3 }, () => log('lick:stab-and-answer:D', 1))
   const pillars = (items: Item[]) =>
     planToday(input({ minutes: 60, items, logs })).map((b) => b.pillar)
 
   it('makes a lick an Apply block only once it’s been rated from memory', () => {
     expect(pillars([])).not.toContain('leads')
-    expect(pillars([newItem('lick:pocket-pickup:D', daysAgo(3))])).not.toContain('leads')
+    expect(pillars([newItem('lick:stab-and-answer:D', daysAgo(3))])).not.toContain('leads')
     expect(pillars([tried('lick:gone-lick:D', -1)])).not.toContain('leads')
-    expect(pillars([tried('lick:pocket-pickup:D', -1)])).toContain('leads')
+    expect(pillars([tried('lick:stab-and-answer:D', -1)])).toContain('leads')
     const blocks = planToday(
-      input({ minutes: 30, items: [tried('lick:pocket-pickup:D', -1)], logs }),
+      input({ minutes: 30, items: [tried('lick:stab-and-answer:D', -1)], logs }),
     )
     const lick = blocks.find((b) => b.pillar === 'leads')
     expect(lick?.opens).toMatchObject({
       route: 'jam',
-      lick: 'pocket-pickup',
+      lick: 'stab-and-answer',
       tonic: 2,
       exercise: null,
     })
+  })
+
+  // P13-T9
+  it('never plays one lick as both the solo and the leads block of a day', () => {
+    const licksOf = (...items: Item[]) =>
+      planToday(input({ minutes: 60, items, logs })).flatMap((b) =>
+        b.opens.route === 'jam' && b.opens.lick ? [`${b.pillar} ${b.opens.lick}`] : [],
+      )
+    const phrase = (due: number) => tried('lick:pocket-pickup:D', due)
+    expect(licksOf(phrase(-1))).toEqual(['solo pocket-pickup'])
+    expect(licksOf(phrase(-1), tried('lick:pocket-pickup:E', -2))).toEqual(['solo pocket-pickup'])
+    expect(licksOf(phrase(-2), tried('lick:stab-and-answer:D', -1)).sort()).toEqual([
+      ...['leads stab-and-answer', 'solo pocket-pickup'],
+    ])
   })
 
   it('suggests Match a sound only when a knob you’ve matched is due', () => {
@@ -431,19 +544,26 @@ describe('rankPillars', () => {
     // solo missed most, the lick next: the lick jumps comping, but it isn't the hardest
     const logs = [
       ...Array.from({ length: 4 }, () => log('solo:three', 1)),
-      log('lick:pocket-pickup:D', 1),
-      log('lick:pocket-pickup:D', 1),
-      log('lick:pocket-pickup:D', 3),
+      log('lick:stab-and-answer:D', 1),
+      log('lick:stab-and-answer:D', 1),
+      log('lick:stab-and-answer:D', 3),
     ]
-    const items = [tried('lick:pocket-pickup:D', -1)]
+    const items = [tried('lick:stab-and-answer:D', -1)]
     const [, first, second] = planToday(input({ logs, items }))
     expect([first!.pillar, second!.pillar]).toEqual(['solo', 'leads'])
     expect(first!.why).not.toMatch(/hardest/) // solo is first by the priorities too
     expect(second!.why).not.toMatch(/hardest/)
   })
 
+  it('counts the first set’s phrase as solo, so missing it can’t give a lick solo’s slot (P13-T9)', () => {
+    const missed = Array.from({ length: 4 }, () => log('lick:pocket-pickup:D', 1))
+    expect(rankPillars(missed, NOW)).toEqual(['solo', 'comping', 'leads'])
+    const known = Array.from({ length: 4 }, () => log('prog:dorian-vamp:D', 2))
+    expect(rankPillars([...missed, ...known], NOW)).toEqual(['solo', 'comping', 'leads'])
+  })
+
   it('counts Hard after Again, and ignores old attempts and too few', () => {
-    const hard = Array.from({ length: 3 }, () => log('lick:pocket-pickup:D', 2))
+    const hard = Array.from({ length: 3 }, () => log('lick:stab-and-answer:D', 2))
     expect(rankPillars(hard, NOW)).toEqual(['leads', 'solo', 'comping'])
     const old = Array.from({ length: 5 }, () => log('prog:ii-V-I:G', 1, TODAY.days + 1))
     const few = [log('prog:ii-V-I:G', 1), log('prog:ii-V-I:G', 1)]

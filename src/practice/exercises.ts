@@ -203,7 +203,7 @@ export function checkExercise(
         return {
           met: true,
           misses: 0,
-          text: `Your three, ${yours}, for ${bars} bars: the rhythm carried it.`,
+          text: `Only your three: ${yours}.`,
         }
       }
       if (used.length < 3)
@@ -213,7 +213,7 @@ export function checkExercise(
           text: `You used ${named(used)}: add ${used.length === 1 ? 'two more notes' : 'a third note'} and keep to the three.`,
         }
       if (misses === 0)
-        return { met: true, misses, text: `Three notes for ${bars} bars: the rhythm carried it.` }
+        return { met: true, misses, text: `Only three notes: ${degrees(used, g.key.tonic)}.` }
       return {
         met: false,
         misses,

@@ -39,6 +39,7 @@ const CHANGED: Settings = {
   wheels: 1,
   chordName: false,
   todayMinutes: 30,
+  lastSolo: { id: 'pocket-pickup', at: 1_766_000_000_000 },
   audioStarted: true,
   jamChart: {
     text: '| Cm7 | F7 |',
@@ -130,6 +131,7 @@ describe('parseSettings', () => {
       look: 'tape',
       wheels: 1.5,
       todayMinutes: 20,
+      lastSolo: { id: 'three', at: 'today' },
       audioStarted: 'true',
       jamChart: { text: 5, tonic: 12, mode: 'dorian', bpm: 400, style: 'polka', backing: 'gone' },
     })
@@ -159,6 +161,7 @@ describe('parseSettings', () => {
       look: 'tags',
       wheels: 3,
       todayMinutes: 5,
+      lastSolo: null,
       audioStarted: false,
     })
     expect(s.jamChart).toEqual({ ...DEFAULT_SETTINGS.jamChart, bpm: 140 })
