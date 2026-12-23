@@ -22,14 +22,14 @@ Grooves are pattern data, not audio, so the app always knows the current chord a
 
 - Hands are on the keyboard; the screen is read at a glance from a stand's distance. The laptop's keys and mouse are a fallback (computer-key piano, on-screen keys, a laptop bend key).
 - Setup happens once per session at most: connect the keyboard (Firefox shows a site-permission add-on prompt; Chrome asks to allow MIDI), start audio with a click, turn the keyboard's Local Control off.
-- Current screens: MIDI onboarding and device panel; Sound panel (split point, left and main sounds, presets and their knobs, pedal mode, bends); Play panel with the 61-key canvas keyboard and held-note readout; Timing calibration. Jam mode, drills and comping come next and build on this UI.
+- Current screens: a first-visit walk-through (connect the keyboard, turn sound on). Five views on the top bar: Jam (takes, licks, your own chord chart, the mix), Comp, Practice (today’s session and progress), Learn (chords and scales in every key) and Song (your own audio file: loop, speed, key, chords). Setup behind the gear (keyboard, sound, timing calibration, export and import of your data). The on-screen keyboard is docked under every view with the sound and pedal drawers, and the sound lab opens from the sound drawer.
 
 ## Capabilities and Constraints
 
-- Local-first: no backend, no accounts, no third-party requests at runtime. Fonts, icons and images are self-hosted with their licenses in `assets/LICENSES.md`.
+- Local-first: no backend, no accounts, no third-party requests at runtime. Fonts, icons and images are self-hosted with their licenses in `src/assets/LICENSES.md`.
 - Firefox and Chrome, desktop. Phones are not a target.
 - Audio and input never go through React; the canvas keyboard draws in an animation frame after a change.
-- Terminology: main sound and left sound (the split), Sustain / Bend / Glide-hold (pedal modes), presets Funk Lead, Wobble Bass, EP Keys, Round Bass, Warm Tines. Note names spelled by key at the display boundary; C4 is middle C.
+- Terminology: main sound and left sound (the split), Sustain / Bend / Glide-hold (pedal modes), presets such as Funk Lead, Wobble Bass, EP Keys, Round Bass and Warm Tines. Note names spelled by key at the display boundary; C4 is middle C.
 
 ## Brand Commitments
 

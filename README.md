@@ -1,37 +1,38 @@
 # Keyflow
 
-Learn piano for **synth soloing and comping over grooves** with your MIDI keyboard, right in the browser.
+Learn to play **synth solos and chords over grooves** (electro-funk, soul and some jazz) on a MIDI keyboard, in your browser.
 
-Keyflow is built for adults who know a bit of theory but can't yet play it without thinking. It mixes short, spaced practice drills with the fun part: soloing with a funk lead or a heavy wobble bass over original grooves, with the notes that fit lit up on the keys.
+**[Open Keyflow](https://y4dd.github.io/Keyflow/)**
 
-> **Status:** early development (Phase 0, Foundation). Nothing playable yet. See the [plan](PLAN.md).
+It is for adults who know a bit of theory but can't yet play it without thinking. It has a built-in synth, uses no sheet music and needs no account. There is no backend: your data stays in your browser.
 
-## Planned features
-- **Jam mode:** original electro-funk and soul grooves with live chord-tone and scale highlighting, record and replay.
-- **Drills:** chords, scales and voicings with spaced repetition and hints that fade as you learn.
-- **Comping:** play chord changes in time, scored on timing, voicing and rhythm.
-- **Ear training:** call and response, scale degrees, find the key.
-- **Song import:** loop and slow down songs you own (processed locally, never uploaded) and jam over them.
-- **Sound lab:** build your own leads and basses.
+## What's in it
 
-## Requirements
-- A USB MIDI keyboard (a computer keyboard and on-screen piano also work).
-- Chrome, Edge or Firefox. Firefox asks you to install a small auto-generated add-on the first time a site uses MIDI. That's expected.
+- **Jam:** solo over the built-in grooves or your own chord chart, with the notes that fit lit on the on-screen keys. Learn short licks, try soloing exercises, record takes and export them as MIDI.
+- **Comp:** play the chord changes in time. A run is scored on chords, timing and rhythm, with one suggestion.
+- **Practice:** a short daily session, 5 to 60 minutes, of what is due and what is new: notes, chords, scales and ear training.
+- **Learn:** look up chords and scales in every key, see and hear them, then drill them.
+- **Song:** load a song you own, loop it, slow it down, get suggestions for its key and chords, and jam over it. The file never leaves your computer.
+- **Sounds:** split the keyboard into bass and lead, set what the sustain pedal does, and build your own sounds in the sound lab.
 
-## Development
-Requires Node 26 (see `.nvmrc`).
+## What you need
+
+- A MIDI keyboard. Without one you can try it with your computer keys or the on-screen piano.
+- Chrome or Firefox on a computer. Firefox asks you to install a small generated add-on the first time a site uses MIDI. That's expected.
+
+## Run it locally
+
+You need Node 26 (see `.nvmrc`).
 
 ```sh
 npm install
-npm run dev          # start the dev server
-npm run build        # typecheck and production build
-npm test             # unit tests (Vitest)
-npm run test:e2e     # end-to-end tests in Chromium and Firefox (Playwright)
-npm run lint         # oxlint
-npm run format       # Prettier
+npm run dev
 ```
 
-Project docs: [PLAN.md](PLAN.md) (roadmap and decisions), [docs/architecture.md](docs/architecture.md), [docs/learning-design.md](docs/learning-design.md), [docs/phases/](docs/phases/).
+`npm run check` runs the local checks and unit tests. `npm run test:e2e` runs the browser tests (first: `npx playwright install chromium firefox`).
+
+Project docs: [PLAN.md](PLAN.md), [docs/architecture.md](docs/architecture.md), [docs/learning-design.md](docs/learning-design.md), [docs/phases/](docs/phases/).
 
 ## License
-[MIT](LICENSE). All bundled musical content (grooves, licks, presets) is original.
+
+[MIT](LICENSE). The grooves, licks and synth presets are original. The fonts and piano samples ([asset licenses](src/assets/LICENSES.md)) and the chord model ([its licenses](public/models/chordmini-8ab85fc/LICENSE.md)) keep their own.
