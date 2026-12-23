@@ -11,6 +11,7 @@ import { PHRASE } from '../practice/ear/phrase.ts'
 import { loadItems, loadRecentRatings, loadReviewLogsFrom } from '../storage/db.ts'
 import { drills, useDrillStore } from './drills.ts'
 import { groove } from './groove.ts'
+import { keepStorage } from './persist.ts'
 
 export interface SessionState {
   /**
@@ -148,7 +149,12 @@ export const session = {
     const d = queue.shift()
     if (!d) {
       // an empty session leaves a drill opened from the library alone
-      if (useSessionStore.getState().at > 0) drills.stop()
+      if (useSessionStore.getState().at > 0) {
+        drills.stop()
+        // the drills' progress is saved and nothing is running: a moment to ask the browser to
+        // keep it. shortcut: only drills ask; add a take's save if someone only ever jams.
+        void keepStorage()
+      }
       endedAt = performance.now()
       // what was new and answered, and one place to use it: the last of them that has one
       // (learning-design.md checklist, rule 12), else the session's scale jam

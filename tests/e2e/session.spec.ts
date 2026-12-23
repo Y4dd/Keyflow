@@ -432,3 +432,26 @@ test('a new chord’s retry and repeat ask for the names aloud; a known scale’
   expect(shown.filter((id) => id === chord)).toHaveLength(3)
   expect(shown.filter((id) => id === clean)).toHaveLength(1)
 })
+
+// the browser is asked to keep the data once there is some, not on load or mid-run; refused here
+test('the session’s end asks the browser to keep the learner’s data', async ({ page }) => {
+  await page.addInitScript(() => {
+    const w = window as Window & { __asked?: number }
+    navigator.storage.persisted = async () => false
+    navigator.storage.persist = async () => {
+      w.__asked = (w.__asked ?? 0) + 1
+      return false
+    }
+  })
+  await page.reload()
+  await page.waitForFunction(() => (window as DevWindow).__keyflow !== undefined)
+  const asked = () => page.evaluate(() => (window as Window & { __asked?: number }).__asked ?? 0)
+  await card(page).getByRole('button', { name: 'Start today’s session' }).click()
+  for (const [i, note] of [60, 62, 64].entries()) {
+    await expect(page.getByTestId('session-count')).toHaveText(`Session: ${i + 1} of 3`)
+    expect(await asked()).toBe(0)
+    await tap(page, note)
+  }
+  await expect(page.getByTestId('session-done')).toContainText('That’s today’s session.')
+  await expect.poll(asked).toBe(1)
+})

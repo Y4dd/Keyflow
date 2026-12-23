@@ -508,3 +508,22 @@ for (const size of FIT_SIZES) {
     expect(r.over, 'the readout overflows sideways').toBeLessThanOrEqual(0)
   })
 }
+
+// a tab left open across a deploy asks for files that are gone
+test('a view whose file doesn’t load says so, and a reload gets it', async ({ page }) => {
+  const chunks = /\/assets\/(LearnPanel|ProgressPanel)-[^/]*\.js$/
+  await page.route(chunks, (route) => route.abort())
+  const line = page.getByTestId('load-failed')
+  await page.goto('/#/practice')
+  await expect(line).toContainText('This didn’t load. Reload the page to open it.')
+  // the rest of Practice still works
+  await expect(page.getByRole('button', { name: 'Start today’s session' })).toBeVisible()
+  await go(page, 'Learn')
+  await expect(line).toBeVisible()
+  await expect(page.getByTestId('learn')).toHaveCount(0)
+
+  await page.unroute(chunks)
+  await line.getByRole('button', { name: 'Reload' }).click()
+  await expect(page.getByTestId('learn')).toBeVisible()
+  await expect(line).toHaveCount(0)
+})

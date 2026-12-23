@@ -24,38 +24,40 @@ const Inspector = __KEYFLOW_DEV_TOOLS__
   ? lazy(() => import('./dev/Inspector.tsx').then((m) => ({ default: m.Inspector })))
   : null
 
-// On demand: progress reads the curriculum, which loads the FSRS scheduler (like backup.ts).
-const ProgressPanel = lazy<ComponentType>(() =>
-  // a chunk that fails to load hides only this card, not the app
-  import('./ui/ProgressPanel.tsx').then(
-    (m) => ({ default: m.ProgressPanel }),
-    () => ({ default: () => null }),
-  ),
+// A view's file may not load (offline, or a tab left open across a deploy, whose old files are
+// gone): it says so, and a reload gets the current ones.
+const view = (load: () => Promise<ComponentType>, box = 'card load-failed') =>
+  lazy<ComponentType>(() =>
+    load().then(
+      (Loaded) => ({ default: Loaded }),
+      () => ({
+        default: () => (
+          <div className={box} role="alert" data-testid="load-failed">
+            <p>This didn’t load. Reload the page to open it.</p>
+            <button type="button" onClick={() => location.reload()}>
+              Reload
+            </button>
+          </div>
+        ),
+      }),
+    ),
+  )
+
+// On demand: progress reads the curriculum, which loads the FSRS scheduler (like backup.ts). It
+// sits inside Practice's card, so its line has no card of its own.
+const ProgressPanel = view(
+  () => import('./ui/ProgressPanel.tsx').then((m) => m.ProgressPanel),
+  'load-failed',
 )
 
 // On demand too: the library's vocabulary is the curriculum's.
-const LearnPanel = lazy<ComponentType>(() =>
-  import('./ui/LearnPanel.tsx').then(
-    (m) => ({ default: m.LearnPanel }),
-    () => ({ default: () => null }),
-  ),
-)
+const LearnPanel = view(() => import('./ui/LearnPanel.tsx').then((m) => m.LearnPanel))
 
 // On demand too: only the Song view (P5-T1) needs it.
-const SongPanel = lazy<ComponentType>(() =>
-  import('./ui/SongPanel.tsx').then(
-    (m) => ({ default: m.SongPanel }),
-    () => ({ default: () => null }),
-  ),
-)
+const SongPanel = view(() => import('./ui/SongPanel.tsx').then((m) => m.SongPanel))
 
 // On demand too: the sound lab (P6-T1), which takes the keys while it shows.
-const LabPanel = lazy<ComponentType>(() =>
-  import('./ui/LabPanel.tsx').then(
-    (m) => ({ default: m.LabPanel }),
-    () => ({ default: () => null }),
-  ),
-)
+const LabPanel = view(() => import('./ui/LabPanel.tsx').then((m) => m.LabPanel))
 
 const VIEWS: { route: Route; label: string }[] = [
   { route: 'jam', label: 'Jam' },

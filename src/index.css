@@ -2386,7 +2386,8 @@ a:hover {
   color: var(--bone-muted);
 }
 
-.drills-failed {
+.drills-failed,
+.load-failed {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
