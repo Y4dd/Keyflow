@@ -2437,6 +2437,11 @@ a:hover {
   margin-top: 16px;
 }
 
+/* the shell failed: no .shell around it to give the card its gutter */
+#root > .load-failed {
+  margin: 24px;
+}
+
 /* The key that takes a button's step, inside it (Enter, Esc): quiet on an outline, ink on yellow.
    Every button's, so a new panel's badge never falls back to the bare kbd's fill (P6-T9). */
 button kbd {

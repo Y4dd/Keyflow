@@ -9,6 +9,7 @@ import { DataPanel } from './ui/DataPanel.tsx'
 import { DayNote } from './ui/DayNote.tsx'
 import { Dock } from './ui/Dock.tsx'
 import { DrillPanel } from './ui/DrillPanel.tsx'
+import { Boundary, Failed } from './ui/Failed.tsx'
 import { GrooveNote, Mix, StopGroove } from './ui/GroovePanel.tsx'
 import { JamChart } from './ui/JamChart.tsx'
 import { KeysHelp } from './ui/KeysHelp.tsx'
@@ -24,6 +25,16 @@ import { Welcome } from './ui/Welcome.tsx'
 const Inspector = __KEYFLOW_DEV_TOOLS__
   ? lazy(() => import('./dev/Inspector.tsx').then((m) => ({ default: m.Inspector })))
   : null
+// Dev tools only too: a screen made to throw as it draws (e2e).
+const Break = __KEYFLOW_DEV_TOOLS__
+  ? lazy(() => import('./dev/Break.tsx').then((m) => ({ default: m.Break })))
+  : null
+const breakable = (at: string) =>
+  Break && (
+    <Suspense fallback={null}>
+      <Break at={at} />
+    </Suspense>
+  )
 
 // A view's file may not load (offline, or a tab left open across a deploy, whose old files are
 // gone): it says so, and a reload gets the current ones.
@@ -36,14 +47,7 @@ const view = (
     load().then(
       (Loaded) => ({ default: Loaded }),
       () => ({
-        default: () => (
-          <div className={box} role="alert" data-testid="load-failed">
-            <p>{line}</p>
-            <button type="button" onClick={() => location.reload()}>
-              Reload
-            </button>
-          </div>
-        ),
+        default: () => <Failed box={box} line={line} />,
       }),
     ),
   )
@@ -237,24 +241,29 @@ export function App() {
     <div className="shell">
       <TopBar route={route} inert={route === 'welcome'} />
       <main className="view" data-view={route ?? undefined} inert={route === 'welcome'}>
-        {route === 'jam' && <JamView />}
-        {route === 'comp' && <ChordAlong />}
-        {route === 'practice' && <PracticeView />}
-        {route === 'learn' && <LearnView />}
-        {route === 'song' && (
-          <Suspense fallback={null}>
-            <SongPanel />
-          </Suspense>
-        )}
-        {route === 'lab' && (
-          <Suspense fallback={null}>
-            <LabPanel />
-          </Suspense>
-        )}
-        {route === 'setup' && <SetupView />}
+        {/* A view that throws leaves the top bar working; another view starts afresh. */}
+        <Boundary key={route}>
+          {breakable(route ?? '')}
+          {route === 'jam' && <JamView />}
+          {route === 'comp' && <ChordAlong />}
+          {route === 'practice' && <PracticeView />}
+          {route === 'learn' && <LearnView />}
+          {route === 'song' && (
+            <Suspense fallback={null}>
+              <SongPanel />
+            </Suspense>
+          )}
+          {route === 'lab' && (
+            <Suspense fallback={null}>
+              <LabPanel />
+            </Suspense>
+          )}
+          {route === 'setup' && <SetupView />}
+        </Boundary>
       </main>
       <Dock inert={route === 'welcome'} />
       {route === 'welcome' && <Welcome />}
+      {breakable('shell')}
     </div>
   )
 }

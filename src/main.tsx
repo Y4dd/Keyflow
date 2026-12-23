@@ -1,6 +1,7 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './App.tsx'
+import { Boundary } from './ui/Failed.tsx'
 import './index.css'
 import { inputBus } from './input/bus.ts'
 import { attachComputerKeyboard } from './input/computer/keyboard.ts'
@@ -38,6 +39,9 @@ if (!root) throw new Error('Missing #root element')
 
 createRoot(root).render(
   <StrictMode>
-    <App />
+    {/* the shell itself; a view's own throw is caught in App */}
+    <Boundary>
+      <App />
+    </Boundary>
   </StrictMode>,
 )

@@ -1,6 +1,7 @@
 // Dev-only: loaded only when __KEYFLOW_DEV_TOOLS__ is true (dev server, Playwright build).
 // The production build doesn't contain this module; CI checks for "__keyflow" in dist.
 
+import { create } from 'zustand'
 import { inputBus, type InputListener } from '../input/bus.ts'
 import { fixtureToSimEvents, parseFixture } from '../input/sim/fixture.ts'
 import { createSimPlayer } from '../input/sim/player.ts'
@@ -60,6 +61,8 @@ export interface KeyflowDevApi {
   replay(fixture: unknown): Promise<void>
   /** Cancels pending sim events and releases what the sim holds. */
   stop(): void
+  /** Makes a view (its route) or the 'shell' throw as it draws, until a reload. */
+  breakDraw(at: string): void
   heldNotes(): number[]
   /** Hears every input event, replayed takes included (P1-T7); returns an unsubscribe. */
   subscribe(listener: InputListener): () => void
@@ -204,6 +207,9 @@ function pianoKey(note: number) {
   }
 }
 
+/** The screen Break.tsx makes throw, a view's route or 'shell'; it stays broken until a reload. */
+export const useBreakStore = create<{ at: string | null }>(() => ({ at: null }))
+
 declare global {
   interface Window {
     __keyflow?: KeyflowDevApi
@@ -215,6 +221,7 @@ export function installDevTools() {
     inject: (events, start) => simPlayer.play(events, start),
     replay: (fixture) => simPlayer.play(fixtureToSimEvents(parseFixture(fixture))),
     stop: () => simPlayer.stop(),
+    breakDraw: (at) => useBreakStore.setState({ at }),
     heldNotes: () => simPlayer.heldNotes(),
     subscribe: inputBus.subscribe,
     chord,
