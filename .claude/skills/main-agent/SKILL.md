@@ -33,7 +33,7 @@ Pick N (usually 3 to 5) and M (usually 60) to fit the budget (`get_usage`). Read
 ## Closing a phase
 Once every task is built, run the steps below without stopping for the user; the next phase starts within the cap. Keep `PLAN.md`'s Phases table current whenever a phase starts, closes or reopens; `npm run status` doesn't check it.
 1. **Design round:** one Impeccable audit as a task, with at most three fix tasks from it; everything else goes to `docs/backlog.md`.
-2. **Real use:** ask the user once for a backup export under `local/` and read it (`CLAUDE.md`, "Real use"); propose at most three tasks from it. Don't wait for it.
+2. **Real use:** ask the user once for a backup export under `local/` and read it (`CLAUDE.md`, "Real use"); propose at most three tasks from it. Look in the user's Downloads folder too, where the app's export lands. After Phase 13, wait for it: no new phase is planned until it shows ten practice days.
 3. **Archive:** move the decisions log to `docs/decisions/phase-N.md`. Do it sooner if `PLAN.md` nears its 12 KB cap (`check:rules` fails past it).
 4. **Clean up:** worktrees are removed as each one-shot session's report is verified (see "When a report arrives"); remove the pool workers' and any left over. Offer the user to archive the phase's finished sessions.
 5. **Next phase:** read `docs/backlog.md`, add the `Depends on:` and `**Model:**` lines, and start it. Put the phase's open questions to the user once; only the tasks whose delivery hangs on an answer wait for it.

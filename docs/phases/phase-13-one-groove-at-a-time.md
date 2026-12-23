@@ -1,6 +1,6 @@
 # Phase 13: One Groove at a Time
 
-**Status:** see `PLAN.md`. Proposed 2026-12-22. P13-T2, P13-T3 and the pause under "Done when" wait for the user's yes; P13-T1, P13-T4 and P13-T5 don't depend on it. **Depends on:** Phase 2 (the curriculum's stages), Phase 7 (Today), Phase 11 (Comp's ladder), Phase 12 (practice in the dark, Answer the groove). **Read first:** `CLAUDE.md`, [`../architecture.md`](../architecture.md), [`../learning-design.md`](../learning-design.md) (the curriculum's stages and the Instructional-design checklist).
+**Status:** see `PLAN.md`. Approved by the user 2026-12-22, the pause under "Done when" included. **Depends on:** Phase 2 (the curriculum's stages), Phase 7 (Today), Phase 11 (Comp's ladder), Phase 12 (practice in the dark, Answer the groove). **Read first:** `CLAUDE.md`, [`../architecture.md`](../architecture.md), [`../learning-design.md`](../learning-design.md) (the curriculum's stages and the Instructional-design checklist).
 
 ## Goal
 
@@ -43,7 +43,7 @@ The checks of P7-T5 and P12-T5 expired, so their defaults ship and the menus go.
 - **Automated:** the sound audit's numbers for Dry Room and Felt are the same before and after, within the noise voices' spread; a saved setting naming a removed set loads the default.
 - **Manual:** none.
 
-### P13-T2: One groove at a time (needs the user's yes)
+### P13-T2: One groove at a time
 **Depends on:** none. **Model:** Opus.
 
 Two groove sets open before the 12-key stages. This reverses part of the user's staging decision of 2026-12-03 (P2-T40, P2-T41): it keeps "one area at a time", but the area becomes a groove instead of a type of item in 12 keys.
