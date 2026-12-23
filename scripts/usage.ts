@@ -151,13 +151,14 @@ function byType(logs: readonly ReviewLog[]): string[] {
  * play row (P13-T5) either; log the groove and key with the run if the count must be per groove.
  */
 function soloAndComp(logs: readonly ReviewLog[]): string[] {
-  const rated = logs.filter((l) => !l.repeat && ['solo', 'prog'].includes(typeOf(l.item)))
-  const rows = [...new Set(rated.map((l) => l.item))].sort().map((id) => {
-    const mine = rated.filter((l) => l.item === id)
+  // a Today block's later runs are repeats (P13-T6): not rated, but a goal met on one counts
+  const runs = logs.filter((l) => (!l.repeat || l.run) && ['solo', 'prog'].includes(typeOf(l.item)))
+  const rows = [...new Set(runs.map((l) => l.item))].sort().map((id) => {
+    const mine = runs.filter((l) => l.item === id)
     const clean = mine.filter((l) => l.rating >= RATING.good && l.hintLevel === 0)
     const days = new Set(clean.map((l) => dayOf(l.at))).size
     const name = typeOf(id) === 'solo' ? ` (${SOLO_NAMES[id.slice(5)] ?? '?'})` : ''
-    return `  ${id}${name}: ${mine.length} rated, Good with no help on ${days} day${days === 1 ? '' : 's'}`
+    return `  ${id}${name}: ${mine.filter((l) => !l.repeat).length} rated, Good with no help on ${days} day${days === 1 ? '' : 's'}`
   })
   return rows.length
     ? ['Solo and comping (an exercise counts over any groove and key):', ...rows]

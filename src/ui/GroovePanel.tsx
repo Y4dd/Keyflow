@@ -417,12 +417,13 @@ export function Transport() {
   const recording = useTakesStore((s) => s.recording)
   const replaying = useTakesStore((s) => s.replaying !== null)
   const licksOpen = useLickStore((s) => s.open)
-  // the day's next block is the step once an unscored block counted here (P7-T12)
+  // the day has the step once an unscored block counted here (P7-T12) or a run ended in one (P13-T6)
   const dayStep = useDayStep(route ?? '')
   useEffect(() => {
-    // a Play just pressed to stop keeps focus, and would take Enter from the day's step
+    // a Play or Record just pressed keeps focus, and would take Enter from the day's step
     const f = document.activeElement
-    if (dayStep && f instanceof HTMLElement && f.matches('.transport-play')) f.blur()
+    if (dayStep && f instanceof HTMLElement && f.matches('.transport-play, .transport-record'))
+      f.blur()
   }, [dayStep])
   const lickPass = useLickStore((s) => s.passing)
   const locked = useLocked()
@@ -458,9 +459,9 @@ export function Transport() {
       // With sound off, the press only starts it (attachAudioUnlock): Play comes next.
       if (useAudioStore.getState().status !== 'running') return
       e.preventDefault()
+      const dayStep = today.enter(location.hash.slice(2)) // P7-T12, P13-T6
       if (useGrooveStore.getState().playing) groove.stop()
-      else if (today.offer(location.hash.slice(2)))
-        today.run() // the day's next block, the top line's step (P7-T12)
+      else if (dayStep) dayStep()
       else if (useLickStore.getState().open)
         licks.play() // the Licks panel's step (P6-T4)
       else groove.play()

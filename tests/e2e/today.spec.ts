@@ -2,8 +2,8 @@ import { expect, test, type Page } from '@playwright/test'
 import { expectViewFitsEverywhere } from './fit.ts'
 
 // The Today screen (P7-T2): Practice's start screen runs a day of blocks for the minutes chosen,
-// Core here, then each Apply block in its mode, back to Today with its result, the next block the
-// one step. The plans themselves are unit-tested (src/practice/today.test.ts), the modes' entry
+// Core here, then each Apply block in its mode, where a run's result shows with Again and Next
+// beside it until the block ends (P13-T6). The plans themselves are unit-tested (src/practice/today.test.ts), the modes' entry
 // points in apply.spec.ts. Browsers are muted.
 
 type SimEvent = Record<string, unknown> & { kind: string; at?: number }
@@ -20,7 +20,8 @@ interface DevApi {
       attempt: { ms: number | null; hintLevel: number; wrongNotes: number },
       now?: number,
     ): Promise<unknown>
-    logs(id: string): Promise<{ rating: number; hintLevel: number }[]>
+    get(id: string): Promise<{ card: { dueAt: Date; reps: number } } | undefined>
+    logs(id: string): Promise<{ rating: number; hintLevel: number; repeat?: true; run?: true }[]>
   }
 }
 type DevWindow = Window & { __keyflow?: DevApi }
@@ -58,6 +59,44 @@ async function playCore(page: Page) {
     await expect(page.getByTestId('drill-result')).toContainText('Right')
   }
   await expect(page.getByTestId('session-done')).toBeVisible()
+}
+
+async function startSound(page: Page) {
+  await page.locator('.view').click({ position: { x: 5, y: 5 } }) // any press starts sound
+  await expect(page.getByTestId('audio-status')).toHaveAttribute('data-status', 'running')
+}
+
+/** Plays `bars` (each bar's notes, held half of it) into the run now starting, at `bpm`. */
+async function playBars(page: Page, bpm: number, bars: number[][]) {
+  const origin = await page
+    .waitForFunction(() => (window as DevWindow).__keyflow!.groove.runOrigin())
+    .then((h) => h.jsonValue())
+  const bar = (4 * 60_000) / bpm
+  const events = bars.flatMap((notes, b) =>
+    notes.flatMap((note) => [
+      { kind: 'noteOn', note, velocity: 0.6, at: (b + 1) * bar + 20 },
+      { kind: 'noteOff', note, at: (b + 1) * bar + bar / 2 },
+    ]),
+  )
+  await page.evaluate(
+    ([events, origin]) => void (window as DevWindow).__keyflow!.inject(events, origin),
+    [events, origin!] as const,
+  )
+}
+const eight = (...bars: number[][]) => Array.from({ length: 8 }, (_, b) => bars[b % bars.length]!)
+
+/** Starts the day and opens its block titled `title`, skipping what comes before it. */
+async function openBlock(page: Page, title: RegExp) {
+  await card(page).getByRole('button', { name: 'Start today’s session' }).click()
+  await expect(page.getByTestId('drill-prompt')).toBeVisible()
+  await page.keyboard.press('Escape')
+  const next = card(page).getByRole('button', { name: /^Next: / })
+  while (!title.test((await next.textContent())!)) {
+    const was = await next.textContent()
+    await card(page).getByRole('button', { name: 'Skip it' }).click()
+    await expect(next).not.toHaveText(was!)
+  }
+  await next.click()
 }
 
 async function minutes(page: Page, m: number) {
@@ -134,9 +173,15 @@ test('a 15-minute day runs Core, then its solo block in Jam, and ends; the minut
         { kind: 'noteOff', note: 64, at: 750 },
       ]),
   )
-  // the run recorded: back to Today, its result said, the day over
-  await expect(page).toHaveURL(/#\/practice$/, { timeout: 30_000 })
-  await expect(line(page)).toContainText('Three-note solo')
+  // the goal is met: the block stays in Jam with its result, and Enter ends the day (P13-T6)
+  const step = page.getByTestId('block-step')
+  await expect(step.getByRole('button', { name: 'Finish today' })).toHaveClass(/primary/)
+  await expect(step.getByRole('button', { name: 'Again' })).toBeVisible()
+  await expect(page.getByTestId('exercise-result')).toContainText('Help on the keys was on')
+  await expect(page.getByTestId('exercise-land')).toContainText('phrases ended on')
+  await expect(page).toHaveURL(/#\/jam$/)
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL(/#\/practice$/)
   await expect(line(page)).toContainText('That’s today.')
   for (const li of await blocks(page).all()) await expect(li).toHaveAttribute('data-state', 'done')
   // help shown during the run is its hint level, which holds it at Hard (P12-T1)
@@ -145,12 +190,100 @@ test('a 15-minute day runs Core, then its solo block in Jam, and ends; the minut
   )
   expect(logged).toHaveLength(1)
   expect(logged[0]).toMatchObject({ rating: 2, hintLevel: 3 })
-  await expect(line(page)).toContainText('Help on the keys was on')
 
   // free Jam keeps the saved level: lit, and no Show the keys
   await page.evaluate(() => (location.hash = '#/jam'))
   await expect.poll(() => key(page, 62).then((k) => k?.tier && !k.lit)).toBeTruthy()
   await expect(page.getByRole('button', { name: 'Show the keys' })).toHaveCount(0)
+})
+
+// P13-T6: a block lasts until its goal is met or its minutes are up, and only its first run is rated
+test('a missed solo offers Again, a met one Next; later runs are repeats, the keys dark', async ({
+  page,
+}) => {
+  test.setTimeout(120_000)
+  await minutes(page, 60)
+  await openBlock(page, /Three-note solo/)
+  await expect(page).toHaveURL(/#\/jam$/)
+  await startSound(page)
+  await page.getByTestId('groove').getByLabel('Tempo').fill('140')
+  const step = page.getByTestId('block-step')
+  const again = step.getByRole('button', { name: 'Again' })
+  const next = step.getByRole('button', { name: /^Next: / })
+  const result = page.getByTestId('exercise-result')
+  const land = page.getByTestId('exercise-land')
+  const item = () => page.evaluate(() => (window as DevWindow).__keyflow!.items.get('solo:three'))
+  const logs = () => page.evaluate(() => (window as DevWindow).__keyflow!.items.logs('solo:three'))
+  await expect(step).toHaveCount(0) // no run yet
+
+  // five notes, not three: missed
+  await page.getByRole('button', { name: 'Record', exact: true }).click()
+  await playBars(page, 140, eight([62, 65, 67], [69, 72]))
+  await expect(result).toHaveAttribute('data-met', 'false', { timeout: 30_000 })
+  // Three-note solo's question comes first; Enter skips it, and the two buttons come
+  await expect(land).toHaveText('Which did you land on most? Play it.')
+  await expect(again).toBeHidden()
+  await page.keyboard.press('Enter')
+  await expect(land).toHaveCount(0)
+  await expect(again).toHaveClass(/primary/)
+  await expect(next).toBeVisible()
+  await expect(page.locator('button.primary')).toHaveCount(1)
+  await expect(result).toContainText('Keep to')
+  await expectViewFitsEverywhere(page, 'with a solo’s result')
+  await expect(page).toHaveURL(/#\/jam$/)
+  await expect.poll(logs).toHaveLength(1)
+  const due = (await item())!.card.dueAt
+  await expect.poll(() => key(page, 62)).toMatchObject({ tier: null, lit: false })
+
+  // Enter goes again: a run stopped early changes nothing, and both buttons come back
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('button', { name: 'Save take' })).toBeVisible()
+  await page.keyboard.press('Enter')
+  await expect(again).toHaveClass(/primary/)
+  await expect(next).toBeVisible()
+  await page.keyboard.press('Enter')
+  await playBars(page, 140, eight([62, 65, 67]))
+  await expect.poll(() => key(page, 62)).toMatchObject({ tier: null, lit: false })
+  await expect(result).toHaveAttribute('data-met', 'true', { timeout: 30_000 })
+  await page.keyboard.press('Enter') // the question
+  await expect(next).toHaveClass(/primary/)
+  await expect(again).toBeVisible()
+  await expect(page.locator('button.primary')).toHaveCount(1)
+  // the second run is a repeat: logged, and the card stays as the first left it
+  await expect.poll(logs).toHaveLength(2)
+  expect((await logs()).map((l) => [l.rating, !!l.repeat, !!l.run])).toEqual([
+    [1, false, false],
+    [3, true, true],
+  ])
+  expect((await item())!.card).toMatchObject({ dueAt: due, reps: 1 })
+  await expect.poll(() => key(page, 62)).toMatchObject({ tier: null, lit: false })
+
+  // Next opens the day's next block from here, with no result yet
+  await page.keyboard.press('Enter')
+  await expect(page.getByTestId('day-block')).toHaveText(/^Today, block 3 of /)
+  await expect(step).toHaveCount(0)
+})
+
+test('leaving after a run ticks the block, and leaves the learner where they went', async ({
+  page,
+}) => {
+  test.setTimeout(90_000)
+  await minutes(page, 15)
+  await openBlock(page, /Three-note solo/)
+  await expect(page).toHaveURL(/#\/jam$/)
+  await startSound(page)
+  await page.getByTestId('groove').getByLabel('Tempo').fill('140')
+  await page.getByRole('button', { name: 'Record', exact: true }).click()
+  await playBars(page, 140, eight([62, 65, 67], [69, 72]))
+  await expect(page.getByTestId('exercise-result')).toHaveAttribute('data-met', 'false', {
+    timeout: 30_000,
+  })
+  await page.evaluate(() => (location.hash = '#/learn')) // the question still waiting
+  await expect(page.getByTestId('exercise-result')).toHaveCount(0)
+  await expect(page).toHaveURL(/#\/learn$/)
+  await page.evaluate(() => (location.hash = '#/practice'))
+  await expect(blocks(page).nth(1)).toHaveAttribute('data-state', 'done')
+  await expect(line(page)).toContainText('That’s today.')
 })
 
 test('ending Core early leaves it next; a skip moves on, and Enter takes the step', async ({
@@ -287,43 +420,75 @@ test('the Comp block opens the groove’s progression at Roots, and an In time r
   await page.waitForFunction(() => (window as DevWindow).__keyflow !== undefined)
   await minutes(page, 30)
   await expect(blocks(page).nth(2)).toContainText('Comp the Dorian funk vamp in D')
-  await card(page).getByRole('button', { name: 'Start today’s session' }).click()
-  await expect(page.getByTestId('drill-prompt')).toBeVisible()
-  await page.keyboard.press('Escape')
-  await card(page).getByRole('button', { name: 'Skip it' }).click() // Core
-  await card(page).getByRole('button', { name: 'Skip it' }).click() // the solo block
-  await card(page)
-    .getByRole('button', { name: /^Next: Comp the Dorian funk vamp in D/ })
-    .click()
+  await openBlock(page, /Comp the Dorian funk vamp in D/)
   await expect(page).toHaveURL(/#\/comp$/)
   await expect(page.getByRole('combobox', { name: 'Chords' })).toHaveValue('dorian-vamp')
   await expect(page.getByRole('radio', { name: 'Roots', exact: true })).toBeChecked()
 
-  await page.getByRole('radio', { name: 'In time', exact: true }).check()
-  await page.locator('.view').click({ position: { x: 5, y: 5 } }) // any press starts sound
-  await expect(page.getByTestId('audio-status')).toHaveAttribute('data-status', 'running')
-  const bpm = 140
-  await page.getByTestId('groove').getByLabel('Tempo').fill(String(bpm))
+  await startSound(page)
+  await page.getByTestId('groove').getByLabel('Tempo').fill('140')
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
   await page.keyboard.press('Enter')
-  const origin = await page
-    .waitForFunction(() => (window as DevWindow).__keyflow!.groove.runOrigin())
-    .then((h) => h.jsonValue())
-  // Dm7 and G7 by turns, a bar each, after the count-in
-  const bar = (4 * 60_000) / bpm
-  const events = Array.from({ length: 8 }, (_, b) =>
-    (b % 2 ? [59, 65, 67, 74] : [60, 65, 69, 74]).flatMap((note) => [
-      { kind: 'noteOn', note, velocity: 0.6, at: (b + 1) * bar + 20 },
-      { kind: 'noteOff', note, at: (b + 1) * bar + bar / 2 },
-    ]),
-  ).flat()
-  await page.evaluate(
-    ([events, origin]) => void (window as DevWindow).__keyflow!.inject(events, origin),
-    [events, origin!] as const,
-  )
+  // each chord's root on its change, Dm7 then G7: a clean Roots pass, which moves the ladder on
+  // inside the block (P13-T6), and the button names the step it plays
+  await playBars(page, 140, eight([62], [55]))
+  const step = page.getByTestId('block-step')
+  await expect(step.getByRole('button', { name: 'Play Shells' })).toHaveClass(/primary/, {
+    timeout: 30_000,
+  })
+  await expect(step.getByRole('button', { name: /^Next: |^Finish today/ })).toBeVisible()
+  await expect(page.locator('button.primary')).toHaveCount(1)
+  await expect(page.getByTestId('along-result')).toContainText('All 8 chords, no waiting.')
+  await expectViewFitsEverywhere(page, 'with a ladder step’s result')
   const logs = () =>
     page.evaluate(() => (window as DevWindow).__keyflow!.items.logs('prog:dorian-vamp:D'))
-  await expect.poll(logs, { timeout: 30_000 }).toHaveLength(1)
+  expect(await logs()).toHaveLength(0)
+
+  await page.getByRole('radio', { name: 'In time', exact: true }).check()
+  const run = step.getByRole('button', { name: 'Play In time' })
+  await expect(run).toHaveClass(/primary/)
+  await run.click()
+  // Dm7 and G7 by turns, a bar each: rated Good, so the block's goal is met
+  await playBars(page, 140, eight([60, 65, 69, 74], [59, 65, 67, 74]))
+  await expect(step.getByRole('button', { name: /^Next: |^Finish today/ })).toHaveClass(/primary/, {
+    timeout: 30_000,
+  })
+  await expect(step.getByRole('button', { name: 'Again' })).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Again in / })).toHaveCount(0) // two buttons, not three
+  // the longest line a run can get, with the ramp's
+  await page.getByTestId('along-result').evaluate((e) => {
+    e.lastChild!.textContent =
+      ' Play Dm7 in bars 1, 3 and 5 rootless: F A C E from the 3rd, or C E F A from the 7th. Stays at 84 BPM until a cleaner run.'
+  })
+  await expectViewFitsEverywhere(page, 'with a rated run’s longest result')
+  await expect.poll(logs).toHaveLength(1)
+})
+
+test('a lick block’s pass from memory offers its button and Next (P13-T6)', async ({ page }) => {
+  test.setTimeout(90_000)
+  await page.evaluate(async () => {
+    const good = { ms: null, hintLevel: 0, wrongNotes: 0 }
+    const { record } = (window as DevWindow).__keyflow!.items
+    await record('lick:pocket-pickup:E', 3, good, Date.now() - 30 * 86_400_000)
+  })
+  await page.reload()
+  await page.waitForFunction(() => (window as DevWindow).__keyflow !== undefined)
+  await minutes(page, 60)
+  await openBlock(page, /Pocket pickup in E/)
+  await expect(page).toHaveURL(/#\/jam$/)
+  await startSound(page)
+  const panel = page.getByTestId('licks')
+  const step = page.getByTestId('block-step')
+  await panel.getByRole('button', { name: /^Play from memory/ }).click()
+  await playBars(page, 108, [[71]]) // one key of eight: missed
+  await expect(panel.getByTestId('lick-line')).toContainText('From memory: not yet.', {
+    timeout: 20_000,
+  })
+  // the block's Again says what the next pass is, in the pass's own button's place
+  await expect(step.getByRole('button', { name: /^Play along at / })).toHaveClass(/primary/)
+  await expect(step.getByRole('button', { name: /^Next: |^Finish today/ })).toBeVisible()
+  await expect(page.locator('button.primary')).toHaveCount(1)
+  await expectViewFitsEverywhere(page, 'with a lick’s result')
 })
 
 test('an unscored block offers the next one in its mode, and the day can end there (P7-T12)', async ({

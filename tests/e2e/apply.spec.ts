@@ -3,8 +3,8 @@ import { expectViewFitsEverywhere } from './fit.ts'
 
 // Apply with today's material (P7-T3): a Today block's `opens` (src/practice/today.ts) opens its
 // mode already set to the block's scale, chords or lick; an attempt records as the mode always
-// records it, and the caller hears how it ended, here by going back to Practice. The plans
-// themselves are unit-tested (src/practice/today.test.ts). Browsers are muted.
+// records it, the mode stays (P13-T6), and the caller hears how the block ended once it's left,
+// here by going to Practice. The plans themselves are unit-tested (src/practice/today.test.ts). Browsers are muted.
 
 type Opens =
   | {
@@ -30,7 +30,7 @@ const logs = (page: Page, id: string) =>
   page.evaluate((id) => (window as DevWindow).__keyflow!.items.logs(id), id)
 const ended = (page: Page) => page.evaluate(() => (window as DevWindow).__ended ?? null)
 
-/** From Practice, as Today will: opens the block, and goes back to Practice when it ends. */
+/** From Practice, as Today does: opens the block, and goes back to Practice when it ends. */
 async function applyFromPractice(page: Page, opens: Opens) {
   await page.goto('/#/practice')
   await page.waitForFunction(() => (window as DevWindow).__keyflow !== undefined)
@@ -42,6 +42,14 @@ async function applyFromPractice(page: Page, opens: Opens) {
       location.hash = '#/practice'
     })
   }, opens)
+}
+
+/** Leaves the block's mode, which ends it, and says how it ended. */
+async function leave(page: Page) {
+  expect(await ended(page)).toBeNull() // no run ends a block by itself (P13-T6)
+  await page.evaluate(() => (location.hash = '#/practice'))
+  await expect.poll(() => ended(page)).not.toBeNull()
+  return ended(page)
 }
 
 async function startSound(page: Page) {
@@ -67,7 +75,7 @@ async function playBars(page: Page, bpm: number, bars: number, notes: number[][]
   )
 }
 
-test('a soloing exercise opens in today’s key and scale, records its run, and returns', async ({
+test('a soloing exercise opens in today’s key and scale, records its run, and stays', async ({
   page,
 }) => {
   test.setTimeout(90_000)
@@ -95,22 +103,20 @@ test('a soloing exercise opens in today’s key and scale, records its run, and 
   await groove.getByLabel('Tempo').fill('140')
   await groove.getByRole('button', { name: 'Record', exact: true }).click()
   await playBars(page, 140, 8, [[64, 67, 69]]) // E, G, A: three notes
-  // Three-note solo's question (P12-T3), left unanswered: it goes, and the block still ends
+  // Three-note solo's question (P12-T3), left unanswered as the view is left: the run still counts
   await expect(page.getByTestId('exercise-land')).toHaveText(
     'Which did you land on most? Play it.',
     { timeout: 30_000 },
   )
-  await expect(page).toHaveURL(/#\/practice$/, { timeout: 30_000 })
-  expect(await ended(page)).toBe('recorded')
   // the block's keys were dark and Show the keys wasn't pressed: no help, Good (P12-T1)
-  expect(await logs(page, 'solo:three')).toEqual([
-    expect.objectContaining({ rating: 3, hintLevel: 0 }),
-  ])
+  await expect
+    .poll(() => logs(page, 'solo:three'))
+    .toEqual([expect.objectContaining({ rating: 3, hintLevel: 0 })])
+  await expect(page).toHaveURL(/#\/jam$/)
+  expect(await leave(page)).toBe('practised')
 })
 
-test('a comp run opens on today’s progression in its key, records, and returns', async ({
-  page,
-}) => {
+test('a comp run opens on today’s progression in its key, records, and stays', async ({ page }) => {
   test.setTimeout(90_000)
   await applyFromPractice(page, { route: 'comp', grooveId: VAMP, tonic: 4, prog: 'dorian-vamp' })
   await expect(page).toHaveURL(/#\/comp$/)
@@ -129,16 +135,16 @@ test('a comp run opens on today’s progression in its key, records, and returns
     [62, 67, 71, 76],
     [61, 67, 69, 76],
   ])
-  await expect(page).toHaveURL(/#\/practice$/, { timeout: 30_000 })
-  expect(await ended(page)).toBe('recorded')
   // dark keys, no Show the keys: no help on the run (P12-T1)
-  expect(await logs(page, 'prog:dorian-vamp:E')).toEqual([
-    expect.objectContaining({ hintLevel: 0 }),
-  ])
+  await expect
+    .poll(() => logs(page, 'prog:dorian-vamp:E'), { timeout: 30_000 })
+    .toEqual([expect.objectContaining({ hintLevel: 0 })])
+  await expect(page).toHaveURL(/#\/comp$/)
+  expect(await leave(page)).toBe('practised')
 })
 
 // P11-T7: a new progression's block counts a ladder pass, so the smaller steps count for the day
-test('a new progression opens at Roots, and a Roots pass played to its end ends the block', async ({
+test('a new progression opens at Roots, and a Roots pass played to its end counts', async ({
   page,
 }) => {
   test.setTimeout(90_000)
@@ -148,7 +154,7 @@ test('a new progression opens at Roots, and a Roots pass played to its end ends 
   await startSound(page)
   await page.getByTestId('groove').getByLabel('Tempo').fill('140')
   const play = page.getByTestId('groove').locator('.transport-play')
-  // a pass stopped part way is starting again, not the block's end
+  // a pass stopped part way is starting again, not a run
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
   await page.keyboard.press('Enter')
   await expect(play).toHaveAttribute('data-on', 'true')
@@ -158,9 +164,12 @@ test('a new progression opens at Roots, and a Roots pass played to its end ends 
   // each chord's root on its change, Em7 then A7: the pass plays to its end with no wait
   await page.keyboard.press('Enter')
   await playBars(page, 140, 8, [[64], [57]])
-  await expect(page).toHaveURL(/#\/practice$/, { timeout: 30_000 })
-  expect(await ended(page)).toBe('played')
-  expect(await logs(page, 'prog:dorian-vamp:E')).toHaveLength(0) // practice: nothing rated
+  // the next step inside the block (P13-T6), with nothing rated
+  await expect(page.getByRole('radio', { name: 'Shells', exact: true })).toBeChecked({
+    timeout: 30_000,
+  })
+  expect(await leave(page)).toBe('practised')
+  expect(await logs(page, 'prog:dorian-vamp:E')).toHaveLength(0)
 })
 
 test('with no progression, Comp opens on the groove’s own chords, unscored, and returns', async ({
@@ -184,7 +193,7 @@ test('with no progression, Comp opens on the groove’s own chords, unscored, an
   expect(await logs(page, 'prog:dorian-vamp:E')).toHaveLength(0)
 })
 
-test('a lick opens in Licks in today’s key, records its from-memory pass, and returns', async ({
+test('a lick opens in Licks in today’s key, records its from-memory pass, and stays', async ({
   page,
 }) => {
   test.setTimeout(90_000)
@@ -219,9 +228,9 @@ test('a lick opens in Licks in today’s key, records its from-memory pass, and 
     ([events, origin]) => void (window as DevWindow).__keyflow!.inject(events, origin),
     [events, origin!] as const,
   )
-  await expect(page).toHaveURL(/#\/practice$/, { timeout: 20_000 })
-  expect(await ended(page)).toBe('recorded')
-  expect(await logs(page, 'lick:pocket-pickup:E')).toHaveLength(1)
+  await expect.poll(() => logs(page, 'lick:pocket-pickup:E'), { timeout: 20_000 }).toHaveLength(1)
+  await expect(page).toHaveURL(/#\/jam$/)
+  expect(await leave(page)).toBe('practised')
 })
 
 test('Match a sound opens on its step, and leaving ends a block unrecorded', async ({ page }) => {
@@ -236,9 +245,10 @@ test('Match a sound opens on its step, and leaving ends a block unrecorded', asy
   expect(await ended(page)).toBe('left')
 })
 
-// P12-T9: a Today block's result fits at 1280×720 (and 1536×730), Show the keys still in the
-// transport: Three-note solo's two-line verdict with its question, and Answer the groove's.
-/** Opens a block as Today does and stays in its mode, as a learner reading the result does. */
+// P12-T9: a result over its take fits at 1280×720 (and 1536×730), as Jam shows it outside a day
+// (a Today block's own is in today.spec.ts, P13-T6), Show the keys in the transport: Three-note
+// solo's two-line verdict with its question, and Answer the groove's.
+/** Opens a block without the day around it, so its take stays in view under the result. */
 async function openBlock(page: Page, opens: Opens) {
   await page.setViewportSize({ width: 1280, height: 720 })
   await page.goto('/#/practice')
@@ -264,7 +274,9 @@ async function expectVerdictShown(page: Page) {
   expect(r!.y + r!.height).toBeLessThanOrEqual(card!.y + card!.height)
 }
 
-test('a Today Three-note result and its question fit, the verdict on screen', async ({ page }) => {
+test('a Three-note result and its question fit over the take, the verdict on screen', async ({
+  page,
+}) => {
   test.setTimeout(90_000)
   await openBlock(page, {
     route: 'jam',
@@ -284,7 +296,7 @@ test('a Today Three-note result and its question fit, the verdict on screen', as
   await expectVerdictShown(page)
 })
 
-test('a Today Answer the groove result fits, the verdict on screen', async ({ page }) => {
+test('an Answer the groove result fits over the take, the verdict on screen', async ({ page }) => {
   test.setTimeout(90_000)
   await openBlock(page, {
     route: 'jam',

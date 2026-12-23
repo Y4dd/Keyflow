@@ -1,4 +1,4 @@
-import { DayPlace } from './DayNote.tsx'
+import { BlockStep, DayPlace } from './DayNote.tsx'
 import { useEffect, useRef, useState } from 'react'
 import { spansOf, type ChordSpan, type RhythmPattern } from '../analysis/comping.ts'
 import { harmonyAt, PPQ, STEPS_PER_BEAT, type Groove } from '../grooves/groove.ts'
@@ -8,6 +8,7 @@ import { nextProgKey, PROGRESSIONS, progOf } from '../music/progressions.ts'
 import { chordSymbol, keyName, noteNames, numeralText } from '../music/spelling.ts'
 import { RUN, STEP_NAMES, stepsFor } from '../practice/comprun.ts'
 import { useAudioStore } from '../state/audio.ts'
+import { useTodayStore } from '../state/today.ts'
 import { compRun, useCompRunStore, type CompRunState } from '../state/comprun.ts'
 import { CHART_ID } from '../grooves/chart.ts'
 import { grooveFor } from '../grooves/library.ts'
@@ -78,6 +79,8 @@ function loopOf(): Loop {
 export function ChordAlong() {
   // a finished run's result, once (not per note): it takes the head row's place (P3-T16)
   const result = useCompRunStore((s) => (s.running ? null : s.result))
+  const step = useGrooveStore((s) => s.step)
+  const inBlock = useInBlock()
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const nowRef = useRef<HTMLSpanElement>(null)
   const rnRef = useRef<HTMLSpanElement>(null)
@@ -292,7 +295,7 @@ export function ChordAlong() {
     <section className="chord-along" aria-label="Chord along" data-testid="chord-along">
       <RunRow />
       <StepRow />
-      <div className="along-head">
+      <div className="along-head" data-block={inBlock || undefined}>
         {/* hidden, not unmounted: the lane's frames write to them */}
         <p className="along-now" aria-live="polite" aria-atomic="true" hidden={!!result}>
           <span ref={nowRef} className="along-chord" data-testid="along-now" />
@@ -305,6 +308,11 @@ export function ChordAlong() {
           <span ref={beatsRef} className="along-beats" data-testid="along-beats" />
         </p>
         <RunResult result={result} />
+        <BlockStep
+          route="comp"
+          // a clean pass moved the ladder on, or a step was picked: say which one plays
+          again={result && !result.next ? 'Again' : `Play ${STEP_NAMES[step]}`}
+        />
       </div>
       <div className="along-lane">
         <canvas ref={canvasRef} aria-hidden="true" />
@@ -445,6 +453,12 @@ const ABOUT = {
 /** A disabled control's reason first, then what it does. */
 const why = (reason: string | false, text: string) => (reason ? `${reason} ${text}` : text)
 
+/** A scored Today block is open here (P13-T6): its result shows larger, with Again and Next. */
+const useInBlock = () => {
+  const open = useTodayStore((s) => s.open === 'comp')
+  return useGrooveStore((s) => s.prog !== null) && open
+}
+
 /**
  * The run's row: which chords to comp (the groove's own, or a progression from the library as a
  * scored run in the transport's key, a due one marked and opened in its due key). A finished run's
@@ -464,6 +478,7 @@ function RunRow() {
   const done = useCompRunStore((s) => !s.running && s.result?.rating != null)
   const tonic = useGrooveStore((s) => s.tonic)
   const stop = locked && ABOUT.locked
+  const inBlock = useInBlock()
   // after a run, the same progression in the next key (the backlog's power user): one press, no menus
   const mode = PROGRESSIONS.find((p) => p.id === prog)?.mode
   const next = nextProgKey(tonic)
@@ -582,7 +597,7 @@ function RunRow() {
         />
       </span>
       <DayPlace route="comp" />
-      {done && mode && (
+      {done && mode && !inBlock && (
         // outlined, not yellow: Play (the same key again) stays the one next step
         <button
           type="button"

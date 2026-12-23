@@ -117,7 +117,7 @@ Free jams, Comp on a groove's own chords, song play and blocks left early log no
 - **The backup reads every table at once** instead of one after another: once in a full Firefox run the read's transaction closed between two tables. It didn't come back in 80 repeats of that test, so the cause is a best guess.
 - **Known limits:** keys played with no groove or song running aren't counted. A rated `solo:` run still leaves no groove or key anywhere, so "Done when" line 2 counts any groove.
 
-### P13-T6: A Today block lasts until you've practised
+### P13-T6: A Today block lasts until you've practised [built 2026-12-23, manual check pending]
 **Depends on:** P13-T3. **Model:** Opus.
 
 Today ends an Apply block at its first logged run, about 20 seconds into a block planned for 8 to 14 minutes, and a missed goal gets the same tick as a met one. The learner gets one attempt and no correction. This reverses P7-T2's return to Practice after one run.
@@ -129,6 +129,16 @@ Today ends an Apply block at its first logged run, about 20 seconds into a block
 - Update `docs/manual-tests/P12-T1.md` if its step no longer matches.
 - **Automated:** e2e through the simulated source: a missed Three-note solo stays in Jam with its advice and Again on Enter; a met one puts Next on Enter; a second run adds a repeat and leaves the card's due date alone; leaving after a run ticks the block; the keys stay dark across runs.
 - **Manual:** one taste step: the result and its two buttons, read from the stand.
+
+**Built:** `apply.open` (`src/state/apply.ts`) now reports each run (`onRun`, met or not) apart from the block's end, and `src/state/today.ts` keeps the block open with its step, `again` or `next` (`nextIsStep` in `src/practice/blockStep.ts`). `BlockStep` (`src/ui/DayNote.tsx`) is the two buttons in all three panels; `today.enter(route)` is the one place that says what Enter does for the day.
+- **The minutes are read as a run ends,** not by a timer, so the yellow button never changes while you read it. Once Next is the step it stays, even if a later run misses.
+- **Rated once per item, not once per block:** a run of the same item is a repeat, but another key or exercise picked inside the block gets its own rating, or it would have a log with no card (`src/state/blockRuns.ts`).
+- **A run's repeat is marked `run`** in its log, because Answer the groove already logs each answer as a `repeat`: without it one good answer would count as a met goal in `npm run usage`, and a whole run as one answer when the next call's length is chosen.
+- **A Comp ladder step played to its end counts as practice,** as in P11-T7: leaving after one ticks the block. A clean one moves the ladder on and the button names the step it plays ("Play Shells"); In time is where the goal is.
+- **The question first:** the two buttons come once Three-note solo's question is answered or has gone, and Enter skips it. The answer stays with the result instead of going after 2.5 seconds.
+- **The result takes the take's place** in Jam (no roll or stats in a block), the head row in Comp and the foot in Licks, its first words at prompt size and the suggestion at result size: a whole verdict at prompt size would run to five lines. Comp and Licks share the view with a lane or a grid, so theirs is 36px at 1280×720. A lick's Again is its ladder's next pass, in the pass button's place. Comp's "Again in E♭ minor" is hidden in a block, so there are two buttons, not three.
+- **On the last block Next reads "Finish today"** and goes to Practice. Practice no longer repeats a block's verdict, which also ends P13-T3's leftover overflow.
+- **Known limit:** a run stopped early, or a groove only played along to, starts no buttons before the block's first run; P13-T7 gives the first start its yellow button.
 
 ### P13-T7: The yellow button starts the exercise
 **Depends on:** P13-T6. **Model:** Opus.

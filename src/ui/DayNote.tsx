@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { today, useTodayStore } from '../state/today.ts'
-import { useSays } from './useDayStep.ts'
+import { useReady, useSays } from './useDayStep.ts'
 
 /**
  * While a Today block is open in Jam or Comp, its place in the day, muted in the mode's own row
@@ -19,6 +19,39 @@ export function DayPlace({ route }: { route: 'jam' | 'comp' }) {
         {at}
       </span>
     )
+  )
+}
+
+/**
+ * The two buttons beside a Today block's result (P13-T6): Again, and the day's next block. The
+ * step (today.ts) is yellow and Enter's. While anything plays or Three-note solo's question waits
+ * they hide but keep their room. `again` names a run that isn't the last one again: Comp's or a
+ * lick's next step.
+ */
+export function BlockStep({ route, again = 'Again' }: { route: 'jam' | 'comp'; again?: string }) {
+  const step = useTodayStore((s) => (s.open === route ? s.step : null))
+  const ready = useReady(route)
+  if (step === null) return null
+  const next = today.after(1)
+  const button = (is: 'again' | 'next', label: string, onClick: () => void) => (
+    <button
+      type="button"
+      className={step === is ? 'primary' : undefined}
+      aria-keyshortcuts={step === is ? 'Enter' : undefined}
+      onClick={(e) => {
+        e.currentTarget.blur() // Enter then stops the run it starts
+        onClick()
+      }}
+    >
+      <span className="day-note-next">{label}</span>
+      {step === is && <kbd aria-hidden="true">Enter</kbd>}
+    </button>
+  )
+  return (
+    <div className="block-step" data-testid="block-step" data-held={!ready || undefined}>
+      {button('again', again, today.again)}
+      {button('next', next ? `Next: ${next.title}` : 'Finish today', today.goOn)}
+    </div>
   )
 }
 

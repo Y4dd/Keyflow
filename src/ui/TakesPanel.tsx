@@ -1,4 +1,4 @@
-import { DayPlace } from './DayNote.tsx'
+import { BlockStep, DayPlace } from './DayNote.tsx'
 import {
   useEffect,
   useId,
@@ -38,7 +38,8 @@ import { loadItems, type StoredTake } from '../storage/db.ts'
 import { useAudioStore } from '../state/audio.ts'
 import { grooveOf, useGrooveStore } from '../state/groove.ts'
 import { songTitle } from '../state/song.ts'
-import { canReplay, takes, useTakesStore } from '../state/takes.ts'
+import { canReplay, takes, useTakesStore, type TakesState } from '../state/takes.ts'
+import { today, useTodayStore } from '../state/today.ts'
 import { cantCut, lastBar, pickBar, type Cut } from '../analysis/phrase.ts'
 import { barAtX, drawRoll, noteLabel, type RollFocus } from './canvas/roll.ts'
 import { LickCut } from './LickCut.tsx'
@@ -328,8 +329,6 @@ function Tip({
   cutting: boolean
 }) {
   const result = useTakesStore((s) => (s.result?.take === take.id ? s.result : null))
-  const land = useTakesStore((s) => s.land) // Three-note solo's question, then its answer (P12-T3)
-  const name = EXERCISES.find((e) => e.id === result?.exercise)?.name
   return (
     <>
       {said !== null ? (
@@ -337,22 +336,7 @@ function Tip({
           {said}
         </p>
       ) : result ? (
-        <p
-          className="take-tip take-verdict"
-          data-testid="exercise-result"
-          data-met={result.met}
-          data-held={cutting || undefined}
-        >
-          <strong>
-            {name}: {result.met ? 'met' : 'not yet'}.
-          </strong>{' '}
-          {result.text}
-          {land && (
-            <span className="take-land" data-testid="exercise-land">
-              {land}
-            </span>
-          )}
-        </p>
+        <Verdict result={result} held={cutting} />
       ) : (
         <p className="take-tip" data-held={cutting || undefined}>
           {suggestionText(a.suggestion, take, a.names)}
@@ -626,6 +610,55 @@ function ExerciseRow({ recording }: { recording: boolean }) {
   )
 }
 
+/** An exercise run's verdict and its one tip, then Three-note solo's question (P12-T3). */
+function Verdict({ result, held }: { result: NonNullable<TakesState['result']>; held?: boolean }) {
+  const land = useTakesStore((s) => s.land)
+  return (
+    <p
+      className="take-tip take-verdict"
+      data-testid="exercise-result"
+      data-met={result.met}
+      data-held={held || undefined}
+    >
+      <strong>
+        {EXERCISES.find((e) => e.id === result.exercise)?.name}: {result.met ? 'met' : 'not yet'}.
+      </strong>{' '}
+      {result.text}
+      {land && (
+        <span className="take-land" data-testid="exercise-land">
+          {land}
+        </span>
+      )}
+    </p>
+  )
+}
+
+/**
+ * A Today block after a run (P13-T6), in the take's place and read from the stand: the verdict,
+ * with Again and Next beside it. With no verdict (a run stopped early, another exercise picked),
+ * what the exercise asks.
+ */
+function BlockResult() {
+  const result = useTakesStore((s) => s.result)
+  const exercise = useTakesStore((s) => EXERCISES.find((e) => e.id === s.exercise))
+  return (
+    <div className="block-result">
+      {result ? (
+        <Verdict result={result} />
+      ) : (
+        <p className="take-goal">
+          {exercise && (
+            <>
+              <strong>{exercise.name}.</strong> {exercise.about}
+            </>
+          )}
+        </p>
+      )}
+      <BlockStep route="jam" />
+    </div>
+  )
+}
+
 /** Saved takes: pick one to see its piano roll, replay it over its groove, or export it. No tab:
  *  Jam's Takes · Mix chips name the panel (P2-T25). */
 export function TakesPanel() {
@@ -648,6 +681,7 @@ export function TakesPanel() {
   const verdict = EXERCISES.find((e) => e.id === result?.exercise)?.name
   // Answer the groove's line after each answer, naming the call (P12-T2)
   const answerLine = useAnswerStore((s) => s.line)
+  const inBlock = useTodayStore((s) => today.stepIn('takes', s) !== null)
 
   return (
     <section className="card takes" aria-label="Takes" data-testid="takes">
@@ -671,6 +705,8 @@ export function TakesPanel() {
             <>{goal.about} Then it stops and checks the take.</>
           )}
         </p>
+      ) : inBlock ? (
+        <BlockResult />
       ) : !take ? (
         // one span, so the framed line stays one flowing sentence (a flex item each otherwise)
         <p className="blurb takes-empty">

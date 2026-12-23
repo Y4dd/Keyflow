@@ -299,7 +299,7 @@ export function installDevTools() {
       const r = useMatchStore.getState().round
       return r && { asks: r.context.asks, target: r.target }
     },
-    apply: (opens) => new Promise((ended) => apply.open(opens, ended, true)), // as Today does
+    apply: (opens) => new Promise((ended) => apply.open(opens, { onEnd: ended, practice: true })), // as Today does
     dump: dumpAll,
     flushSettings,
     pianoKey,

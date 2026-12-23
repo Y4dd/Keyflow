@@ -14,11 +14,14 @@ const tried = (
   id: string,
   when: Date,
   rating: 1 | 2 | 3 | 4,
-  { ms = null as number | null, hintLevel = 0, repeat = false } = {},
+  { ms = null as number | null, hintLevel = 0, repeat = false, run = false } = {},
 ) => {
   const item = newItem(id, when, when)
   const r = review(item, rating, { ms, hintLevel, wrongNotes: 0 }, when)
-  return { item: r.item, log: { ...r.log, ...(repeat && { repeat: true }) } }
+  return {
+    item: r.item,
+    log: { ...r.log, ...(repeat && { repeat: true }), ...(run && { run: true }) },
+  }
 }
 const played = (view: string, when: Date, seconds: number, dark = false) => ({
   at: when.getTime(),
@@ -90,6 +93,22 @@ describe('summarize', () => {
     const { plays: _, ...old } = backup
     expect(summarize(old, at(14, 9))).toContain('Ungraded play: not counted yet')
     expect(summarize({ ...backup, plays: [] }, at(14, 9))).toContain('Ungraded play: none.')
+  })
+
+  it('counts a goal met with no help on a Today block’s later run, not on one answer', () => {
+    const more = [
+      tried('solo:three', at(3, 9), 1),
+      tried('solo:three', at(3, 9, 1), 3, { repeat: true, run: true }), // met, on its own
+      tried('solo:three', at(4, 9), 1),
+      tried('solo:three', at(4, 9, 1), 3, { repeat: true, run: true, hintLevel: 1 }), // helped
+      tried('solo:answer', at(4, 10), 1),
+      tried('solo:answer', at(4, 10), 3, { repeat: true }), // one of the run's answers
+    ].map((t) => JSON.parse(JSON.stringify(t.log)) as unknown)
+    const said = summarize({ ...backup, reviewLogs: [...backup.reviewLogs, ...more] }, at(14, 9))!
+    expect(said).toContain('solo:three (Three-note solo): 2 rated, Good with no help on 1 day\n')
+    expect(said).toContain(
+      'solo:answer (Answer the groove): 1 rated, Good with no help on 0 days\n',
+    )
   })
 
   it('lists the features with no trace', () => {

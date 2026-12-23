@@ -30,6 +30,7 @@ import type { GrooveEvent } from '../grooves/schedule.ts'
 import { chordOf } from '../music/harmony.ts'
 import { progOf } from '../music/progressions.ts'
 import { partsOf, VOICING, voicingsFor } from '../music/voicing.ts'
+import { helpLine } from './blockStep.ts'
 import { RATING } from './grading.ts'
 import type { AttemptResult } from './items.ts'
 
@@ -208,6 +209,7 @@ export function runResult(
   bass?: readonly (BassScore | null)[],
   /** The groove's swing, so a count names a swung 8th's "and" (P10-T4). */
   grid: { swing: number; swingUnit?: 8 | 16 } = { swing: 0 },
+  repeat = false,
 ): RunResult {
   const n = scores.length
   const marks = scores.map((s, i) => markOf(s, bass?.[i]))
@@ -360,7 +362,7 @@ export function runResult(
   }
 
   // no rating word on the screen (P3-T16): what help's cap did is that the run comes back sooner
-  if (capped && shares[weakest] < 1) text += ' Help on the keys was on, so it comes back sooner.'
+  if (capped && shares[weakest] < 1) text += ` ${helpLine(repeat)}`
 
   // the count, as the lane's checks; short, so the longest result still fits two lines at 1280
   const clean = marks.filter((m) => m === 'good').length

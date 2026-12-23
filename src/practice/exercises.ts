@@ -16,6 +16,7 @@ import { BAR_TICKS } from '../grooves/schedule.ts'
 import { heardTones, pc, type ScaleId } from '../music/harmony.ts'
 import { chordSymbol, noteNames } from '../music/spelling.ts'
 import { degreeLabel } from './ear/shell.ts'
+import { helpLine } from './blockStep.ts'
 import { RATING } from './grading.ts'
 import type { AttemptResult } from './items.ts'
 
@@ -399,12 +400,13 @@ export function landingLine(played: number, landed: ReadonlyMap<number, number>,
 export function exerciseResult(
   check: ExerciseCheck,
   hintLevel: number,
+  repeat = false,
 ): { rating: Grade; attempt: AttemptResult; text: string } {
   const capped = check.met && hintLevel > 0
   return {
     rating: !check.met ? RATING.again : capped ? RATING.hard : RATING.good,
     attempt: { ms: null, hintLevel, wrongNotes: check.misses },
     // only when help is what held it at Hard (checklist 3: true of this attempt)
-    text: capped ? `${check.text} Help on the keys was on, so it comes back sooner.` : check.text,
+    text: capped ? `${check.text} ${helpLine(repeat)}` : check.text,
   }
 }

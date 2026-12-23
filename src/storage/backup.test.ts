@@ -254,6 +254,15 @@ describe('backup', () => {
     expect(typeof data !== 'string' && data.reviewLogs[0]!.ms).toBeNull()
   })
 
+  it('keeps a Today block’s later run told apart from a session’s repeat (P13-T6)', () => {
+    const rows = [
+      { ...log(), repeat: true, run: true },
+      { ...log(), repeat: true },
+    ]
+    const data = parseBackup({ ...file(), reviewLogs: rows }, 4)
+    expect(typeof data !== 'string' && data.reviewLogs.map((l) => l.run)).toEqual([true, undefined])
+  })
+
   it('keeps a session repeat’s flag, and adds none to a rated log (P11-T2)', () => {
     const data = parseBackup({ ...file(), reviewLogs: [{ ...log(), repeat: true }, log()] }, 4)
     expect(typeof data !== 'string' && data.reviewLogs.map((l) => l.repeat)).toEqual([

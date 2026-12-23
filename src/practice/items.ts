@@ -40,6 +40,11 @@ export interface ReviewLog extends AttemptResult {
    * rates and optimizers leave these out; the revlog is what FSRS would have logged.
    */
   repeat?: true
+  /**
+   * With `repeat`: a Today block's whole run played again (P13-T6), not one answer in a run or a
+   * drill's return, so `npm run usage` can count a goal met on it.
+   */
+  run?: true
 }
 
 // segment counts per item type, from learning-design.md's examples
@@ -156,5 +161,6 @@ export function parseReviewLog(raw: unknown): ReviewLog | null {
     wrongNotes: r.wrongNotes as number,
     revlog,
     ...(r.repeat === true && { repeat: true as const }),
+    ...(r.run === true && { run: true as const }),
   }
 }

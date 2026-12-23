@@ -15,7 +15,10 @@ import { grooveOf, useGrooveStore } from '../state/groove.ts'
 import { licks, licksFor, useLickStore } from '../state/licks.ts'
 import { isMine, myLicks, useMyLicks } from '../state/mylicks.ts'
 import { useTakesStore } from '../state/takes.ts'
+import { today, useTodayStore } from '../state/today.ts'
 import { useAudioStore } from '../state/audio.ts'
+import { RATING } from '../practice/grading.ts'
+import { BlockStep } from './DayNote.tsx'
 import { HelpTip } from './HelpTip.tsx'
 import { BendIcon, SlideIcon, TrashIcon } from './icons.tsx'
 
@@ -218,7 +221,9 @@ export function LicksPanel() {
   const recording = useTakesStore((s) => s.recording || s.replaying !== null)
   // yellow once sound runs, as the transport's Play: before that, Start audio is the step
   const running = useAudioStore((s) => s.status === 'running')
-  const { lick: id, ladder, passing, line, due, firstAsked } = useLickStore()
+  const { lick: id, ladder, passing, line, due, firstAsked, rated } = useLickStore()
+  // a Today block after a run (P13-T6): its two buttons take the pass's button's place
+  const blockStep = useTodayStore((s) => today.stepIn('licks', s))
   useMyLicks((s) => s.mine) // your licks, read again on entering (P6-T5)
   const list = licksFor(grooveId)
   // the lick Delete asked about: another pick drops the question (as a take's)
@@ -299,7 +304,8 @@ export function LicksPanel() {
           ))}
         </div>
       </div>
-      <p className="lick-about">
+      {/* a Today block's verdict takes this line's room (P13-T6) */}
+      <p className="lick-about" hidden={blockStep !== null}>
         {(lick.tags.length > 0 || isMine(lick.id)) && (
           <span className="lick-tags">
             {isMine(lick.id)
@@ -311,13 +317,13 @@ export function LicksPanel() {
         {fitLine(lick, grooveId, tonic)}
       </p>
       <Grid lick={lick} tonic={tonic} shown={shown} />
-      <div className="lick-foot">
+      <div className="lick-foot" data-block={blockStep !== null || undefined}>
         <div className="lick-actions">
           {passing ? (
             <button type="button" data-on="true" onClick={licks.stop}>
               Stop
             </button>
-          ) : (
+          ) : blockStep ? null : (
             <button
               type="button"
               // the delete question, while open, is the next step: no yellow here, and Enter is Keep
@@ -336,6 +342,7 @@ export function LicksPanel() {
             </button>
           )}
           {isMine(lick.id) &&
+            !blockStep &&
             (deciding ? (
               // inline, as a take's Delete: its ratings stay, the lick goes (P6-T5)
               <span className="take-confirm" role="group" aria-label="Delete this lick for good?">
@@ -376,8 +383,12 @@ export function LicksPanel() {
             ))}
         </div>
         <p className="lick-line" aria-live="polite" data-testid="lick-line">
+          {blockStep && rated !== null && (
+            <strong>From memory: {rated >= RATING.good ? 'met' : 'not yet'}. </strong>
+          )}
           {line}
         </p>
+        <BlockStep route="jam" again={ladder ? actionLabel(ladder.stage, ladder.bpm) : undefined} />
       </div>
     </section>
   )

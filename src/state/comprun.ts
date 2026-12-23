@@ -55,6 +55,7 @@ import {
 } from '../practice/comprun.ts'
 import { create } from 'zustand'
 import { audio, useAudioStore } from './audio.ts'
+import { blockRuns } from './blockRuns.ts'
 import { useCalibrationStore } from './calibration.ts'
 import {
   groove,
@@ -84,14 +85,12 @@ export interface CompRunState {
     rating: Grade | null
     count: string
     text: string
-    /** The suggestion alone, without the ramp's line (Today says it, P7-T2). */
-    verdict: string
     misses: string[]
+    /** The step a clean pass of a waiting one moved on to (a Today block's button names it). */
+    next: CompStep | null
   } | null
   /** Runs logged this visit: bumped once each attempt is saved, so a due list can re-read. */
   saved: number
-  /** Waiting-step passes played to their end this visit (P11-T7: one ends a Today block). */
-  passes: number
   /**
    * The rungs played or heard this visit, `<prog> <step>` (a rated progression's In time from
    * load): Hear it is offered before a rung's first run (P12-T4).
@@ -106,7 +105,6 @@ export const useCompRunStore = create<CompRunState>(() => ({
   marks: [],
   result: null,
   saved: 0,
-  passes: 0,
   tried: new Set(),
 }))
 
@@ -206,12 +204,11 @@ function endLadder(l: NonNullable<typeof ladder>) {
   // the next step offered, before the result: a new step clears the last one's
   if (r.next === 'time' && !ramp) groove.setRamp(true)
   if (r.next) groove.setStep(r.next)
-  set((s) => ({
+  set({
     running: false,
     waiting: false,
-    result: { rating: null, count: r.count, text: r.text, verdict: r.text, misses: [] },
-    passes: s.passes + 1,
-  }))
+    result: { rating: null, count: r.count, text: r.text, misses: [], next: r.next },
+  })
 }
 
 // Which step a progression opens at, read from storage; a step chosen meanwhile wins (`asked`).
@@ -316,6 +313,7 @@ function end() {
   const names = noteNames(g.key, r.header.scale)
   const symbols = r.spans.map((s) => chordSymbol(harmonyAt(g, s.start, r.header.scale), names))
   const base = grooveOf(r.header.grooveId)
+  const repeat = blockRuns.repeats(r.item) // asked now: a Today block can close while it saves
   const result = runResult(
     scores,
     symbols,
@@ -324,6 +322,7 @@ function end() {
     r.ramp && r.header.bpm < base.tempo,
     bass,
     base,
+    repeat,
   )
   const step = r.ramp ? rampStep(base.tempo, r.header.bpm, result.pass) : null
   set({
@@ -333,15 +332,15 @@ function end() {
       rating: result.rating,
       count: result.count,
       text: [result.text, step?.text].filter(Boolean).join(' '),
-      verdict: result.text,
       misses: result.misses,
+      next: null,
     },
   })
   // the player has already let go of the run's events, so the tempo can change now
   if (step) groove.setBpm(step.bpm)
   // on demand: state/items.ts loads the FSRS scheduler, which the app doesn't need at start
   import('./items.ts')
-    .then((m) => m.recordAttempt(r.item, result.rating, result.attempt))
+    .then((m) => m.recordRun(r.item, result.rating, result.attempt, repeat))
     .then(() => set((s) => ({ saved: s.saved + 1 })))
     .catch((err: unknown) => console.error('Keyflow: could not save the run', err))
 }

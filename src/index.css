@@ -137,6 +137,10 @@ strong {
   --gutter: 24px;
   /* a result read from the stand: Comp's finished run, an exercise's verdict (P4-T13) */
   --result-size: clamp(22px, 3.2vh, 28px);
+  /* the drill prompt, Comp’s chord and a Today block’s verdict (P13-T6): read from the stand */
+  --prompt-size: clamp(36px, 7vh, 60px);
+  /* the same where a lane or a lick's grid shares the view (P13-T6): its smallest at 1280×720 */
+  --prompt-tight: clamp(36px, 7vh - 14px, 60px);
   display: flex;
   flex-direction: column;
   height: 100vh;
@@ -503,6 +507,26 @@ strong {
   display: none;
 }
 
+/* In a Today block (P13-T6) the result's count is at prompt size, its suggestion under it: room for
+   both from the start, so the lane still keeps its place. */
+.chord-along:has(> .along-head[data-block]) {
+  gap: 8px;
+}
+
+.along-head[data-block] {
+  flex-wrap: nowrap;
+  min-height: calc(1.1 * var(--prompt-tight) + 2 * 1.25 * var(--result-size));
+}
+
+.along-head > .block-step {
+  align-self: flex-start;
+}
+
+/* the head keeps its own height, and the next chord wants the room while a run plays */
+.along-head > .block-step[data-held] {
+  display: none;
+}
+
 /* A finished run (P3-T16), in place of now and next and read from the stand: the lane's checks
    counted in 650, then the one suggestion and the ramp's line, two lines at most at 1280×720. */
 .along-result {
@@ -530,7 +554,7 @@ strong {
 }
 
 .along-chord {
-  font-size: clamp(36px, 7vh, 60px);
+  font-size: var(--prompt-size);
   font-weight: 650;
   line-height: 1.1;
 }
@@ -2105,6 +2129,68 @@ select:disabled,
   color: var(--bone-muted);
 }
 
+/* A Today block after a run (P13-T6), in the take's place and read from the stand as the drill
+   stage is: the verdict at prompt size with its one tip under it, Again and Next at its right. */
+.block-result {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 32px;
+}
+
+.block-result > p {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 48em;
+  margin: 0;
+}
+
+/* the verdict on a line of its own, the one suggestion under it */
+.block-result .take-verdict > strong,
+.lick-line > strong,
+.along-head[data-block] .along-result strong {
+  display: block;
+  font-size: var(--prompt-tight);
+  font-weight: 650;
+  line-height: 1.1;
+}
+
+.block-result .take-verdict > strong {
+  font-size: var(--prompt-size);
+}
+
+/* an instruction read from the stand, where a take's roll no longer needs the room */
+.block-result .take-land {
+  margin-top: 8px;
+  font-size: 18px;
+}
+
+/* The two buttons, one under the other at one width, so they hold still between runs; hidden,
+   they keep their room. A long title gives way before its Enter does. */
+.block-step {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 400px; /* the longest titles the day gives, with Enter's key */
+}
+
+.block-step[data-held] {
+  visibility: hidden;
+}
+
+.block-step button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 44px; /* not padding: Firefox's line box is 2px taller */
+  padding-block: 0;
+  font-size: 18px;
+  white-space: nowrap;
+}
+
 /* A run's goal while it plays (P4-T13), in the take's place: what it listens for. */
 .take-goal {
   margin: 0;
@@ -2429,7 +2515,7 @@ button kbd {
    letters) holds one line from 1280, so the stage keeps its height between drill kinds. */
 .drill-stage .drill-prompt {
   max-width: 46ch;
-  font-size: clamp(36px, 7vh, 60px);
+  font-size: var(--prompt-size);
   font-weight: 650;
   line-height: 1.1;
   text-wrap: balance;
@@ -3894,6 +3980,16 @@ button kbd {
   gap: 24px;
   margin-top: auto;
   padding-top: 14px;
+}
+
+/* A Today block after a pass (P13-T6): its verdict's room, then the block's two buttons. */
+.lick-foot[data-block] .lick-line {
+  flex: 1;
+  min-height: calc(1.1 * var(--prompt-tight) + 2 * 1.25 * var(--result-size));
+}
+
+.lick-actions:empty {
+  display: none;
 }
 
 .lick-actions {

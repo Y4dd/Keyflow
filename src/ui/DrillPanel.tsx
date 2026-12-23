@@ -228,15 +228,9 @@ export function DrillPanel() {
             </button>
           )}
           <p className="drills-what" data-testid="today-line" aria-live="polite">
-            {/* the block just ended says its result first, its mode's own line */}
-            {day.result && (
-              <>
-                <strong>{day.blocks[day.ends.length - 1]!.title}:</strong> {day.result}{' '}
-              </>
-            )}
             {day.status === 'done' ? (
               <>That’s today.{day.when && ` The next review is ${day.when}.`}</>
-            ) : day.result || (next && next.kind !== 'core') ? null : (
+            ) : next && next.kind !== 'core' ? null : (
               <>
                 Answer on the keys; a right answer moves on by itself, or by Enter or the pedal. To
                 drill one chord or scale, find it in <a href="#/learn">Learn</a>.

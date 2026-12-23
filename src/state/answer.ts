@@ -77,7 +77,7 @@ export const answer = {
   /** Loads the answers logged so far and the call's sound, as the exercise is picked. */
   prepare() {
     loadReviewLogs(ANSWER_ITEM)
-      .then((logs) => (answered = logs.filter((l) => l.repeat)))
+      .then((logs) => (answered = logs.filter((l) => l.repeat && !l.run)))
       .catch(() => {}) // storage unavailable: calls start at their shortest
     void audio.engine()?.loadCue(tryOf().sound)
   },

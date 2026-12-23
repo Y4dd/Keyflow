@@ -50,6 +50,7 @@ import { RATING } from '../practice/grading.ts'
 import { loadItem, loadItems } from '../storage/db.ts'
 import type { Mark } from '../ui/canvas/keys.ts'
 import { audio, useAudioStore } from './audio.ts'
+import { blockRuns } from './blockRuns.ts'
 import { useCalibrationStore } from './calibration.ts'
 import { groove, grooveOf, useGrooveStore } from './groove.ts'
 import { allLicks, myLicks } from './mylicks.ts'
@@ -68,8 +69,8 @@ export interface LickState {
   passing: boolean
   /** The one line after a pass, or the step's own. */
   line: string | null
-  /** The last pass's verdict alone, without the next step (Today says it, P7-T2). */
-  verdict: string | null
+  /** The last pass's rating, from memory only: a Today block's goal is Good (P13-T6). */
+  rated: Grade | null
   /** The last graded pass's marks, per lick note. */
   grade: NoteMark[] | null
   /** Keys marked on the canvas keyboard: the lick's (all or the first) or a miss's key. */
@@ -78,8 +79,6 @@ export interface LickState {
   firstAsked: boolean
   /** Lick items due now. */
   due: ReadonlySet<string>
-  /** Bumped when a pass is rated and saved. */
-  saved: number
   /** The Licks panel shows: Enter plays its step, and its step is the yellow one. */
   open: boolean
 }
@@ -90,12 +89,11 @@ export const useLickStore = create<LickState>(() => ({
   known: false,
   passing: false,
   line: null,
-  verdict: null,
+  rated: null,
   grade: null,
   marks: null,
   firstAsked: false,
   due: new Set(),
-  saved: 0,
   open: false,
 }))
 
@@ -175,7 +173,14 @@ function load(start = true) {
     const known = !!(await loadItem(item).catch(() => undefined))
     if (get().lick !== id || chosenItem() !== item) return // chosen again meanwhile
     const ladder = startLadder(tempo, known)
-    refresh({ known, ladder, line: STEP_LINE[ladder.stage], grade: null, firstAsked: false })
+    refresh({
+      known,
+      ladder,
+      line: STEP_LINE[ladder.stage],
+      grade: null,
+      rated: null,
+      firstAsked: false,
+    })
   })()
 }
 
@@ -272,7 +277,7 @@ function begin() {
         })
       : () => {},
   }
-  refresh({ passing: true, grade: null, line: null })
+  refresh({ passing: true, grade: null, line: null, rated: null })
 }
 
 function end() {
@@ -308,14 +313,16 @@ function finish(p: Pass) {
   const names = namesOf(p.lick)
   const said = passLine(g, p.notes, names)
   let rated: Grade | undefined
+  let repeat = false
   if (p.ladder.stage === 'memory') {
     const help = Math.max(p.ladder.help, get().firstAsked ? 1 : 0)
     const r = rateLick(g, help)
     rated = r.rating
+    repeat = blockRuns.repeats(item) // asked now: a Today block can close while it saves
     import('./items.ts')
-      .then((m) => m.recordAttempt(item, r.rating, r.attempt))
+      .then((m) => m.recordRun(item, r.rating, r.attempt, repeat))
       .then(() => {
-        set((s) => ({ saved: s.saved + 1, known: true }))
+        set({ known: true })
         load(false)
       })
       .catch((err: unknown) => console.error('Keyflow: could not save the lick pass', err))
@@ -327,13 +334,13 @@ function finish(p: Pass) {
     rated !== undefined && !good && !said
       ? p.ladder.help >= 3
         ? 'Clean, but you heard it first, so it counts as practice.'
-        : 'Clean, with help, so it comes back sooner.' // no rating word on screen (checklist 10)
+        : `Clean, with help${repeat ? '' : ', so it comes back sooner'}.` // no rating word on screen (checklist 10)
       : null
   const first = said?.text ?? helped ?? (good ? 'Clean.' : null)
   set({ ladder, passing: false, grade: g.marks, firstAsked: false })
   set({
     line: [first, next].filter(Boolean).join(' '),
-    verdict: first,
+    rated: rated ?? null,
     // a miss marks the key to play until the next pass
     marks: said?.keys.length
       ? new Map(said.keys.map((k) => [k.note, { label: k.label }]))
@@ -350,6 +357,7 @@ export const licks = {
       lick: l?.id ?? null,
       ladder: null,
       grade: null,
+      rated: null,
       line: null,
       marks: null,
       firstAsked: false,
@@ -363,8 +371,10 @@ export const licks = {
     if (!s.ladder || s.passing) return
     const tempo = grooveOf(useGrooveStore.getState().grooveId).tempo
     const ladder = goTo(s.ladder, stage, tempo, s.known)
-    refresh({ ladder, line: STEP_LINE[stage], grade: null, firstAsked: false })
+    refresh({ ladder, line: STEP_LINE[stage], grade: null, rated: null, firstAsked: false })
   },
+  /** Grades a pass still settling now (its view is being left). */
+  settle: () => flush(),
   /** Stops a pass (unrated) or the jam. */
   stop: () => groove.stop(),
   /** In from memory: shows the first key (help 1). */
@@ -409,7 +419,15 @@ export const licks = {
   /** A lick just saved from a take (P6-T5): the one the panel opens on. Changes nothing else. */
   show(id: string) {
     if (get().open) return licks.choose(id)
-    set({ lick: id, ladder: null, grade: null, line: null, marks: null, firstAsked: false })
+    set({
+      lick: id,
+      ladder: null,
+      grade: null,
+      rated: null,
+      line: null,
+      marks: null,
+      firstAsked: false,
+    })
   },
   /** Leaving the panel: a pass stops unrated, the keys unmark, the groove gets its tempo back. */
   leave() {

@@ -1,23 +1,38 @@
 // Apply with today's material (P7-T3): a Today block's `opens` (src/practice/today.ts) sets its
-// mode to the block's material and goes there, and the caller hears once how it ended:
-// - 'recorded': the mode logged an attempt: an exercise run checked (P4-T2), a comp run rated
-//   (P3-T11), a lick's from-memory pass rated (P6-T4);
+// mode to the block's material and goes there. The caller hears each run that played to its end
+// (`onRun`, P13-T6): an exercise run checked (P4-T2), a comp run rated (P3-T11) or a Comp
+// ladder's waiting step (Roots, Shells, Full voicing) played through (P11-T7), a lick's
+// from-memory pass rated (P6-T4). It hears once how the block ended:
+// - 'practised': closed (Today's Next) or its view left, after such a run;
 // - 'played': a free jam, or Comp on a groove's own chords (unscored, so nothing is logged),
-//   stopped after it played; or a Comp ladder's waiting step (Roots, Shells, Full voicing)
-//   played to its end, so a new progression's smaller steps count for the day (P11-T7);
-// - 'left': the view was left first.
-// The modes record attempts as they always do; this only sets them up and listens. Practice and
-// the lab end only by leaving: Today runs Core itself (P7-T2), and the lab is Free play.
+//   stopped after it played;
+// - 'left': the view was left with no run.
+// The modes record attempts themselves; this only sets them up and listens. Practice and the lab
+// end only by leaving: Today runs Core itself (P7-T2), and the lab is Free play.
 
+import { RATING } from '../practice/grading.ts'
 import type { Opens } from '../practice/today.ts'
+import { blockRuns } from './blockRuns.ts'
 import { useCompRunStore } from './comprun.ts'
 import { groove, useGrooveStore } from './groove.ts'
 import { lab, MATCH_STEP } from './lab.ts'
 import { licks, useLickStore } from './licks.ts'
 import { useShellStore } from './route.ts'
-import { asking, takes, useTakesStore } from './takes.ts'
+import { takes, useTakesStore } from './takes.ts'
 
-export type ApplyEnd = 'recorded' | 'played' | 'left'
+export type ApplyEnd = 'practised' | 'played' | 'left'
+
+export interface ApplyOptions {
+  /** A run played to its end, and whether it met the block's goal: may come many times. */
+  onRun?: (met: boolean) => void
+  /** How the block ended, once. */
+  onEnd?: (end: ApplyEnd) => void
+  /**
+   * One of Today's practice blocks: Jam's and Comp's keys show no help until it ends (P12-T1),
+   * and an item's later runs in it are logged as repeats (P13-T6).
+   */
+  practice?: boolean
+}
 
 let stop: (() => void) | null = null
 /** Ends the open block once, unsubscribed; null with none open. */
@@ -25,12 +40,11 @@ let ending: ((how: ApplyEnd) => void) | null = null
 
 export const apply = {
   /**
-   * Opens a block's mode set to its material. `onEnd` is called once; opening another block
-   * first ends this one as left (so Today stops naming a block Learn's "as Comp" replaced).
-   * `dark` (Today's blocks, P12-T1): Jam's and Comp's keys show no help until the block ends.
+   * Opens a block's mode set to its material. Opening another block first closes this one (so
+   * Today stops naming a block Learn's "as Comp" replaced).
    */
-  open(opens: Opens, onEnd: (end: ApplyEnd) => void = () => {}, dark = false) {
-    ending?.('left')
+  open(opens: Opens, { onRun, onEnd, practice = false }: ApplyOptions = {}) {
+    apply.close()
     if (useGrooveStore.getState().playing) groove.stop()
     if (opens.route === 'jam' || opens.route === 'comp') {
       groove.setGroove(opens.grooveId) // the groove's own key, tempo and scale, then the block's
@@ -46,13 +60,20 @@ export const apply = {
     if (opens.route === 'lab' && opens.step === 'match') lab.open(MATCH_STEP)
 
     const subs: (() => void)[] = []
-    if (dark && opens.route !== 'lab') {
+    if (practice && opens.route !== 'lab') {
       groove.setDark(true)
       subs.push(() => groove.setDark(false)) // free Jam after the block shows the saved level
+      blockRuns.start()
+      subs.push(blockRuns.end)
+    }
+    let runs = 0
+    const ran = (met: boolean) => {
+      runs++
+      onRun?.(met)
     }
     const end = (how: ApplyEnd) => {
       stop?.()
-      onEnd(how)
+      onEnd?.(how === 'left' && runs > 0 ? 'practised' : how)
     }
     stop = () => {
       for (const u of subs) u()
@@ -61,21 +82,39 @@ export const apply = {
     }
     ending = end
     const here = `#/${opens.route}`
-    // a run whose question waits (P12-T3) is logged: closing it lets its `saved` end the block
-    const onHash = () => location.hash !== here && (asking() ? takes.unask() : end('left'))
+    const onHash = () => {
+      if (location.hash === here) return
+      takes.unask() // a drill's keys would answer it
+      licks.settle() // a pass just played counts in the block it was played in
+      end('left')
+    }
     window.addEventListener('hashchange', onHash)
     subs.push(() => window.removeEventListener('hashchange', onHash))
-    // each mode bumps its `saved` once an attempt is logged
-    type Saved = { saved: number }
-    const logged = (subscribe: (l: (s: Saved, prev: Saved) => void) => () => void) =>
-      subs.push(subscribe((s, prev) => s.saved > prev.saved && end('recorded')))
-    if (opens.route === 'jam' && opens.exercise) logged(useTakesStore.subscribe)
-    else if (opens.route === 'jam' && opens.lick) logged(useLickStore.subscribe)
-    else if (opens.route === 'comp' && opens.prog) {
-      logged(useCompRunStore.subscribe)
-      subs.push(useCompRunStore.subscribe((s, prev) => s.passes > prev.passes && end('played')))
-    } else if (opens.route === 'jam' || opens.route === 'comp')
+    // each mode sets its result as a run ends, and clears it as the next one starts
+    if (opens.route === 'jam' && opens.exercise)
+      subs.push(
+        useTakesStore.subscribe(
+          (s, prev) => s.result && s.result !== prev.result && ran(s.result.met),
+        ),
+      )
+    else if (opens.route === 'jam' && opens.lick)
+      subs.push(
+        useLickStore.subscribe(
+          (s, prev) => s.rated !== null && prev.rated === null && ran(s.rated >= RATING.good),
+        ),
+      )
+    else if (opens.route === 'comp' && opens.prog)
+      subs.push(
+        useCompRunStore.subscribe(
+          (s, prev) =>
+            s.result && s.result !== prev.result && ran((s.result.rating ?? 0) >= RATING.good),
+        ),
+      )
+    else if (opens.route === 'jam' || opens.route === 'comp')
       subs.push(useGrooveStore.subscribe((s, prev) => prev.playing && !s.playing && end('played')))
     if (location.hash !== here) location.hash = here
   },
+
+  /** Ends the open block where it is, if one is open (Today's Next). */
+  close: () => ending?.('left'),
 }

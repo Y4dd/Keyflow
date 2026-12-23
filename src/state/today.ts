@@ -1,27 +1,30 @@
 // Today (P7-T2): Practice's start screen runs a day, the blocks src/practice/today.ts plans for
 // the minutes chosen, one at a time. The blocks are frozen at Start, so the day's own attempts
 // can't reshuffle it. Core is today's session (src/state/session.ts); each Apply or Free play
-// block opens its mode through apply.open (P7-T3). A recorded attempt ends its block and brings
-// the day back to Practice, which says the mode's verdict; an unscored block (Comp on a groove's
+// block opens its mode through apply.open (P7-T3). A scored block lasts until you've practised
+// (P13-T6, reversing P7-T2's return to Practice after one run): each run's result shows in the
+// mode with Again and Next beside it, Again the step (Enter) until the goal is met or the block's
+// minutes are up. It ends at Next, or by leaving after a run. An unscored block (Comp on a groove's
 // own chords, a free jam) ends once it played and stays in its mode, whose top line then offers
 // the day's next block until you leave (P7-T12). Free play is always last, so the lab and Match
-// end by leaving, with nothing left to offer. Leaving a mode first leaves the day at that block, except Free
-// play, which ends by leaving. Ending the session early leaves Core next, too.
+// end by leaving, with nothing left to offer. Leaving a mode before a run leaves the day at that
+// block, except Free play, which ends by leaving. Ending the session early leaves Core next, too.
 // shortcut: a day left open past midnight stays until a reload or the next Start; date it if
 // that ever confuses.
 
 import { create } from 'zustand'
 import { GROOVES } from '../grooves/library.ts'
+import { nextIsStep } from '../practice/blockStep.ts'
 import type { Block, Minutes, Opens } from '../practice/today.ts'
 import { loadItems, loadReviewLogsSince } from '../storage/db.ts'
 import { apply, type ApplyEnd } from './apply.ts'
 import { useAudioStore } from './audio.ts'
-import { useCompRunStore } from './comprun.ts'
-import { useGrooveStore } from './groove.ts'
-import { useLickStore } from './licks.ts'
+import { groove, useGrooveStore } from './groove.ts'
+import { licks, useLickStore } from './licks.ts'
 import { allLicks } from './mylicks.ts'
+import { useShellStore } from './route.ts'
 import { session, useSessionStore } from './session.ts'
-import { useTakesStore } from './takes.ts'
+import { LAND_QUESTION, takes, useTakesStore } from './takes.ts'
 import { useViewStore } from './view.ts'
 
 /** The attempts the plan reads: today.ts's TODAY.days, which only loads with the planner. */
@@ -37,24 +40,24 @@ export interface TodayState {
   blocks: Block[]
   /** How each block ended, in order: the next block is blocks[ends.length]. */
   ends: ('done' | 'skipped')[]
-  /** The block just ended's result, its mode's own line, said on the way back; null with none. */
-  result: string | null
   /** Once the day ends, when the next review comes ("tomorrow"), or null. */
   when: string | null
   /** The mode an unscored block just counted in, while you're still there (P7-T12), or null. */
   stay: Opens['route'] | null
   /** The mode the next block is open in, until it ends or you leave it (P7-T8's backlog), or null. */
   open: Opens['route'] | null
+  /** Once a run ended in the open block (P13-T6), which button is its step; null before one. */
+  step: 'again' | 'next' | null
 }
 
 export const useTodayStore = create<TodayState>(() => ({
   status: 'off',
   blocks: [],
   ends: [],
-  result: null,
   when: null,
   stay: null,
   open: null,
+  step: null,
 }))
 
 const set = useTodayStore.setState
@@ -74,28 +77,16 @@ async function plan(minutes: Minutes): Promise<TodayPlan> {
   }
 }
 
-/** The mode's own line for the attempt a block just recorded. */
-function resultOf(b: Block): string | null {
-  const o = b.opens
-  if (o.route === 'comp') {
-    const r = useCompRunStore.getState().result
-    return r && `${r.count} ${r.verdict}`
-  }
-  if (o.route === 'jam' && o.lick) return useLickStore.getState().verdict
-  if (o.route === 'jam') return useTakesStore.getState().result?.text ?? null
-  return null
-}
-
 const toPractice = () => {
   if (location.hash !== '#/practice') location.hash = '#/practice'
 }
 
-function finish(end: 'done' | 'skipped', result: string | null = null) {
+function finish(end: 'done' | 'skipped') {
   const s = get()
   if (s.status !== 'on') return
   const ends = [...s.ends, end]
   const over = ends.length >= s.blocks.length
-  set({ ends, result, status: over ? 'done' : 'on', stay: null, open: null })
+  set({ ends, status: over ? 'done' : 'on', stay: null, open: null, step: null })
   if (over)
     session
       .plan()
@@ -105,17 +96,40 @@ function finish(end: 'done' | 'skipped', result: string | null = null) {
 }
 
 function onEnd(b: Block, end: ApplyEnd) {
-  if (end === 'recorded') {
-    finish('done', resultOf(b))
-    toPractice()
-  }
+  if (end === 'practised') finish('done')
   // an unscored block counts once it played, but stays: Comp's own controls stop the groove too
   else if (end === 'played') {
     finish('done')
     stayIn(b.opens.route)
   } else if (b.kind === 'free')
     finish('done') // Free play ends by leaving
-  else set({ open: null }) // left: the day waits at this block
+  else set({ open: null, step: null }) // left: the day waits at this block
+}
+
+/** Sound is on and nothing plays, records or replays. */
+const idle = () => {
+  const t = useTakesStore.getState()
+  return (
+    !useGrooveStore.getState().playing &&
+    !t.recording &&
+    t.replaying === null &&
+    !useLickStore.getState().passing &&
+    useAudioStore.getState().status === 'running'
+  )
+}
+/** The Jam panel the block's result shows in. */
+const panelOf = (o: Opens | undefined) => (o?.route === 'jam' && o.lick ? 'licks' : 'takes')
+const asking = () => useTakesStore.getState().land === LAND_QUESTION
+/** A run ended in the open block, nothing plays and, in Jam, the panel its result is on shows. */
+const waiting = (route: string) => {
+  const s = get()
+  const o = s.blocks[s.ends.length]?.opens
+  return (
+    s.open === route &&
+    s.step !== null &&
+    (o?.route !== 'jam' || useShellStore.getState().panel === panelOf(o)) &&
+    idle()
+  )
 }
 
 /** The mode's top line offers the day's next step until the view is left. */
@@ -146,10 +160,10 @@ export const today = {
       status: 'planning',
       blocks: [],
       ends: [],
-      result: null,
       when: null,
       stay: null,
       open: null,
+      step: null,
     })
     try {
       const { blocks } = await plan(useViewStore.getState().todayMinutes)
@@ -167,34 +181,69 @@ export const today = {
     const { status, blocks, ends } = get()
     const b = blocks[ends.length]
     if (status !== 'on' || !b) return
-    set({ result: null, stay: null })
+    set({ stay: null })
     if (b.kind === 'core') return void session.start()
     if (useSessionStore.getState().status !== 'off') session.leave() // from the session's end
-    // first, as it ends a block still open as left; a practice block's keys start dark, Free
-    // play's jam keeps the saved level (P12-T1)
-    apply.open(b.opens, (end) => onEnd(b, end), b.kind === 'apply')
-    set({ open: b.opens.route })
+    const opened = performance.now()
+    // first, as it closes a block still open; a practice block's keys start dark, Free play's jam
+    // keeps the saved level (P12-T1)
+    apply.open(b.opens, {
+      onRun: (met) => {
+        const ms = performance.now() - opened
+        set((s) => ({ step: nextIsStep(s.step === 'next', met, ms, b.minutes) ? 'next' : 'again' }))
+      },
+      onEnd: (end) => onEnd(b, end),
+      practice: b.kind === 'apply',
+    })
+    set({ open: b.opens.route, step: null })
+  },
+  /** Again (P13-T6): the open block's run once more, as its mode plays it. */
+  again() {
+    const o = get().blocks[get().ends.length]?.opens
+    if (o?.route === 'comp') groove.play()
+    else if (o?.route === 'jam') (o.lick ? licks.play : () => takes.record(true))()
+  },
+  /** Next (P13-T6): ends the open block and runs the one after it, or ends the day in Practice. */
+  goOn() {
+    apply.close()
+    if (today.next()) today.run()
+    else toPractice()
   },
   /** Back to no day: a finished day's list gives way to the plan for the minutes chosen. */
   reset: () =>
-    set({ status: 'off', blocks: [], ends: [], result: null, when: null, stay: null, open: null }),
+    set({ status: 'off', blocks: [], ends: [], when: null, stay: null, open: null, step: null }),
   /** Moves past the next block without running it. */
   skip: () => finish('skipped'),
   /**
    * Whether `route`'s top line says the day (P7-T12): an unscored block counted there, the
    * groove is stopped and sound is on (else the mode's own line says to start it).
    */
-  says: (route: string): boolean =>
-    get().stay === route &&
-    !useGrooveStore.getState().playing &&
-    !useTakesStore.getState().recording &&
-    useTakesStore.getState().replaying === null &&
-    useAudioStore.getState().status === 'running',
+  says: (route: string): boolean => get().stay === route && idle(),
   /** The next block that top line offers as its step, while the day goes on. */
   offer: (route: string): Block | null => (today.says(route) ? today.next() : null),
+  /**
+   * Whether the open block's run has ended in `route` and its two buttons show (P13-T6): nothing
+   * plays, and Three-note solo's question (P12-T3), which comes first, was answered or has gone.
+   */
+  ready: (route: string): boolean =>
+    waiting(route) && !asking() && !useTakesStore.getState().checking,
+  /** The open Jam block's step, for the panel its result shows in; null in the other, or before a run. */
+  stepIn: (panel: 'takes' | 'licks', s = get()) =>
+    s.open === 'jam' && panelOf(s.blocks[s.ends.length]?.opens) === panel ? s.step : null,
+  /** What Enter does for the day in `route`, or null while the mode's own step is Enter's. */
+  enter(route: string): (() => void) | null {
+    if (today.offer(route)) return today.run
+    // a run just ended: its verdict says which button is the step
+    if (get().open === route && useTakesStore.getState().checking) return () => {}
+    if (!waiting(route)) return null
+    if (asking()) return takes.unask // skips the question: the two buttons come
+    return get().step === 'next' ? today.goOn : today.again
+  },
   /** The next block, while a day runs. */
-  next: (): Block | null => {
+  next: (): Block | null => today.after(0),
+  /** The block `n` after the next one, while a day runs: 1 is after the block open now. */
+  after(n: number): Block | null {
     const { status, blocks, ends } = get()
-    return status === 'on' ? (blocks[ends.length] ?? null) : null
+    return status === 'on' ? (blocks[ends.length + n] ?? null) : null
   },
 }

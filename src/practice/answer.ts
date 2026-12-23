@@ -13,6 +13,7 @@ import { BEATS_PER_BAR } from '../grooves/groove.ts'
 import { pc } from '../music/harmony.ts'
 import { MINOR_PENTATONIC, phraseMatcher, phraseOf } from './ear/phrase.ts'
 import { degreeLabel } from './ear/shell.ts'
+import { helpLine } from './blockStep.ts'
 import { RATING } from './grading.ts'
 import type { AttemptResult } from './items.ts'
 
@@ -118,6 +119,7 @@ export function answerLine(a: Answer): string {
 export function answerRun(
   answers: readonly Pick<Answer, 'right' | 'slips'>[],
   hintLevel: number,
+  repeat = false,
 ): { rating: Grade; met: boolean; attempt: AttemptResult; text: string } {
   const right = answers.filter((a) => a.right).length
   const unhelped: Grade =
@@ -137,6 +139,6 @@ export function answerRun(
       hintLevel,
       wrongNotes: answers.reduce((s, a) => s + a.slips, 0),
     },
-    text: capped ? `${count} Help on the keys was on, so it comes back sooner.` : count,
+    text: capped ? `${count} ${helpLine(repeat)}` : count,
   }
 }
