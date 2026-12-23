@@ -26,14 +26,18 @@ const Inspector = __KEYFLOW_DEV_TOOLS__
 
 // A view's file may not load (offline, or a tab left open across a deploy, whose old files are
 // gone): it says so, and a reload gets the current ones.
-const view = (load: () => Promise<ComponentType>, box = 'card load-failed') =>
+const view = (
+  load: () => Promise<ComponentType>,
+  box = 'card load-failed',
+  line = 'This didn’t load. Reload the page to open it.',
+) =>
   lazy<ComponentType>(() =>
     load().then(
       (Loaded) => ({ default: Loaded }),
       () => ({
         default: () => (
           <div className={box} role="alert" data-testid="load-failed">
-            <p>This didn’t load. Reload the page to open it.</p>
+            <p>{line}</p>
             <button type="button" onClick={() => location.reload()}>
               Reload
             </button>
@@ -48,6 +52,7 @@ const view = (load: () => Promise<ComponentType>, box = 'card load-failed') =>
 const ProgressPanel = view(
   () => import('./ui/ProgressPanel.tsx').then((m) => m.ProgressPanel),
   'load-failed',
+  'The progress charts didn’t load. Reload the page to see them.',
 )
 
 // On demand too: the library's vocabulary is the curriculum's.
