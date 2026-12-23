@@ -21,7 +21,7 @@ import { apply, type ApplyEnd } from './apply.ts'
 import { useAudioStore } from './audio.ts'
 import { groove, useGrooveStore } from './groove.ts'
 import { licks, useLickStore } from './licks.ts'
-import { allLicks } from './mylicks.ts'
+import { allLicks, myLicks } from './mylicks.ts'
 import { useShellStore } from './route.ts'
 import { session, useSessionStore } from './session.ts'
 import { LAND_QUESTION, takes, useTakesStore } from './takes.ts'
@@ -71,6 +71,7 @@ async function plan(minutes: Minutes): Promise<TodayPlan> {
     session.plan(),
     loadItems().catch(() => []), // database unavailable: a new learner's day
     loadReviewLogsSince(new Date(now.getTime() - LOG_DAYS * 86_400_000)).catch(() => []),
+    myLicks.load().catch(() => undefined), // for allLicks; unreadable, the shipped ones still plan
   ])
   return {
     blocks: planToday({ minutes, core, items, logs, now, grooves: GROOVES, licks: allLicks() }),

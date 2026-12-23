@@ -491,6 +491,56 @@ test('a lick block’s pass from memory offers its button and Next (P13-T6)', as
   await expectViewFitsEverywhere(page, 'with a lick’s result')
 })
 
+// Your licks load on demand; the plan has to read them itself, as the Licks panel may not have shown
+test('a due lick of yours is in the plan on a fresh page, and a failed read leaves the rest', async ({
+  page,
+}) => {
+  await page.evaluate(async () => {
+    await new Promise<void>((resolve, reject) => {
+      const req = indexedDB.open('keyflow')
+      req.onerror = () => reject(req.error)
+      req.onsuccess = () => {
+        const tx = req.result.transaction('licks', 'readwrite')
+        tx.objectStore('licks').put({
+          id: 'mine-test1',
+          name: 'Pickup of mine',
+          mode: 'minor',
+          scale: 'minor pentatonic',
+          over: [{ rn: 'i7', beats: 4 }],
+          notes: [
+            { step: 0, length: 2, semis: 7 },
+            { step: 4, length: 2, semis: 10 },
+          ],
+          createdAt: Date.now() - 40 * 86_400_000,
+        })
+        tx.oncomplete = () => (req.result.close(), resolve())
+        tx.onerror = () => reject(tx.error)
+      }
+    })
+    const good = { ms: null, hintLevel: 0, wrongNotes: 0 }
+    const { record } = (window as DevWindow).__keyflow!.items
+    await record('lick:mine-test1:E', 3, good, Date.now() - 40 * 86_400_000)
+    await record('lick:pocket-pickup:E', 3, good, Date.now() - 30 * 86_400_000)
+  })
+  await page.reload()
+  await minutes(page, 60)
+  await expect(blocks(page).filter({ hasText: 'Pickup of mine in E' })).toHaveCount(1)
+
+  await page.addInitScript(() => {
+    for (const read of ['getAll', 'openCursor'] as const) {
+      const real = IDBObjectStore.prototype[read] as (...a: unknown[]) => IDBRequest
+      IDBObjectStore.prototype[read] = function (this: IDBObjectStore, ...a: unknown[]) {
+        if (this.name === 'licks') throw new Error('unreadable')
+        return real.apply(this, a)
+      } as never
+    }
+  })
+  await page.reload()
+  await minutes(page, 60)
+  await expect(blocks(page).filter({ hasText: 'Pocket pickup in E' })).toHaveCount(1)
+  await expect(blocks(page).filter({ hasText: 'Pickup of mine' })).toHaveCount(0) // the read did fail
+})
+
 test('an unscored block offers the next one in its mode, and the day can end there (P7-T12)', async ({
   page,
 }) => {
