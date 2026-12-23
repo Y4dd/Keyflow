@@ -259,6 +259,15 @@ Anyone who has started sound here before lands on Jam, which never mentions the 
 - **The readout spells by the key Learn shows,** also before one is picked, so Jam on a groove in another key doesn't change the names.
 - **Known limit:** a groove, a key or a chord picked in Learn stays until the page reloads, as before. A tab left open overnight opens on what was last shown, with the groove's chips above it.
 
+### P13-T13: Firefox times the first groove right
+**Depends on:** P13-T10. **Model:** Opus.
+
+A bug on the daily path, from [critique round 4](../design/critique-2026-12-23-round-4.md). In Firefox the first groove after every page load is mapped 46 to 91 ms late, so playing on the beat is scored early: a perfect Comp run was logged Hard, and a take recorded first is stored early.
+- **The clocks are paired at one moment.** Every place that maps an audio start to performance time (Comp's runs and its steps, takes and their replay, licks, calibration) gets a pair that building the sounds can't skew.
+- **Calibration too:** find out whether a calibration made as the first sound of a visit was skewed the same way, and say what a learner who has one should do.
+- **Automated:** in both browsers, the first groove after a load scores notes on the beat as on time, to within 15 ms, for Comp, a solo run and a take's replay; the test fails on the old code in Firefox.
+- **Manual:** none.
+
 ## Open questions
 - Which browser and address does the learner practise in? Progress is kept per browser and per address, so days split between Chrome and Firefox, or between the live site and `localhost`, are two learners to the app. If they are split, the fix is to pick one and import the other's backup, not to build sync.
 
