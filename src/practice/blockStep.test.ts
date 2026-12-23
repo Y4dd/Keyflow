@@ -1,18 +1,27 @@
 import { describe, expect, it } from 'vitest'
 import { answerRun } from './answer.ts'
 import { nextIsStep } from './blockStep.ts'
+import { ELECTRO_FUNK_VAMP } from '../grooves/library.ts'
+import { rampStart } from './comprun.ts'
 import { exerciseResult } from './exercises.ts'
+import { TODAY } from './today.ts'
 
 describe('nextIsStep', () => {
-  it('keeps Again the step while the goal is missed and minutes are left', () => {
-    expect(nextIsStep(false, false, 7.9 * 60_000, 8)).toBe(false)
+  it.each([
+    ['missed, minutes left', false, 8.9, false],
+    ['missed, the minutes up', false, 9, true],
+    ['met early', true, 0.5, false],
+    ['met, just short of a third', true, 2.9, false],
+    ['met, a third in', true, 3, true],
+    ['met late', true, 8, true],
+    ['met, the minutes up', true, 9, true],
+  ])('%s', (_name, met, min, next) => {
+    expect(nextIsStep(met, min * 60_000, 9)).toBe(next)
   })
-  it('makes Next the step once the goal is met or the minutes are up', () => {
-    expect(nextIsStep(false, true, 20_000, 8)).toBe(true)
-    expect(nextIsStep(false, false, 8 * 60_000, 8)).toBe(true)
-  })
-  it('stays at Next after a later miss', () => {
-    expect(nextIsStep(true, false, 60_000, 8)).toBe(true)
+  it('leaves room for a few runs in the shortest block', () => {
+    // a count-in and 8 bars of the first groove at its tempo ramp's start
+    const run = (9 * 4 * 60_000) / rampStart(ELECTRO_FUNK_VAMP.tempo)
+    expect(nextIsStep(true, 3 * run, TODAY.apply.min)).toBe(false)
   })
 })
 

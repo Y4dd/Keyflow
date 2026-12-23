@@ -99,6 +99,13 @@ async function openBlock(page: Page, title: RegExp) {
   await next.click()
 }
 
+/** A block opened from Practice from now on counts as `min` minutes in as its first run ends. */
+const openedAgo = (page: Page, min: number) =>
+  page.evaluate((ms) => {
+    const now = performance.now.bind(performance)
+    performance.now = () => now() - (location.hash === '#/practice' ? ms : 0)
+  }, min * 60_000)
+
 async function minutes(page: Page, m: number) {
   await card(page).getByText(`${m} min`, { exact: true }).click()
   await expect(card(page).getByRole('radio', { name: `${m} min`, exact: true })).toBeChecked()
@@ -123,6 +130,7 @@ test('a 15-minute day runs Core, then its solo block in Jam, and ends; the minut
   const next = page.getByRole('button', { name: /^Next: Three-note solo/ })
   await expect(next).toHaveClass(/primary/)
   await expect(page.getByRole('button', { name: /^Jam/ })).toHaveCount(0)
+  await openedAgo(page, 6) // past a third of its minutes, so a met goal is enough (P13-T10)
   await next.click()
 
   await expect(page).toHaveURL(/#\/jam$/)
@@ -209,12 +217,14 @@ test('a 15-minute day runs Core, then its solo block in Jam, and ends; the minut
   await expect(page.locator('button.primary')).toHaveText(/^Play/)
 })
 
-// P13-T6: a block lasts until its goal is met or its minutes are up, and only its first run is rated
+// P13-T6: a block lasts until its goal is met, a third of its minutes in (P13-T10), or its minutes are
+// up, and only its first run is rated
 test('a missed solo offers Again, a met one Next; later runs are repeats, the keys dark', async ({
   page,
 }) => {
   test.setTimeout(120_000)
   await minutes(page, 60)
+  await openedAgo(page, 6)
   await openBlock(page, /Three-note solo/)
   await expect(page).toHaveURL(/#\/jam$/)
   await startSound(page)
@@ -453,6 +463,7 @@ test('the Comp block opens the groove’s progression at Roots, and an In time r
   await page.waitForFunction(() => (window as DevWindow).__keyflow !== undefined)
   await minutes(page, 30)
   await expect(blocks(page).nth(2)).toContainText('Comp the Dorian funk vamp in D')
+  await openedAgo(page, 6)
   await openBlock(page, /Comp the Dorian funk vamp in D/)
   await expect(page).toHaveURL(/#\/comp$/)
   await expect(page.getByRole('combobox', { name: 'Chords' })).toHaveValue('dorian-vamp')
@@ -497,6 +508,73 @@ test('the Comp block opens the groove’s progression at Roots, and an In time r
   })
   await expectViewFitsEverywhere(page, 'with a rated run’s longest result')
   await expect.poll(logs).toHaveLength(1)
+})
+
+// P13-T10
+test('an In time Comp block opens at the last day’s tempo, and one good run early asks for another', async ({
+  page,
+}) => {
+  test.setTimeout(120_000)
+  const day = async () => {
+    await page.reload()
+    await page.waitForFunction(() => (window as DevWindow).__keyflow !== undefined)
+    await openBlock(page, /Comp the Dorian funk vamp in D/)
+    await expect(page).toHaveURL(/#\/comp$/)
+    await expect(page.getByRole('radio', { name: 'In time', exact: true })).toBeChecked()
+  }
+  const ramp = page.getByRole('checkbox', { name: 'Ramp tempo' })
+  const tempo = page.getByTestId('groove').locator('.tempo output')
+  await minutes(page, 30)
+  await page.evaluate(async () => {
+    const good = { ms: 800, hintLevel: 0, wrongNotes: 0 }
+    const { record } = (window as DevWindow).__keyflow!.items
+    for (const id of ['chord:D:min:root', 'chord:G:maj:root', 'prog:dorian-vamp:D'])
+      await record(id, 3, good, Date.now() - 2 * 86_400_000)
+    await (window as DevWindow).__keyflow!.flushSettings()
+  })
+  await day()
+  // never ramped before: from the ramp's start, 70% of 108
+  await expect(tempo).toHaveText('76 BPM')
+  await expect(ramp).toBeChecked()
+  await startSound(page)
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+  await page.keyboard.press('Enter')
+  await playBars(page, 76, eight([60, 65, 69, 74], [59, 65, 67, 74]))
+  await expect(page.getByTestId('along-result')).toContainText('Next run 81 BPM.', {
+    timeout: 40_000,
+  })
+  // rated Good, but half a minute in: Again is still the step, with Next beside it
+  const step = page.getByTestId('block-step')
+  await expect(step.getByRole('button', { name: 'Again' })).toHaveClass(/primary/)
+  await expect(step.getByRole('button', { name: /^Next: |^Finish today/ })).toBeVisible()
+  await expect(page.locator('button.primary')).toHaveCount(1)
+
+  // another opening in Comp closes the block: free Comp has no ramp left on
+  await page.evaluate(
+    () =>
+      void (window as DevWindow).__keyflow!.apply({
+        route: 'comp',
+        grooveId: 'electro-funk-vamp',
+        tonic: 2,
+        prog: 'ii-V-I',
+      }),
+  )
+  await expect(page.getByTestId('day-block')).toHaveCount(0)
+  await expect(ramp).not.toBeChecked()
+  await expect(tempo).toHaveText('108 BPM')
+
+  // the next day
+  await page.evaluate(() => (window as DevWindow).__keyflow!.flushSettings())
+  await page.goto('/#/practice')
+  await day()
+  await expect(tempo).toHaveText('81 BPM')
+  await expect(ramp).toBeChecked()
+  // and free Comp after leaving it has none
+  await page.evaluate(() => (location.hash = '#/practice'))
+  await expect(card(page)).toBeVisible()
+  await page.evaluate(() => (location.hash = '#/comp'))
+  await expect(tempo).toHaveText('108 BPM')
+  await expect(ramp).not.toBeChecked()
 })
 
 test('a lick block’s pass from memory offers its button and Next (P13-T6)', async ({ page }) => {
@@ -554,11 +632,7 @@ for (const late of [false, true])
       'Not yet played from memory, a phrase on three notes.',
     )
     // a block's minutes count from its opening: to this one, that was 20 minutes ago
-    if (late)
-      await page.evaluate(() => {
-        const now = performance.now.bind(performance)
-        performance.now = () => now() - (location.hash === '#/practice' ? 20 * 60_000 : 0)
-      })
+    if (late) await openedAgo(page, 20)
     await openBlock(page, /Pocket pickup in D/)
     await expect(page).toHaveURL(/#\/jam$/)
     await startSound(page)
@@ -667,6 +741,8 @@ test('an unscored block offers the next one in its mode, and the day can end the
     // Answer the groove played today, so it isn't its turn (P13-T2) and the hour is four blocks
     for (const id of ['chord:Bb:min:root', 'chord:Db:maj:root', 'chord:Eb:maj:root', 'solo:answer'])
       await record(id, 3, good)
+    // the first groove's goals met, or Comp would stay on it (P13-T10)
+    for (const id of ['solo:third', 'prog:dorian-vamp:D']) await record(id, 3, good)
   })
   await page.reload()
   await page.waitForFunction(() => (window as DevWindow).__keyflow !== undefined)

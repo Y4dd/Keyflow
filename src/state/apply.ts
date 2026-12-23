@@ -73,6 +73,14 @@ export const apply = {
           takes.setExercise(null)
         })
     }
+    // free Comp after a block has no tempo ramp, unless it's turned on there (P13-T10)
+    if (opens.route === 'comp')
+      subs.push(() => {
+        const { ramp, playing } = useGrooveStore.getState()
+        if (!ramp) return
+        if (playing) groove.stop() // left mid-run: unrated
+        groove.setRamp(false)
+      })
     let runs = 0
     const ran = (met: boolean) => {
       runs++

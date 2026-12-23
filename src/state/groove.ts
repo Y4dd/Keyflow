@@ -88,9 +88,13 @@ export interface GrooveState {
   /**
    * Comp's tempo ramp (P3-T6): only with a progression chosen. The tempo starts low and each
    * passing run moves it up (src/state/comprun.ts), to the groove's own tempo.
-   * shortcut: the ramp's place isn't saved; save it per item once coming back to one matters.
    */
   ramp: boolean
+  /**
+   * The BPM each progression's last passing run led to (P13-T10), by its `prog:` item: where a
+   * Today block's ramp starts. Saved with the settings.
+   */
+  ramps: Readonly<Record<string, number>>
   /**
    * Comp's ladder step (P11-T3), with a progression chosen: In time is the scored run; Roots,
    * Shells and Voicing wait on each chord until it's played (src/state/comprun.ts), unrated.
@@ -154,6 +158,7 @@ export const useGrooveStore = create<GrooveState>(() => ({
   prog: null,
   rhythm: null,
   ramp: false,
+  ramps: {},
   step: 'roots',
   hear: false,
   twoHand: false,
@@ -461,12 +466,16 @@ export const groove = {
     // a ramp climbs one progression: another starts it again, none ends it
     if (get().ramp) groove.setRamp(prog !== null)
   },
-  /** Comp's tempo ramp: on, the tempo starts low; off, it's the groove's own again. */
-  setRamp(ramp: boolean) {
+  /**
+   * Comp's tempo ramp: on, the tempo starts low, or at `from` if that's between its start and the
+   * groove's own; off, it's the groove's own again.
+   */
+  setRamp(ramp: boolean, from = 0) {
     const { tempo } = grooveOf(get().grooveId)
     set({ ramp })
-    groove.setBpm(ramp ? rampStart(tempo) : tempo)
+    groove.setBpm(ramp ? Math.min(tempo, Math.max(rampStart(tempo), from)) : tempo)
   },
+  setRamps: (ramps: Readonly<Record<string, number>>) => set({ ramps }),
   /** Comp's ladder step: applies from the next Play. */
   setStep: (step: CompStep) => set({ step }),
   /** Comp's rhythm pattern (null: on the changes). A playing groove stops, as for setProg. */

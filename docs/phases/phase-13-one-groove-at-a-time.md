@@ -195,7 +195,7 @@ Anyone who has started sound here before lands on Jam, which never mentions the 
 - **Three-note solo's line** when met: "Only your three: 1, ♭3 and 5." It no longer says "for 8 bars" either: eight notes in all are checked, not a note in each bar.
 - **The Licks panel shows the day's place** ("Today, block 2 of 4") in a block, as Jam and Comp do: with the phrase, every learner meets a lick block on the second day.
 
-### P13-T10: The ten days stay on the vamp, with time to play
+### P13-T10: The ten days stay on the vamp, with time to play [done 2026-12-23]
 **Depends on:** P13-T9. **Model:** Opus.
 
 [Critique round 2](../design/critique-2026-12-23.md) played several simulated days. Nothing breaks, but the days are thin, and soloing leaves the first groove too early. This is the last change to the daily path before the ten days.
@@ -205,6 +205,16 @@ Anyone who has started sound here before lands on Jam, which never mentions the 
 - **Bug: Comp's advice can hide why a run failed.** With every chord right, one large leap and three changes over 40 ms off, it says "Move less from Dm7 to G7" and never mentions the timing. A missed run names what made it miss.
 - **Automated:** the 30-day replay keeps every solo and comp block on the vamp until both ratings exist, with a learner who never gets them staying there, and keeps P13-T2's and T9's other promises; `blockStep`'s table covers met early, met late and time up; e2e: an In time block opens at the last day's tempo; a unit test reproduces the advice bug.
 - **Manual:** none.
+
+**Built:** `planToday` takes every log of the two goals (`FIRST_GOALS`), however old: the 14 days of logs it ranks by would send the learner back to the vamp two weeks later. A Good on a block's later run counts, as `npm run usage` counts it. A run with help on the keys doesn't: it is rated Hard at best, and the phase's goal is dark keys. So a block can say its goal is met while the vamp still holds.
+- **Until both are Good,** solo, Comp, Answer the groove and the hour's free jam are over the vamp in D minor. Comp takes no other progression meanwhile, not even a due one, and there is no Comp block before the vamp's chords are open (Answer the groove fills it). A leads block still follows the licks you've rated, but only in a place solo and Comp leave: ranked by what was hardest, one practised lick kept Comp or solo out for up to 27 days (found in review). The session's end link is unchanged: it shows a new drill's own groove, and isn't a block.
+- **When that is:** of 80 simulated learners on 30-minute days, half have both by practice day 5, nine in ten by day 10 and all by day 15.
+- **Never the same solo exercise twice running** while there's another. T9's rule covered only the time a new one waits, and set 1 no longer ends by itself: a learner stuck on Target the 3rd got it up to 23 blocks in a row, and one who never rates the phrase got that. Now a due exercise waits at most three solo blocks (five with the phrase never rated). With nothing due, the longest unplayed comes ("Its turn again"), not the least settled, which kept picking the same one.
+- **15-minute days** have one block, and it went to the harder of solo and Comp, so some learners got no Comp in 30 days and could never have left the vamp. Until the goals are met the two take turns (`lastSolo.comped`): Comp comes by the third day, and half have both goals by practice day 11, nine in ten by day 19. A 5-minute day is drills only, so it brings the goals no closer.
+- **Known limit:** the drills can pass set 2 before the goals are met (about 1 learner in 20 on 30-minute days, half on 15). The blocks then go from the vamp to the 12-key stages' material, past the soul groove.
+- **Time to play:** the button is chosen as a run ends, never while you read a result, so Enter can't change meaning under your hand. A goal met early is remembered for the block. A third of the shortest block (5 minutes) is 100 seconds, over three runs at the ramp's slowest.
+- **Comp's tempo** is a saved setting, each progression's next BPM after its last passing run (`ramps`), so it is in the backup. Any passing run sets it, in free Comp too. A block that closes turns its ramp off, also when another opening replaces it inside Comp. In free Comp the Ramp tempo box still starts at 70%, as its "?" says.
+- **Comp's advice:** a missed run's line is chosen only from what kept it from Good: the chords or roots under 7 in 8, or the timing or rhythm under 3 in 4. Leaps never cost a Good, so only a passing run hears about them. The same fix covers a chord shortfall hidden by a lower but passing timing share.
 
 ## Open questions
 - Which browser and address does the learner practise in? Progress is kept per browser and per address, so days split between Chrome and Firefox, or between the live site and `localhost`, are two learners to the app. If they are split, the fix is to pick one and import the other's backup, not to build sync.

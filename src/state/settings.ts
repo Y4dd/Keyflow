@@ -58,6 +58,7 @@ function collect(): Settings {
     lastSolo: useViewStore.getState().lastSolo,
     audioStarted: a.startedBefore || a.status === 'running',
     jamChart: useGrooveStore.getState().chart,
+    ramps: useGrooveStore.getState().ramps,
   }
 }
 
@@ -80,6 +81,7 @@ function apply(s: Settings) {
   view.setTodayMinutes(s.todayMinutes)
   view.setLastSolo(s.lastSolo)
   groove.setChart(s.jamChart)
+  groove.setRamps(s.ramps)
 }
 
 let timer = 0
@@ -137,10 +139,10 @@ export function startSettings(): Promise<boolean> {
       useMidiStore.subscribe(schedule)
       useCalibrationStore.subscribe(schedule)
       useViewStore.subscribe(schedule)
-      // Only the Help level and Jam's chart are settings; the groove store also changes on play,
-      // stop and tempo.
+      // Only the Help level, Jam's chart and the ramps' places are settings; the groove store also
+      // changes on play, stop and tempo.
       useGrooveStore.subscribe((s, prev) => {
-        if (s.wheels !== prev.wheels || s.chart !== prev.chart) schedule()
+        if (s.wheels !== prev.wheels || s.chart !== prev.chart || s.ramps !== prev.ramps) schedule()
       })
       laptopBend.subscribe(schedule)
       schedule() // saves those changes

@@ -442,7 +442,7 @@ const ABOUT = {
     'When to strike each chord: once on its change, or pick a soul or funk pattern, drawn under the lane.',
   twoHands:
     'Your left hand plays each chord’s root on the change, below the split; your right hand plays the chord.',
-  ramp: `Starts a progression at ${percent(RUN.ramp.start)} of the groove’s tempo and goes ${percent(RUN.ramp.step)} faster after each run that passes.`,
+  ramp: `Starts a progression at ${percent(RUN.ramp.start)} of the groove’s tempo and goes ${percent(RUN.ramp.step)} faster after each run that passes. A Today block opens where your last passing run left it.`,
   steps:
     'Learn a progression in steps: each chord’s root, then its shell (root, 3rd and 7th), then its full voicing, with the backing waiting on each chord until you play it. In time is the scored run.',
   hear: 'Plays this step for you once over the groove, as your run will ask for it; then your run starts.',

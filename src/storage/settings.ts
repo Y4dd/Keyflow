@@ -54,6 +54,8 @@ export interface Settings {
   audioStarted: boolean
   /** Jam's own chart (P7-T10): its text, key, tempo, style and backing. */
   jamChart: JamChart
+  /** Where Comp's tempo ramp is, BPM by `prog:` item (P13-T10). */
+  ramps: Readonly<Record<string, number>>
 }
 
 const DEFAULT_KNOBS = Object.fromEntries(PRESETS.map((p) => [p.id, defaultKnobs(p)])) as Record<
@@ -78,6 +80,7 @@ export const DEFAULT_SETTINGS: Settings = {
   lastSolo: null,
   audioStarted: false,
   jamChart: DEFAULT_JAM_CHART,
+  ramps: {},
 }
 
 const WHEELS: readonly Wheels[] = [0, 1, 2, 3]
@@ -182,7 +185,17 @@ function mixer(v: unknown): MixerSettings {
 }
 
 const lastSolo = (v: unknown): LastSolo | null =>
-  isObj(v) && typeof v.id === 'string' && num(v.at) ? { id: v.id, at: v.at } : null
+  isObj(v) && typeof v.id === 'string' && num(v.at)
+    ? { id: v.id, at: v.at, ...(v.comped === true && { comped: true }) }
+    : null
+
+/** BPMs by progression item; what a tempo can be on a groove is setRamp's to hold. */
+const ramps = (v: unknown): Settings['ramps'] =>
+  Object.fromEntries(
+    Object.entries(isObj(v) ? v : {}).filter(
+      (e): e is [string, number] => e[0].startsWith('prog:') && num(e[1]) && e[1] > 0,
+    ),
+  )
 
 function calibration(v: unknown): Settings['calibration'] {
   if (!isObj(v) || !num(v.offsetMs)) return null
@@ -247,5 +260,6 @@ export function parseSettings(raw: unknown): Settings {
     lastSolo: lastSolo(v.lastSolo),
     audioStarted: bool(v.audioStarted, d.audioStarted),
     jamChart: jamChart(v.jamChart),
+    ramps: ramps(v.ramps),
   }
 }

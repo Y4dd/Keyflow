@@ -7,7 +7,15 @@ import { drillOf, SCALE_BPM } from './drills.ts'
 import { newItem, review, type Item, type ReviewLog } from './items.ts'
 import { chordOf, scalePcs } from '../music/harmony.ts'
 import { planSession, SESSION, type Plan } from './session.ts'
-import { MINUTES, planToday, rankPillars, TODAY, type Block, type TodayInput } from './today.ts'
+import {
+  FIRST_GOALS,
+  MINUTES,
+  planToday,
+  rankPillars,
+  TODAY,
+  type Block,
+  type TodayInput,
+} from './today.ts'
 
 const NOW = new Date('2026-12-05T12:00:00Z')
 const daysAgo = (d: number) => new Date(NOW.getTime() - d * 86_400_000)
@@ -38,6 +46,8 @@ const longest: Plan = {
   ...coreOf(31),
   drills: [...coreOf(31).drills, ...Array(5).fill(drillOf('scale:D:minPent:asc1', { bpm: 60 }))],
 }
+/** Both of the first groove's goals Good, long ago: Today's blocks follow the sets (P13-T10). */
+const met = FIRST_GOALS.map((id) => log(id, 3, 90))
 const input = (over: Partial<TodayInput> = {}): TodayInput => ({
   minutes: 30,
   core: coreOf(12),
@@ -47,6 +57,7 @@ const input = (over: Partial<TodayInput> = {}): TodayInput => ({
   grooves: GROOVES,
   licks: LICKS,
   lastSolo: null,
+  goals: met,
   ...over,
 })
 /** The groove sets behind the learner (P13-T2): Today then follows what the session drills. */
@@ -397,9 +408,23 @@ describe('a groove set', () => {
       expect(after('pocket-pickup', 9, [three, phrase])).toEqual(['three', 'Due again'])
       // a due one skipped was still its turn
       expect(after('three', 1, [three, phrase], false)).toEqual(['motif', 'New to you'])
-      // with nothing new left, what's due comes however often
-      const all = [reps(three, 2), phrase, tried('solo:motif', 5), tried('solo:third', 5)]
-      expect(after('three', 1, all)).toEqual(['three', 'Due again'])
+    })
+
+    // P13-T10: set 1 lasts until its goals are met, so one missed again and again, or a phrase never
+    // rated, mustn't take every block
+    it('never plays one twice running while there’s another, with nothing new left', () => {
+      const rest = [tried('solo:motif', 5), tried('solo:third', 5)]
+      expect(after('three', 1, [reps(three, 2), phrase, ...rest])).toEqual([
+        'pocket-pickup',
+        'Due again',
+      ])
+      // nothing else due: the longest since it was played
+      const old = { ...rest[1]!, card: { ...rest[1]!.card, lastReviewAt: daysAgo(40) } }
+      const later = tried('lick:pocket-pickup:D', 5)
+      expect(after('three', 1, [reps(three, 2), later, rest[0]!, old])).toEqual([
+        'third',
+        'Its turn again',
+      ])
     })
 
     it('lets the next new one past a phrase left before its rated pass, once', () => {
@@ -410,7 +435,8 @@ describe('a groove set', () => {
       expect(after('pocket-pickup', 1, [three, ...rest], false)).toEqual(['three', 'Due again'])
       expect(after('three', 1, [reps(three, 2), ...rest])).toEqual(PHRASE)
       const later = tried('solo:three', 5)
-      expect(after('pocket-pickup', 1, [later, ...rest], false)).toEqual(PHRASE)
+      expect(after('pocket-pickup', 1, [later, ...rest], false)![1]).toBe('Its turn again')
+      expect(after('three', 1, [later, ...rest])).toEqual(PHRASE)
     })
   })
 
@@ -468,6 +494,60 @@ describe('a groove set', () => {
     expect(pillars(30, log('geo:C', 3, 5), log('solo:answer', 3, 10))).toEqual(three.slice(0, 3))
     expect(pillars(60, ...other)).toEqual([...three, 'sound'])
     expect(pillars(15, ...other)).toEqual(['core', 'solo'])
+  })
+})
+
+// P13-T10: the drills go on to the next set by themselves; the blocks wait for the first groove's goals
+describe('staying on the first groove', () => {
+  const vamp = { grooveId: 'electro-funk-vamp', tonic: 2 }
+  const [third, prog] = FIRST_GOALS as [string, string]
+  const open = ['chord:D:min:root', 'chord:G:maj:root', 'chord:Eb:maj:root']
+  // past both sets, with the groove's chords open and a progression due elsewhere
+  const items = [
+    ...pastSets,
+    ...open.map((id) => ({ ...tried(id, 5), unlocked: daysAgo(30) })),
+    { ...tried('prog:ii-V-I:G', -9), unlocked: daysAgo(30) },
+  ]
+  const opens = (goals: ReviewLog[], over: Partial<TodayInput> = {}) =>
+    planToday(input({ minutes: 60, items, goals, ...over }))
+      .filter((b) => b.kind === 'apply')
+      .map((b) => b.opens)
+
+  it('keeps solo, Comp and Answer on the vamp until both goals have been Good', () => {
+    const short = [[], [log(third, 3)], [log(prog, 4)], [log(third, 2), log(prog, 3)]]
+    for (const goals of short) {
+      const all = opens(goals)
+      expect(all).toHaveLength(3)
+      for (const o of all) expect(o).toMatchObject(vamp)
+      expect(all.map((o) => (o.route === 'comp' ? o.prog : o.route))).toContain('dorian-vamp')
+    }
+    // another key's Good isn't this one's
+    expect(opens([log(third, 3), log('prog:dorian-vamp:Db', 3)])[0]).toMatchObject(vamp)
+    // a repeat's Good counts, and so does one from before the logs the plan ranks by
+    const repeat = { ...log(prog, 3, 200), repeat: true, run: true } as ReviewLog
+    const after = opens([log(third, 3, 200), repeat])
+    expect(after.some((o) => o.route === 'comp' && o.prog === 'ii-V-I')).toBe(true)
+    expect(after.filter((o) => o.route === 'jam').every((o) => o.tonic === 4)).toBe(true)
+  })
+
+  it('has no Comp block before the vamp’s chords are open, whatever else is due', () => {
+    const due = { ...tried('prog:ii-V-I:G', -9), unlocked: daysAgo(30) }
+    const all = opens([], { items: [due] })
+    expect(all.every((o) => o.route === 'jam')).toBe(true)
+    for (const o of all) expect(o).toMatchObject(vamp)
+  })
+
+  it('gives a day’s one slot to solo and Comp in turn, however hard one is', () => {
+    const only = (lastSolo: TodayInput['lastSolo'], over: Partial<TodayInput> = {}) =>
+      planToday(input({ minutes: 15, items, goals: [], lastSolo, ...over })).map((b) => b.pillar)
+    const logs = Array.from({ length: 5 }, () => log('solo:three', 1))
+    const at = daysAgo(1).getTime()
+    expect(only(null)).toEqual(['core', 'solo'])
+    expect(only({ id: 'three', at }, { logs })).toEqual(['core', 'comping'])
+    expect(only({ id: 'three', at, comped: true })).toEqual(['core', 'solo'])
+    // no chord of it open: solo again; the goals met, the harder one again
+    expect(only({ id: 'three', at }, { items: [] })).toEqual(['core', 'solo'])
+    expect(only({ id: 'three', at }, { logs, goals: met })).toEqual(['core', 'solo'])
   })
 })
 

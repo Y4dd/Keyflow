@@ -39,7 +39,7 @@ const CHANGED: Settings = {
   wheels: 1,
   chordName: false,
   todayMinutes: 30,
-  lastSolo: { id: 'pocket-pickup', at: 1_766_000_000_000 },
+  lastSolo: { id: 'pocket-pickup', at: 1_766_000_000_000, comped: true },
   audioStarted: true,
   jamChart: {
     text: '| Cm7 | F7 |',
@@ -49,6 +49,7 @@ const CHANGED: Settings = {
     style: 'arp-up-8',
     backing: null,
   },
+  ramps: { 'prog:dorian-vamp:D': 81 },
 }
 
 describe('toStored', () => {
@@ -134,6 +135,12 @@ describe('parseSettings', () => {
       lastSolo: { id: 'three', at: 'today' },
       audioStarted: 'true',
       jamChart: { text: 5, tonic: 12, mode: 'dorian', bpm: 400, style: 'polka', backing: 'gone' },
+      ramps: {
+        'prog:dorian-vamp:D': '81',
+        'prog:ii-V-I:C': 92,
+        'geo:C': 80,
+        'prog:turnaround:Eb': 0,
+      },
     })
     expect(s.layout).toEqual({
       split: true,
@@ -165,6 +172,7 @@ describe('parseSettings', () => {
       audioStarted: false,
     })
     expect(s.jamChart).toEqual({ ...DEFAULT_SETTINGS.jamChart, bpm: 140 })
+    expect(s.ramps).toEqual({ 'prog:ii-V-I:C': 92 })
   })
 
   it.each([

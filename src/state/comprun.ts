@@ -10,7 +10,8 @@
 // change (scoreBass), and left out of the voicing, so a bass note is no leap.
 //
 // With the tempo ramp on (P3-T6), a run that passes (src/practice/comprun.ts) sets the next
-// run's tempo a step closer to the groove's own, and the result line says so.
+// run's tempo a step closer to the groove's own, and the result line says so. A Today block that
+// opens at In time turns the ramp on where the last passing run left it (P13-T10).
 //
 // A run stopped before its end (Stop, Enter, leaving Comp, sound stopping) is not rated or
 // logged: stopping is how you start again.
@@ -221,7 +222,10 @@ function openLadder(prog: string) {
       const known = items.some((i) => i.id.startsWith(`prog:${prog}:`) && i.card.reps > 0)
       if (known) tried(`${prog} time`)
       const g = useGrooveStore.getState()
-      if (ask === asked && g.prog === prog && !g.playing) groove.setStep(firstStep(known))
+      if (ask !== asked || g.prog !== prog || g.playing) return
+      const step = firstStep(known)
+      groove.setStep(step)
+      if (step === 'time' && blockRuns.on()) groove.setRamp(true, g.ramps[runItem()!])
     })
     .catch(() => {}) // storage unavailable: it stays at Roots
 }
@@ -338,6 +342,10 @@ function end() {
   })
   // the player has already let go of the run's events, so the tempo can change now
   if (step) groove.setBpm(step.bpm)
+  if (result.pass) {
+    const { bpm } = rampStep(base.tempo, r.header.bpm, true)
+    groove.setRamps({ ...useGrooveStore.getState().ramps, [r.item]: bpm })
+  }
   // on demand: state/items.ts loads the FSRS scheduler, which the app doesn't need at start
   import('./items.ts')
     .then((m) => m.recordRun(r.item, result.rating, result.attempt, repeat))

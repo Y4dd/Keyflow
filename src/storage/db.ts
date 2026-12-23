@@ -204,6 +204,10 @@ export async function loadReviewLogsFrom(prefix: string): Promise<ReviewLog[]> {
     .sortBy('at')
 }
 
+/** Every log of these items, however old, a Today block's repeats included (P13-T10). */
+export const loadReviewLogsOf = (items: readonly string[]): Promise<ReviewLog[]> =>
+  db.reviewLogs.where('item').anyOf(items).toArray()
+
 /** Every rated attempt logged since `since`, any item (P7-T2's plan for today): no repeats. */
 export async function loadReviewLogsSince(since: Date): Promise<ReviewLog[]> {
   return db.reviewLogs

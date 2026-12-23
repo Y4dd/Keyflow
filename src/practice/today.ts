@@ -100,6 +100,8 @@ export interface TodayInput {
   /** Every lick, shipped and personal (src/state/mylicks.ts's allLicks). */
   licks: readonly Lick[]
   lastSolo: LastSolo | null
+  /** Every log of FIRST_GOALS, however old, a block's repeats included. */
+  goals: readonly ReviewLog[]
 }
 
 /** The solo block a day last opened or skipped (P13-T9), rated or not: its soloId, and when. */
@@ -107,6 +109,8 @@ export interface LastSolo {
   id: string
   /** Epoch ms. */
   at: number
+  /** A comp block has been opened or skipped since (P13-T10). */
+  comped?: true
 }
 /** What a solo block is on: its exercise or its lick; null for anything else. */
 const soloId = (o: Opens): string | null => (o.route === 'jam' ? (o.exercise ?? o.lick) : null)
@@ -172,13 +176,33 @@ function todayJam(input: TodayInput): (Jam & { open?: true }) | null {
   )
 }
 
+/** What Today's blocks learn on the first groove (P13-T10): its chord tones, then its chords. */
+export const FIRST_GOALS: readonly string[] = [
+  exerciseItem('third'),
+  progItem('dorian-vamp', ELECTRO_FUNK_VAMP.key.tonic),
+]
+/**
+ * Whether the solo, comp and Answer blocks still stay on the first groove (P13-T10): until each
+ * goal has been Good once, first run or not. The drills move on by currentSet alone.
+ */
+const onFirst = ({ goals }: TodayInput) =>
+  !FIRST_GOALS.every((id) => goals.some((l) => l.item === id && l.rating >= RATING.good))
+/**
+ * The groove set Today's blocks are on, by its groove's id, or null after the sets.
+ * shortcut: a learner whose drills pass the second set before both goals are met (about 1 in 20
+ * simulated ones on 30-minute days, half on 15) goes from the first groove straight past the second; give
+ * the second set goals too if the ten days show it matters.
+ */
+const blockSet = (input: TodayInput) =>
+  onFirst(input) ? ELECTRO_FUNK_VAMP.id : currentSet(input.items)
+
 /**
  * Today's groove, key and scale. While a groove set is being learned (P13-T2), the set's own, in
  * the last of its scales the session drills; after the sets, todayJam's, else the first groove's.
  */
 function todayKey(input: TodayInput) {
-  const { core, items, grooves } = input
-  const set = grooves.find((g) => g.id === currentSet(items))
+  const { core, grooves } = input
+  const set = grooves.find((g) => g.id === blockSet(input))
   const inKey = (d: Drill) => d.kind === 'scale' && pc(d.target[0]!) === set?.key.tonic
   const jam: ReturnType<typeof todayJam> = set
     ? jamOf(core.drills.filter(inKey), [set])
@@ -281,33 +305,32 @@ function soloOffers(input: TodayInput): (Pick<Candidate, 'title' | 'why' | 'open
         ? 'in a scale you’ve opened'
         : 'in a scale from today’s session'
   const phrase = input.licks.find((l) => l.id === PHRASE)
-  return (currentSet(input.items) === ELECTRO_FUNK_VAMP.id ? FIRST_SET : SOLO_EXERCISES).flatMap(
-    (id) => {
-      if (id === PHRASE)
-        return phrase
-          ? {
-              item: lickItem(id, tonic),
-              why: 'a phrase on three notes',
-              ...lickBlock(phrase, groove.id, tonic),
-            }
-          : []
-      const s = id === 'third' ? thirdsScale(groove, tonic, scale) : scale
-      if (!s) return []
-      return {
-        item: exerciseItem(id),
-        title: `${EXERCISES.find((e) => e.id === id)!.name}: ${keyName(tonic)} ${s}`,
-        why: s === scale ? where : 'in a scale with every chord’s 3rd',
-        opens: { route: 'jam', grooveId: groove.id, tonic, scale: s, exercise: id, lick: null },
-      }
-    },
-  )
+  return (blockSet(input) === ELECTRO_FUNK_VAMP.id ? FIRST_SET : SOLO_EXERCISES).flatMap((id) => {
+    if (id === PHRASE)
+      return phrase
+        ? {
+            item: lickItem(id, tonic),
+            why: 'a phrase on three notes',
+            ...lickBlock(phrase, groove.id, tonic),
+          }
+        : []
+    const s = id === 'third' ? thirdsScale(groove, tonic, scale) : scale
+    if (!s) return []
+    return {
+      item: exerciseItem(id),
+      title: `${EXERCISES.find((e) => e.id === id)!.name}: ${keyName(tonic)} ${s}`,
+      why: s === scale ? where : 'in a scale with every chord’s 3rd',
+      opens: { route: 'jam', grooveId: groove.id, tonic, scale: s, exercise: id, lick: null },
+    }
+  })
 }
 
 /**
- * The solo block: what's due first, else a new one in its order, else the least settled. While a
- * new one waits they take turns (P13-T9): not what the last solo block was on, nor due ones two
- * solo blocks running, so missing one can't keep the rest of a short set away. A lick is rated only
- * from memory, so one the last block left before that is still new: the next new one goes first.
+ * The solo block: what's due first, else a new one in its order, else the longest unplayed, but never
+ * what the last solo block was on while there's another (P13-T10), nor due ones two solo blocks
+ * running while a new one waits (P13-T9), so missing one can't keep the rest of a short set away. A
+ * lick is rated only from memory, so one the last block left before that is still new: the next new
+ * one goes first.
  */
 function solo(input: TodayInput): Candidate {
   const { items, logs, now, lastSolo } = input
@@ -315,26 +338,34 @@ function solo(input: TodayInput): Candidate {
   // these are opt-in (P4-T2), but this block is the offer: running one opts in
   const tried = items.filter((i) => i.card.reps > 0 && offers.some((o) => o.item === i.id))
   const fresh = offers.filter((o) => !tried.some((i) => i.id === o.item))
-  const best = pick(tried, now)
   const last = lastSolo && offers.find((o) => soloId(o.opens) === lastSolo.id)
   const was = tried.find((i) => i.id === last?.item)
+  const others = tried.filter((i) => i !== was)
+  const pool = others.length ? others : tried
+  const due = pick(
+    pool.filter((i) => isDue(i, now)),
+    now,
+  )
+  const played = (i: Item) => Number(i.card.lastReviewAt)
+  const best = due ?? [...pool].sort((a, b) => played(a) - played(b) || byId(a, b))[0]
   // that block was a due one's turn, unless it gave its item its first rating
   const wasNew =
     was?.card.reps === 1 && logs.some((l) => l.item === was.id && l.at.getTime() >= lastSolo!.at)
   // shortcut: only a lick steps aside, as an exercise is rated by finishing one run; let any new one
   // left unrated step aside if someone keeps leaving runs early
-  const past = last?.item.startsWith('lick:') && last === fresh[0] ? fresh[1] : undefined
-  const next = past ?? fresh[0]
-  const waits = past || (was && (was === best || !wasNew))
-  const again = best && (!next || (isDue(best, now) && !waits))
-  const { title, why, opens } = again ? offers.find((o) => o.item === best.id)! : next!
+  const left = last?.item.startsWith('lick:') && last === fresh[0]
+  const next = left ? fresh[1] : fresh[0]
+  const waits = left || (was && (was === best || !wasNew))
+  const again = best && (!next || (due && !waits))
+  const offer = again ? offers.find((o) => o.item === best.id)! : (next ?? fresh[0]!)
   const which = again
-    ? isDue(best, now)
+    ? due
       ? 'Due again'
-      : 'Your least settled one'
-    : next!.item.startsWith('lick:')
+      : 'Its turn again'
+    : offer.item.startsWith('lick:')
       ? 'Not yet played from memory' // played along or not: only that is rated
       : 'New to you'
+  const { title, why, opens } = offer
   return { pillar: 'solo', title, why: `${which}, ${why}.`, opens }
 }
 
@@ -355,7 +386,8 @@ const NEW_RUN = 'New to you: it starts at Roots, the backing waiting on each cho
 /**
  * A progression's run, in this order (P13-T3): the one today's groove plays while it's never been
  * rated, then a due one, then today's groove's again, then one in the session's key. With none, a
- * groove whose chords are all open: its progression, or its own chords, unscored.
+ * groove whose chords are all open: its progression, or its own chords, unscored. While the blocks
+ * stay on the first groove (P13-T10), only that groove's, or none until its chords are open.
  */
 function comping(input: TodayInput): Candidate | null {
   const { core, items, now, grooves } = input
@@ -379,7 +411,14 @@ function comping(input: TodayInput): Candidate | null {
   const today = todayKey(input)
   const own = runOf(today.groove, today.tonic)
   // a row whose progression is gone (renamed, an old backup) is passed over
-  const progs = items.filter((i) => typeOf(i.id) === 'prog' && i.unlocked && isProg(i.id))
+  const first = onFirst(input)
+  const progs = items.filter(
+    (i) =>
+      typeOf(i.id) === 'prog' &&
+      i.unlocked &&
+      isProg(i.id) &&
+      (!first || FIRST_GOALS.includes(i.id)),
+  )
   // today's key: the last chord in a key the session drills (rn:G:major:vi is G major)
   const rn = [...core.drills].reverse().find((d) => typeOf(d.item) === 'rn')
   const [, root, mode] = rn?.item.split(':') ?? []
@@ -400,6 +439,7 @@ function comping(input: TodayInput): Candidate | null {
     const why = due ? 'Due again.' : 'In the key of today’s session.'
     return run(p.progression, groove, p.tonic, why)
   }
+  if (first) return null
   // none of those: a groove only once its chords are all open (P11-T1), one that plays a
   // chord from today first; with none, no comping today
   const grooveOf = (id: string) => grooves.find((g) => g.id === id)!
@@ -566,7 +606,7 @@ function coreBlock(core: Plan, items: readonly Item[]): Block {
  * leaves, each TODAY.apply.min to max minutes; one that wouldn't get its minimum is left out.
  */
 export function planToday(input: TodayInput): Block[] {
-  const { minutes, core, items, logs, now } = input
+  const { minutes, core, items, logs, now, lastSolo } = input
   const blocks: Block[] = core.drills.length ? [coreBlock(core, items)] : []
   const used = blocks.reduce((s, b) => s + b.minutes, 0)
   const free = minutes === 60 ? TODAY.free : 0
@@ -578,12 +618,20 @@ export function planToday(input: TodayInput): Block[] {
     leads: leads(input, soloId(soloing.opens)),
     jam: fill(input),
   }
-  const ranked = rankPillars(logs, now).filter((p) => all[p])
+  const applies = TODAY.applies[minutes]
+  const hardest = rankPillars(logs, now).filter((p) => all[p])
+  // on the first groove (P13-T10) a hard pillar can't keep solo or comp out, or its goal would never
+  // be met: a lick comes after both, and with one slot they take turns
+  const turn = lastSolo && !lastSolo.comped && all.comping ? 'comping' : 'solo'
+  const ranked: ApplyPillar[] = !onFirst(input)
+    ? hardest
+    : applies === 1
+      ? [turn]
+      : [...hardest].sort((a, b) => Number(a === 'leads') - Number(b === 'leads'))
   // a slot no pillar fills is Answer the groove, or an ungraded jam, in today's key (P11-T1,
   // fill): solo always qualifies, so it's a day's second slot, when nothing but solo is open.
   // Once pillars fill the day, Answer the groove gets a slot of its own on its turn (P13-T2), so
   // it never costs comping its place; the blocks are shorter that day.
-  const applies = TODAY.applies[minutes]
   const own = applies > 1 && isAnswer(all.jam) && answersTurn(logs, now) ? 1 : 0
   const slots = [
     ...ranked.slice(0, applies),
@@ -598,6 +646,7 @@ export function planToday(input: TodayInput): Block[] {
     // first: ranked by score, the first is then the hardest. Never a progression not played yet
     const moved =
       i === 0 &&
+      p === hardest[0] &&
       c.why !== NEW_RUN &&
       ranked.slice(1).some((q) => APPLY_ORDER.indexOf(q) < APPLY_ORDER.indexOf(ranked[0]!))
     blocks.push({

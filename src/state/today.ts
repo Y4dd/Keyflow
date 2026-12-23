@@ -3,10 +3,10 @@
 // can't reshuffle it. Core is today's session (src/state/session.ts); each Apply or Free play
 // block opens its mode through apply.open (P7-T3). A scored block lasts until you've practised
 // (P13-T6, reversing P7-T2's return to Practice after one run): each run's result shows in the
-// mode with Again and Next beside it, Again the step (Enter) until the goal is met or the block's
-// minutes are up. It ends at Next, or by leaving after a run. An unscored block (Comp on a groove's
-// own chords, a free jam) ends once it played and stays in its mode, whose top line then offers
-// the day's next block until you leave (P7-T12). Free play is always last, so the lab and Match
+// mode with Again and Next beside it, Again the step (Enter) until the goal is met and a third of
+// the block's minutes have passed (P13-T10), or they are up. It ends at Next, or by leaving after a
+// run. An unscored block (Comp on a groove's own chords, a free jam) ends once it played and stays
+// in its mode, whose top line then offers the day's next block until you leave (P7-T12). Free play is always last, so the lab and Match
 // end by leaving, with nothing left to offer. Leaving a mode before a run leaves the day at that
 // block, except Free play, which ends by leaving. Ending the session early leaves Core next, too.
 // shortcut: a day left open past midnight stays until a reload or the next Start; date it if
@@ -16,7 +16,7 @@ import { create } from 'zustand'
 import { GROOVES } from '../grooves/library.ts'
 import { nextIsStep } from '../practice/blockStep.ts'
 import type { Block, Minutes, Opens } from '../practice/today.ts'
-import { loadItems, loadReviewLogsSince } from '../storage/db.ts'
+import { loadItems, loadReviewLogsOf, loadReviewLogsSince } from '../storage/db.ts'
 import { apply, type ApplyEnd } from './apply.ts'
 import { useAudioStore } from './audio.ts'
 import { groove, useGrooveStore } from './groove.ts'
@@ -66,24 +66,31 @@ const get = useTodayStore.getState
 /** Today's blocks for `minutes`, read afresh. */
 async function plan(minutes: Minutes): Promise<TodayPlan> {
   const now = new Date()
-  const [{ planToday }, core, items, logs] = await Promise.all([
-    import('../practice/today.ts'), // with the session builder, on demand
+  const { planToday, FIRST_GOALS } = await import('../practice/today.ts') // on demand
+  const [core, items, logs, goals] = await Promise.all([
     session.plan(),
     loadItems().catch(() => []), // database unavailable: a new learner's day
     loadReviewLogsSince(new Date(now.getTime() - LOG_DAYS * 86_400_000)).catch(() => []),
+    loadReviewLogsOf(FIRST_GOALS).catch(() => []),
     myLicks.load().catch(() => undefined), // for allLicks; unreadable, the shipped ones still plan
   ])
   return {
     blocks: planToday({
-      ...{ minutes, core, items, logs, now, grooves: GROOVES, licks: allLicks() },
+      ...{ minutes, core, items, logs, goals, now, grooves: GROOVES, licks: allLicks() },
       lastSolo: useViewStore.getState().lastSolo,
     }),
   }
 }
 
-/** Remembers a solo block as it opens or is skipped, so the next day's takes its turn (P13-T9). */
-function noteSolo(b: Block | undefined) {
-  if (b?.kind !== 'apply' || b.pillar !== 'solo' || b.opens.route !== 'jam') return
+/**
+ * Remembers a solo block as it opens or is skipped, so the next day's takes its turn (P13-T9), and
+ * that a comp block came after it (P13-T10).
+ */
+function noteTurn(b: Block | undefined) {
+  if (b?.kind !== 'apply') return
+  const { lastSolo } = useViewStore.getState()
+  if (b.pillar === 'comping' && lastSolo) view.setLastSolo({ ...lastSolo, comped: true })
+  if (b.pillar !== 'solo' || b.opens.route !== 'jam') return
   const id = b.opens.exercise ?? b.opens.lick // the planner's soloId; it loads on demand
   if (id) view.setLastSolo({ id, at: Date.now() })
 }
@@ -194,15 +201,17 @@ export const today = {
     if (status !== 'on' || !b) return
     set({ stay: null })
     if (b.kind === 'core') return void session.start()
-    noteSolo(b)
+    noteTurn(b)
     if (useSessionStore.getState().status !== 'off') session.leave() // from the session's end
     const opened = performance.now()
+    let met = false // in any run so far
     // first, as it closes a block still open; a practice block's keys start dark, Free play's jam
     // keeps the saved level (P12-T1)
     apply.open(b.opens, {
-      onRun: (met) => {
+      onRun: (now) => {
+        met ||= now
         const ms = performance.now() - opened
-        set((s) => ({ step: nextIsStep(s.step === 'next', met, ms, b.minutes) ? 'next' : 'again' }))
+        set({ step: nextIsStep(met, ms, b.minutes) ? 'next' : 'again' })
       },
       onEnd: (end) => onEnd(b, end),
       practice: b.kind === 'apply',
@@ -226,7 +235,7 @@ export const today = {
     set({ status: 'off', blocks: [], ends: [], when: null, stay: null, open: null, step: null }),
   /** Moves past the next block without running it. */
   skip() {
-    noteSolo(get().blocks[get().ends.length])
+    noteTurn(get().blocks[get().ends.length])
     finish('skipped')
   },
   /**

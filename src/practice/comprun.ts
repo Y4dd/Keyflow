@@ -236,17 +236,9 @@ export function runResult(
   // 16th catches every onset, but isn't the pattern
   const room = sum((r) => Math.max(r.expected, r.matched + r.extra))
 
-  // in tie order: with a pattern a span with no hit on it is late or early by the rhythm's
-  // onsets, which the rhythm's suggestion names better ("Catch the push…")
-  const shares = {
-    chord: right / n,
-    bass: bass ? bass.filter((b) => b?.ok && b.timing.verdict === 'onTime').length / n : 1,
-    rhythm: room ? sum((r) => r.matched) / room : 1,
-    timing: (played.length - off.length) / n,
-    leaps: leaps.length ? 1 - big / leaps.length : 1,
-  }
+  const inRhythm = room ? sum((r) => r.matched) / room : 1
   const chords = whole / n
-  const onTime = Math.min(together / n, shares.rhythm)
+  const onTime = Math.min(together / n, inRhythm)
   const unhelped =
     chords < RUN.againBelow
       ? RATING.again
@@ -255,6 +247,22 @@ export function runResult(
         : chords >= RUN.goodChords && onTime >= RUN.goodOnTime
           ? RATING.good
           : RATING.hard
+  const pass = unhelped >= RATING.good
+  // a missed run's suggestion is about what kept it from Good (P13-T10); a pass's, about anything
+  const wrong = pass || chords < RUN.goodChords
+  const untimed = pass || together / n < RUN.goodOnTime
+  // in tie order: with a pattern a span with no hit on it is late or early by the rhythm's
+  // onsets, which the rhythm's suggestion names better ("Catch the push…")
+  const shares = {
+    chord: wrong ? right / n : 1,
+    bass: bass
+      ? bass.filter((b) => (!wrong || b?.ok) && (!untimed || !b || b.timing.verdict === 'onTime'))
+          .length / n
+      : 1,
+    rhythm: pass || inRhythm < RUN.goodOnTime ? inRhythm : 1,
+    timing: untimed ? (played.length - off.length) / n : 1,
+    leaps: pass && leaps.length ? 1 - big / leaps.length : 1,
+  }
   const rating = hintLevel > 0 && unhelped !== RATING.again ? RATING.hard : unhelped
   // the line says so when help, not the playing, is what held the run at Hard
   const capped = hintLevel > 0 && unhelped > RATING.hard
@@ -303,7 +311,7 @@ export function runResult(
             ? `Play ${worst}${bars} rootless: ${keys(shape.third, shape.fifth, shape.seventh, shape.ninth)} from the 3rd, or ${keys(shape.seventh, shape.ninth, shape.third, shape.fifth)} from the 7th.`
             : `Play ${worst}${bars} too: it went by with no chord.`
     }
-  } else if (weakest === 'bass' && n - roots >= bassOff.length) {
+  } else if (weakest === 'bass' && wrong && (!untimed || n - roots >= bassOff.length)) {
     // the chord most often without its root, the first to come on a tie; a symbol starts with
     // its root's name (chordSymbol), the longest name it starts with
     const misses = new Map<string, number>()
@@ -391,7 +399,7 @@ export function runResult(
 
   return {
     rating,
-    pass: unhelped >= RATING.good,
+    pass,
     text,
     count,
     misses,

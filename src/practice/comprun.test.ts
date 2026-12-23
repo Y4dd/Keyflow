@@ -262,6 +262,45 @@ describe('runResult', () => {
     expect(r.rating).toBe(RATING.good)
   })
 
+  // P13-T10, from critique round 2: G7 as B D F G after Dm7 leaps every time, and three late changes
+  // are what kept the run from Good, but the line was about the leap
+  it('names what made a run miss, not a leap', () => {
+    const vamp = runGroove(ELECTRO_FUNK_VAMP, 'prog:dorian-vamp:D')
+    const spans = runSpans(vamp)
+    const names = noteNames(vamp.key, ELECTRO_FUNK_VAMP.soloScale)
+    const symbols = spans.map((s) => chordSymbol(harmonyAt(vamp, s.start), names))
+    const of = (late: number[]) => {
+      const events = spans.flatMap((_, i) =>
+        (i % 2 ? [59, 62, 65, 67] : [62, 65, 69, 72]).flatMap((note): TakeEvent[] => [
+          { kind: 'noteOn', note, velocity: 0.6, at: BAR * (i + 1) + (late.includes(i) ? 80 : 0) },
+          { kind: 'noteOff', note, at: BAR * (i + 2) - 60 },
+        ]),
+      )
+      return runResult(scoreComping(take(events), spans), symbols, names, 0)
+    }
+    const missed = of([1, 3, 6])
+    expect(missed.pass).toBe(false)
+    expect(missed.text).toBe(
+      'You came in late in bars 2, 4 and 7, about 80 ms: with no Rhythm chosen, only beat 1 is timed, so land there.',
+    )
+    // on time, the same leaps are what's left to work on
+    expect(of([]).pass).toBe(true)
+    expect(of([]).text).toMatch(/^Move less from /)
+  })
+
+  it('names the chords when they are what failed, though the timing’s share is lower', () => {
+    // twelve bars: two chords wrong is under the 7 in 8 Good asks, three late is not under 3 in 4
+    const twelve = [...run(() => 0), ...run(() => 0).slice(0, 3)]
+    const scores = run(
+      (i) => (i > 5 ? 80 : 0),
+      (i) => (i === 1 || i === 4 ? [62, 65, 67, 69] : VOICINGS[i % 3]!),
+    )
+    const of = [...scores, ...twelve.slice(9)]
+    const r = runResult(of, [...SYMBOLS, ...SYMBOLS.slice(0, 3)], NAMES, 0)
+    expect(r.pass).toBe(false)
+    expect(r.text).toBe('Check G7 in bars 2 and 5: it needs B.')
+  })
+
   it('points at a big leap, not a smooth move that totals more', () => {
     // Dm7 → G7 with the top voice up 5 (big, 7 in all); G7 → Cmaj7 with no voice past 4 (9 in all)
     const smooth = [
@@ -389,6 +428,21 @@ describe('runResult with two hands (P3-T7)', () => {
     expect(result.misses[0]).toBe('Bar 2, G7: no root under it.')
     expect(markOf(scores[1]!, bass[1])).toBe('wrong')
     expect(markOf(scores[1]!)).toBe('good')
+  })
+
+  it('names the roots when they are what failed, though more basses were late (P13-T10)', () => {
+    // twelve bars: two roots missing is under the 7 in 8 Good asks, three late is not under 3 in 4
+    const a = both(
+      (i) => (i > 5 ? 120 : 0),
+      (i) => (i === 1 || i === 4 ? 45 : ROOTS[i % 3]!),
+    )
+    const b = both(() => 0)
+    const twelve = <T>(x: T[], y: T[]) => [...x, ...y.slice(0, 3)]
+    const symbols = twelve(SYMBOLS, SYMBOLS)
+    const bass = twelve(a.bass, b.bass)
+    const r = runResult(twelve(a.scores, b.scores), symbols, NAMES, 0, false, bass)
+    expect(r.pass).toBe(false)
+    expect(r.text).toBe('Put G under G7 in bars 2 and 5 with your left hand, on the change.')
   })
 
   it('counts a span with either hand wrong once, so hands failing apart rate as low', () => {

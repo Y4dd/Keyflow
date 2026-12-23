@@ -7,6 +7,8 @@ let rated: Set<string> | null = null
 export const blockRuns = {
   start: () => void (rated = new Set()),
   end: () => void (rated = null),
+  /** A practice block is open. */
+  on: () => rated !== null,
   /**
    * Whether a run of `item` is a repeat, and counts it. Ask as the run ends, not once it's saved:
    * the block can close in between.
