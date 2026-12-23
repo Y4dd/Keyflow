@@ -94,7 +94,8 @@ The research's rank 3. Before the run, the count-in asks you to play your three 
 - **Never logged:** `compRun` starts no scored run or ladder pass while `hear` is set (no recorder, wait, `passes` or `saved`), and clears the last run's marks and result as it starts. `hear` is cleared on every stop (`groove.stop`, sound stopping, the hear pass ending).
 - Automated: `comprun.test.ts` (Hear it scores right, each step's chord, `ghostChord`), `jamLine.test.ts`, `topbar-line.spec` (the new line fits), and `comp.spec` (Stop during Hear it leaves no note and no run; played through, the groove's chord log has exactly Funk pushes' onsets, the pickup included, then the run starts a beat after it, in time, and the button reads Hear it; nothing logged) in Chromium and Firefox. A capped chord log on the player and the transport's start are the e2e's probes (`__keyflow.groove.chordLog()`, `startedAt()`). The keys' ghost and Hear it leave out a bass under the lowest key (MIDI 36). No schema change.
 
-### P12-T5: Softer brushes and a cleaner Club set [built 2026-12-10, manual check pending]
+### P12-T5: Softer brushes and a cleaner Club set [done 2026-12-22, taste expired]
+_Manual check (2026-12-22): expired, default kept: **Felt** brushes. P13-T1 strips the other three._
 **Depends on:** P10-T3. **Model:** Opus.
 
 The user, P10-T3's check: "Sounds need to be a bit cleaner, the brushes are too harsh." The sound research finds the brush swish and tap are pink noise through wide band-passes centred at 2.2 and 3.2 kHz, inside the 2–5 kHz band the ear is most sensitive to, loud and with a click at the start; and the "mellow" EP sits at Brightness 1, the knob's maximum.
@@ -153,7 +154,8 @@ The sound research's ranks 2 to 5: the parts sit in separate spaces (the brushes
 
   The jazz drums came down about 0.7 dB because the brushes' own room is gone, so `TARGET.drums.at` moved to Club's values (−40.7, −37.8, −38.5). Every candidate's full audit passes, and so do P12-T5's brush candidates under Club. The largest push past the limiter's threshold went from 1.4 to 1.7 dB (the limit is 3).
 
-### P12-T7: Degree numerals on the keys you play (the user, 2026-12-10) [built 2026-12-10, manual check pending]
+### P12-T7: Degree numerals on the keys you play (the user, 2026-12-10) [done 2026-12-22, taste expired]
+_Manual check (2026-12-22): expired, default kept._
 **Depends on:** P12-T1. **Model:** Opus.
 
 Each chord tone's tag keeps its colour; a key you've just played shows its degree in Roman numerals (root I, 3rd III, 5th V, 7th VII, as the user asked) for a bar, as feedback after the try (the user's choice, 2026-12-10, from the research's rank 5). Tags ahead of the play keep only their colour and note name.
@@ -185,7 +187,8 @@ In a Today block, Show the keys stays in the transport, which at 1280 pushes Gro
 
 **Built:** the transport keeps one row with Show the keys, so the Takes card gets its room back. Show the keys takes 12 px side padding in place of 20, and while it shows, the tempo slider's least width drops from 64 to 32 px. At 1280 the row was 20 px short, and is now about 28 px to spare in Chromium and Firefox, with the slider about 60 px wide. Nothing moves out of the transport, and free Jam's row is unchanged. The fit checks (`apply.spec`) play each run with Show the keys pressed, so the verdict is its two-line longest, and also assert that the verdict lies inside Takes, on screen. With the CSS reverted, the Three-note check overflows by 21 px and the one-row check fails.
 
-### P12-T10: Played-key degrees as numbers (the user, after P12-T8) [built 2026-12-10, manual check pending]
+### P12-T10: Played-key degrees as numbers (the user, after P12-T8) [done 2026-12-22, taste expired]
+_Manual check (2026-12-22): P12-T7’s check covered it, and that expired: default kept._
 **Depends on:** P12-T7. **Model:** Opus.
 
 The audit found one key with two names on a screen: Three-note solo says “You chose 1, ♭3 and 5” while the keys read I, III and V, and Learn’s keys say ♭3. The user chose numbers (2026-12-10): P12-T7’s played-key label reads the degree as the words do (1, ♭3, 5, ♭7, 9), so the minor third is ♭3, not III. Update P12-T7’s tests and its manual-test script to match; no new check.

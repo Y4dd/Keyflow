@@ -1,0 +1,101 @@
+# Phase 13: One Groove at a Time
+
+**Status:** see `PLAN.md`. Proposed 2026-12-22: nothing here starts until the user says yes. **Depends on:** Phase 2 (the curriculum's stages), Phase 7 (Today), Phase 11 (Comp's ladder), Phase 12 (practice in the dark, Answer the groove). **Read first:** `CLAUDE.md`, [`../architecture.md`](../architecture.md), [`../learning-design.md`](../learning-design.md) (the curriculum's stages and the Instructional-design checklist).
+
+## Goal
+
+The learner solos and comps over **one** groove, the Electro-funk vamp in D minor, from memory with the keys dark. Then a second groove.
+
+The project review of 2026-12-22 found that Today doesn't lead to the learner's own priorities (solo, then comping):
+- **Breadth before use.** After the note names, the curriculum opens major and minor scales in all 12 keys, then triads in all 12. Replaying the learner's saved progress through the real planner (a simulation: Core's ratings are assumed, 30-minute days), Today first offers comping after about 40 to 60 practice days. 7th chords, which every groove needs, come after about 60. Progressions come after 150 or more.
+- **A new key every day.** The day's solo block follows the last scale drilled, so for the first weeks it moves through D, D♭, A, E, C, A♭ and B major. No groove or key is kept long enough to learn.
+- **Today can't introduce a progression.** Only a rated run in Comp opens a `prog:` item, and Today offers only open ones. So its Comp block falls back to "the groove's own chords", which has no ladder (P11-T3) and is never rated.
+- **Answer the groove would vanish.** It fills a slot nothing else takes, so it leaves a 30-minute day as soon as comping opens.
+- **Decisions ran ahead of use.** The one backup export (2026-12-09) showed practice still in the first stage, the note names. Phase 12's research looked only in `local/`, reported no export, and planned without it.
+
+The [2026-12-10 research](../design/research-2026-12-10-curriculum.md) already describes this path: its stages B to E (the pentatonic, chord tones, licks, guide tones to comping) all fit on this one vamp. The drill stages were never reordered to feed them. This phase does that. It adds no third scheme.
+
+## In scope
+- Two groove sets ahead of the 12-key stages.
+- Today's Comp block on the ladder, rated.
+- Reading the real use in one command, and counting the playing nothing grades.
+- Removing the auditions whose checks expired.
+
+## Out of scope
+- New grooves, sounds, licks, chords, exercises, screens or song features.
+- Sets for the Slow jam and Neo-soul drift: planned only if the first two work in real use.
+- The 12-10 research's ranks 4 and 6 to 9: they stay in `docs/backlog.md`.
+- A design round: the phase adds no screen.
+
+---
+
+## Tasks
+
+**Order** (planned 2026-12-22): P13-T1, P13-T2 and P13-T4 share no file and can run at once. P13-T3 follows P13-T2 (both change `today.ts`), and P13-T5 follows P13-T4 (its report shows the new log).
+
+### P13-T1: Drop the auditions nobody picked
+**Depends on:** none. **Model:** Opus.
+
+The checks of P7-T5 and P12-T5 expired, so their defaults ship and the menus go.
+- Remove Groove options' **Kit set** (Dry Room stays) and **Brushes** (Felt stays), with their candidates, state, tests and `shortcut:` comments. P7-T10's style stays Broken (soul): only its comment goes.
+- **Room** (P12-T6) and **Call** (P12-T2) stay until the user answers those checks.
+- `BAND_MIXES` and `TARGET.drums.at` were tuned with these candidates in place: keep the kept sounds' numbers, and update P12-T6's script if a name it uses changes.
+- **Automated:** the sound audit's numbers for Dry Room and Felt are the same before and after, within the noise voices' spread; a saved setting naming a removed set loads the default.
+- **Manual:** none.
+
+### P13-T2: One groove at a time (needs the user's yes)
+**Depends on:** none. **Model:** Opus.
+
+Two groove sets open before the 12-key stages. This reverses part of the user's staging decision of 2026-12-03 (P2-T40, P2-T41): it keeps "one area at a time", but the area becomes a groove instead of a type of item in 12 keys.
+- **Set 1, the Electro-funk vamp in D minor (i7–IV7):** D minor pentatonic, D minor and G major triads, Dm7 and G7, the D blues scale, the guide tones of Dm7 and G7, D Dorian.
+- **Set 2, the Soul groove in E♭ major (Imaj7–vi7–ii7–V7):** E♭ major pentatonic, the four triads, E♭maj7, Cm7, Fm7 and B♭7, the E♭ major scale.
+- Every one is an existing item ID, moved from its 12-key unit: no new drill, no schema change. Items already open stay open with their schedules.
+- Set 1 opens once the white keys are stable. Black-key names carry on beside it.
+- **A set is one gate.** Set 2 opens when half of set 1's items are stable. One gate per small unit stalled in the simulation: nothing new opened after the third day.
+- **No starving:** when ratings are poor, new items must not stop for weeks (in the simulation they did, for up to 37 practice days, with a quarter rated Again). The builder picks the rule and records it.
+- **Today:** the solo block stays on the set's groove and key. Answer the groove keeps a regular turn on a 30-minute day after comping opens.
+- After set 2 the 12-key stages run as now. Update `learning-design.md`'s stages and Practice's first-visit line.
+- **Automated:** a test replays 30 practice days through `planSession` and `planToday`, once with mostly Good and once with a quarter Again: comping is offered by the third day, set 1's solo blocks stay in D minor, Answer the groove appears at least once in every four days, and no more than five sessions in a row open nothing new outside the ear track while a set has items left to open or the next set is waiting.
+- **Manual:** none of its own (the ten days below).
+
+### P13-T3: Today's Comp block climbs the ladder
+**Depends on:** P13-T2. **Model:** Opus.
+
+When today's groove plays a progression whose chords are all open, the Comp block opens that progression, not "the groove's own chords": the Dorian funk vamp in D for set 1, the I–vi–ii–V turnaround in E♭ for set 2. A progression never rated opens at Roots, as P11-T3 meant it to. The In time run rates it, so it comes back spaced.
+- Fix it where Today picks (`comping()` in `src/practice/today.ts`). A groove with no matching progression keeps its own chords.
+- **Automated:** `today.test`: with set 1's chords open and no `prog:` item, the block is `prog: 'dorian-vamp'` in D; e2e: that block opens at Roots, and an In time run logs `prog:dorian-vamp:D`.
+- **Manual:** none.
+
+### P13-T4: Read the real use in one command
+**Depends on:** none. **Model:** Sonnet.
+
+`npm run usage [file]` reads a backup export and prints one screen, so a phase is never again planned without looking.
+- With no file it takes the newest `keyflow-backup-*.json` in `local/`, then in the user's Downloads folder, where the app's export lands. It says which file it read and how old it is.
+- It prints practice days and sittings, items open and stable by stage, each item type's attempts, ratings, median time and hint levels, the features never logged, and what the planner would open over the next 10 practice days.
+- It reads only, and writes nothing. Its test uses a made-up export, never the user's.
+- Update "Real use" in `CLAUDE.md` and "Closing a phase" in the `main-agent` skill to use it.
+- **Automated:** unit tests on the made-up export; a file that isn't a Keyflow backup gives a plain error.
+- **Manual:** none.
+
+### P13-T5: Count the playing nothing grades
+**Depends on:** P13-T4. **Model:** Opus.
+
+Free jams, Comp on a groove's own chords, song play and blocks left early log nothing, so an export can't tell an hour of jamming from none.
+- One row for each stretch of play over 20 seconds: when, the view, the groove or "song", the exercise or progression, the seconds played with notes sounding, and whether the keys were dark. No song name.
+- A new table through a versioned Dexie migration, included in the backup. An older backup still imports.
+- `npm run usage` prints the minutes by view. The app shows nothing new.
+- **Automated:** the migration keeps existing data; e2e through the simulated source: a 30-second jam logs one row, and a groove left playing with no notes logs none.
+- **Manual:** none.
+
+## Open questions
+- Which browser and address does the learner practise in? Progress is kept per browser and per address, so days split between Chrome and Firefox, or between the live site and `localhost`, are two learners to the app. If they are split, the fix is to pick one and import the other's backup, not to build sync.
+
+## Done when
+**The user has practised on this path for ten days** and `npm run usage` on a fresh export shows, over the Electro-funk vamp in D minor:
+1. the Dorian funk vamp's In time run rated Good with no help, on two different days;
+2. Target the 3rd or Three-note solo met with no help, on two different days;
+3. Answer the groove rated Good once.
+
+Record a one-minute take on the first day and another on the tenth, and compare them by ear.
+
+**No Phase 14 is planned before then.** Until the export is read, only bugs met while practising get built. If the ten days don't happen, the next plan is about why, not about features.

@@ -79,7 +79,8 @@ A chroma per beat on the song's grid, in the key worker, reusing `src/analysis/k
   - `songs-local.spec.ts`'s synthetic a.wav asserts top-1 100% in CI.
   - `chordAccuracy.spec.ts` (no page) checks the scorer: a rotated, shifted chart with a two-chord bar, the `%` and numeral skips, and the root-and-third rule.
 
-### P9-T2: Write the chart on the waveform [built 2026-12-08, manual check pending]
+### P9-T2: Write the chart on the waveform [done 2026-12-22, taste expired]
+_Manual check (2026-12-22): expired, default kept._
 **Depends on:** P9-T1, P5-T12. **Model:** Opus.
 
 Design with the `impeccable` skill.
@@ -125,7 +126,8 @@ Run ChordMini's ONNX model (MIT, about 17 MB) with onnxruntime-web (MIT) in a wo
 - **Training data, the user's question:** upstream pseudo-labels unlabeled FMA, DALI and MAESTRO audio with a BTC teacher, and its labeled set is "restricted due to copyright". MAESTRO is CC BY-NC-SA and DALI's audio comes from YouTube. The weights are released MIT, but whether NC training data constrains them is unsettled.
 - **Recommendation: adopt it in P9-T4, as single-thread WASM in a worker, loaded only when the user asks for suggestions.** It matches or beats P9-T1 on every song, by the most on the hardest one, and it isn't tuned to them. WASM is fast enough in both browsers, needs no headers and loads half the bytes of the WebGPU build. P9-T1 stays as the instant, offline first guess.
 
-### P9-T4: The chord model behind the editor (only with the user's yes after P9-T3) [built 2026-12-08, manual check pending]
+### P9-T4: The chord model behind the editor (only with the user's yes after P9-T3) [done 2026-12-22, taste expired]
+_Manual check (2026-12-22): expired, default kept._
 **Depends on:** P9-T3, P9-T2. **Model:** Opus.
 
 It loads only when the user asks for suggestions, never in the main bundle. The weights are served from Keyflow's own site and cached. The model replaces or blends with P9-T1's suggestions, whichever measured better. Without WebGPU or the model, the in-house suggestions are used.
@@ -194,7 +196,8 @@ On a song that starts on its downbeat at 0:00, P9-T5 places bar 1 at 1.996 s, 4 
   - A user grid saved within 50 ms of the second bar line jumps a bar on its next nudge, once.
 
 
-### P9-T8: A guess reads as unconfirmed at a glance (P9-T6 fix 2) [built 2026-12-08, manual check pending]
+### P9-T8: A guess reads as unconfirmed at a glance (P9-T6 fix 2) [done 2026-12-22, taste expired]
+_Manual check (2026-12-22): expired, default kept._
 **Depends on:** P9-T2, P9-T4. **Model:** Opus.
 
 A guess's fill is lighter than a written bar's for any confidence above about 0.05, so only colour separates them, and the confidence tint barely shows. Make a guess plainly unconfirmed at a glance, by more than colour (the audit's numbers are in `docs/design/audit-2026-12-08-p9.md`), and keep the confidence readable.

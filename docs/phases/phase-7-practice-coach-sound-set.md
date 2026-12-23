@@ -61,7 +61,8 @@ A row naming a gone progression, exercise or lick is passed over.
 - the opt-in rule for licks and knobs, each against a positive case;
 - the ranking, with old and too-few logs ignored and the log line only on the first block.
 
-### P7-T2: The Today screen [built 2026-12-08, manual check pending]
+### P7-T2: The Today screen [done 2026-12-22, taste expired]
+_Manual check (2026-12-22): expired, default kept._
 **Depends on:** P7-T1, P7-T3 (runs its blocks with `apply.open`; on `'recorded'` show the attempt's result before offering the next block). **Model:** Opus. Design with `impeccable`.
 
 Practice's start screen becomes Today: a choice of minutes (5, 15, 30, 60, remembered), the plan's blocks as a short list with their one-line whys, and one yellow action that runs them in order. Each block's end offers the next block as its one action; any block can be skipped. The day ends on one line with tomorrow's first due time. Consistency shows gently (days practised this week), never as a broken streak. Today's session, Practice more and Practice by type stay reachable. Canvas and audio rules as everywhere: no per-note React re-renders.
@@ -147,7 +148,8 @@ Measure and describe the sounds as a set before rebuilding them. Writes no prese
   - **For P7-T6:** three sound sets (Warm, Bite, Between) over 5 keys (new: a clav-like pluck and a drawbar organ), 3 leads (new: a round sine lead) and 3 basses (new: a rubbery mono bass), ids kept.
 - No sound changed. No manual check.
 
-### P7-T5: Drum kits that fit the grooves [built 2026-12-08, manual check pending]
+### P7-T5: Drum kits that fit the grooves [done 2026-12-22, taste expired]
+_Manual check (2026-12-22): expired, default kept: the **Dry Room** kit set. P13-T1 strips the other two._
 **Depends on:** P7-T4. **Model:** Opus.
 
 Two or three kits from P7-T4's target, each groove playing its own by default and any kit selectable. A taste round: 3–4 candidate kit sets selectable in the groove panel, one audition step, the pick ships and the rest are removed in this task. Groove timing doesn't change; drums stay on their own bus at their level.
@@ -267,7 +269,8 @@ The user wants a typed chart to play by itself in a chosen style (2026-12-07). T
 
 **Built:** `src/grooves/styles.ts` holds `CHORD_STYLES` (seven ids for P7-T10's picker: `stabs`, `arp-up-8`, `arp-up-16`, `arp-updown-8`, `arp-updown-16`, `pad`, `broken`) and a pure `styleHits(style, start, length, size)`. `Groove.chords.style` is optional; none or `stabs` plays the groove's own `hits` through the old path (a test holds every shipped groove to identical events). The other styles work on **spans**: one chord inside one bar, cut at the bar line or a chord change (rounded up to the next 16th, since a chart can split a bar in thirds), so a pad or a held root never sounds over the next chord and an arpeggio starts again on each chord; every note ends by its span, so a bar's events need only its own spans and the last bar's. **Pad:** the whole voicing held for the span (0.55). **Arpeggios:** the voicing's notes in turn, one per 8th or 16th, 0.7 on a beat and 0.55 off it; up and down does not repeat the top or bottom note (0 1 2 1; a 4-note voicing has a 6-note cycle, cut by the span). **Broken (soul):** the chord root just below the voicing's lowest note on 1 and 3 (0.75, held a half bar), the voicing on the "and" of each (0.6); the shipped voicings start on a 3rd, so this root is a new pitch below them. Empty `hits` mutes the part in every style, so the comping mute in `state/groove.ts` (`hits: []`) holds. **For P7-T10:** the player builds each bar half a bar ahead and the next bar sends this bar's offs, so changing the style or the mute while playing would leave a pad or broken chord hanging until Stop; release the chords part on such a change (today only key, tempo and loop change live).
 
-### P7-T10: Jam plays your chart [built 2026-12-08, manual check pending]
+### P7-T10: Jam plays your chart [done 2026-12-22, taste expired]
+_Manual check (2026-12-22): expired, default kept: **Broken (soul)** is the default style._
 **Depends on:** P7-T9, P7-T5 (both touch the groove panel), P5-T5, P5-T6. **Model:** Opus.
 
 Jam gets a source: a built-in groove, or **your chart**. Typing chords (symbols, or numerals in a chosen key), a tempo and a style (P7-T9) makes the chart play by itself. Drums and bass come from a chosen groove's patterns and follow the chart, or are off so only the chords play. Jam's highlighting, soloing and comping read the chart as they read a groove, through `chartOf` (`src/grooves/chart.ts`), as P5-T6's jam over a song does. This takes the backlog's "chord-chart-only song".
@@ -343,7 +346,8 @@ With Your chart chosen and a bar that doesn't read (or an empty field), Play is 
 - **Play's yellow:** Play loses its yellow while blocked, since fixing the chart is the step. This settles the backlog's "A disabled Play keeps its yellow".
 - **Automated:** `jamLine.test.ts` covers the order. `jam-chart.spec.ts` covers bar 2 and then `| Hm7 |` naming their bar, an empty field asking for a chord, Play not yellow, and a good chart bringing "Press Play" and the yellow back.
 
-### P7-T12: an unscored Today block's end offers the next block (P7-T8 fix 2) [built 2026-12-08, manual check pending]
+### P7-T12: an unscored Today block's end offers the next block (P7-T8 fix 2) [done 2026-12-22, taste expired]
+_Manual check (2026-12-22): expired, default kept._
 **Depends on:** P7-T2. **Model:** Opus.
 
 P7-T2's brief says each block's end offers the next block as its one action. Recorded blocks do; unscored ones don't. Once a Comp block on the groove's own chords, a free Jam block, Match a sound or the Sound lab counts, the mode stays put with nothing saying the day goes on (only `DrillPanel` reads `useTodayStore`). Once an unscored block counts, the mode's line (or the top bar) offers "Next: <block>" as its one yellow action, which returns to Today's next step, and says it's part of today ("Block 2 of 4"). This overrules P7-T2's "stay in the mode" (decisions log, 2026-12-08). Verify each mode from source and the running app before fixing.

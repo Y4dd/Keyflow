@@ -199,14 +199,16 @@ Hints keep fading as items are learned; the why line is the feedback, not a repo
 
 **Manual check (2026-12-05):** taste: the lines are hard to follow through; P4-T18 rebuilds them from instructional-design research.
 
-### P4-T17: Major and minor before inversions (the user, 2026-12-05) [built 2026-12-05, manual check pending]
+### P4-T17: Major and minor before inversions (the user, 2026-12-05) [done 2026-12-22, taste expired]
+_Manual check (2026-12-22): expired, default kept._
 **Depends on:** P4-T16 (both touch the chord drills). **Model:** Opus.
 
 The user meets inversions while still confusing major and minor. Inversion units wait until major and minor triads are well learned in all 12 keys (today about half), and a contrast drill comes first: the same root as major then minor ("make it minor: move one key"), interleaved, so the one-key difference is the thing practised. Items already unlocked stay unlocked; no schema change, or a migration if one is needed.
 
 **Built:** a new unit, `triads-contrast`: `chord:<root>:min:contrast` in all 12 roots. It opens once major and minor triads are half stable, in the variations stage, first among its units, so its items take the new-item slots before dim, sus and inversions. The drill asks for the same root's major ("D major, then make it minor"), then says "Now make it minor: move one key.", then takes the minor. Playing the minor first gets "First D major, then make it minor." A miss is judged against the chord asked for at that moment, with P4-T16's line. **Inversions:** `Unit.share` (new, optional) lets `triads-inv1` need all 12 keys of major and minor stable, not half. `triads-inv2` follows it as before, and `sevenths-inv2` now needs `triads-inv1` too (the review found the 7ths' inversions opening first while triads were half learned). Units still waiting for their prerequisites hold no stage (`currentStage`), so waiting inversions don't hold back the voicings. Under the default share nothing changes, since an unready unit's unstable prerequisite holds the same or an earlier stage. Inversions already unlocked stay open and come back as reviews. Two effects follow from data built before this task. First, a learner whose 1st inversions are already half stable can be offered 2nd inversions while a triad key is still shaky. That is left as a known case (a `shortcut:` at `triads-inv2`), since only old data reaches it. Second, the current stage can step back: to the variations stage while the contrast drills are new, and again once all 12 keys open the inversions. New voicings and progressions pause until those are half stable, which is the point. **Grading and hints:** the drill is two triads, so its target time is twice a triad's. Level 2 gives the major's shape and the move ("From D: +4, +3 half-steps is D major. Then the middle note (the 3rd) one key down."). Level 3 shows the minor and says "D major with the middle note (the 3rd) one key down. Play D major, then this". A pause keeps the major as played, since it only stops the clock. **No schema change:** items are rows created on first review, and the new IDs follow the existing `chord:<root>:<quality>:<variant>` shape. learning-design.md has the `contrast` variant and stage 6's new order. The heatmap row reads "Minor, from major" ("Minor from maj" short). Only minor has a contrast variant ("make it major" isn't asked for).
 
-### P4-T18: Hints you can follow (the user, from P4-T16's check) [built 2026-12-05, manual check pending]
+### P4-T18: Hints you can follow (the user, from P4-T16's check) [done 2026-12-22, taste expired]
+_Manual check (2026-12-22): expired, default kept._
 **Depends on:** P4-T17 (both touch the chord drills). **Model:** Opus.
 
 P4-T16's miss line ("You played D F A: 3 then 4, D minor (white keys alone: D, E and A are minor). For D major, raise F to F♯.") is hard to follow at the stand. A critique from instructional-design research (cognitive load, Clark and Mayer's contiguity, signalling and coherence, Shute's formative feedback, 4C/ID's just-in-time procedural against supportive information, dual coding) found: about seven elements in one small muted line, the action last, words apart from the keys, the why delivered mid-attempt, and no single rule worded the same each time. Rebuild it:
@@ -260,7 +262,8 @@ Manual: none (the fix tasks bring their own).
 - **The worst finding:** major and minor are counted four ways, in "half-steps" and "keys". This is the learner's own confusion.
 - **A wrong line:** "Aim for under 3.0 s." shows after a fast answer once a miss has marked a key, because P4-T18's cap makes it Hard without a hint.
 
-### P4-T20: One way to count keys (from the P4-T19 audit) [built 2026-12-05, manual check pending]
+### P4-T20: One way to count keys (from the P4-T19 audit) [done 2026-12-22, taste expired]
+_Manual check (2026-12-22): expired, default kept._
 **Depends on:** P4-T18. **Model:** Opus.
 
 Major and minor are counted five ways in two units ("half-steps" and "keys"), the very confusion the user reported. Say every chord and scale shape one way: keys counted up from the root, as the ruler marks them. Lines to change: the build-it formula, every hint 2 (chord, scale, note, inversion, chord-quality ear game; the ruler's numbers only), Learn's explanation, the first-drill intro and the why. "Half-step" is replaced by "key", or defined once in Learn. Automated: a unit test holds every line's numbers to the ruler's. Manual: one taste step from the stand. Audit: [`audit-2026-12-05-instructional.md`](../design/audit-2026-12-05-instructional.md).
@@ -280,7 +283,8 @@ After a miss marks a key, a 1.2 s answer reads "Aim for under 3.0 s.": `slow` in
 
 **Built:** `slow` in `src/state/drills.ts` is now the time itself (`ms > target`, the same comparison `rate()` makes) with no hint step shown, not a Hard rating, so a quick answer that a marked key capped at Hard gets no speed line. Automated: `drills.spec.ts` plays a D minor miss then a quick D major (no line, still Hard), and an E major after 3.3 s (the line).
 
-### P4-T22: The why on the keys (from the P4-T19 audit) [built 2026-12-05, manual check pending]
+### P4-T22: The why on the keys (from the P4-T19 audit) [done 2026-12-22, taste expired]
+_Manual check (2026-12-22): expired, default kept._
 **Depends on:** P4-T21 (both touch `src/state/drills.ts`). **Model:** Opus.
 
 Under Right, the why sentence sits over a blank keyboard. While each of its two chords sounds, mark that chord's keys, the 3rd in its degree colour, read each frame, clearing on Next, Skip or leaving. Automated: a `drills.spec.ts` case using `pianoKey`. Manual: one taste step.

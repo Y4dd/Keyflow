@@ -110,7 +110,8 @@ On the user's E minor soul song (Em7–D–Am–Em, 66 BPM) the three chips were
 
 **Built:** Cause, from the real song's chromagram (kept in `local/`): its loudest partials sat on A and outweighed the E minor heard across the rest of the spectrum; no band (from 40 Hz up, or bass-weighted) and no other profile alone brought E minor into the three. Fix in `src/analysis/key.ts`: each frame's magnitudes are log-compressed relative to its loudest bin (`COMPRESS` = 100, the middle of the 30–300 range where every case passed), so a pitch class weighs by how widely it sounds; and the Krumhansl–Kessler profiles give way to Albrecht–Shanahan's corpus profiles (values as transcribed in justkeydding, MIT, matched by a second transcription; the paper itself wasn't readable), because compression with Krumhansl–Kessler ranked a synthetic E major second. Result: the E minor song's chips are A minor, E minor, D major (chip 2), the A minor song stays chip 1, and the six synthetic keys stay first by a wider margin. Trade-off: a synthetic E7–A7 vamp now ranks A major first and E major second (first before); a Dm7–G7, Am7–D9 and ii–V–I stay first. Automated: `key.test.ts` adds Em7–D–Am–Em under a half-level A4 lead, which ranked E minor fourth with the old code and is among the three now; `songs-local.spec.ts` passes on both songs in Chromium and Firefox.
 
-### P5-T12: The Song view reads at a glance (from P5-T4's and P5-T5's checks) [built 2026-12-08, manual check pending]
+### P5-T12: The Song view reads at a glance (from P5-T4's and P5-T5's checks) [done 2026-12-22, taste expired]
+_Manual check (2026-12-22): expired, default kept._
 **Depends on:** none. **Model:** Opus.
 
 Two fixes from the user's checks (2026-12-08), designed with the `impeccable` skill in the house theme.

@@ -135,7 +135,8 @@ First list every place that shows only a numeral or only a chord name: the comp 
 - **Left as sentences:** Licks' "over Dm7 then G7", the comp run's one suggestion and the exercise tip name chords inside a sentence. Feedback stays one short line (checklist rules 4 and 11), and the readout beside each shows both.
 - **No chord:** Jam's line names the groove, the key and the progression's title.
 
-### P8-T6: Progressions with this chord [built 2026-12-08, manual check pending]
+### P8-T6: Progressions with this chord [done 2026-12-22, taste expired]
+_Manual check (2026-12-22): expired, default kept._
 **Depends on:** P8-T3. **Model:** Opus.
 
 In Learn, tapping a numeral in the key row lists the library progressions that use it: OR logic only, not oolimo's matrix. Each one plays, and opens as a comp run. This links a chord to how it is used.

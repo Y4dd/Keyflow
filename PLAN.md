@@ -59,15 +59,16 @@ Each phase file stands alone: goal, scope, tasks with IDs and acceptance criteri
 | 1 | Jam mode: grooves, highlighting, record and replay | Done (2026-11-27) | [phase-1-jam-mode.md](docs/phases/phase-1-jam-mode.md) |
 | 2 | Drills and curriculum: spaced review, soloing scales, chords | Done (2026-12-04) | [phase-2-drills-curriculum.md](docs/phases/phase-2-drills-curriculum.md) |
 | 3 | Comping mode | Done (2026-12-10) | [phase-3-comping.md](docs/phases/phase-3-comping.md) |
-| 4 | Solo coaching and ear training | Built (2026-12-05), P4-T15–T22 from the user's checks and the P4-T19 audit; 8 taste checks pending | [phase-4-solo-coaching-ear-training.md](docs/phases/phase-4-solo-coaching-ear-training.md) |
-| 5 | Song import | Checked (2026-12-08): every must-pass passed; P5-T12 open (readability, from the taste steps) | [phase-5-song-import.md](docs/phases/phase-5-song-import.md) |
-| 6 | Sound lab and leads | Checked (2026-12-08): every must-pass passed; P6-T12 taste queued | [phase-6-sound-lab-leads.md](docs/phases/phase-6-sound-lab-leads.md) |
-| 7 | Practice coach and sound set | Built (2026-12-08): T2, T5, T10, T12 checks queued; the rest done | [phase-7-practice-coach-sound-set.md](docs/phases/phase-7-practice-coach-sound-set.md) |
-| 8 | Harmony for comping | Built (2026-12-08): T6 taste queued; the rest done | [phase-8-harmony-for-comping.md](docs/phases/phase-8-harmony-for-comping.md) |
-| 9 | Charts from the song | Built (2026-12-08): T2, T4, T8 taste queued; the rest done (T5: Beat This! measured, not adopted) | [phase-9-charts-from-the-song.md](docs/phases/phase-9-charts-from-the-song.md) |
+| 4 | Solo coaching and ear training | Done (2026-12-22, taste expired) | [phase-4-solo-coaching-ear-training.md](docs/phases/phase-4-solo-coaching-ear-training.md) |
+| 5 | Song import | Done (2026-12-22, taste expired) | [phase-5-song-import.md](docs/phases/phase-5-song-import.md) |
+| 6 | Sound lab and leads | Done (2026-12-22, taste expired) | [phase-6-sound-lab-leads.md](docs/phases/phase-6-sound-lab-leads.md) |
+| 7 | Practice coach and sound set | Done (2026-12-22, taste expired) | [phase-7-practice-coach-sound-set.md](docs/phases/phase-7-practice-coach-sound-set.md) |
+| 8 | Harmony for comping | Done (2026-12-22, taste expired) | [phase-8-harmony-for-comping.md](docs/phases/phase-8-harmony-for-comping.md) |
+| 9 | Charts from the song | Done (2026-12-22, taste expired) | [phase-9-charts-from-the-song.md](docs/phases/phase-9-charts-from-the-song.md) |
 | 10 | Cool jazz, voicings and grooves | Done (2026-12-10) | [phase-10-cool-jazz.md](docs/phases/phase-10-cool-jazz.md) |
 | 11 | Smaller steps: open material only, items to criterion, a comping ladder, say the names | Done (2026-12-08) | [phase-11-smaller-steps.md](docs/phases/phase-11-smaller-steps.md) |
-| 12 | Learn by ear: practice blocks start dark, call and response, named notes, Hear it, one room for the band | Built (2026-12-11): T1–T7 checks queued; the rest done | [phase-12-learn-by-ear.md](docs/phases/phase-12-learn-by-ear.md) |
+| 12 | Learn by ear: practice blocks start dark, call and response, named notes, Hear it, one room for the band | Built (2026-12-11): T1, T2, T3, T4 and T6 must-pass checks waiting; the rest done | [phase-12-learn-by-ear.md](docs/phases/phase-12-learn-by-ear.md) |
+| 13 | One groove at a time: solo and comp one vamp from memory, then ten days of real use | Proposed (2026-12-22), waits for the user’s yes | [phase-13-one-groove-at-a-time.md](docs/phases/phase-13-one-groove-at-a-time.md) |
 
 Status values: `Not started`, `In progress (task X)`, `Done`, `Revised (see log)`.
 
@@ -83,14 +84,15 @@ Checks only the user can do (hands, ears, the real YPT-380). Work carries on pas
 
 Newest last. Format: `YYYY-MM-DD: decision. Reason.` This log holds only decisions that reach beyond one task: rules, the workflow, anything a later phase must know. A task's own decisions go in its phase-file section (`Built:` line). At each phase end, or sooner if this file nears its 12 KB cap (`check:rules` fails past it), the Main Agent moves the entries to `docs/decisions/phase-N.md`, where they stay in force: grep there for the area a task touches. Archived so far: [Phase 0 and the workflow before it](docs/decisions/phase-0.md), [Phase 1](docs/decisions/phase-1.md).
 
-Phase 2's entries up to its close are in [`docs/decisions/phase-2.md`](docs/decisions/phase-2.md), Phase 3's in [`docs/decisions/phase-3.md`](docs/decisions/phase-3.md), Phase 4's to its close (2026-12-05) in [`docs/decisions/phase-4.md`](docs/decisions/phase-4.md), Phase 5's in [`docs/decisions/phase-5.md`](docs/decisions/phase-5.md), Phase 6's (with the workflow review and the Fable decision) in [`docs/decisions/phase-6.md`](docs/decisions/phase-6.md), Phase 7's in [`docs/decisions/phase-7.md`](docs/decisions/phase-7.md), Phase 8's in [`docs/decisions/phase-8.md`](docs/decisions/phase-8.md), Phase 9's in [`docs/decisions/phase-9.md`](docs/decisions/phase-9.md), and Phases 10 and 11's in [`docs/decisions/phase-10-11.md`](docs/decisions/phase-10-11.md).
+Phase 2's entries up to its close are in [`docs/decisions/phase-2.md`](docs/decisions/phase-2.md), Phase 3's in [`docs/decisions/phase-3.md`](docs/decisions/phase-3.md), Phase 4's to its close (2026-12-05) in [`docs/decisions/phase-4.md`](docs/decisions/phase-4.md), Phase 5's in [`docs/decisions/phase-5.md`](docs/decisions/phase-5.md), Phase 6's (with the workflow review and the Fable decision) in [`docs/decisions/phase-6.md`](docs/decisions/phase-6.md), Phase 7's in [`docs/decisions/phase-7.md`](docs/decisions/phase-7.md), Phase 8's in [`docs/decisions/phase-8.md`](docs/decisions/phase-8.md), Phase 9's in [`docs/decisions/phase-9.md`](docs/decisions/phase-9.md), Phases 10 and 11's in [`docs/decisions/phase-10-11.md`](docs/decisions/phase-10-11.md), and Phase 12's in [`docs/decisions/phase-12.md`](docs/decisions/phase-12.md).
 
-- 2026-12-10: **Phase 12, learn by ear (the user, after a 30-minute day: “playing the music by looking at it” but not retaining it).** From [the curriculum research](docs/design/research-2026-12-10-curriculum.md) and [the sound research](docs/design/research-2026-12-10-sound-coherence.md): practice blocks start dark, call and response in the groove, Three-note solo on named notes, Hear it in Comp, numerals on played keys, cleaner brushes and one room for the band. The research’s other ranks went to the backlog.
-- 2026-12-10: **Today’s practice blocks start with the keys dark (the user).** An Apply block and its exercises open at Help Off whatever the saved level; Show the keys is help, logged, and caps the rating at Hard. Free Jam keeps the saved level (P1-T4’s pick). This changes P1-T4’s default inside Today only.
-- 2026-12-10: **Degree numerals come after the play (the user).** A played chord tone shows its Roman numeral (I, III, V, VII) for a bar beside its note name; tags ahead keep only colour and name. Chosen over numerals ahead, so the learner names it before the app does.
-- 2026-12-10: **Degrees are written as numbers everywhere (the user, after P12-T8’s audit).** The played-key numeral reads 1, ♭3, 5, ♭7 (not I, III, V), as the words, Learn and the ear drills already do: one name per idea (checklist rule 1), and Roman numerals stay for chords. Supersedes the Roman-numeral pick for tags.
+- 2026-12-22: **Project review (the user asked for one).** Building outran use: Today would take about 40 practice days to reach comping, and changes key daily until then. The evidence and the fix are in [Phase 13](docs/phases/phase-13-one-groove-at-a-time.md).
+- 2026-12-22: **19 taste checks expired, defaults kept.** Phases 4 to 9 close. The waiting must-pass checks are Phase 12’s five.
+- 2026-12-22: **Proposed, not in force until the user says yes:** (1) two groove sets open before the 12-key stages, which changes the staging of 2026-12-03 (P2-T40, P2-T41); (2) after Phase 13 nothing new is planned until an export shows ten practice days, which overrides “With no export, work carries on” in `CLAUDE.md`.
+
 ---
 
 ## Open questions
 
+- **Phase 13: yes or no?** Its P13-T2 and its pause on new work are the user’s call (see the log, 2026-12-22).
 - Per-phase open questions are listed in each phase file.
