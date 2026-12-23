@@ -104,8 +104,8 @@ describe('buildSession', () => {
 
   it('caps the due reviews and still offers new items', () => {
     // 24 due triads; the white keys are still new
-    const triads = CURRICULUM.filter((u) => u.id === 'triads-min' || u.id === 'triads-maj')
-    const items = triads.flatMap((u) => u.items).map((id) => due(id))
+    const triads = CURRICULUM.flatMap((u) => u.items).filter((id) => /:(min|maj):root$/.test(id))
+    const items = triads.map((id) => due(id))
     const s = buildSession(items, [], NOW)
     expect(s).toHaveLength(SESSION.dueCap + SESSION.newItems.normal)
     // opened triads stay as reviews; new items come from the first stage, note names
@@ -118,9 +118,9 @@ describe('buildSession', () => {
   })
 
   it('builds a new chord, plays a due one, and times scales', () => {
-    // note names and scales stable, so triads open
+    // note names, the groove sets and scales stable, so triads open
     const stage = stagesOf()
-    const before = CURRICULUM.filter((x) => stage.get(x.id)! < 2).flatMap((x) => x.items)
+    const before = CURRICULUM.filter((x) => x.set || stage.get(x.id)! < 2).flatMap((x) => x.items)
     const stable = before.map((id) => {
       const item = due(id, 30)
       return { ...item, card: { ...item.card, stability: 30, dueAt: daysAgo(-9) } }
@@ -139,7 +139,7 @@ describe('buildSession', () => {
 
   it('says what to look and listen for before a chord quality’s first drill, once (P4-T16)', () => {
     const stage = stagesOf()
-    const before = CURRICULUM.filter((x) => stage.get(x.id)! < 2).flatMap((x) => x.items)
+    const before = CURRICULUM.filter((x) => x.set || stage.get(x.id)! < 2).flatMap((x) => x.items)
     const stable = before.map((id) => {
       const item = due(id, 30)
       return { ...item, card: { ...item.card, stability: 30, dueAt: daysAgo(-9) } }
@@ -381,6 +381,24 @@ describe('the new items at the end', () => {
     // F/G's notes fit an F9, a chord over F, not G: its place is the Comp runs
     expect(chordJam(drillOf('chord:F:maj:over2'), GROOVES)).toBeNull()
     expect(chordJam(drillOf('geo:C'), GROOVES)).toBeNull()
+  })
+
+  // P13-T2: G major alone would offer the soul groove in G, F minor the vamp in F
+  it('offers a groove set’s new item over the set’s own groove, in its key', () => {
+    for (const [set, tonic] of [
+      ['electro-funk-vamp', 2],
+      ['soul-groove', 3],
+    ] as const) {
+      const ids = CURRICULUM.filter((u) => u.set === set).flatMap((u) => u.items)
+      for (const { item, jam } of freshOf(
+        ids.map((id) => drillOf(id)),
+        [],
+        GROOVES,
+      ))
+        expect(jam, item).toMatchObject({ grooveId: set, tonic })
+    }
+    const [g] = freshOf([drillOf('chord:G:maj:root', { build: true })], [], GROOVES)
+    expect(g!.jam).toMatchObject({ grooveId: 'electro-funk-vamp', chord: 'G major' })
   })
 
   it('takes only the items not unlocked before the session', () => {

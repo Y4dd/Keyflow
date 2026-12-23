@@ -126,13 +126,20 @@ export function openRows(groups: readonly Group[]): { groups: Group[]; rest: num
 
 /**
  * The track Practice shows first when one track shows at a time: the one today's new items come
- * from (unlockNext), else the newest open, since a learner past geography or with everything open
- * reviews across them all.
+ * from (unlockNext), else the last opened item's, since a learner past geography or with everything
+ * open reviews across them all.
  */
 export function todayTrack(items: readonly Progress[], open: readonly Group[]): TrackId | null {
   const next = unlockNext(items, 1)[0]
-  const track = CURRICULUM.find((u) => next !== undefined && u.items.includes(next))?.track
-  return open.find((g) => g.track === track)?.track ?? open.at(-1)?.track ?? null
+  const groupOf = (id: string | undefined) => {
+    const track = CURRICULUM.find((u) => id !== undefined && u.items.includes(id))?.track
+    return open.find((g) => g.track === track)?.track
+  }
+  const newest = items
+    .filter((i) => i.unlocked && groupOf(i.id))
+    .toSorted((a, b) => Number(a.unlocked) - Number(b.unlocked))
+    .at(-1)
+  return groupOf(next) ?? groupOf(newest?.id) ?? null
 }
 
 /** Midnight starting the local day `back` days before `now`. */

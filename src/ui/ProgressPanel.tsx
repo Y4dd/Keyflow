@@ -32,9 +32,9 @@ const LEVELS: { level: Level; word: string }[] = [
   { level: 'new', word: 'New' },
   { level: 'locked', word: 'Not open yet' },
 ]
-// UNLOCK: known cold is a stability of a week; a type opens at about half its prerequisite's keys.
+// UNLOCK: known cold is a stability of a week; half of a set's or type's items at it opens the next.
 const ABOUT_LEVELS =
-  'A box fills as you remember it longer. Full means known cold: likely still yours in a week, and it helps open the next type.'
+  'A box fills as you remember it longer. Full means known cold: likely still yours in a week, and it helps open what comes next.'
 const WORD = Object.fromEntries(LEVELS.map((l) => [l.level, l.word])) as Record<Level, string>
 
 /** Rows past this go to a second table beside the first, so one track keeps 30px cells at 1280×720. */
@@ -162,8 +162,9 @@ export function ProgressPanel() {
 
       {loaded && !opened && (
         <p className="blurb progress-empty" data-testid="progress-empty">
-          Sessions start with the note names. Once you know those, scales open, then triads and 7th
-          chords, and they show here in all 12 keys, from new to known cold.
+          Sessions start with the note names. Then the scales and chords of one groove open, in D
+          minor, then of a second, in E♭ major. After those come all 12 keys. They show here, from
+          new to known cold.
         </p>
       )}
       {opened && (

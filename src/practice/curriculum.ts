@@ -1,7 +1,8 @@
 // The curriculum graph (P2-T5). Pure data plus two small functions: the graph says which items
-// exist and what must be stable before they unlock; `unlockNext` says which to unlock now, stage
-// by stage (P2-T40, P2-T41: note names, scales, triads, chords in a key, 7ths, chord variations;
-// P3-T3, P3-T4: voicings, progressions).
+// exist and what must be stable before they unlock; `unlockNext` says which to unlock now: the
+// white keys, one groove's set at a time (P13-T2), then stage by stage in all 12 keys (P2-T40,
+// P2-T41: note names, scales, triads, chords in a key, 7ths, chord variations; P3-T3, P3-T4:
+// voicings, progressions).
 // Item IDs follow docs/learning-design.md. The session builder (P2-T6) calls `unlockNext`, and
 // the progress view (P2-T7) reads `CURRICULUM` and `unitProgress`.
 
@@ -39,6 +40,8 @@ export interface Unit {
   stage?: StageId
   /** The share of each prerequisite's items that must be stable, when not UNLOCK.share. */
   share?: number
+  /** P13-T2: the groove (its id) whose set this unit is in. A set's units share one gate (currentSet). */
+  set?: string
 }
 
 /**
@@ -56,6 +59,13 @@ export const UNLOCK = {
   share: 0.5,
   /** New items per session: learning-design.md allows 2 to 4. */
   perSession: 3,
+  /**
+   * P13-T2, no starving: an item practised this many times, over more than `triesDays` days (so
+   * one evening's repeats don't count), no longer holds a groove set back, stable or not. Its
+   * reviews go on. The 12-key stages still wait for stable.
+   */
+  tries: 4,
+  triesDays: 2,
 }
 
 // ---- The data ----
@@ -76,7 +86,7 @@ const geo = (notes: string[]) => notes.map((n) => `geo:${n}`)
 const chords = (quality: string, variant: string) =>
   ROOTS.map((r) => `chord:${r}:${quality}:${variant}`)
 const degrees = (ds: string[]) => ds.map((d) => `ear:degree:${d}`)
-const scales = (quality: string, roots = ROOTS) => roots.map((r) => `scale:${r}:${quality}:asc1`)
+const scales = (quality: string) => ROOTS.map((r) => `scale:${r}:${quality}:asc1`)
 const rn = (kind: 'triads' | 'sevenths') =>
   (['major', 'minor'] as const).flatMap((mode) =>
     RN_NUMERALS[kind][mode].flatMap((n) => RN_KEYS[mode].map((k) => `rn:${k}:${mode}:${n}`)),
@@ -117,9 +127,49 @@ const SHAPE_UNITS = {
   rootless: { major: ['jazz-rootless-b'], minor: ['jazz-rootless-minor'] },
 }
 
+/** A unit in a groove's set. It waits for the white keys only: a 12-key unit would hold it back. */
+const inSet =
+  (set: string) =>
+  (id: string, track: TrackId, title: string, items: string[]): Unit => ({
+    ...u(id, track, title, items, 'geo-white'),
+    set,
+  })
+const vamp = inSet('electro-funk-vamp')
+const soul = inSet('soul-groove')
+
+/** P13-T2: one groove's scale and chords, then the next's, each in the order it opens. */
+const GROOVE_SETS: readonly Unit[] = [
+  // D minor, i7–IV7
+  vamp('vamp-minpent', 'scales', 'D minor pentatonic', ['scale:D:minPent:asc1']),
+  vamp('vamp-triads', 'triads', 'D minor and G major', ['chord:D:min:root', 'chord:G:maj:root']),
+  vamp('vamp-sevenths', 'sevenths', 'Dm7 and G7', ['chord:D:m7:any', 'chord:G:7:any']),
+  vamp('vamp-blues', 'scales', 'D blues scale', ['scale:D:blues:asc1']),
+  vamp('vamp-guides', 'voicings', 'Guide tones of Dm7 and G7', [
+    'chord:D:m7:guide',
+    'chord:G:7:guide',
+  ]),
+  vamp('vamp-dorian', 'scales', 'D Dorian', ['scale:D:dorian:asc1']),
+  // E♭ major, Imaj7–vi7–ii7–V7
+  soul('soul-majpent', 'scales', 'E♭ major pentatonic', ['scale:Eb:majPent:asc1']),
+  soul('soul-triads', 'triads', 'E♭ major, C minor, F minor and B♭ major', [
+    'chord:Eb:maj:root',
+    'chord:C:min:root',
+    'chord:F:min:root',
+    'chord:Bb:maj:root',
+  ]),
+  soul('soul-sevenths', 'sevenths', 'E♭maj7, Cm7, Fm7 and B♭7', [
+    'chord:Eb:maj7:any',
+    'chord:C:m7:any',
+    'chord:F:m7:any',
+    'chord:Bb:7:any',
+  ]),
+  soul('soul-major', 'scales', 'E♭ major scale', ['scale:Eb:major:asc1']),
+]
+const inSets = new Set(GROOVE_SETS.flatMap((x) => x.items))
+
 // shortcut: scales are the ascending-octave item only; add desc1 and updown1 units once those
 // feel worth drilling separately.
-export const CURRICULUM: readonly Unit[] = [
+const ALL_KEYS: readonly Unit[] = [
   u('geo-white', 'geography', 'White keys', geo(WHITE)),
   u('geo-black', 'geography', 'Black keys, sharp and flat names', geo(BLACK), 'geo-white'),
 
@@ -132,23 +182,7 @@ export const CURRICULUM: readonly Unit[] = [
     'geo-white',
   ),
 
-  u(
-    'minpent-groove',
-    'scales',
-    'Minor pentatonic in D and F, the groove minors',
-    scales('minPent', ['D', 'F']),
-    'geo-white',
-  ),
-  u(
-    'minpent-all',
-    'scales',
-    'Minor pentatonic in the other 10 keys',
-    scales(
-      'minPent',
-      ROOTS.filter((r) => r !== 'D' && r !== 'F'),
-    ),
-    'minpent-groove',
-  ),
+  u('minpent-all', 'scales', 'Minor pentatonic', scales('minPent'), 'geo-white'),
   u('blues', 'scales', 'Blues scale', scales('blues'), 'minpent-all'),
   u('dorian', 'scales', 'Dorian', scales('dorian'), 'minpent-all'),
   u('majpent', 'scales', 'Major pentatonic', scales('majPent'), 'minpent-all'),
@@ -200,6 +234,8 @@ export const CURRICULUM: readonly Unit[] = [
         [...chords('maj', 'inv1'), ...chords('min', 'inv1')],
         'triads-min',
         'triads-maj',
+        'vamp-triads', // the six the groove sets hold, so it's still all 12 keys (P13-T2)
+        'soul-triads',
       ),
     ),
     share: 1,
@@ -382,6 +418,15 @@ export const CURRICULUM: readonly Unit[] = [
   u('ear-chromatic', 'ear', 'Hear ♭2 and ♭6', degrees(['b2', 'b6']), 'ear-blue'),
 ]
 
+/**
+ * Every unit. An item sits in one unit only, so the 12-key units leave out what the groove sets
+ * hold. The sets open first but are listed last, which keeps Learn's and Progress's order.
+ */
+export const CURRICULUM: readonly Unit[] = [
+  ...ALL_KEYS.map((x) => ({ ...x, items: x.items.filter((id) => !inSets.has(id)) })),
+  ...GROOVE_SETS,
+]
+
 // ---- Validation ----
 
 /** Everything wrong with a graph: duplicate IDs, a bad item ID, a missing prerequisite, a cycle. */
@@ -424,12 +469,40 @@ export function validateCurriculum(units: readonly Unit[] = CURRICULUM): string[
 
 type Progress = Pick<Item, 'id' | 'card' | 'unlocked'>
 
+const isStable = (i: Progress) => i.card.stability >= UNLOCK.stableDays
+/** What a groove set's gates count (P13-T2): stable, or practised UNLOCK.tries times over days. */
+export const isSettled = (i: Progress) =>
+  isStable(i) ||
+  (i.card.reps >= UNLOCK.tries &&
+    Number(i.card.lastReviewAt) - Number(i.unlocked) > UNLOCK.triesDays * 86_400_000)
+
+/** The share of `ids` that are unlocked and `done`. */
+function shareOf(
+  ids: readonly string[],
+  items: readonly Progress[],
+  done: (i: Progress) => boolean,
+): number {
+  const ok = new Set(items.filter((i) => i.unlocked && done(i)).map((i) => i.id))
+  return ids.filter((id) => ok.has(id)).length / ids.length
+}
+
 /** The share of a unit's items that are unlocked and have reached the stability threshold. */
-export function unitProgress(unit: Unit, items: readonly Progress[]): number {
-  const stable = new Set(
-    items.filter((i) => i.unlocked && i.card.stability >= UNLOCK.stableDays).map((i) => i.id),
-  )
-  return unit.items.filter((id) => stable.has(id)).length / unit.items.length
+export const unitProgress = (unit: Unit, items: readonly Progress[]): number =>
+  shareOf(unit.items, items, isStable)
+
+/** The groove sets' grooves, in order. */
+const setsOf = (units: readonly Unit[]) => [...new Set(units.flatMap((x) => x.set ?? []))]
+
+/**
+ * The groove set being learned (P13-T2), as its groove's id: the first with less than UNLOCK.share
+ * of its items settled, its units pooled. Null once every set has passed, when the 12-key stages go on.
+ */
+export function currentSet(
+  items: readonly Progress[],
+  units: readonly Unit[] = CURRICULUM,
+): string | null {
+  const ids = (set: string) => units.filter((x) => x.set === set).flatMap((x) => x.items)
+  return setsOf(units).find((s) => shareOf(ids(s), items, isSettled) < UNLOCK.share) ?? null
 }
 
 export type StageId = TrackId | 'variations'
@@ -438,8 +511,9 @@ export type StageId = TrackId | 'variations'
  * The stages new items open in (P2-T40, P2-T41, the user's order): note names, the scales (major
  * and minor first), major and minor triads, chords in a key, 7th chords, then the triads'
  * variations (inversions, sus, dim), then the soul voicings (P3-T3), then the progressions (P3-T4).
- * A unit's stage is its own
- * `stage` or its track's, or a later one if a prerequisite sits later (so the Roman-numeral 7ths wait with the 7th chords).
+ * A unit's stage is its own `stage` or its track's, or a later one if a prerequisite sits later
+ * (so the Roman-numeral 7ths wait with the 7th chords). A groove set's units open before them all
+ * (P13-T2), so their stage isn't read.
  */
 export const STAGES: readonly StageId[] = [
   'geography',
@@ -476,7 +550,11 @@ export function stagesOf(units: readonly Unit[] = CURRICULUM): Map<string, numbe
 function readyIn(units: readonly Unit[], items: readonly Progress[]): (unit: Unit) => boolean {
   const byId = new Map(units.map((x) => [x.id, x]))
   return (unit) =>
-    unit.after.every((p) => unitProgress(byId.get(p)!, items) >= (unit.share ?? UNLOCK.share))
+    unit.after.every(
+      (p) =>
+        shareOf(byId.get(p)!.items, items, unit.set ? isSettled : isStable) >=
+        (unit.share ?? UNLOCK.share),
+    )
 }
 
 /**
@@ -484,22 +562,25 @@ function readyIn(units: readonly Unit[], items: readonly Progress[]): (unit: Uni
  * prerequisite uses (UNLOCK.share of its items at UNLOCK.stableDays). STAGES.length once all are.
  * A unit that can't open yet holds no stage (P4-T17: inversions waiting for all 12 keys of major
  * and minor don't hold the voicings back); its unstable prerequisite holds an earlier one anyway.
+ * While a groove set is being learned it's the first: only the black keys' names open beside it.
  */
 export function currentStage(
   items: readonly Progress[],
   units: readonly Unit[] = CURRICULUM,
 ): number {
+  if (currentSet(items, units)) return 0
   const stage = stagesOf(units)
   const ready = readyIn(units, items)
   const unstable = units.filter(
-    (x) => !beside(x) && ready(x) && unitProgress(x, items) < UNLOCK.share,
+    (x) => !beside(x) && !x.set && ready(x) && unitProgress(x, items) < UNLOCK.share,
   )
   return Math.min(STAGES.length, ...unstable.map((x) => stage.get(x.id)!))
 }
 
 /**
  * The item IDs to unlock now, at most `cap`: the next locked items of units whose prerequisites are
- * stable, in stages up to the current one, earlier stages first, then in unit and item order.
+ * stable, the white keys first, then the groove sets up to the current one (P13-T2), then the
+ * stages up to the current one, earlier ones first, then in unit and item order.
  * Items already open in a later stage stay open and come back as reviews; nothing new opens there.
  * With `ear`, the ear track's next items instead, in unit order, ready by prerequisites alone.
  * shortcut: throws on an unknown prerequisite and overflows the stack on a cycle; run
@@ -515,9 +596,15 @@ export function unlockNext(
   const ready = readyIn(units, items)
   const stage = stagesOf(units)
   const now = currentStage(items, units)
+  const sets = setsOf(units)
+  const set = sets.indexOf(currentSet(items, units) ?? sets.at(-1)!)
+  // the white keys, the sets in order, then the stages, the black keys' names first
+  const at = (x: Unit) =>
+    x.set ? sets.indexOf(x.set) - sets.length : x.id === 'geo-white' ? -99 : stage.get(x.id)!
+  const opens = (x: Unit) => (x.set ? sets.indexOf(x.set) <= set : stage.get(x.id)! <= now)
   return units
-    .filter((x) => beside(x) === ear && (ear || stage.get(x.id)! <= now) && ready(x))
-    .sort((a, b) => stage.get(a.id)! - stage.get(b.id)!) // stable: unit order within a stage
+    .filter((x) => beside(x) === ear && (ear || opens(x)) && ready(x))
+    .sort((a, b) => at(a) - at(b)) // stable: unit order within a set or stage
     .flatMap((x) => x.items.filter((id) => !open.has(id)))
     .slice(0, cap)
 }

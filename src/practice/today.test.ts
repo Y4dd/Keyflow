@@ -2,6 +2,7 @@ import type { Grade } from 'ts-fsrs'
 import { describe, expect, it } from 'vitest'
 import { GROOVES } from '../grooves/library.ts'
 import { LICKS } from '../grooves/licks.ts'
+import { CURRICULUM, UNLOCK } from './curriculum.ts'
 import { drillOf, SCALE_BPM } from './drills.ts'
 import { newItem, review, type Item, type ReviewLog } from './items.ts'
 import { planSession, SESSION, type Plan } from './session.ts'
@@ -46,6 +47,13 @@ const input = (over: Partial<TodayInput> = {}): TodayInput => ({
   licks: LICKS,
   ...over,
 })
+/** The groove sets behind the learner (P13-T2): Today then follows what the session drills. */
+const pastSets = CURRICULUM.filter((u) => u.set)
+  .flatMap((u) => u.items)
+  .map((id) => {
+    const i = { ...tried(id, 5), unlocked: daysAgo(30) }
+    return { ...i, card: { ...i.card, stability: UNLOCK.stableDays } }
+  })
 const kinds = (blocks: Block[]) => blocks.map((b) => b.kind)
 const total = (blocks: Block[]) => blocks.reduce((s, b) => s + b.minutes, 0)
 
@@ -137,7 +145,7 @@ describe('planToday', () => {
   })
 
   it('solos in the scale today’s session drills', () => {
-    const [, s] = planToday(input({ minutes: 15 }))
+    const [, s] = planToday(input({ minutes: 15, items: pastSets }))
     expect(s!.opens).toMatchObject({ route: 'jam', tonic: 4, scale: 'minor pentatonic' })
     expect(s!.title).toBe('Three-note solo: E minor pentatonic')
     expect(s!.why).toBe('New to you, in a scale from today’s session.')
@@ -146,7 +154,7 @@ describe('planToday', () => {
   it('takes a due exercise before a new one', () => {
     // a stray item no exercise names (an old import) is passed over
     const items = [tried('solo:three', 5), tried('solo:space', -2), tried('solo:gone', -9)]
-    const [, s] = planToday(input({ minutes: 15, items }))
+    const [, s] = planToday(input({ minutes: 15, items: [...pastSets, ...items] }))
     expect(s!.opens).toMatchObject({ exercise: 'space' })
     expect(s!.why).toMatch(/^Due again,/)
   })
@@ -198,10 +206,11 @@ describe('planToday', () => {
 
   it('solos in the key of today’s chords when the session drills no scale', () => {
     const core = { ...coreOf(0), drills: [drillOf('chord:E:min:root')] }
-    const [, s, comp] = planToday(input({ core }))
+    const items = pastSets.filter((i) => i.id.startsWith('chord:')) // no scale open to solo in
+    const [, s, , answer] = planToday(input({ core, items }))
     // E minor is the electro-funk vamp's home chord, moved to E
     expect(s!.opens).toMatchObject({ route: 'jam', tonic: 4 })
-    expect(comp!.opens).toMatchObject({ tonic: 4 })
+    expect(answer!.opens).toMatchObject({ tonic: 4, exercise: 'answer' })
     expect(s!.why).toBe('New to you, over a groove that plays E minor, from today’s session.')
   })
 })
@@ -211,21 +220,21 @@ describe('only what’s open', () => {
   const open = (...ids: string[]) => ids.map((id) => ({ ...tried(id, 5), unlocked: daysAgo(30) }))
   const notes = open('geo:C', 'geo:D', 'geo:E', 'geo:F', 'geo:G', 'geo:A', 'geo:B')
 
-  it('gives a learner in the note and scale stages no comping, and Jam in a drilled scale', () => {
+  it('gives a learner in the note names no comping, and Jam in the first set’s key', () => {
     const items = [...notes, ...open('scale:E:minPent:asc1')]
     for (const minutes of [15, 30] as const) {
       const blocks = planToday(input({ minutes, items }))
       expect(blocks.map((b) => b.pillar)).not.toContain('comping')
       expect(blocks[1]).toMatchObject({
         pillar: 'solo',
-        opens: { route: 'jam', tonic: 4, scale: 'minor pentatonic' },
+        opens: { route: 'jam', tonic: 2, scale: 'minor pentatonic' }, // not the drilled E minor
       })
     }
-    // a day drilling only note names solos in the scale they've opened, not a groove's own
+    // past the sets, a day drilling only note names solos in the open scale that's due
     const geoDrill = drillOf('geo:C')
     const core = { ...coreOf(0), drills: [geoDrill] }
-    const items2 = [...notes, ...open('scale:A:minPent:asc1')]
-    const [, s] = planToday(input({ minutes: 15, core, items: items2 }))
+    const due = { ...tried('scale:A:minPent:asc1', -1), unlocked: daysAgo(30) }
+    const [, s] = planToday(input({ minutes: 15, core, items: [...pastSets, due] }))
     expect(s!.opens).toMatchObject({ tonic: 9, scale: 'minor pentatonic' })
     expect(s!.why).toBe('New to you, in a scale you’ve opened.')
   })
@@ -240,6 +249,54 @@ describe('only what’s open', () => {
     expect(comp.title).toBe('Comp the Electro-funk vamp in E minor')
     expect(comp.opens).toEqual({ route: 'comp', grooveId: GROOVES[0]!.id, tonic: 4, prog: null })
     expect(comp.why).toBe('Its chords are all ones you’ve opened: one voicing on each change.')
+  })
+})
+
+// P13-T2: a groove set's day stays on its groove
+describe('a groove set', () => {
+  const names = CURRICULUM.find((u) => u.id === 'geo-white')!.items.map((id) => tried(id, 5))
+  const set1 = pastSets.filter((i) => /^(chord|scale):(D|G):/.test(i.id))
+  const solo = (over: Partial<TodayInput>) =>
+    planToday(input(over)).find((b) => b.pillar === 'solo')!
+
+  it('solos in the scale of the set the session drills, else the groove’s own', () => {
+    const drills = ['scale:D:dorian:asc1', 'scale:E:minPent:asc1', 'chord:G:maj:root']
+    const core = { ...coreOf(0), drills: drills.map((id) => drillOf(id)) }
+    expect(solo({ core, items: names })).toMatchObject({
+      title: 'Three-note solo: D dorian',
+      opens: { grooveId: 'electro-funk-vamp', tonic: 2, scale: 'dorian' },
+    })
+    expect(solo({ items: names }).opens).toMatchObject({ tonic: 2, scale: 'minor pentatonic' })
+  })
+
+  it('offers two exercises in the first set, however due another is, and all in the second', () => {
+    const space = tried('solo:space', -9)
+    expect(solo({ items: [...names, space] }).opens).toMatchObject({ exercise: 'three' })
+    const three = tried('solo:three', 5)
+    expect(solo({ items: [...names, space, three] }).opens).toMatchObject({ exercise: 'third' })
+    const both = [space, three, tried('solo:third', -1)]
+    expect(solo({ items: [...names, ...both] }).opens).toMatchObject({ exercise: 'third' })
+    expect(solo({ items: [...names, ...set1, ...both] }).opens).toMatchObject({
+      grooveId: 'soul-groove',
+      tonic: 3,
+      exercise: 'space',
+    })
+  })
+
+  it('gives Answer the groove a slot of its own on its turn, and never comping’s', () => {
+    const pillars = (minutes: 15 | 30 | 60, ...logs: ReviewLog[]) =>
+      planToday(input({ minutes, items: [...names, ...set1], logs })).map((b) => b.pillar)
+    const other = [1, 2, 3, 4].map((d) => log('geo:C', 3, d))
+    const three = ['core', 'solo', 'comping', 'jam']
+    expect(pillars(30, ...other)).toEqual(three)
+    // rated on one of the last three practice days, or today: not yet
+    for (const d of [0, 1, 2, 3])
+      expect(pillars(30, ...other, log('solo:answer', 3, d))).toEqual(three.slice(0, 3))
+    expect(pillars(30, ...other, log('solo:answer', 3, 4))).toEqual(three)
+    // practice days, not calendar days: every fifth day, the last two both count
+    expect(pillars(30, log('geo:C', 3, 5), log('solo:answer', 3, 10))).toEqual(three.slice(0, 3))
+    expect(pillars(60, ...other)).toEqual([...three, 'sound'])
+    expect(pillars(15, ...other)).toEqual(['core', 'solo'])
   })
 })
 

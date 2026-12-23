@@ -38,6 +38,13 @@ const tap = (page: Page, note: number) =>
     note,
   )
 
+/** The groove sets' chords (P13-T2): with their scales known too, the 12-key stages come next. */
+const SET_CHORDS = [
+  ...['D:min:root', 'G:maj:root', 'D:m7:any', 'G:7:any', 'D:m7:guide', 'G:7:guide'],
+  ...['Eb:maj:root', 'C:min:root', 'F:min:root', 'Bb:maj:root'],
+  ...['Eb:maj7:any', 'C:m7:any', 'F:m7:any', 'Bb:7:any'],
+].map((c) => `chord:${c}`)
+
 test('a new learner’s first session: the first white keys, then done', async ({ page }) => {
   await card(page).getByRole('button', { name: 'Start today’s session' }).click()
   for (const [i, [id, note]] of (
@@ -79,12 +86,12 @@ test('the session’s end names the new items answered, not the one given up', a
   await expectViewFitsEverywhere(page, 'on the session’s end with what was new')
 })
 
-test('with the white keys known, the next session serves note names, and an ear item', async ({
+test('with the white keys known, the next session starts the first groove, and an ear item', async ({
   page,
 }) => {
-  // P2-T40: each white key rated Easy is stable past 7 days, which P2-T5 took as the cue to open
-  // scales and triads; staged, the black keys come first. The ear track (P4-T4) runs beside the
-  // stages and waits only for the white keys, so its first item comes too.
+  // each white key rated Easy is stable past 7 days, so the vamp's set opens (P13-T2), ahead of
+  // the black keys' names. The ear track (P4-T4) runs beside it and waits only for the white
+  // keys, so its first item comes too.
   const stability = await page.evaluate(async () => {
     const api = (window as DevWindow).__keyflow!.items
     const easy = { ms: 500, hintLevel: 0, wrongNotes: 0 }
@@ -96,7 +103,12 @@ test('with the white keys known, the next session serves note names, and an ear 
   await page.reload()
 
   await card(page).getByRole('button', { name: 'Start today’s session' }).click()
-  for (const id of ['geo:C#', 'ear:degree:1', 'geo:Db', 'geo:D#']) {
+  for (const id of [
+    'chord:D:min:root',
+    'scale:D:minPent:asc1',
+    'chord:G:maj:root',
+    'ear:degree:1',
+  ]) {
     await expect(page.getByTestId('session-count')).toHaveText(/of 4$/)
     await expect(item(page)).toHaveAttribute('data-item', id)
     await card(page).getByRole('button', { name: 'Skip this one' }).click()
@@ -166,7 +178,7 @@ test('two sessions in a row: once nothing is due, the second is Practice more', 
 test('a new chord missed comes back later in the session until it’s played right', async ({
   page,
 }) => {
-  // the note names and the scales stages known, so the triads stage opens its first chords
+  // the note names, the groove sets and the scales known, so the triads stage opens its first chords
   const roots = ['D', 'Eb', 'Db', 'F', 'A', 'E', 'G', 'C', 'Bb', 'Ab', 'B', 'F#']
   const known = [
     ...['C', 'D', 'E', 'F', 'G', 'A', 'B', 'C#', 'Db', 'D#', 'Eb', 'F#', 'Gb', 'G#', 'Ab', 'A#']
@@ -175,6 +187,7 @@ test('a new chord missed comes back later in the session until it’s played rig
     ...['major', 'minor', 'minPent', 'blues', 'dorian', 'majPent', 'mixolydian'].flatMap((q) =>
       roots.map((r) => `scale:${r}:${q}:asc1`),
     ),
+    ...SET_CHORDS,
   ]
   await page.evaluate(async (ids) => {
     const api = (window as DevWindow).__keyflow!.items
@@ -297,6 +310,7 @@ test('a new chord’s retry and repeat ask for the names aloud; a known scale’
     ...['major', 'minor', 'minPent', 'blues', 'dorian', 'majPent', 'mixolydian'].flatMap((q) =>
       roots.map((r) => `scale:${r}:${q}:asc1`),
     ),
+    ...SET_CHORDS,
   ].filter((id) => id !== due)
   await page.evaluate(
     async ([ids, due, at]) => {

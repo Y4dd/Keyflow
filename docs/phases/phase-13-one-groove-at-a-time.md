@@ -43,7 +43,7 @@ The checks of P7-T5 and P12-T5 expired, so their defaults ship and the menus go.
 - **Automated:** the sound audit's numbers for Dry Room and Felt are the same before and after, within the noise voices' spread; a saved setting naming a removed set loads the default.
 - **Manual:** none.
 
-### P13-T2: One groove at a time
+### P13-T2: One groove at a time [done 2026-12-22]
 **Depends on:** none. **Model:** Opus.
 
 Two groove sets open before the 12-key stages. This reverses part of the user's staging decision of 2026-12-03 (P2-T40, P2-T41): it keeps "one area at a time", but the area becomes a groove instead of a type of item in 12 keys.
@@ -57,6 +57,15 @@ Two groove sets open before the 12-key stages. This reverses part of the user's 
 - After set 2 the 12-key stages run as now, so the long scales stage comes back after about 12 to 25 practice days, and 12-key triads are still about 50 days in. That is this phase's known limit: whether more sets should replace those stages is decided from the ten days' export. Update `learning-design.md`'s stages and Practice's first-visit line.
 - **Automated:** a test replays 30 practice days through `planSession` and `planToday`, once with mostly Good and once with a quarter Again: comping is offered by the third day, set 1's solo blocks stay in D minor on those two exercises, Answer the groove appears at least once in every four days, and no more than five sessions in a row open nothing new outside the ear track while a set has items left to open or the next set is waiting.
 - **Manual:** none of its own (the ten days below).
+
+**Built:** `src/practice/curriculum.ts` holds each set as units with a `set` (their groove's id), still in their own tracks, so Learn and the progress grid show the same items in the same order as before (the item IDs were compared with the old curriculum's: identical).
+- **Order:** the white keys, set 1, set 2, then the 12-key stages. The black keys' names fill the session places a set leaves, so set 1's nine items come first and the names follow while the set settles.
+- **No starving:** an item counts toward a set's gate once it is stable *or* has been practised 4 times over more than two days (`UNLOCK.tries`; without the days, four misses in one evening passed it). The white keys count that way for the sets too, or a lapse in them would stop a set already begun. In 180 simulated runs (both rating mixes, a session every 1, 2 or 2.5 days) the longest stretch with nothing new was 5 sessions, and the review found 6 in about 1 run of 50; without the rule it was 17, and the groove switched back and forth. A count of sessions was chosen over a wait in calendar days, which would skip the gate for someone practising every second or third day. Two side effects are accepted: an item missed every day can pass the gate a day or two sooner than one rated Good, and an item that passed by being stable and is then forgotten can send the day back to the earlier groove until it has been practised 4 times.
+- **After the sets** the 12-key stages keep their old rule, as planned, so they can still stall: up to 20 daily sessions with nothing new with a quarter rated Again. They open at about practice day 10 to 17, counted from white keys already known. First and second inversions still wait for major and minor in all 12 keys, the sets' six included. The one-key unit that was left of "the groove minors" joined the other minor pentatonics.
+- **Today's solo** uses the set's groove and key, in the last of its scales the session drills, else the groove's own. A due exercise still comes before a new one, so a learner who keeps missing Three-note solo gets it again before Target the 3rd. The session's end also offers its Jam over the set's groove for a set's new item (`freshOf`): G major used to send the first day to the soul groove in G.
+- **Progress** opens on the last opened item's track when today's new items have no grid; it opened on Voicings while the black keys' names came in.
+- **Answer the groove's turn** is a third, shorter Apply block (about 8 minutes each on a 30-minute day) unless it was rated on one of the last three practice days. It takes nothing from comping, and skipped, it is offered again the next day. The hour's plan is then five blocks, checked to fit at both sizes.
+- **Tests:** `replay.test.ts` replays the 30 days 12 times per rating mix (three seeds, practising every day and every second day, with three or all ten black keys' names open). With the no-starving rule off, it fails.
 
 ### P13-T3: Today's Comp block climbs the ladder
 **Depends on:** P13-T2. **Model:** Opus.

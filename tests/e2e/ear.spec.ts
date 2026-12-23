@@ -107,7 +107,7 @@ test('the page’s first click can start a session on an ear item, and its promp
 test('ear ratings don’t pace the drills’ new items', async ({ page }) => {
   await page.goto('/#/practice')
   await page.waitForFunction(() => (window as DevWindow).__keyflow !== undefined)
-  // ten Easy note names (all right: 4 new items), then three ear misses, which would bring the
+  // ten Easy note names (all right: 4 new items, the vamp's set's first), then three ear misses, which would bring the
   // rate to 10 of 13 (3 new items) if they counted
   await page.evaluate(async () => {
     const api = (window as DevWindow).__keyflow!.items
@@ -127,11 +127,11 @@ test('ear ratings don’t pace the drills’ new items', async ({ page }) => {
     await card.getByRole('button', { name: 'Skip this one' }).click()
     await expect(card.locator('[data-item]').or(page.getByTestId('session-done'))).toBeVisible()
   }
-  expect(seen.filter((id) => id.startsWith('geo:'))).toEqual([
-    'geo:C#',
-    'geo:Db',
-    'geo:D#',
-    'geo:Eb',
+  expect(seen.filter((id) => !id.startsWith('ear:')).sort()).toEqual([
+    'chord:D:m7:any',
+    'chord:D:min:root',
+    'chord:G:maj:root',
+    'scale:D:minPent:asc1',
   ])
 })
 

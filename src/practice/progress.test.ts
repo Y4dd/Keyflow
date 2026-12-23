@@ -54,7 +54,8 @@ describe('heatmap', () => {
       expect(row.label).not.toBe('')
       expect(row.cells).toHaveLength(12)
       row.cells.forEach((cell, k) => {
-        if (!cell) return
+        // no key missing, a groove set's items included (P13-T2)
+        if (!cell) throw new Error(`${row.label} has no ${KEYS[k]}`)
         expect(ids.has(cell.item)).toBe(true)
         expect(cell.item.split(':')[1]).toBe(KEYS[k])
       })
@@ -187,16 +188,16 @@ describe('practiceDays and daysRunning', () => {
 
 describe('todayTrack', () => {
   test('the track new items come from, not the newest open', () => {
-    // note names and every scale stable, so new items come from the triads
+    // note names, the groove sets and every scale stable, so new items come from the triads
     const stage = stagesOf()
-    const before = CURRICULUM.filter((u) => stage.get(u.id)! < STAGES.indexOf('triads'))
+    const before = CURRICULUM.filter((u) => u.set || stage.get(u.id)! < STAGES.indexOf('triads'))
     const items = [
       ...before.flatMap((u) => u.items.map((id) => withStability(id, 30))),
       newItem('chord:E:min:root', DAY0, DAY0),
       newItem('chord:C:m7:any', DAY0, DAY0), // a 7th opened early: newer, but not today's
     ]
     const { groups } = openRows(heatmap(items))
-    expect(groups.map((g) => g.track)).toEqual(['scales', 'triads', 'sevenths'])
+    expect(groups.map((g) => g.track)).toEqual(['scales', 'triads', 'sevenths', 'voicings'])
     expect(todayTrack(items, groups)).toBe('triads')
   })
 
@@ -204,6 +205,13 @@ describe('todayTrack', () => {
     const items = [newItem('chord:E:min:root', DAY0, DAY0), newItem('chord:C:m7:any', DAY0, DAY0)]
     const { groups } = openRows(heatmap(items)) // note names come first: not in the grid
     expect(todayTrack(items, groups)).toBe('sevenths')
+    // the last opened, not the last in the list: a groove set opens a scale after its guide tones
+    const later = new Date(DAY0.getTime() + 86_400_000)
+    const set = [
+      newItem('chord:D:m7:guide', DAY0, DAY0),
+      newItem('scale:D:dorian:asc1', DAY0, later),
+    ]
+    expect(todayTrack(set, openRows(heatmap(set)).groups)).toBe('scales')
     expect(todayTrack([], [])).toBeNull()
   })
 })

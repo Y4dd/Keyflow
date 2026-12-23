@@ -5,15 +5,18 @@
 
 import { Note } from 'tonal'
 import type { Groove } from '../grooves/groove.ts'
-import { grooveFor } from '../grooves/library.ts'
+import { ELECTRO_FUNK_VAMP, grooveFor } from '../grooves/library.ts'
 import type { Lick } from '../grooves/lick.ts'
 import { chordOf, pc, type ScaleId } from '../music/harmony.ts'
 import { progOf, PROG_KEYS } from '../music/progressions.ts'
 import { pretty } from '../music/spelling.ts'
+import { ANSWER_ITEM } from './answer.ts'
+import { currentSet } from './curriculum.ts'
 import { EXERCISES, exerciseFits, exerciseItem, type ExerciseId } from './exercises.ts'
-import { drillOf, SCALE_BPM } from './drills.ts'
+import { drillOf, SCALE_BPM, type Drill } from './drills.ts'
 import { RATING } from './grading.ts'
 import type { Item, ReviewLog } from './items.ts'
+import { dayStart } from './progress.ts'
 import { chordJam, jamOf, SESSION, type Jam, type Plan } from './session.ts'
 
 export const MINUTES = [5, 15, 30, 60] as const
@@ -26,12 +29,14 @@ export type Minutes = (typeof MINUTES)[number]
 export const TODAY = {
   /** A drill, with its feedback, in seconds. */
   drillS: 15,
-  /** Apply blocks a day holds, by its minutes. */
+  /** Apply blocks a day holds, by its minutes; Answer the groove's turn adds one (P13-T2). */
   applies: { 5: 0, 15: 1, 30: 2, 60: 2 } as Record<Minutes, number>,
   /** An Apply block's length: shorter than `min` isn't worth opening a mode for. */
   apply: { min: 5, max: 15 },
   /** Free play, on a 60-minute day only, at least this long. */
   free: 10,
+  /** Answer the groove comes at least one practice day in this many (P13-T2). */
+  answerEvery: 4,
   /** The logs that rank the pillars: the last `days`, and at least `minLogs` of a pillar's. */
   days: 14,
   minLogs: 3,
@@ -149,10 +154,18 @@ function todayJam(input: TodayInput): (Jam & { open?: true }) | null {
   )
 }
 
-/** Today's groove, key and scale: todayJam's, else the first groove's own. */
+/**
+ * Today's groove, key and scale. While a groove set is being learned (P13-T2), the set's own, in
+ * the last of its scales the session drills; after the sets, todayJam's, else the first groove's.
+ */
 function todayKey(input: TodayInput) {
-  const jam = todayJam(input)
-  const groove = input.grooves.find((g) => g.id === jam?.grooveId) ?? input.grooves[0]!
+  const { core, items, grooves } = input
+  const set = grooves.find((g) => g.id === currentSet(items))
+  const inKey = (d: Drill) => d.kind === 'scale' && pc(d.target[0]!) === set?.key.tonic
+  const jam: ReturnType<typeof todayJam> = set
+    ? jamOf(core.drills.filter(inKey), [set])
+    : todayJam(input)
+  const groove = set ?? grooves.find((g) => g.id === jam?.grooveId) ?? grooves[0]!
   return {
     jam,
     groove,
@@ -202,19 +215,22 @@ interface Candidate {
 
 // the soloing exercises the Solo block offers: Answer the groove is the fill slot's (P12-T2)
 const SOLO_EXERCISES = EXERCISES.filter((e) => e.id !== 'answer')
+// P13-T2: over the first groove set, a few notes in time, then chord tones; the rest wait for the next
+const FIRST_SET = SOLO_EXERCISES.filter((e) => e.id === 'three' || e.id === 'third')
 
 function solo(input: TodayInput): Candidate {
   const { items, now } = input
   const { jam, groove, tonic, scale } = todayKey(input)
+  const offered = currentSet(items) === ELECTRO_FUNK_VAMP.id ? FIRST_SET : SOLO_EXERCISES
   // a soloing exercise is opt-in (P4-T2), but this block is the offer: running it opts in
   const tried = items.filter(
-    (i) => i.card.reps > 0 && SOLO_EXERCISES.some((e) => exerciseItem(e.id) === i.id),
+    (i) => i.card.reps > 0 && offered.some((e) => exerciseItem(e.id) === i.id),
   )
-  const next = SOLO_EXERCISES.find((e) => !tried.some((i) => i.id === exerciseItem(e.id)))
+  const next = offered.find((e) => !tried.some((i) => i.id === exerciseItem(e.id)))
   const best = pick(tried, now)
   const ex =
     best && (isDue(best, now) || !next)
-      ? SOLO_EXERCISES.find((e) => exerciseItem(e.id) === best.id)!
+      ? offered.find((e) => exerciseItem(e.id) === best.id)!
       : next!
   const which =
     best?.id === exerciseItem(ex.id)
@@ -351,6 +367,8 @@ function fill(input: TodayInput) {
   }
 }
 
+const isAnswer = (c: Candidate) => c.opens.route === 'jam' && c.opens.exercise === 'answer'
+
 // ---- Ranking ----
 
 const PILLAR_OF: Record<string, ApplyPillar> = {
@@ -385,6 +403,17 @@ export function rankPillars(logs: readonly ReviewLog[], now: Date): ApplyPillar[
   })
 }
 
+/**
+ * Whether today is Answer the groove's turn (P13-T2): not rated today, nor on the last
+ * TODAY.answerEvery - 1 practice days. Skipped or left early, it's offered again the next day.
+ */
+function answersTurn(logs: readonly ReviewLog[], now: Date): boolean {
+  const day = (l: ReviewLog) => dayStart(l.at).getTime()
+  const before = [...new Set(logs.map(day))].filter((d) => d < dayStart(now).getTime())
+  const since = before.sort((a, b) => b - a)[TODAY.answerEvery - 2] ?? 0
+  return !logs.some((l) => l.item === ANSWER_ITEM && day(l) >= since)
+}
+
 // ---- The day ----
 
 function coreBlock(core: Plan, items: readonly Item[]): Block {
@@ -415,9 +444,9 @@ function coreBlock(core: Plan, items: readonly Item[]): Block {
 
 /**
  * Today's blocks in order: Core (planSession's plan, never trimmed: at 5 minutes it's the whole
- * day), then up to TODAY.applies Apply blocks, no pillar twice in a row, then on a 60-minute day
- * one Free play suggestion. Apply blocks share what Core leaves, each TODAY.apply.min to max
- * minutes; one that wouldn't get its minimum is left out.
+ * day), then up to TODAY.applies Apply blocks (one more on Answer the groove's turn), no pillar
+ * twice in a row, then on a 60-minute day one Free play suggestion. Apply blocks share what Core
+ * leaves, each TODAY.apply.min to max minutes; one that wouldn't get its minimum is left out.
  */
 export function planToday(input: TodayInput): Block[] {
   const { minutes, core, items, logs, now } = input
@@ -428,12 +457,16 @@ export function planToday(input: TodayInput): Block[] {
   const all = { solo: solo(input), comping: comping(input), leads: leads(input), jam: fill(input) }
   const ranked = rankPillars(logs, now).filter((p) => all[p])
   // a slot no pillar fills is Answer the groove, or an ungraded jam, in today's key (P11-T1,
-  // fill): solo always qualifies, so it's a day's second slot, when nothing but solo is open
+  // fill): solo always qualifies, so it's a day's second slot, when nothing but solo is open.
+  // Once pillars fill the day, Answer the groove gets a slot of its own on its turn (P13-T2), so
+  // it never costs comping its place; the blocks are shorter that day.
+  const applies = TODAY.applies[minutes]
+  const own = applies > 1 && isAnswer(all.jam) && answersTurn(logs, now) ? 1 : 0
   const slots = [
-    ...ranked,
-    ...Array<'jam'>(Math.max(0, TODAY.applies[minutes] - ranked.length)).fill('jam'),
+    ...ranked.slice(0, applies),
+    ...Array<'jam'>(Math.max(0, applies - ranked.length) || own).fill('jam'),
   ]
-  let count = Math.min(TODAY.applies[minutes], slots.length)
+  let count = slots.length
   const each = () => Math.min(TODAY.apply.max, Math.floor((minutes - used - free) / count))
   while (count && each() < TODAY.apply.min) count--
   slots.slice(0, count).forEach((p, i) => {

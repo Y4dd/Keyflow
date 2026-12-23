@@ -334,8 +334,18 @@ export function freshOf(
     .map((d) => ({
       item: d.item,
       name: nameOf(d),
-      jam: jamOf([d], grooves) ?? chordJam(d, grooves),
+      jam: setJam(d, grooves) ?? jamOf([d], grooves) ?? chordJam(d, grooves),
     }))
+}
+
+/** A groove set's item is used over the set's own groove, in its key (P13-T2), or null. */
+function setJam(d: Drill, grooves: readonly Groove[]): Jam | null {
+  const set = CURRICULUM.find((u) => u.set && u.items.includes(d.item))?.set
+  const g = grooves.find((x) => x.id === set)
+  if (!g) return null
+  if (d.kind !== 'chord' && d.kind !== 'build') return jamOf([d], [g])
+  const { tonic } = g.key
+  return { grooveId: g.id, scale: g.soloScale, tonic, root: d.names[tonic]!, chord: d.chordName }
 }
 
 const lower = (s: string) => s[0]!.toLowerCase() + s.slice(1)

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   CURRICULUM,
+  currentSet,
   currentStage,
   STAGES,
   stagesOf,
@@ -10,6 +11,8 @@ import {
   validateCurriculum,
   type Unit,
 } from './curriculum.ts'
+import { GROOVES } from '../grooves/library.ts'
+import { chordOf, pc } from '../music/harmony.ts'
 import { progOf, PROG_KEYS, PROGRESSIONS } from '../music/progressions.ts'
 import { drillOf } from './drills.ts'
 import { newItem, type Item } from './items.ts'
@@ -35,9 +38,12 @@ const known = (id: string, stability: number): Item => {
 const stableAll = (ids: readonly string[]) => ids.map((id) => known(id, UNLOCK.stableDays))
 const unitOf = (id: string) => CURRICULUM.find((x) => x.id === id)!
 const stage = stagesOf()
-/** The items of every stage before stage n. */
+const setItems = (set: string) => CURRICULUM.filter((x) => x.set === set).flatMap((x) => x.items)
+const VAMP = setItems('electro-funk-vamp')
+const SOUL = setItems('soul-groove')
+/** The items of every stage before stage n, and of the groove sets, which open before stage 1. */
 const stageItems = (n: number) =>
-  CURRICULUM.filter((x) => stage.get(x.id)! < n).flatMap((x) => x.items)
+  CURRICULUM.filter((x) => (x.set ? n > 0 : stage.get(x.id)! < n)).flatMap((x) => x.items)
 
 describe('the shipped curriculum', () => {
   it('is a valid graph', () => expect(validateCurriculum()).toEqual([]))
@@ -102,7 +108,7 @@ describe('stages', () => {
     ['geo-white', 0],
     ['geo-black', 0],
     ['major-minor', 1],
-    ['minpent-groove', 1],
+    ['minpent-all', 1],
     ['mixolydian', 1],
     ['triads-min', 2],
     ['triads-maj', 2],
@@ -157,19 +163,19 @@ describe('unlockNext', () => {
     expect(unlockNext(items)).toEqual(['geo:E', 'geo:F', 'geo:G'])
   })
 
-  it('opens the black keys once the white keys are half stable, and nothing past note names', () => {
+  it('opens the first groove set, then the black keys, once the white keys are half stable', () => {
     const white = unitOf('geo-white').items // 7: four stable is over half
     const next = (n: number) =>
       unlockNext([...stableAll(white.slice(0, n)), ...white.slice(n).map((id) => known(id, 0))], 99)
     expect(next(3)).toEqual([])
-    expect(next(4)).toEqual(unitOf('geo-black').items)
-    expect(next(7)).toEqual(unitOf('geo-black').items) // P2-T5 opened scales and triads here
+    expect(next(4)).toEqual([...VAMP, ...unitOf('geo-black').items])
+    expect(next(7)).toEqual([...VAMP, ...unitOf('geo-black').items])
   })
 
   it('a learner mid-stage: the earlier stage’s locked items first, then the current one', () => {
     // half of each note-names unit stable (the stage is done), the last three black keys locked
     const black = unitOf('geo-black').items
-    const items = [...stableAll(unitOf('geo-white').items), ...stableAll(black.slice(0, 7))]
+    const items = stableAll([...unitOf('geo-white').items, ...black.slice(0, 7), ...VAMP, ...SOUL])
     expect(currentStage(items)).toBe(1)
     expect(unlockNext(items, 5)).toEqual([
       ...black.slice(7),
@@ -178,29 +184,27 @@ describe('unlockNext', () => {
     ])
   })
 
-  it('a learner with later items open: they stay open, and new ones come from the current stage', () => {
+  it('a learner with later items open: they stay open, and new ones come from the first set', () => {
     const items = [
       ...stableAll(unitOf('geo-white').items),
       ...unitOf('triads-min').items.map((id) => known(id, 0)),
       known('rn:Eb:major:ii', 0),
     ]
-    const picks = unlockNext(items, 99)
-    expect(picks).toEqual(unitOf('geo-black').items)
-    expect(picks.some((id) => id.startsWith('chord:'))).toBe(false)
+    expect(unlockNext(items, 99)).toEqual([...VAMP, ...unitOf('geo-black').items])
   })
 
   it('opens the groove keys first in each stage', () => {
     expect(unlockNext(stableAll(stageItems(1)), 4)).toEqual([
       'scale:D:major:asc1',
       'scale:D:minor:asc1',
-      'scale:Eb:major:asc1',
-      'scale:Eb:minor:asc1',
+      'scale:Eb:minor:asc1', // E♭ major is the soul groove's (P13-T2)
+      'scale:Db:major:asc1',
     ])
     expect(unlockNext(stableAll(stageItems(2)), 4)).toEqual([
-      'chord:D:min:root',
-      'chord:Eb:min:root',
+      'chord:Eb:min:root', // the sets hold D, F and C minor
       'chord:Db:min:root',
-      'chord:F:min:root',
+      'chord:A:min:root',
+      'chord:E:min:root',
     ])
   })
 
@@ -213,7 +217,7 @@ describe('unlockNext', () => {
     expect(dom7([...before, ...stableAll(m7)])).toBe(true)
   })
 
-  it('opens every staged item in the end, stage by stage', () => {
+  it('opens every staged item in the end, the white keys, the sets, then stage by stage', () => {
     const staged = CURRICULUM.filter((x) => x.track !== 'ear')
     let items: Item[] = []
     const opened: string[] = []
@@ -224,14 +228,16 @@ describe('unlockNext', () => {
       items = [...items, ...stableAll(picks)]
     }
     expect(new Set(opened)).toEqual(new Set(staged.flatMap((x) => x.items)))
-    const stages = opened.map((id) => stageOfItem.get(id)!)
+    const first = [...unitOf('geo-white').items, ...VAMP, ...SOUL]
+    expect(opened.slice(0, first.length)).toEqual(first)
+    const stages = opened.slice(first.length).map((id) => stageOfItem.get(id)!)
     expect(stages).toEqual([...stages].sort((a, b) => a - b))
   })
 
   it('a lapse that drops an earlier stage below half holds the next stage back', () => {
     // the white keys exactly half stable (4 of 7), the black keys stable: scales open
     const white = unitOf('geo-white').items
-    const rest = [...stableAll(white.slice(1, 4)), ...stableAll(unitOf('geo-black').items)]
+    const rest = stableAll([...white.slice(1, 4), ...unitOf('geo-black').items, ...VAMP, ...SOUL])
     const lapsed = known('geo:C', 2)
     expect(unlockNext([...rest, known('geo:C', UNLOCK.stableDays)])[0]).toBe('geo:G')
     expect(currentStage([...rest, known('geo:C', UNLOCK.stableDays)])).toBe(1)
@@ -245,8 +251,8 @@ describe('unlockNext', () => {
   it.each([
     ['scale:D:major:asc1', 1],
     ['scale:F#:minor:asc1', 1],
-    ['chord:D:min:root', 2],
-    ['chord:Eb:maj:root', 2],
+    ['chord:E:min:root', 2],
+    ['chord:D:maj:root', 2],
     ['chord:D:dim:root', 5],
     ['chord:D:sus4:root', 5],
     ['chord:D:maj:inv1', 5],
@@ -255,9 +261,10 @@ describe('unlockNext', () => {
 
   it('opens every major and minor scale, all 12 keys, before any other scale', () => {
     const picks = unlockNext(stableAll(stageItems(1)), 30)
-    expect(picks.slice(0, 24)).toEqual(unitOf('major-minor').items)
-    expect(new Set(picks.slice(0, 24).map((id) => id.split(':')[1]))).toHaveProperty('size', 12)
-    expect(picks[24]).toBe('scale:D:minPent:asc1')
+    // 23 of the 24: E♭ major opened with the soul groove
+    expect(picks.slice(0, 23)).toEqual(unitOf('major-minor').items)
+    expect(new Set(picks.slice(0, 23).map((id) => id.split(':')[1]))).toHaveProperty('size', 12)
+    expect(picks[23]).toBe('scale:Eb:minPent:asc1')
   })
 
   it('opens chords in a key right after major and minor triads, without the variations', () => {
@@ -310,7 +317,10 @@ describe('unlockNext', () => {
 
   // P3-T3: the soul voicings, guide tones first, each after the 7th chord it voices
   it('opens the voicings once the variations are stable, guide tones first', () => {
-    const voicings = CURRICULUM.filter((x) => stage.get(x.id) === 6).map((x) => [x.id, x.after])
+    const voicings = CURRICULUM.filter((x) => !x.set && stage.get(x.id) === 6).map((x) => [
+      x.id,
+      x.after,
+    ])
     expect(voicings).toEqual([
       ['guide-m7', ['m7']],
       ['guide-dom7', ['dom7']],
@@ -323,9 +333,9 @@ describe('unlockNext', () => {
       ['slash-over2', ['triads-maj']],
     ])
     expect(unlockNext(stableAll(stageItems(6)))).toEqual([
-      'chord:D:m7:guide',
-      'chord:Eb:m7:guide',
+      'chord:Eb:m7:guide', // Dm7's opened with the vamp
       'chord:Db:m7:guide',
+      'chord:F:m7:guide',
     ])
   })
 
@@ -371,17 +381,22 @@ describe('the ear track (P4-T4)', () => {
 
 // P4-T17: the user met inversions while still confusing major and minor
 describe('major and minor before inversions (P4-T17)', () => {
-  const triads = [...unitOf('triads-min').items, ...unitOf('triads-maj').items]
-  // six keys of each stable, as UNLOCK.share allows, the other six open but shaky
-  const learning = triads.filter((_, i) => i % 12 >= 6).map((id) => known(id, 2))
-  const half = triads.filter((_, i) => i % 12 < 6)
+  // the groove sets' six (P13-T2) and half of each 12-key unit stable, as UNLOCK.share allows, the
+  // rest open but shaky
+  const sets = [...unitOf('vamp-triads').items, ...unitOf('soul-triads').items]
+  const units = [unitOf('triads-min').items, unitOf('triads-maj').items]
+  const triads = [...sets, ...units.flat()]
+  const half = [...sets, ...units.flatMap((ids) => ids.slice(0, 5))]
+  const learning = units.flatMap((ids) => ids.slice(5)).map((id) => known(id, 2))
   const others = stageItems(5).filter((id) => !triads.includes(id))
   const contrast = unitOf('triads-contrast').items
 
   it('has a contrast item for every root, ahead of the other variations', () => {
-    expect(contrast).toEqual(unitOf('triads-min').items.map((id) => id.replace('root', 'contrast')))
+    const minor = triads.filter((id) => id.includes(':min:'))
+    expect(new Set(contrast)).toEqual(new Set(minor.map((id) => id.replace('root', 'contrast'))))
+    expect(contrast).toHaveLength(12)
     expect(stage.get('triads-contrast')).toBe(5)
-    const variations = CURRICULUM.filter((x) => stage.get(x.id) === 5).map((x) => x.id)
+    const variations = CURRICULUM.filter((x) => !x.set && stage.get(x.id) === 5).map((x) => x.id)
     expect(variations[0]).toBe('triads-contrast')
   })
 
@@ -395,8 +410,11 @@ describe('major and minor before inversions (P4-T17)', () => {
   it('opens the inversions once major and minor are stable in all 12 keys', () => {
     const items = stableAll([...others, ...triads, ...contrast])
     expect(unlockNext(items, 999)).toEqual(expect.arrayContaining([...unitOf('triads-inv1').items]))
-    const short = items.map((i) => (i.id === 'chord:F#:maj:root' ? known(i.id, 6) : i))
-    expect(unlockNext(short, 999).some((id) => id.endsWith(':inv1'))).toBe(false)
+    // one shaky key holds them back, in a 12-key unit or in a groove set (P13-T2)
+    for (const id of ['chord:F#:maj:root', 'chord:D:min:root']) {
+      const short = items.map((i) => (i.id === id ? known(id, 6) : i))
+      expect(unlockNext(short, 999).some((x) => x.endsWith(':inv1'))).toBe(false)
+    }
   })
 
   it('waiting inversions hold no stage back: the voicings still open', () => {
@@ -407,7 +425,7 @@ describe('major and minor before inversions (P4-T17)', () => {
     ]
     expect(currentStage(items)).toBe(6)
     const picks = unlockNext(items, 999)
-    expect(picks[0]).toBe('chord:D:m7:guide')
+    expect(picks[0]).toBe('chord:Eb:m7:guide')
     expect(picks.some((id) => /:inv[12]$/.test(id))).toBe(false) // 7ths' inversions wait too
   })
 
@@ -489,5 +507,79 @@ describe('the jazz voicings', () => {
     ])
     for (const id of ['jazz-shells-minor', 'jazz-rootless-minor'])
       expect(unitOf(id).items).toHaveLength(id.includes('shells') ? 12 : 48)
+  })
+})
+
+// P13-T2: one groove's scale and chords, then the next's, before the 12-key stages
+describe('the groove sets', () => {
+  const white = stableAll(unitOf('geo-white').items)
+  const shaky = (ids: readonly string[]) => ids.map((id) => known(id, 1))
+  /** Open, never stable, practised `reps` times over `days` days. */
+  const tried = (id: string, reps: number, days = 3) => {
+    const i = known(id, 1)
+    const lastReviewAt = new Date(now.getTime() + days * 86_400_000)
+    return { ...i, card: { ...i.card, reps, lastReviewAt } }
+  }
+
+  it('holds each groove’s own scale and chords, in its key', () => {
+    for (const [set, ids] of [
+      ['electro-funk-vamp', VAMP],
+      ['soul-groove', SOUL],
+    ] as const) {
+      const g = GROOVES.find((x) => x.id === set)!
+      const solo = drillOf(ids[0]!)
+      expect(solo).toMatchObject({ kind: 'scale' })
+      expect(solo.kind === 'scale' && pc(solo.target[0]!)).toBe(g.key.tonic)
+      const chords = g.progression.map(({ rn }) => chordOf(rn, g.key.tonic))
+      // each chord as a triad and as its 7th, and no chord the groove doesn't play
+      const drilled = ids.flatMap((id) => {
+        const d = drillOf(id)
+        return d.kind === 'chord' ? [{ id, root: d.tones[0]!, pcs: d.tones.map(pc) }] : []
+      })
+      for (const { id, root, pcs } of drilled) {
+        const c = chords.find((x) => x.root === pc(root))
+        expect(
+          pcs.every((p) => c?.tones.includes(p)),
+          id,
+        ).toBe(true)
+      }
+      for (const c of chords)
+        for (const shape of ['root', 'any'])
+          expect(drilled.some((d) => pc(d.root) === c.root && d.id.endsWith(shape))).toBe(true)
+    }
+  })
+
+  it('opens the second once half the first is stable, all its units on one gate', () => {
+    expect(currentSet(white)).toBe('electro-funk-vamp')
+    const open = (n: number) => [
+      ...white,
+      ...stableAll(unitOf('geo-black').items),
+      ...stableAll(VAMP.slice(0, n)),
+      ...shaky(VAMP.slice(n)),
+    ]
+    expect(unlockNext(open(4), 99)).toEqual([]) // 4 of 9
+    expect(currentSet(open(5))).toBe('soul-groove')
+    expect(unlockNext(open(5), 99)).toEqual(SOUL)
+  })
+
+  it('counts an item practised UNLOCK.tries times, so poor ratings don’t stop the sets', () => {
+    const open = (reps: number, days?: number) => [
+      ...unitOf('geo-white').items.map((id) => tried(id, reps, days)), // slipped below stable too
+      ...stableAll(unitOf('geo-black').items),
+      ...VAMP.map((id) => tried(id, reps, days)),
+    ]
+    expect(unlockNext(open(UNLOCK.tries - 1), 99)).toEqual([])
+    expect(unlockNext(open(UNLOCK.tries), 99)).toEqual(SOUL)
+    expect(unlockNext(open(9, 0.1), 99)).toEqual([]) // nine tries in one evening
+  })
+
+  it('opens no 12-key item until both sets have passed, then the stages as before', () => {
+    const names = [...white, ...stableAll(unitOf('geo-black').items)]
+    const waiting = [...names, ...stableAll(VAMP), ...shaky(SOUL)]
+    expect(currentStage(waiting)).toBe(0)
+    expect(unlockNext(waiting, 99)).toEqual([])
+    const passed = [...names, ...stableAll([...VAMP, ...SOUL])]
+    expect(currentSet(passed)).toBeNull()
+    expect(unlockNext(passed, 1)).toEqual(['scale:D:major:asc1'])
   })
 })

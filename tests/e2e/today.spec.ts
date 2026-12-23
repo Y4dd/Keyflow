@@ -230,10 +230,12 @@ test('the Today screen fits with a full hour, at both sizes', async ({ page }) =
     const good = { ms: 800, hintLevel: 0, wrongNotes: 0 }
     for (const [i, n] of ['C', 'D', 'E', 'F', 'G', 'A', 'B'].entries())
       await api.record(`geo:${n}`, i % 2 ? 1 : 3, good, Date.now() - (i + 1) * 86_400_000)
+    // the vamp's chords open, so Comp and Answer the groove's turn both get a block (P13-T2)
+    for (const id of ['chord:D:min:root', 'chord:G:maj:root']) await api.record(id, 3, good)
   })
   await page.reload()
   await minutes(page, 60)
-  await expect(blocks(page)).toHaveCount(4)
+  await expect(blocks(page)).toHaveCount(5)
   await expectViewFitsEverywhere(page, 'with an hour planned')
   // between blocks, with a result line in the step's row
   await card(page).getByRole('button', { name: 'Start today’s session' }).click()
@@ -250,7 +252,8 @@ test('an unscored block offers the next one in its mode, and the day can end the
   // D minor and G major open, so the vamp in D (Dm7, G7) is a comp block (P11-T1: only what's open)
   await page.evaluate(async () => {
     const good = { ms: 800, hintLevel: 0, wrongNotes: 0 }
-    for (const id of ['chord:D:min:root', 'chord:G:maj:root'])
+    // Answer the groove played today, so it isn't its turn (P13-T2) and the hour is four blocks
+    for (const id of ['chord:D:min:root', 'chord:G:maj:root', 'solo:answer'])
       await (window as DevWindow).__keyflow!.items.record(id, 3, good)
   })
   await page.reload()
