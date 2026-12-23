@@ -27,6 +27,7 @@ import { createZoneRouter, ZONE_IDS, type KeyboardLayout, type ZoneId } from '..
 import { createGroovePlayer, type GroovePart, type GroovePlayer } from './groove.ts'
 import { createInstrument, type Instrument } from './instrument.ts'
 import { createMaster } from './master.ts'
+import './oscillatorLeak.ts'
 import {
   createMixBuses,
   GROOVE_PART_DB,

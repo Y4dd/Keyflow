@@ -102,6 +102,37 @@ test('with Loop off it plays its bars once and stops by itself', async ({ page }
   expect(await held(page)).toBe(0)
 })
 
+// A membrane or metal drum hit and an FM keys note each start new oscillators, driven by signals that
+// run for good. Left connected to the ended ones, those cost Firefox more audio time with every
+// hit, until the audio clock fell behind real time (src/audio/tone/oscillatorLeak.ts).
+test('a playing groove lets go of its ended oscillators', async ({ page }) => {
+  type Counted = Window & { driven: number }
+  await page.addInitScript(() => {
+    const w = window as unknown as Counted
+    w.driven = 0 // connections into params now
+    const { connect, disconnect } = AudioNode.prototype
+    AudioNode.prototype.connect = function (this: AudioNode, ...to: unknown[]) {
+      if (to[0] instanceof AudioParam) w.driven++
+      return Reflect.apply(connect, this, to)
+    } as typeof connect
+    AudioNode.prototype.disconnect = function (this: AudioNode, ...from: unknown[]) {
+      if (from[0] instanceof AudioParam) w.driven--
+      return Reflect.apply(disconnect, this, from)
+    } as typeof disconnect
+  })
+  const driven = () => page.evaluate(() => (window as unknown as Counted).driven)
+  await open(page)
+  await startSound(page)
+  await card(page).getByLabel('Tempo').fill('140')
+  await card(page).getByRole('button', { name: 'Play' }).click()
+  await expect.poll(() => ticks(page), { timeout: 15_000 }).toBeGreaterThan(BAR)
+  const early = await driven()
+  expect(early).toBeGreaterThan(0)
+  await expect.poll(() => ticks(page), { timeout: 20_000 }).toBeGreaterThan(5 * BAR)
+  // four bars leaked about 1500; what's sounding at the moment differs by a few dozen
+  expect(Math.abs((await driven()) - early)).toBeLessThan(150)
+})
+
 // The jargon side job: Loop and Count-in each have a "?", saying first why a scored run holds them.
 test('Loop and Count-in say what they do, and why a scored run holds them', async ({ page }) => {
   await open(page)
