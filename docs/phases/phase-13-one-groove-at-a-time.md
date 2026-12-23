@@ -20,7 +20,7 @@ The [2026-12-10 research](../design/research-2026-12-10-curriculum.md) already d
 - Today's Comp block on the ladder, rated.
 - Reading the real use in one command, and counting the playing nothing grades.
 - Removing the auditions whose checks expired.
-- What the first [critique round](../design/critique-2026-12-22.md) found on the daily path (P13-T6 to T8, added 2026-12-22 under the user's critique loop): changes to what exists, nothing new. Round 2 added P13-T9 and T10 (2026-12-23).
+- What the first [critique round](../design/critique-2026-12-22.md) found on the daily path (P13-T6 to T8, added 2026-12-22 under the user's critique loop): changes to what exists, nothing new. Round 2 added P13-T9 and T10, and round 3 T11 and T12, which leave the daily path alone (2026-12-23).
 
 ## Out of scope
 - New grooves, sounds, licks, chords, exercises, screens or song features.
@@ -219,6 +219,27 @@ Anyone who has started sound here before lands on Jam, which never mentions the 
   - In the Licks panel the top line names the panel's step ("Listen: a lick in D minor pentatonic."), and the transport shows Enter only while something plays (Enter stops it) or when no lick fits. The panel's own button gives up its yellow and its Enter while anything plays, its "Jam with it" included, and to the day's next block.
   - A top bar tab clicked with the pointer lets go of focus, so Enter is the view's step. Opened by key, it keeps the focus.
 - **Comp's advice:** a missed run's line is chosen only from what kept it from Good: the chords or roots under 7 in 8, or the timing or rhythm under 3 in 4. Leaps never cost a Good, so only a passing run hears about them. The same fix covers a chord shortfall hidden by a lower but passing timing share.
+
+### P13-T11: Day 1's take is there on day 10
+**Depends on:** P13-T10. **Model:** Opus.
+
+[Critique round 3](../design/critique-2026-12-23-round-3.md). "Done when" compares a one-minute take from day 1 with one from day 10, but the first drops off the list within days.
+- **Every saved take can be found.** Runs of an exercise never push a free take out of sight. A take says which exercise it came from, and free takes come first. Takes saved before this have no exercise recorded and must all stay reachable, day 1's among them. An optional field needs no Dexie version; backups with and without it import.
+- **A take shows its date,** so two Mondays differ.
+- **Recording shows the time passing** in place of "No takes yet".
+- **Replay gives Jam back** its groove, key, tempo, scale and count-in, as it already does Loop.
+- **Song says where its take went,** with a way to it.
+- **Automated:** a free take followed by 21 exercise takes is listed, dated and replays after a reload; the same for takes with no exercise recorded; the time advances while recording; Jam's settings return after a replay stops or ends; a backup round trip keeps the new field.
+- **Manual:** none.
+
+### P13-T12: Learn opens on this groove
+**Depends on:** P13-T10. **Model:** Opus.
+
+[Critique round 3](../design/critique-2026-12-23-round-3.md). Learn opens on a D minor triad among 30 chips, two menus and four buttons, with the groove's own chords last and its solo scale missing.
+- **Learn opens on the groove being practised:** its chords and its solo scale come first, with the first of them shown.
+- **The rest folds away:** the 12 roots and "Their own V7s" stay one click off. Nothing is removed.
+- **Automated:** on a fresh open, Dm7, G7 and D minor pentatonic are each one click away; every chord and scale reachable today still is.
+- **Manual:** one taste step, the screen read from the stand.
 
 ## Open questions
 - Which browser and address does the learner practise in? Progress is kept per browser and per address, so days split between Chrome and Firefox, or between the live site and `localhost`, are two learners to the app. If they are split, the fix is to pick one and import the other's backup, not to build sync.
