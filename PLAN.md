@@ -95,6 +95,7 @@ Phase 2's entries up to its close are in [`docs/decisions/phase-2.md`](docs/deci
 - 2026-12-23: **Tone stays at 15.1.22 with a local patch.** It never disconnects ended oscillators, which put Firefox’s audio clock 6 s behind after a minute of groove. `src/audio/tone/oscillatorLeak.ts` fixes it in the live engine. When a stable Tone has the fix (`Oscillator._cleanUpConnections`), upgrade and delete the file; it throws at load if both are present.
 - 2026-12-23 (P13-T5): `npm run usage` counts ungraded play over 20 s as practice, so it adds to the ten practice days. The app’s Progress view still counts rated attempts only, so the two can differ.
 - 2026-12-23: **Critique round 2, the teaching.** Set 1’s solo block gains Pocket pickup and Rhythm motif, so the first groove asks for a phrase and a rhythm, not only notes; Target the 3rd names a scale it can be met in (P13-T9). [The critique](docs/design/critique-2026-12-23.md).
+- 2026-12-23: **Critique round 2, the days.** Today’s solo and comp blocks stay on the vamp until Target the 3rd and its comp run are each rated Good once (P13-T2 moved on with the drills), and a block’s Next waits for a third of its minutes (P13-T10). It’s the last change to the daily path: once it’s live the ten days start, and the critique loop works elsewhere until they’re done.
 
 ---
 

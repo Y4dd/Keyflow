@@ -20,7 +20,7 @@ The [2026-12-10 research](../design/research-2026-12-10-curriculum.md) already d
 - Today's Comp block on the ladder, rated.
 - Reading the real use in one command, and counting the playing nothing grades.
 - Removing the auditions whose checks expired.
-- What the first [critique round](../design/critique-2026-12-22.md) found on the daily path (P13-T6 to T8, added 2026-12-22 under the user's critique loop): changes to what exists, nothing new. Round 2 added P13-T9 (2026-12-23).
+- What the first [critique round](../design/critique-2026-12-22.md) found on the daily path (P13-T6 to T8, added 2026-12-22 under the user's critique loop): changes to what exists, nothing new. Round 2 added P13-T9 and T10 (2026-12-23).
 
 ## Out of scope
 - New grooves, sounds, licks, chords, exercises, screens or song features.
@@ -194,6 +194,17 @@ Anyone who has started sound here before lands on Jam, which never mentions the 
 - **Comp's line** with no Rhythm chosen: "You came in late on every change, about 120 ms: with no Rhythm chosen, only beat 1 is timed, so land there." The two-hands bass keeps its old line, as a bass note belongs on the change.
 - **Three-note solo's line** when met: "Only your three: 1, ♭3 and 5." It no longer says "for 8 bars" either: eight notes in all are checked, not a note in each bar.
 - **The Licks panel shows the day's place** ("Today, block 2 of 4") in a block, as Jam and Comp do: with the phrase, every learner meets a lick block on the second day.
+
+### P13-T10: The ten days stay on the vamp, with time to play
+**Depends on:** P13-T9. **Model:** Opus.
+
+[Critique round 2](../design/critique-2026-12-23.md) played several simulated days. Nothing breaks, but the days are thin, and soloing leaves the first groove too early. This is the last change to the daily path before the ten days.
+- **Soloing and comping stay on the first groove until it's learned.** Now Today's groove follows `currentSet`, so ratings on the drills alone move it to the soul groove in E♭ around practice day 6 to 9, even when no goal over the vamp was ever met. Instead Today's solo, comp and Answer blocks stay on the vamp until Target the 3rd and the vamp's progression (`prog:dorian-vamp:D`) have each been rated Good or better once. The drills go on to set 2 as they do now. This is the phase's own goal: one groove, then a second.
+- **A block gives time to play.** Next becomes the yellow button once the goal is met **and** a third of the block's planned minutes have passed, or when the minutes are up. One good 20-second run used to be enough, so a 30-minute day took 6 to 16 minutes. Next can still be pressed at any time.
+- **Comp keeps its tempo from day to day.** A Today block that opens at In time turns the tempo ramp on and starts where the last passing run left it, or at the ramp's start. Now it opens at full tempo with the ramp off, the day after a pass at 76 of 108 BPM. This closes the ramp's `shortcut:` in `src/state/groove.ts`. A setting is enough: no Dexie change.
+- **Bug: Comp's advice can hide why a run failed.** With every chord right, one large leap and three changes over 40 ms off, it says "Move less from Dm7 to G7" and never mentions the timing. A missed run names what made it miss.
+- **Automated:** the 30-day replay keeps every solo and comp block on the vamp until both ratings exist, with a learner who never gets them staying there, and keeps P13-T2's and T9's other promises; `blockStep`'s table covers met early, met late and time up; e2e: an In time block opens at the last day's tempo; a unit test reproduces the advice bug.
+- **Manual:** none.
 
 ## Open questions
 - Which browser and address does the learner practise in? Progress is kept per browser and per address, so days split between Chrome and Firefox, or between the live site and `localhost`, are two learners to the app. If they are split, the fix is to pick one and import the other's backup, not to build sync.
