@@ -90,6 +90,7 @@ Phase 2's entries up to its close are in [`docs/decisions/phase-2.md`](docs/deci
 - 2026-12-22: **19 taste checks expired, defaults kept.** Phases 4 to 9 close. The waiting must-pass checks are Phase 12’s five.
 - 2026-12-22: **Phase 13 approved (the user):** (1) two groove sets open before the 12-key stages, which changes the staging of 2026-12-03 (P2-T40, P2-T41); (2) after Phase 13 nothing new is planned until an export shows ten practice days, so “With no export, work carries on” is gone from `CLAUDE.md`. Until then only bugs met while practising get built.
 - 2026-12-22: **A standing critique loop (the user).** The Main Agent keeps critiquing the app, its viability and its UI, and has the changes built, bold ones included. It changes, joins or removes what exists so the path to soloing and comping gets shorter; the pause above still holds for new phases and new features. A theme change stays the user’s call.
+- 2026-12-22: **Critique round 1.** A Today block now lasts until the learner has practised, not until one run is logged (reverses P7-T2’s flow); the yellow button starts an exercise; the app opens on Practice (reverses P2-T12). Hiding Song and the Sound lab waits for P13-T5’s minutes by view. Findings: [the critique](docs/design/critique-2026-12-22.md); tasks P13-T6 to T8.
 
 ---
 

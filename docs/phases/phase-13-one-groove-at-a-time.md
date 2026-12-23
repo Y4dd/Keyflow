@@ -20,6 +20,7 @@ The [2026-12-10 research](../design/research-2026-12-10-curriculum.md) already d
 - Today's Comp block on the ladder, rated.
 - Reading the real use in one command, and counting the playing nothing grades.
 - Removing the auditions whose checks expired.
+- What the first [critique round](../design/critique-2026-12-22.md) found on the daily path (P13-T6 to T8, added 2026-12-22 under the user's critique loop): changes to what exists, nothing new.
 
 ## Out of scope
 - New grooves, sounds, licks, chords, exercises, screens or song features.
@@ -99,6 +100,36 @@ Free jams, Comp on a groove's own chords, song play and blocks left early log no
 - **Automated:** the migration keeps existing data; e2e through the simulated source: a 30-second jam logs one row, and a groove left playing with no notes logs none.
 - **Manual:** none.
 
+### P13-T6: A Today block lasts until you've practised
+**Depends on:** P13-T3. **Model:** Opus.
+
+Today ends an Apply block at its first logged run, about 20 seconds into a block planned for 8 to 14 minutes, and a missed goal gets the same tick as a met one. The learner gets one attempt and no correction. This reverses P7-T2's return to Practice after one run.
+- After a run the block stays in its mode. The result shows at prompt size with **Again** and **Next: …** beside it. Again is the yellow button (Enter) until the goal is met or the block's planned minutes are up; then Next is. Both are always there. A run in progress is never cut off.
+- **Goal met:** an exercise or Answer the groove met; a Comp In time run or a lick from memory rated Good. A ladder step (Roots, Shells, Full voicing) with no wait moves to its next step inside the block, as Comp already does. Unscored blocks stay as they are.
+- The keys stay dark until the block ends. It ends at Next, or when the view is left after a logged run. Left with nothing logged, the day waits at it, as now.
+- **The schedule:** the block's first run is rated as now. Later runs are logged as repeats (P11-T2), which move no card. `npm run usage` counts a goal met with no help on a repeat toward its "Good with no help" days, so "Done when" below keeps its meaning.
+- One suggestion per run, not a report card. P12-T3's question after a run still comes first.
+- Update `docs/manual-tests/P12-T1.md` if its step no longer matches.
+- **Automated:** e2e through the simulated source: a missed Three-note solo stays in Jam with its advice and Again on Enter; a met one puts Next on Enter; a second run adds a repeat and leaves the card's due date alone; leaving after a run ticks the block; the keys stay dark across runs.
+- **Manual:** one taste step: the result and its two buttons, read from the stand.
+
+### P13-T7: The yellow button starts the exercise
+**Depends on:** P13-T6. **Model:** Opus.
+
+With an exercise chosen in Jam, the top line says "Press Record", but the yellow button and Enter are Play, which loops the groove and checks nothing. What to do sits behind "?" until the count-in.
+- With an exercise chosen, its goal shows in the panel at prompt size before the start, and the yellow button (Enter) starts it, named for it. Play becomes an outlined warm-up. Licks already takes the yellow button this way.
+- During a Today block, the panel chips, old takes and the Groove, Key and Exercise pickers are hidden. Tempo and Show the keys stay.
+- Free Jam with no exercise is unchanged.
+- **Automated:** e2e: Enter in a Three-note solo block starts the checked run; the goal is on screen before it; free Jam's Enter still plays the groove.
+- **Manual:** one taste step, joined to P13-T6's.
+
+### P13-T8: The app opens where today's plan is
+**Depends on:** none. **Model:** Sonnet.
+
+Anyone who has started sound here before lands on Jam, which never mentions the plan. `startRoute()` in `src/state/route.ts` opens Practice for them instead (P2-T12 chose Jam before Today existed). A link to a view still opens that view, and a first visit still opens the walk-through.
+- **Automated:** e2e: a returning visit to the bare address opens Practice; specs that relied on Jam ask for it.
+- **Manual:** none.
+
 ## Open questions
 - Which browser and address does the learner practise in? Progress is kept per browser and per address, so days split between Chrome and Firefox, or between the live site and `localhost`, are two learners to the app. If they are split, the fix is to pick one and import the other's backup, not to build sync.
 
@@ -107,6 +138,8 @@ Free jams, Comp on a groove's own chords, song play and blocks left early log no
 1. the Dorian funk vamp's In time run rated Good with no help, on two different days;
 2. Target the 3rd or Three-note solo met with no help, on two different days;
 3. Answer the groove rated Good once.
+
+The days start once P13-T3, T6 and T7 are live. From then on the daily path (Today, the drills, the exercises, Comp) changes only to fix a bug, so the first day and the tenth are the same app.
 
 Record a one-minute take on the first day and another on the tenth, and compare them by ear.
 
