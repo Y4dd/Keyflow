@@ -13,7 +13,7 @@
 // that ever confuses.
 
 import { create } from 'zustand'
-import { GROOVES } from '../grooves/library.ts'
+import { ELECTRO_FUNK_VAMP, GROOVES } from '../grooves/library.ts'
 import { nextIsStep } from '../practice/blockStep.ts'
 import type { Block, Minutes, Opens } from '../practice/today.ts'
 import { loadItems, loadReviewLogsOf, loadReviewLogsSince } from '../storage/db.ts'
@@ -272,20 +272,21 @@ export const today = {
     return get().step === 'next' ? today.goOn : today.again
   },
   /**
-   * The groove being practised, for Learn to open on (P13-T12): a running day's own, else the set
-   * the blocks are on, or null past the sets. Read only.
+   * The groove being practised, for Learn to open on (P13-T12): the set the blocks are on, or null
+   * past the sets. A running day keeps its own once the vamp is no longer that set, so a goal met
+   * halfway doesn't move it; before, a leads block on another groove doesn't either. Read only.
    */
   async groove(): Promise<{ id: string; tonic: number } | null> {
-    const { status, blocks, ends } = get()
-    const day = status === 'on' ? [blocks[ends.length], ...blocks] : []
-    for (const b of day)
-      if (b && 'grooveId' in b.opens) return { id: b.opens.grooveId, tonic: b.opens.tonic }
     const { blockSet, FIRST_GOALS } = await import('../practice/today.ts') // on demand
     const [items, goals] = await Promise.all([
       loadItems().catch(() => []), // database unavailable: a new learner's
       loadReviewLogsOf(FIRST_GOALS).catch(() => []),
     ])
     const set = blockSet({ items, goals })
+    const { status, blocks, ends } = get()
+    if (status === 'on' && set !== ELECTRO_FUNK_VAMP.id)
+      for (const b of [blocks[ends.length], ...blocks])
+        if (b && 'grooveId' in b.opens) return { id: b.opens.grooveId, tonic: b.opens.tonic }
     const g = GROOVES.find((x) => x.id === set)
     return g ? { id: g.id, tonic: g.key.tonic } : null
   },

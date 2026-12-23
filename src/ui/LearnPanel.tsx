@@ -44,13 +44,6 @@ const word = (type: Pick['type'], q: string) => {
   const w = qualityWord(type, q)!
   return w[0]!.toUpperCase() + w.slice(1)
 }
-// what a chart with no chord the library knows opens on
-const home = (k: LibraryKey): Pick => ({
-  root: k.tonic,
-  type: 'chord',
-  quality: k.mode === 'minor' ? 'min' : 'maj',
-  inversion: 0,
-})
 const same = (a: Pick, b: Pick) =>
   a.type === b.type && a.quality === b.quality && idRoot(a.root) === idRoot(b.root)
 const own = (id: string): GrooveIn => ({ id, tonic: grooveOf(id).key.tonic })
@@ -66,12 +59,17 @@ const valueOf = (g: GrooveIn) => `${g.id} ${g.tonic}`
  */
 export function LearnPanel() {
   const stored = useLibraryStore((s) => s.key)
-  const storedPick = useLibraryStore((s) => s.pick)
-  const open = useLibraryStore((s) => s.open)
+  const all = useLibraryStore((s) => s.open)
   const jamId = useGrooveStore((s) => s.grooveId)
   const jamTonic = useGrooveStore((s) => s.tonic)
-  const its = useLibraryStore((s) => s.groove ?? s.practised)
-  const { id: grooveId, tonic: grooveTonic } = its ?? { id: jamId, tonic: jamTonic }
+  const practised = useLibraryStore((s) => s.practised)
+  const grooveId = useLibraryStore((s) => (s.groove ?? s.practised)?.id) ?? jamId
+  const itsTonic = useLibraryStore((s) => (s.groove ?? s.practised)?.tonic) ?? jamTonic
+  // a chart is only ever in its own key: Jam's Key menu rewrites its chords for the new one
+  const grooveTonic = grooveId === CHART_ID ? grooveOf(CHART_ID).key.tonic : itsTonic
+  const at = valueOf({ id: grooveId, tonic: grooveTonic })
+  // a pick with no key of its own is in the groove's, so it goes with the groove
+  const storedPick = useLibraryStore((s) => (s.key || s.over === at ? s.pick : null))
   const { name: grooveName, key: grooveKey } = grooveOf(grooveId)
   useEffect(() => {
     today
@@ -89,22 +87,21 @@ export function LearnPanel() {
     return grooveRow({ tonic: grooveTonic, mode: g.key.mode }, rns, g.soloScale)
   }, [grooveId, grooveTonic])
   // every groove in its own key, and as transposed in Jam or by Today
-  const grooves = [...GROOVES.map((g) => own(g.id)), own(CHART_ID)]
-  for (const g of [
+  const moved = [
     { id: jamId, tonic: jamTonic },
     { id: grooveId, tonic: grooveTonic },
-  ])
-    if (!grooves.some((x) => valueOf(x) === valueOf(g))) grooves.push(g)
+    ...(practised ? [practised] : []),
+  ].filter((g) => g.id !== CHART_ID)
+  const listedGrooves = [...GROOVES.map((g) => own(g.id)), own(CHART_ID), ...moved]
+  const grooves = [...new Map(listedGrooves.map((g) => [valueOf(g), g])).values()]
   // the groove's key until one is picked here
   const key = useMemo(
     () => stored ?? { tonic: ROOTS[grooveTonic]!, mode: grooveKey.mode },
     [stored, grooveTonic, grooveKey.mode],
   )
-  const pick = useMemo(() => storedPick ?? row.chords[0]?.pick ?? home(key), [storedPick, row, key])
+  const pick = storedPick ?? row.chords[0]?.pick ?? row.scale.pick
   const ofGroove = [...row.chords.map((c) => c.pick), row.scale.pick].some((p) => same(p, pick))
-  // anything else shown (back from drilling it) keeps the rest unfolded, where its chips are
-  const all = open || (storedPick !== null && !ofGroove)
-  const show = (p: Pick, k = stored) => useLibraryStore.setState({ key: k, pick: p })
+  const show = (p: Pick, k = stored) => useLibraryStore.setState({ key: k, pick: p, over: at })
   const { split, splitNote } = useAudioStore((s) => s.layout)
   const entry = useMemo(() => {
     const e = libraryEntry(pick, key, all)
@@ -191,7 +188,7 @@ export function LearnPanel() {
     setPanel(null)
     useLibraryStore.setState(
       all
-        ? { open: false, key: null, pick: ofGroove ? { ...pick, inversion: 0 } : null }
+        ? { open: false, key: null, pick: ofGroove ? { ...pick, inversion: 0 } : null, over: at }
         : { open: true },
     )
   }
@@ -231,22 +228,21 @@ export function LearnPanel() {
               <label className="field">
                 This groove
                 <select
-                  value={valueOf({ id: grooveId, tonic: grooveTonic })}
+                  value={at}
                   onChange={(e) => {
                     const [id, tonic] = e.target.value.split(' ')
                     // its first chord shows, unless a key was picked here
-                    const pick = stored ? storedPick : null
-                    useLibraryStore.setState({ groove: { id: id!, tonic: Number(tonic) }, pick })
+                    useLibraryStore.setState({ groove: { id: id!, tonic: Number(tonic) } })
                     e.currentTarget.blur() // as Jam's: a focused select would take the computer keys
                   }}
                 >
                   {grooves.map((g) => {
                     const { name, key } = grooveOf(g.id)
-                    const moved = g.tonic !== key.tonic
+                    const other = g.tonic !== key.tonic
                     return (
                       <option key={valueOf(g)} value={valueOf(g)}>
                         {g.id === CHART_ID ? 'Your chart' : name}
-                        {moved && ` in ${keyName({ tonic: g.tonic, mode: key.mode })}`}
+                        {other && ` in ${keyName({ tonic: g.tonic, mode: key.mode })} ${key.mode}`}
                       </option>
                     )
                   })}
@@ -284,7 +280,7 @@ export function LearnPanel() {
               {row.scale.name}
             </label>
           </div>
-          <button type="button" className="learn-fold" aria-expanded={all} onClick={fold}>
+          <button type="button" className="learn-fold" onClick={fold}>
             {all ? 'Just this groove' : 'All keys and voicings'}
           </button>
         </div>

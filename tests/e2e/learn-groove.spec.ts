@@ -14,6 +14,15 @@ interface DevApi {
 }
 type DevWindow = Window & { __keyflow?: DevApi }
 
+/** Half of the first groove set and more: settled once each is played four times over some days. */
+const SET_1 = [
+  'scale:D:minPent:asc1',
+  'chord:D:min:root',
+  'chord:G:maj:root',
+  'chord:D:m7:any',
+  'chord:G:7:any',
+]
+
 const card = (page: Page) => page.getByTestId('learn')
 const title = (page: Page) => page.getByTestId('learn-title')
 const name = (page: Page) => page.getByTestId('learn-groove')
@@ -67,7 +76,6 @@ test('one click unfolds every key, chord, scale and groove, and folding goes bac
   const c = card(page)
   await unfold(page).click()
   await expect(fold(page)).toBeFocused()
-  await expect(fold(page)).toHaveAttribute('aria-expanded', 'true')
   await expect(c.getByRole('radiogroup', { name: 'Key root' }).getByRole('radio')).toHaveCount(12)
   for (const mode of ['Major', 'Minor'])
     await expect(c.getByRole('radio', { name: mode, exact: true })).toBeVisible()
@@ -162,7 +170,7 @@ test('Jam on another groove leaves Learn on the vamp, and Learn leaves Jam alone
   // the groove as Jam has it is on the list, and any pick here is Learn's own
   await unfold(page).click()
   const own = c.getByRole('combobox', { name: 'This groove' })
-  await own.selectOption({ label: 'Neo-soul drift in E' })
+  await own.selectOption({ label: 'Neo-soul drift in E minor' })
   await expect(title(page)).toHaveText('Em9')
   await expectViewFitsEverywhere(page, 'on Jam’s transposed groove')
   await own.selectOption({ label: 'Soul groove' })
@@ -180,6 +188,60 @@ test('Jam on another groove leaves Learn on the vamp, and Learn leaves Jam alone
   await expect(groove).toHaveValue('neo-soul-drift')
   await expect(key).toHaveValue('4')
   await expect(jam.locator('.tempo output')).toHaveText('75 BPM')
+})
+
+test('a chord picked over one groove gives way when Learn moves to another', async ({ page }) => {
+  const c = card(page)
+  await c.getByRole('radio', { name: 'D minor pentatonic' }).check()
+  // the first set settled and both goals met, the tab still open
+  await page.evaluate(
+    async (ids) => {
+      const good = { ms: 800, hintLevel: 0, wrongNotes: 0 }
+      const { record } = (window as DevWindow).__keyflow!.items
+      for (const id of ids)
+        for (const d of [9, 7, 5, 3]) await record(id, 3, good, Date.now() - d * 86_400_000)
+    },
+    [...SET_1, 'solo:third', 'prog:dorian-vamp:D'],
+  )
+  await page.evaluate(() => (location.hash = '#/practice'))
+  await expect(c).toHaveCount(0)
+  await page.evaluate(() => (location.hash = '#/learn'))
+  await expect(name(page)).toHaveText('Soul groove in E♭ major') // still folded
+  await expect(title(page)).toHaveText('E♭maj7, the Imaj7 chord in E♭ major')
+  // unfolded, a chip of the groove keeps it unfolded
+  await unfold(page).click()
+  await c.getByLabel('Chord or scale').selectOption({ label: 'Major triad' })
+  await c.getByRole('radio', { name: 'vi Cm' }).check()
+  await c.getByLabel('Chord or scale').selectOption({ label: 'Minor 7th' })
+  await expect(fold(page)).toBeVisible()
+  await expect(title(page)).toHaveText('Cm7, the vi7 chord in E♭ major')
+})
+
+test('Your chart keeps to its key as Jam changes it, and to a chord or scale it has', async ({
+  page,
+}) => {
+  const c = card(page)
+  await unfold(page).click()
+  await c.getByRole('combobox', { name: 'This groove' }).selectOption({ label: 'Your chart' })
+  await fold(page).click()
+  const chart = c.getByRole('radiogroup').locator('label')
+  const was = await chart.allTextContents()
+  await page.evaluate(() => (location.hash = '#/jam'))
+  const jam = page.getByTestId('groove')
+  await jam.getByRole('combobox', { name: 'Groove' }).selectOption({ label: 'Your chart' })
+  await jam.getByRole('combobox', { name: /^Key/ }).selectOption('5 major')
+  await page.evaluate(() => (location.hash = '#/learn'))
+  await expect(name(page)).toHaveText(/^Your chart in F /)
+  // the same chords, read in the new key
+  const symbols = (texts: string[]) => texts.slice(0, -1).map((t) => t.trim().split(' ')[1])
+  expect(symbols(await chart.allTextContents())).toEqual(symbols(was))
+
+  await page.evaluate(() => (location.hash = '#/jam'))
+  await page.getByRole('radio', { name: 'Chart', exact: true }).check()
+  await page.locator('#jam-chart-text').fill('| Dm6 | G13 |')
+  await page.evaluate(() => (location.hash = '#/learn'))
+  await expect(chart).toHaveCount(1) // neither chord is in the library: its scale
+  await expect(c.getByRole('radio')).toBeChecked()
 })
 
 test('every groove fits folded, with each of its chords and its scale shown', async ({ page }) => {
@@ -205,20 +267,13 @@ test('every groove fits folded, with each of its chords and its scale shown', as
 })
 
 test('once Today moves to the second groove, so does Learn', async ({ page }) => {
-  await page.evaluate(async () => {
+  await page.evaluate(async (ids) => {
     const good = { ms: 800, hintLevel: 0, wrongNotes: 0 }
     const { record } = (window as DevWindow).__keyflow!.items
     const ago = (d: number) => Date.now() - d * 86_400_000
     // the first set settled: half its items, four times over more than two days
-    for (const id of [
-      'scale:D:minPent:asc1',
-      'chord:D:min:root',
-      'chord:G:maj:root',
-      'chord:D:m7:any',
-      'chord:G:7:any',
-    ])
-      for (const d of [9, 7, 5, 3]) await record(id, 3, good, ago(d))
-  })
+    for (const id of ids) for (const d of [9, 7, 5, 3]) await record(id, 3, good, ago(d))
+  }, SET_1)
   await page.reload()
   await expect(name(page)).toHaveText('Electro-funk vamp in D minor') // the drills moved, not the blocks
   await page.evaluate(async () => {

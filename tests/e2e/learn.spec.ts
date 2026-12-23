@@ -333,6 +333,12 @@ test('picking a groove here leaves a take being recorded on its own', async ({ p
   await expect(
     card(page).getByRole('radiogroup', { name: 'This groove, in F minor' }),
   ).toBeVisible()
+  // Comp it would change the take's groove, so it waits
+  await card(page).getByLabel('Chord or scale').selectOption({ label: 'Minor triad' })
+  await card(page)
+    .getByRole('button', { name: /^In \d+ progressions?$/ })
+    .click()
+  await expect(card(page).getByRole('button', { name: /^Comp .* in F minor$/ })).toBeDisabled()
   await page.evaluate(() => (location.hash = '#/jam'))
   await page.getByTestId('groove').getByRole('button', { name: 'Save take' }).click()
   await expect(page.getByTestId('groove').getByRole('combobox', { name: 'Groove' })).toHaveValue(
@@ -449,6 +455,41 @@ test('Learn fits with each triad and each V7 shown, in every key and mode', asyn
           if (by > 0) over.push(`${title} by ${by}px`)
         }
       }
+    }
+  }
+  expect(over, 'Learn overflows at 1280×720').toEqual([])
+})
+
+// P13-T12: the V7s sit under a key's own 7ths too, whose row takes two lines
+test('Learn fits with each 7th of a key shown over its V7s, in every key and mode', async ({
+  page,
+}) => {
+  test.setTimeout(120_000)
+  await page.setViewportSize(FIT_SIZES[0])
+  await expectTextFont(page)
+  const c = card(page)
+  const over: string[] = []
+  for (const [mode, seventh] of [
+    ['Major', 'Major 7th'],
+    ['Minor', 'Minor 7th'],
+  ] as const) {
+    await c.getByRole('radio', { name: mode, exact: true }).check()
+    for (const root of ['C', 'D♭', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B']) {
+      await c.getByRole('radio', { name: root, exact: true }).check()
+      await c.getByLabel('Chord or scale').selectOption({ label: seventh })
+      const chips = c.getByRole('radiogroup', { name: /^In / }).getByRole('radio')
+      await expect(chips).toHaveCount(7)
+      await expect(c.getByRole('radiogroup', { name: 'Their own V7s' })).toBeVisible()
+      for (let i = 0; i < 7; i++) {
+        await chips.nth(i).check()
+        const by = await page.evaluate(() => {
+          const v = document.querySelector('main.view')!
+          const card = document.querySelector('main.view .card')!
+          return Math.max(v.scrollHeight - v.clientHeight, card.scrollHeight - card.clientHeight)
+        })
+        if (by > 0) over.push(`${await page.getByTestId('learn-title').textContent()} by ${by}px`)
+      }
+      await chips.nth(0).check()
     }
   }
   expect(over, 'Learn overflows at 1280×720').toEqual([])

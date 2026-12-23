@@ -28,6 +28,8 @@ export const useLibraryStore = create<{
   key: LibraryKey | null
   /** What Learn shows, null for the groove's first chord; kept so it's there after Drill this and back. */
   pick: Pick | null
+  /** The groove and tonic it was picked over: with no key picked, it goes when they change. */
+  over: string | null
   /** The key the readout spells by, with the marks: the key above, or the groove's. */
   spell: LibraryKey | null
   /** Keys to mark (note → a note name over its degree, and the tag's colour), or null outside Learn. */
@@ -46,6 +48,7 @@ export const useLibraryStore = create<{
   open: false,
   key: null,
   pick: null,
+  over: null,
   spell: null,
   marks: null,
   sounding: null,
