@@ -22,7 +22,7 @@ import { dumpAll, loadItem, loadReviewLogs } from '../storage/db.ts'
 import type { Dump } from '../storage/backup.ts'
 import type { Grade } from 'ts-fsrs'
 import { groove, shownGroove, shownHarmony, shownWheels } from '../state/groove.ts'
-import type { BrushSetId, KitSetId } from '../grooves/groove.ts'
+import type { KitId } from '../grooves/groove.ts'
 import { flushSettings } from '../state/settings.ts'
 import { tierOf, type Tier } from '../music/highlight.ts'
 import { ZONE_STRIP } from '../ui/canvas/keyboard.ts'
@@ -130,8 +130,8 @@ export interface KeyflowDevApi {
     chordHits(): number
     /** The bass notes a bar of the groove plays: none with two hands (P3-T7). */
     bassNotes(): number
-    /** The kit the player last chose, `<set> <kit>` (P7-T5); null before the first play. */
-    kit(): string | null
+    /** The kit the player last chose (P7-T5); null before the first play. */
+    kit(): KitId | null
     /** The audio-clock time (s) the last play's transport started at; null before one. */
     startedAt(): number | null
     /** The chords part's notes struck lately, across plays (Hear it's ids start `hear:`, P12-T4). */
@@ -151,15 +151,10 @@ export interface KeyflowDevApi {
     onsets: (number | null)[]
   }>
   /**
-   * The sound audit (P7-T4, src/dev/audit.ts): every built-in sound, the kits and the grooves, for
-   * a kit set (P7-T5's audition).
+   * The sound audit (P7-T4, src/dev/audit.ts): every built-in sound, the kits and the grooves, in
+   * a band mix (P12-T6's audition).
    */
-  soundAudit(
-    presets?: readonly SoundId[],
-    kitSet?: KitSetId,
-    brushes?: BrushSetId,
-    bandMix?: BandMixId,
-  ): Promise<SoundAudit>
+  soundAudit(presets?: readonly SoundId[], bandMix?: BandMixId): Promise<SoundAudit>
   /** The running tap test's clicks (performance ms, audio-clock s), or null (P0-T8). */
   calibrationClicks(): { perf: number[]; context: number[] } | null
   /** Match this sound's round (P6-T7): what it asks and its target, which the page never shows. */
@@ -292,14 +287,9 @@ export function installDevTools() {
     // Imported on demand: importing Tone creates the AudioContext, which must wait for a click.
     render: (spec) => import('./render.ts').then((m) => m.renderPreset(spec)),
     renderGroove: (spec) => import('./render.ts').then((m) => m.renderGroove(spec)),
-    soundAudit: (presets, kitSet, brushes, bandMix) =>
+    soundAudit: (presets, bandMix) =>
       import('./audit.ts').then((m) =>
-        m.soundAudit(
-          presets && ROLES.filter((r) => presets.includes(r.id)),
-          kitSet,
-          brushes,
-          bandMix,
-        ),
+        m.soundAudit(presets && ROLES.filter((r) => presets.includes(r.id)), bandMix),
       ),
     calibrationClicks: () => calibration.clicks(),
     matchRound: () => {

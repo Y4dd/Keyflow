@@ -14,15 +14,11 @@ import type { Wheels } from '../music/highlight.ts'
 import {
   GROOVE_PARTS,
   harmonyAt,
-  BRUSH_SETS,
-  KIT_SETS,
   KITS,
   kitOf,
   nextChangeAt,
   stepIndexAt,
   type KitId,
-  type BrushSetId,
-  type KitSetId,
 } from '../grooves/groove.ts'
 import { isTextEntry } from '../input/computer/keyboard.ts'
 import { PROGRESSIONS } from '../music/progressions.ts'
@@ -407,9 +403,8 @@ export function GrooveChord() {
  * set-once Groove options (scale, drums, help on the keys, loop, count-in), which rise over the view.
  */
 export function Transport() {
-  const { grooveId, tonic, bpm, loop, countIn, playing, scale, prog, step, solo, kit, kitSet } =
+  const { grooveId, tonic, bpm, loop, countIn, playing, scale, prog, step, solo, kit } =
     useGrooveStore()
-  const brushes = useGrooveStore((s) => s.brushes)
   const bandMix = useGrooveStore((s) => s.bandMix)
   const eachChord = useGrooveStore((s) => s.chordScales)
   // a Today block's keys start dark (P12-T1); Show the keys lights them for a bar
@@ -649,40 +644,6 @@ export function Transport() {
             >
               <option value="">Groove’s own ({KITS.find((k) => k.id === kitOf(g))!.name})</option>
               {KITS.map((k) => (
-                <option key={k.id} value={k.id}>
-                  {k.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          {/* shortcut: P7-T5's audition, removed with the kit sets not picked */}
-          <label className="field">
-            Kit set
-            <select
-              value={kitSet}
-              onChange={(e) => {
-                groove.setKitSet(e.target.value as KitSetId)
-                blur(e)
-              }}
-            >
-              {KIT_SETS.map((k) => (
-                <option key={k.id} value={k.id}>
-                  {k.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          {/* shortcut: P12-T5's audition, removed with the brush voicings not picked */}
-          <label className="field">
-            Brushes
-            <select
-              value={brushes}
-              onChange={(e) => {
-                groove.setBrushes(e.target.value as BrushSetId)
-                blur(e)
-              }}
-            >
-              {BRUSH_SETS.map((k) => (
                 <option key={k.id} value={k.id}>
                   {k.name}
                 </option>

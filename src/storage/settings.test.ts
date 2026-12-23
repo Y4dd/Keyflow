@@ -99,6 +99,10 @@ describe('parseSettings', () => {
     )
   })
 
+  it('a setting naming a removed kit set or brush voicing (P7-T5, P12-T5) loads the defaults', () => {
+    expect(parseSettings({ kitSet: 'warm-tape', brushes: 'dark' })).toEqual(DEFAULT_SETTINGS)
+  })
+
   it('nothing stored, or not an object: defaults', () => {
     expect(parseSettings({})).toEqual(DEFAULT_SETTINGS)
     expect(parseSettings(null)).toEqual(DEFAULT_SETTINGS)

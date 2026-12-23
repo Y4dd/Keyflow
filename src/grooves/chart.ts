@@ -186,7 +186,6 @@ export const DEFAULT_JAM_CHART: JamChart = {
   tonic: 0,
   mode: 'major',
   bpm: 96,
-  // shortcut: P7-T10's taste step picks the default style; until then the soul one
   style: 'broken',
   backing: 'soul-groove',
 }

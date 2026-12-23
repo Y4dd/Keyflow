@@ -196,8 +196,8 @@ test('renders the chart in its style, chord by chord, with the drums and bass on
 })
 
 // P10-T3: a jazz backing plays the brushes kit and the upright bass and comping grand, and stops
-// with nothing held. The sound audit holds them to the target. P12-T5's Brushes audition switches
-// the kit while it plays; P12-T6's Room switches the band mix.
+// with nothing held. The sound audit holds them to the target. P12-T6's Room switches the band mix
+// while it plays.
 test('a jazz backing plays the brushes and its own sounds', async ({ page }) => {
   test.setTimeout(60_000)
   await open(page)
@@ -216,16 +216,12 @@ test('a jazz backing plays the brushes and its own sounds', async ({ page }) => 
   const chords = () =>
     page.evaluate(() => (window as DevWindow).__keyflow!.groove.heldCount('chords'))
   await expect.poll(chords, { timeout: 15_000 }).toBeGreaterThan(0)
-  expect(await kit()).toBe('brushes felt')
-  // shortcut: P12-T5's audition; goes with the brush voicings not picked
-  await page.locator('.groove-options').evaluate((d) => ((d as HTMLDetailsElement).open = true))
-  await transport(page).getByRole('combobox', { name: 'Brushes' }).selectOption({ label: 'Dark' })
-  await expect.poll(kit).toBe('brushes dark')
-  await expect.poll(chords, { timeout: 15_000 }).toBeGreaterThan(0) // plays on
+  expect(await kit()).toBe('brushes')
   // shortcut: P12-T6's audition; the room changes, the kit stays and the grand plays on
+  await page.locator('.groove-options').evaluate((d) => ((d as HTMLDetailsElement).open = true))
   await transport(page).getByRole('combobox', { name: 'Room' }).selectOption({ label: 'Warm room' })
   await expect.poll(chords, { timeout: 15_000 }).toBeGreaterThan(0)
-  expect(await kit()).toBe('brushes dark')
+  expect(await kit()).toBe('brushes')
   await transport(page)
     .getByRole('button', { name: /^(Play|Stop)$/ })
     .click()
@@ -249,9 +245,7 @@ test('the chart comps in the jazz style over Medium swing, and stops with nothin
   const chords = () =>
     page.evaluate(() => (window as DevWindow).__keyflow!.groove.heldCount('chords'))
   await expect.poll(chords, { timeout: 15_000 }).toBeGreaterThan(0)
-  expect(await page.evaluate(() => (window as DevWindow).__keyflow!.groove.kit())).toMatch(
-    /brushes/,
-  )
+  expect(await page.evaluate(() => (window as DevWindow).__keyflow!.groove.kit())).toBe('brushes')
   await transport(page).getByRole('button', { name: 'Stop' }).click()
   await expect.poll(() => held(page)).toBe(0)
 })

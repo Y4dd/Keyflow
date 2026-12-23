@@ -84,7 +84,7 @@ export interface SoundAudit {
 /**
  * The set's target, in the audit's own measures (before the limiter, at velocity 0.8). Why each
  * number: docs/design/sound-audit-2026-12.md. shortcut: chosen from these renders and mixing
- * practice, not by ear yet; P7-T5's and P7-T6's taste rounds may move a number (say so there).
+ * practice, not by ear; move a number when a sound heard in use asks for it (say so there).
  */
 export const TARGET = {
   /**
@@ -106,11 +106,10 @@ export const TARGET = {
   tiltDb: 18,
   /**
    * P12-T5: a brushes groove's tilt. Its brushes were its only 2–5 kHz source, and the user found
-   * them harsh there; softened, its mix is darker by design, and that leaves the lead room.
-   * shortcut: set over the three candidates (Dark's Medium swing, 26.5, the darkest); tighten to
-   * the pick's darkest plus a dB once P12-T5's taste step lands.
+   * them harsh there; softened, its mix is darker by design, and that leaves the lead room. The
+   * darkest measured (Medium swing: 25.3 in P12-T6's Club, Close and Warm rooms) plus a dB.
    */
-  brushesTiltDb: 28,
+  brushesTiltDb: 26.3,
   /** Each kit voice's RMS at most this far under the kick's, at full velocity. */
   kitUnderKick: { snare: 6, clap: 8, rim: 15, hat: 20, openHat: 18 },
   /**
@@ -214,12 +213,10 @@ export function targetMisses(audit: SoundAudit, slack = 0): string[] {
 /**
  * Where today's sounds miss the target (the audit's record, 2026-12-05). The render test holds
  * the audit to it within GREY_DB: a miss by more must be listed, and a listed one must still be
- * at least within GREY_DB of missing. P7-T5 and P7-T6 delete an entry when they fix it, and a fix
- * nobody listed fails the test until it's deleted here. P7-T6 fixed every sound's (in each of its
- * candidate sets); the kit's and the grooves' tilt are P7-T5's.
+ * at least within GREY_DB of missing: a fix fails the test until its entry is deleted here.
  */
 export const KNOWN_MISSES: readonly string[] = [
   // P12-T5: the backing EP darkened (Brightness 0.75) about 2 dB past the keys' floor, as asked
-  // for ("cleaner"); it's never your sound, and its taste step can move it
+  // for ("cleaner"); it's never your sound
   'mellow-ep presence',
 ]

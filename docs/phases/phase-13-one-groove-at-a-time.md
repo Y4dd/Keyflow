@@ -34,7 +34,7 @@ The [2026-12-10 research](../design/research-2026-12-10-curriculum.md) already d
 
 **Order** (planned 2026-12-22): P13-T1, P13-T2 and P13-T4 share no file and can run at once. P13-T3 follows P13-T2 (both change `today.ts`), and P13-T5 follows P13-T4 (its report shows the new log).
 
-### P13-T1: Drop the auditions nobody picked
+### P13-T1: Drop the auditions nobody picked [done 2026-12-22]
 **Depends on:** none. **Model:** Opus.
 
 The checks of P7-T5 and P12-T5 expired, so their defaults ship and the menus go.
@@ -43,6 +43,14 @@ The checks of P7-T5 and P12-T5 expired, so their defaults ship and the menus go.
 - `BAND_MIXES` and `TARGET.drums.at` were tuned with these candidates in place: keep the kept sounds' numbers, and update P12-T6's script if a name it uses changes.
 - **Automated:** the sound audit's numbers for Dry Room and Felt are the same before and after, within the noise voices' spread; a saved setting naming a removed set loads the default.
 - **Manual:** none.
+
+**Built:**
+- **Gone:** the **Kit set** and **Brushes** menus, Night Machine, Warm Tape, the Soft, Dark and Today's brushes, their state fields, `GrooveSettings` and audit parameters, and their two groups of audit tests. `KIT_SPECS` in `drums.ts` is now one table of four kits (`kitSpec` is gone), with Felt folded into `brushes`. The dev probe `groove.kit()` returns the kit's id alone.
+- **The sounds are the same.** The four specs deep-equal the old defaults. In the audit before and after (Chromium, all four Rooms), the kicks, rims and metal hats match to 0.000 dB, the noise voices land within 0.3 dB of the old renders' range, and under Club room every groove's drums stem and loudness are within 0.1 dB.
+- **The brushes' own room** now follows the Room pick alone. The exception for other kits was for the removed sets, the only other kits with a room.
+- **`TARGET.brushesTiltDb` 28 → 26.3**, as its `shortcut:` asked once a voicing was picked: Felt's darkest mix plus a dB (Medium swing, 25.2–25.3 dB in Club, Close and Warm room, 24.7 in Today's). `BAND_MIXES` and `TARGET.drums.at` are unchanged.
+- **Saved settings:** neither pick was ever saved, so there is nothing to migrate; a `parseSettings` test holds that a stored `kitSet` or `brushes` loads the defaults.
+- P12-T6's script no longer points at the Brushes menu.
 
 ### P13-T2: One groove at a time [done 2026-12-22]
 **Depends on:** none. **Model:** Opus.

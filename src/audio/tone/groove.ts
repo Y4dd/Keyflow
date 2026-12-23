@@ -9,8 +9,6 @@
 
 import * as Tone from 'tone'
 import {
-  DEFAULT_BRUSHES,
-  DEFAULT_KIT_SET,
   kitOf,
   PPQ,
   scaleChanges,
@@ -18,11 +16,9 @@ import {
   type Groove,
   type KitId,
   GROOVE_PARTS,
-  type KitSetId,
-  type BrushSetId,
 } from '../../grooves/groove.ts'
 import { BAR_TICKS, barEvents, countInEvents, type GrooveEvent } from '../../grooves/schedule.ts'
-import { createClick, createDrumKit, kitSpec, type DrumKit } from './drums.ts'
+import { createClick, createDrumKit, KIT_SPECS, type DrumKit } from './drums.ts'
 import type { Instrument } from './instrument.ts'
 import { BAND_MIX, type Genre, type GroovePartPreset, type MixBuses } from './mixer.ts'
 import { DEFAULT_BAND_MIX, type BandMixId } from '../mixer.ts'
@@ -41,10 +37,6 @@ export interface GrooveSettings {
   countIn: boolean
   /** The drum kit (P7-T5); the groove's own when unset. */
   kit?: KitId
-  /** shortcut: P7-T5's audition of kit sets; goes with the sets not picked. */
-  kitSet?: KitSetId
-  /** shortcut: P12-T5's audition of brush voicings; goes with the ones not picked. */
-  brushes?: BrushSetId
   /** shortcut: P12-T6's audition of band mixes; goes with the ones not picked. */
   bandMix?: BandMixId
   /** Jam's scale follows the groove's chords, when it can (P10-T6): off, one scale is picked. */
@@ -68,8 +60,8 @@ export interface GroovePlayer {
   ticks(): number | null
   /** Notes held by the parts, or by one part's current sound. */
   heldCount(part?: GroovePart): number
-  /** The kit last chosen, `<set> <kit>` (the dev probe's); null before the first play. */
-  kit(): string | null
+  /** The kit last chosen (the dev probe's); null before the first play. */
+  kit(): KitId | null
   /** The chords part's last notes struck, by event id and groove tick, across plays (e2e). */
   chordLog(): readonly { id: string; tick: number; note: number }[]
   /**
@@ -107,18 +99,15 @@ export function createGroovePlayer(options: {
   const click = createClick(options.click ?? options.destination)
   // One kit at a time, built when it's first chosen: the one it replaces is freed (a room's
   // worklets would run on silence), and its ringing hits stop with it.
-  let drums: { key: string; kit: DrumKit } | null = null
+  let drums: { id: KitId; kit: DrumKit } | null = null
   const chooseKit = (s: GrooveSettings, g: Groove) => {
-    const set = s.kitSet ?? DEFAULT_KIT_SET
     const id = s.kit ?? kitOf(g)
-    const brushes = s.brushes ?? DEFAULT_BRUSHES
-    const key = id === 'brushes' ? `${id} ${brushes}` : `${set} ${id}`
-    if (drums?.key === key) return
+    if (drums?.id === id) return
     // The replaced kit rings out (a ride, a room's tail) and plays the hits already handed to it;
     // then it's freed.
     const old = drums?.kit
     if (old) setTimeout(() => old.dispose(), 1500)
-    drums = { key, kit: createDrumKit(options.destination, kitSpec(set, id, brushes)) }
+    drums = { id, kit: createDrumKit(options.destination, KIT_SPECS[id]) }
   }
   let parts: Record<GroovePart, Instrument> | null = null
   // Every part played since the last stop: a groove change can switch sounds mid-note.
@@ -223,8 +212,7 @@ export function createGroovePlayer(options: {
     const now = context.immediate()
     options.band?.set(id, genre, now)
     drums?.kit.setCymbalPan(mix.pan[genre].cymbals, now)
-    // only the brushes' room goes to the shared one: P7-T5's kit sets keep theirs (their audition)
-    drums?.kit.setOwnRoom(mix.ownRooms || (s.kit ?? kitOf(s.groove)) !== 'brushes', now)
+    drums?.kit.setOwnRoom(mix.ownRooms, now)
     // the comping grand's own room (the ear prompts' grand is another instrument)
     if (parts?.chords.preset.kind === 'sampled') parts.chords.setKnob('ownRoom', +mix.ownRooms)
   }
@@ -299,7 +287,7 @@ export function createGroovePlayer(options: {
     ticks: () => (settings ? transport.getTicksAtTime(Tone.immediate()) - offset : null),
     heldCount: (part) =>
       part ? (parts?.[part].heldCount() ?? 0) : [...used].reduce((n, p) => n + p.heldCount(), 0),
-    kit: () => drums?.key ?? null,
+    kit: () => drums?.id ?? null,
     chordLog: () => chordLog,
     holdAt(ticks, wait) {
       // Decided half a beat ahead, so the pause is in the transport's timeline before its clock

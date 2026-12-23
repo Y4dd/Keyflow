@@ -406,18 +406,18 @@ test('every kit renders clear of the clip, and Drums picks one while it plays', 
   const kit = () => page.evaluate(() => (window as DevWindow).__keyflow!.groove.kit())
   await card(page).getByRole('button', { name: 'Play' }).click()
   await expect.poll(() => ticks(page), { timeout: 5000 }).toBeGreaterThan(0)
-  expect(await kit()).toBe('dry-room machine')
+  expect(await kit()).toBe('machine')
   await options(page) // the press on Play closed them
   await drums.selectOption({ label: 'Live soul' })
   // it switches while playing, and plays on
-  expect(await kit()).toBe('dry-room soul')
+  expect(await kit()).toBe('soul')
   const at = (await ticks(page))!
   await expect.poll(() => ticks(page), { timeout: 5000 }).toBeGreaterThan(at + BAR / 4)
   await card(page).getByRole('combobox', { name: 'Groove' }).selectOption({ label: 'Soul groove' })
   await options(page)
   await expect(drums).toHaveValue('')
   await expect(drums.locator('option').first()).toHaveText('Groove’s own (Tight funk)')
-  await expect.poll(kit).toBe('dry-room funk')
+  await expect.poll(kit).toBe('funk')
   await card(page).getByRole('button', { name: 'Stop' }).click()
   await expect.poll(() => held(page)).toBe(0)
 })

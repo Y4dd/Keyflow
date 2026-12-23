@@ -14,15 +14,11 @@ import { create } from 'zustand'
 import { DEFAULT_BAND_MIX, type BandMixId } from '../audio/mixer.ts'
 import {
   BEATS_PER_BAR,
-  DEFAULT_BRUSHES,
-  DEFAULT_KIT_SET,
   harmonyAt,
   previewTick,
   transpose,
-  type BrushSetId,
   type Groove,
   type KitId,
-  type KitSetId,
 } from '../grooves/groove.ts'
 import type { Wheels } from '../music/highlight.ts'
 import type { HarmonyAt, ScaleId } from '../music/harmony.ts'
@@ -126,10 +122,6 @@ export interface GrooveState {
    * shortcut: not saved, like the groove; save it once a kit picked for every groove matters.
    */
   kit: KitId | null
-  /** shortcut: P7-T5's audition of kit sets; goes with the sets not picked. */
-  kitSet: KitSetId
-  /** shortcut: P12-T5's audition of brush voicings; goes with the ones not picked. */
-  brushes: BrushSetId
   /** shortcut: P12-T6's audition of band mixes; goes with the ones not picked. */
   bandMix: BandMixId
   /**
@@ -165,8 +157,6 @@ export const useGrooveStore = create<GrooveState>(() => ({
   solo: false,
   lick: null,
   kit: null,
-  kitSet: DEFAULT_KIT_SET,
-  brushes: DEFAULT_BRUSHES,
   bandMix: DEFAULT_BAND_MIX,
   chart: DEFAULT_JAM_CHART,
 }))
@@ -279,8 +269,6 @@ function settings(): GrooveSettings {
     loop: looping(),
     countIn: s.countIn || s.prog !== null || s.solo || s.lick !== null,
     kit: s.kit ?? undefined,
-    kitSet: s.kitSet,
-    brushes: s.brushes,
     bandMix: s.bandMix,
     chordScales: s.chordScales,
     ...(s.hear && { hear: comp() }),
@@ -500,8 +488,6 @@ export const groove = {
   },
   /** The drum kit, null for the groove's own; a playing groove switches at its next hit. */
   setKit: (kit: KitId | null) => change({ kit }),
-  setKitSet: (kitSet: KitSetId) => change({ kitSet }),
-  setBrushes: (brushes: BrushSetId) => change({ brushes }),
   setBandMix: (bandMix: BandMixId) => change({ bandMix }),
   /** Applies from the next play. */
   setCountIn: (countIn: boolean) => set({ countIn }),

@@ -11,13 +11,7 @@ import { createMixBuses, GROOVE_PART_DB, type GroovePartPreset } from '../audio/
 import { createGroovePlayer, GROOVE_PARTS, type GroovePart } from '../audio/tone/groove.ts'
 import type { Instrument } from '../audio/tone/instrument.ts'
 import { createInstrument } from '../audio/tone/instrument.ts'
-import {
-  BEATS_PER_BAR,
-  type BrushSetId,
-  type Groove,
-  type KitId,
-  type KitSetId,
-} from '../grooves/groove.ts'
+import { BEATS_PER_BAR, type Groove, type KitId } from '../grooves/groove.ts'
 import { GROOVES } from '../grooves/library.ts'
 import { CHART_ID } from '../grooves/chart.ts'
 import { grooveOf } from '../state/groove.ts'
@@ -166,10 +160,6 @@ export interface GrooveRenderSpec {
   channels?: number
   /** The drum kit (P7-T5); the groove's own when unset. */
   kit?: KitId
-  /** shortcut: P7-T5's audition of kit sets; goes with the sets not picked. */
-  kitSet?: KitSetId
-  /** shortcut: P12-T5's audition of brush voicings; goes with the ones not picked. */
-  brushes?: BrushSetId
   /** shortcut: P12-T6's audition of band mixes; goes with the ones not picked. */
   bandMix?: BandMixId
   /** [from, to] in seconds: each window's pitch (pitchHz), searching `pitchRange`. */
@@ -224,8 +214,6 @@ export async function grooveSamples(
           loop: true,
           countIn: spec.countIn ?? false,
           kit: spec.kit,
-          kitSet: spec.kitSet,
-          brushes: spec.brushes,
           bandMix: spec.bandMix,
         },
         () => {},
