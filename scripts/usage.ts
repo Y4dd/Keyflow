@@ -18,9 +18,10 @@ import {
   type Item,
   type ReviewLog,
 } from '../src/practice/items.ts'
+import { parsePlay, type Play } from '../src/practice/plays.ts'
 import { nameOf, planSession } from '../src/practice/session.ts'
 
-/** A sitting ends after this long with no attempt or take. */
+/** A sitting ends after this long with no attempt, take or ungraded play. */
 const SITTING_GAP_MS = 30 * 60_000
 const DAYS_AHEAD = 10
 const DAY_MS = 86_400_000
@@ -78,11 +79,17 @@ function age(exportedAt: unknown, now: Date): string {
   return `Exported ${dayOf(at)}, ${ago}.`
 }
 
-function practice(times: number[]): string[] {
-  if (!times.length) return ['Practice: nothing logged.']
-  times.sort((a, b) => a - b)
-  const days = [...new Set(times.map(dayOf))]
-  const sittings = times.filter((t, i) => i === 0 || t - times[i - 1]! > SITTING_GAP_MS).length
+/** Days and sittings from when each attempt, take or ungraded play began and ended, ms. */
+function practice(spans: [from: number, to: number][]): string[] {
+  if (!spans.length) return ['Practice: nothing logged.']
+  spans.sort((a, b) => a[0] - b[0])
+  const days = [...new Set(spans.map(([from]) => dayOf(from)))]
+  let sittings = 0
+  let end = -Infinity
+  for (const [from, to] of spans) {
+    if (from - end > SITTING_GAP_MS) sittings++
+    end = Math.max(end, to)
+  }
   return [
     `Practice: ${days.length} days, ${sittings} sittings (${days[0]} to ${days.at(-1)}).`,
     `Last days: ${days.slice(-10).join(', ')}`,
@@ -140,8 +147,8 @@ function byType(logs: readonly ReviewLog[]): string[] {
 
 /**
  * Each soloing exercise and Comp run: what Phase 13's "Done when" is read from.
- * shortcut: a `solo:` log holds no groove or key, so its days count any; read them from
- * P13-T5's play rows once those exist.
+ * shortcut: a `solo:` log holds no groove or key, so its days count any, and a rated run leaves no
+ * play row (P13-T5) either; log the groove and key with the run if the count must be per groove.
  */
 function soloAndComp(logs: readonly ReviewLog[]): string[] {
   const rated = logs.filter((l) => !l.repeat && ['solo', 'prog'].includes(typeOf(l.item)))
@@ -155,6 +162,20 @@ function soloAndComp(logs: readonly ReviewLog[]): string[] {
   return rows.length
     ? ['Solo and comping (an exercise counts over any groove and key):', ...rows]
     : ['Solo and comping: nothing rated.']
+}
+
+/** The playing no attempt logs (src/practice/plays.ts); null from an export that predates it. */
+function ungraded(plays: readonly Play[] | null): string[] {
+  if (!plays) return ['Ungraded play: not counted yet when this was exported.']
+  if (!plays.length) return ['Ungraded play: none.']
+  const minutes = (rows: readonly Play[]) =>
+    `${(rows.reduce((sum, p) => sum + p.seconds, 0) / 60).toFixed(1)} min`
+  const rows = [...new Set(plays.map((p) => p.view))].sort().map((view) => {
+    const mine = plays.filter((p) => p.view === view)
+    const dark = mine.filter((p) => p.dark)
+    return `  ${view.padEnd(6)} ${minutes(mine)} in ${mine.length} stretch${mine.length === 1 ? '' : 'es'}, ${minutes(dark)} with help off`
+  })
+  return ['Ungraded play by view (time with notes sounding):', ...rows]
 }
 
 function neverLogged(logs: readonly ReviewLog[], raw: Record<string, unknown>): string {
@@ -201,18 +222,30 @@ export function summarize(raw: unknown, now: Date): string | null {
   const takes = (Array.isArray(r.takes) ? r.takes : []).flatMap((t) =>
     Number.isFinite(t?.createdAt) ? [t.createdAt as number] : [],
   )
-  const bad = r.items.length - items.length + r.reviewLogs.length - logs.length
+  const plays = Array.isArray(r.plays) ? r.plays.flatMap((x) => parsePlay(x) ?? []) : null
+  const bad =
+    r.items.length -
+    items.length +
+    r.reviewLogs.length -
+    logs.length +
+    (plays ? (r.plays as unknown[]).length - plays.length : 0)
   return [
     age(r.exportedAt, now),
     ...(bad ? [`Damaged rows left out: ${bad}.`] : []),
     '',
-    ...practice([...logs.map((l) => l.at.getTime()), ...takes]),
+    ...practice([
+      ...[...logs.map((l) => l.at.getTime()), ...takes].map((t): [number, number] => [t, t]),
+      // a play ran at least as long as its notes sounded
+      ...(plays ?? []).map((p): [number, number] => [p.at, p.at + p.seconds * 1000]),
+    ]),
     '',
     ...byStage(items),
     '',
     ...byType(logs),
     '',
     ...soloAndComp(logs),
+    '',
+    ...ungraded(plays),
     '',
     neverLogged(logs, r),
     '',

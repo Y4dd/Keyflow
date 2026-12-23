@@ -20,23 +20,38 @@ const tried = (
   const r = review(item, rating, { ms, hintLevel, wrongNotes: 0 }, when)
   return { item: r.item, log: { ...r.log, ...(repeat && { repeat: true }) } }
 }
+const played = (view: string, when: Date, seconds: number, dark = false) => ({
+  at: when.getTime(),
+  view,
+  groove: view === 'song' ? 'song' : 'electro-funk-vamp',
+  what: null,
+  seconds,
+  dark,
+})
 const tries = [
   tried('geo:C', at(1, 10), 3, { ms: 1000 }),
   tried('geo:D', at(1, 10, 5), 1, { ms: 3000, hintLevel: 2 }),
   tried('geo:D', at(1, 10, 6), 3, { ms: 9000, repeat: true }),
   tried('prog:dorian-vamp:D', at(1, 18), 3, { ms: 40 }),
+  tried('prog:dorian-vamp:D', at(2, 9, 50), 1, { ms: 90 }),
   tried('solo:third', at(3, 9), 3),
   tried('solo:third', at(4, 9), 3, { hintLevel: 1 }),
 ]
 const backup = JSON.parse(
   JSON.stringify({
     app: 'keyflow',
-    version: 6,
+    version: 7,
     exportedAt: at(4, 12).toISOString(),
     settings: {},
     takes: [{ createdAt: at(6, 20).getTime() }],
-    items: [tries[0]!.item, tries[1]!.item, tries[5]!.item],
+    items: [tries[0]!.item, tries[1]!.item, tries[6]!.item],
     reviewLogs: tries.map((t) => t.log),
+    plays: [
+      // a 40-minute jam, then a drill 10 minutes after it: one sitting
+      played('jam', at(2, 9), 2400),
+      played('jam', at(4, 9, 5), 90, true),
+      played('song', at(7, 12), 45),
+    ],
   }),
 )
 
@@ -48,8 +63,9 @@ describe('summarize', () => {
 
   it('says the export’s age, the days and the sittings', () => {
     expect(report).toContain('Exported 2026-12-04, 10 days ago.')
-    // 1 Dec twice (10:00 and 18:00), 3 and 4 Dec, and a take on 6 Dec
-    expect(report).toContain('Practice: 4 days, 5 sittings (2026-12-01 to 2026-12-06).')
+    // 1 Dec twice (10:00 and 18:00), 2 Dec (a jam, then a run), 3 and 4 Dec, a take on 6 Dec and
+    // a song on 7 Dec: play nothing rated is practice too
+    expect(report).toContain('Practice: 6 days, 7 sittings (2026-12-01 to 2026-12-07).')
   })
 
   it('counts items and attempts, leaving repeats out of the ratings', () => {
@@ -57,12 +73,23 @@ describe('summarize', () => {
     expect(report).toContain('outside the stages: solo 1')
     expect(report).toMatch(/nothing open in: .*scales \d+/)
     expect(report).toContain('geo    2 rated (1/0/1/0), median 2.0 s, hints 0:1 2:1, repeats 1')
-    expect(report).toContain('prog   1 rated (0/0/1/0), median 40 ms off beat')
+    expect(report).toContain('prog   2 rated (1/0/1/0), median 65 ms off beat')
   })
 
   it('counts the days each exercise and run was Good with no help', () => {
     expect(report).toContain('solo:third (Target the 3rd): 2 rated, Good with no help on 1 day\n')
-    expect(report).toContain('prog:dorian-vamp:D: 1 rated, Good with no help on 1 day\n')
+    expect(report).toContain('prog:dorian-vamp:D: 2 rated, Good with no help on 1 day\n')
+  })
+
+  it('adds up the play nothing graded, by view', () => {
+    expect(report).toContain('  jam    41.5 min in 2 stretches, 1.5 min with help off\n')
+    expect(report).toContain('  song   0.8 min in 1 stretch, 0.0 min with help off\n')
+  })
+
+  it('says when an export is from before that play was counted', () => {
+    const { plays: _, ...old } = backup
+    expect(summarize(old, at(14, 9))).toContain('Ungraded play: not counted yet')
+    expect(summarize({ ...backup, plays: [] }, at(14, 9))).toContain('Ungraded play: none.')
   })
 
   it('lists the features with no trace', () => {
@@ -84,6 +111,8 @@ describe('summarize', () => {
   it('leaves a damaged row out and says so', () => {
     const damaged = { ...backup, items: [...backup.items, { id: 'geo:E' }] }
     expect(summarize(damaged, at(14, 9))).toContain('Damaged rows left out: 1.')
+    const plays = { ...backup, plays: [...backup.plays, { view: 'jam' }] }
+    expect(summarize(plays, at(14, 9))).toContain('Damaged rows left out: 1.')
   })
 
   it('reads an export with nothing in it', () => {

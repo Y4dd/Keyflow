@@ -11,6 +11,7 @@ import { midi } from './state/midi.ts'
 import { startRoute } from './state/route.ts'
 import { startSettings } from './state/settings.ts'
 import { compRun } from './state/comprun.ts'
+import { plays } from './state/plays.ts'
 import { takes } from './state/takes.ts'
 import { loadPalette } from './ui/canvas/palette.ts'
 
@@ -22,6 +23,7 @@ loadPalette()
 inputBus.subscribe(audio.handle)
 inputBus.subscribe(drills.handle)
 inputBus.subscribe(compRun.handle)
+inputBus.subscribe(plays.handle)
 attachAudioUnlock(window)
 void startSettings().then(startRoute) // an empty hash waits for the saved settings
 void takes.load()

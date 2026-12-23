@@ -97,7 +97,7 @@ When today's groove plays a progression whose chords are all open, the Comp bloc
 
 **Built:** `scripts/usage.ts`. It checks rows with `parseItem` and `parseReviewLog` and counts damaged ones rather than rejecting the file, because `parseBackup` can't load under plain Node. It takes `local/` before Downloads, as this task says, and prints the file and its export date so a stale one shows. A sitting ends after 30 minutes with no attempt or take. The next ten days assume one session a day with every drill Good, so they are the fastest case. Solo and Comp rows are per item with the days Good with no help; a `solo:` log holds no groove or key, so those days count any.
 
-### P13-T5: Count the playing nothing grades
+### P13-T5: Count the playing nothing grades [done 2026-12-22]
 **Depends on:** P13-T4. **Model:** Opus.
 
 Free jams, Comp on a groove's own chords, song play and blocks left early log nothing, so an export can't tell an hour of jamming from none.
@@ -106,6 +106,16 @@ Free jams, Comp on a groove's own chords, song play and blocks left early log no
 - `npm run usage` prints the minutes by view. The app shows nothing new.
 - **Automated:** the migration keeps existing data; e2e through the simulated source: a 30-second jam logs one row, and a groove left playing with no notes logs none.
 - **Manual:** none.
+
+**Built:** `src/practice/plays.ts` (pure) turns play into rows, `src/state/plays.ts` watches the groove, song, takes and route stores from outside, and Dexie version 7 adds `plays`.
+- **The 20 seconds are the play's, not the notes':** a jam of short phrases sounds for half its time, so the length decides whether there is a row, and the row holds the seconds with notes sounding (keys down, or held by the pedal in Sustain mode). A row needs at least one of those.
+- **A stretch joins restarts:** plays of the same view, groove, run and help level less than a minute apart are one row. A run is about 20 s at 108 BPM, so one left early could never have made a row by itself, however often it was started again. Changing the view or the groove starts another row, and so does Record over a playing groove, or a rated run there would count as jamming too.
+- **What a row leaves out:** a run played to its rated end (its own log has it), a take's replay, a lick's Listen and the chart editor's Hear it (the app plays those), and a groove left on under Practice, Learn or Setup, where the keys answer drills. A lick's unrated passes and Comp's waiting steps do count, under their item.
+- **Dark** means Help on the keys was off all through, so one Show the keys makes the row not dark, as it does a run's hint level. In Song the keys light only over a chart, and in the Sound lab never, so there it reads dark.
+- **Saved as it goes,** every 21 s on the row's own key (its start), so closing the tab mid-jam loses at most that. Two saves can't make two rows.
+- **`npm run usage`** prints each view's minutes and how many were with help off, and says so when an export is from before the count. Ungraded play now also counts as a practice day and in the sittings, or a day of only jamming would not have been one of the ten.
+- **The backup reads every table at once** instead of one after another: once in a full Firefox run the read's transaction closed between two tables. It didn't come back in 80 repeats of that test, so the cause is a best guess.
+- **Known limits:** keys played with no groove or song running aren't counted. A rated `solo:` run still leaves no groove or key anywhere, so "Done when" line 2 counts any groove.
 
 ### P13-T6: A Today block lasts until you've practised
 **Depends on:** P13-T3. **Model:** Opus.

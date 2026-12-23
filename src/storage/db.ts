@@ -12,6 +12,8 @@
 // patch), and likewise keeps every row as it is.
 // Version 6 (P6-T5) adds `licks`, the licks you save from your takes, and likewise keeps every
 // row as it is.
+// Version 7 (P13-T5) adds `plays`, the stretches of play nothing rates, by when each began, and
+// likewise keeps every row as it is.
 
 import { Dexie, liveQuery, type EntityTable } from 'dexie'
 import type { Grade } from 'ts-fsrs'
@@ -22,6 +24,7 @@ import type { Key } from '../music/harmony.ts'
 import type { Item, ReviewLog } from '../practice/items.ts'
 import type { UserSound } from '../audio/presets/user.ts'
 import type { MyLick } from '../grooves/mine.ts'
+import type { Play } from '../practice/plays.ts'
 import type { BackupData, Dump } from './backup.ts'
 
 interface SettingRow {
@@ -62,6 +65,7 @@ const db = new Dexie('keyflow') as Dexie & {
   songs: EntityTable<SongMemory, 'id'>
   sounds: EntityTable<UserSound, 'id'>
   licks: EntityTable<MyLick, 'id'>
+  plays: EntityTable<Play, 'at'>
 }
 db.version(1).stores({ settings: 'key' })
 db.version(2).stores({ settings: 'key', takes: '++id' })
@@ -94,6 +98,16 @@ db.version(6).stores({
   songs: 'id',
   sounds: 'id',
   licks: 'id',
+})
+db.version(7).stores({
+  settings: 'key',
+  takes: '++id',
+  items: 'id, card.dueAt',
+  reviewLogs: '++id, item, at',
+  songs: 'id',
+  sounds: 'id',
+  licks: 'id',
+  plays: 'at',
 })
 
 /** Every stored setting as one object, unchecked: pass it to parseSettings. */
@@ -272,6 +286,11 @@ export async function deleteLick(id: string): Promise<void> {
   await db.licks.delete(id)
 }
 
+/** Saves a stretch of ungraded play, replacing what was saved of it so far. */
+export async function savePlay(play: Play): Promise<void> {
+  await db.plays.put(play)
+}
+
 /** The database version this app declares, which a backup file is checked against (P2-T8). */
 export const DB_VERSION = db.verno
 
@@ -279,30 +298,46 @@ export const DB_VERSION = db.verno
 export async function dumpAll(): Promise<Dump> {
   return db.transaction(
     'r',
-    [db.settings, db.takes, db.items, db.reviewLogs, db.songs, db.sounds, db.licks],
-    async () => ({
-      settings: await loadSettings(),
-      takes: await db.takes.toArray(),
-      items: await db.items.toArray(),
-      reviewLogs: await db.reviewLogs.toArray(),
-      songs: await db.songs.toArray(),
-      sounds: await db.sounds.toArray(),
-      licks: await db.licks.toArray(),
-    }),
+    [db.settings, db.takes, db.items, db.reviewLogs, db.songs, db.sounds, db.licks, db.plays],
+    async () => {
+      // all asked for at once: read one after another, the transaction once closed between two of
+      // them (Firefox, under a full e2e run's load)
+      const [settings, takes, items, reviewLogs, songs, sounds, licks, plays] = await Promise.all([
+        loadSettings(),
+        db.takes.toArray(),
+        db.items.toArray(),
+        db.reviewLogs.toArray(),
+        db.songs.toArray(),
+        db.sounds.toArray(),
+        db.licks.toArray(),
+        db.plays.toArray(),
+      ])
+      return { settings, takes, items, reviewLogs, songs, sounds, licks, plays }
+    },
   )
 }
 
 /**
  * Replaces all user data with a checked backup, in one transaction: if any write fails, the
- * transaction aborts and the data is left as it was. A file without songs, sounds or licks
- * leaves those be.
+ * transaction aborts and the data is left as it was. A file without songs, sounds, licks or
+ * plays leaves those be.
  */
 export async function replaceAll(data: BackupData): Promise<void> {
-  const tables = [db.settings, db.takes, db.items, db.reviewLogs, db.songs, db.sounds, db.licks]
+  const tables = [
+    db.settings,
+    db.takes,
+    db.items,
+    db.reviewLogs,
+    db.songs,
+    db.sounds,
+    db.licks,
+    db.plays,
+  ]
   const kept = new Set<string>([
     ...(data.songs ? [] : [db.songs.name]),
     ...(data.sounds ? [] : [db.sounds.name]),
     ...(data.licks ? [] : [db.licks.name]),
+    ...(data.plays ? [] : [db.plays.name]),
   ])
   await db.transaction('rw', tables, async () => {
     for (const table of tables) if (!kept.has(table.name)) await table.clear()
@@ -313,5 +348,6 @@ export async function replaceAll(data: BackupData): Promise<void> {
     if (data.songs) await db.songs.bulkAdd(data.songs)
     if (data.sounds) await db.sounds.bulkAdd(data.sounds)
     if (data.licks) await db.licks.bulkAdd(data.licks)
+    if (data.plays) await db.plays.bulkAdd(data.plays)
   })
 }

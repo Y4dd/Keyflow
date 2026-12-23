@@ -74,6 +74,24 @@ test('a song that starts on its downbeat keeps its first bar as bar 1', async ({
   expect(Math.abs(offset)).toBeLessThan(0.03)
 })
 
+// P13-T5: Hear it plays through the input bus, and only your own playing is counted
+test('Hear it over a playing song isn’t counted as your playing', async ({ page }) => {
+  test.setTimeout(90_000)
+  const chart = await openChart(page, [...BARS, ...BARS])
+  await page.getByRole('button', { name: 'Play', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Pause' })).toBeVisible()
+  for (let i = 0; i < 6; i++) {
+    await chart.getByRole('button', { name: 'Hear it' }).click()
+    await page.waitForTimeout(4000)
+  }
+  await page.getByRole('button', { name: 'Pause' }).click()
+  await page.waitForTimeout(500)
+  type Dev = { __keyflow: { dump(): Promise<{ plays: unknown[] }> } }
+  expect(
+    await page.evaluate(async () => (await (window as unknown as Dev).__keyflow.dump()).plays),
+  ).toEqual([])
+})
+
 // a repeat beyond two is counted, and the bar's edits stay one line with the longest offer
 test('Apply to similar names the bars it writes', async ({ page }) => {
   await openChart(page, [...BARS, ...BARS, ...BARS.slice(0, 4)])

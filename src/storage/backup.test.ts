@@ -65,6 +65,14 @@ const lickRow = {
   ],
   createdAt: now.getTime(),
 } as const
+const playRow = {
+  at: now.getTime(),
+  view: 'jam',
+  groove: 'electro-funk-vamp',
+  what: null,
+  seconds: 1260,
+  dark: true,
+}
 const dump: Dump = {
   settings: { keyLetters: false, wheels: 0, look: 'nope' }, // an invalid setting falls back to its default
   takes: [{ ...take, id: 4 }],
@@ -73,6 +81,7 @@ const dump: Dump = {
   songs: [songRow, { id: 'bare.wav:9', key: null, grid: null, loop: null, chart: '' }],
   sounds: [soundRow],
   licks: [lickRow, { ...lickRow, id: 'pocket-pickup' }], // a row that wouldn't import is left out
+  plays: [playRow],
 }
 // What the file holds once written and read back: Dates become strings.
 const file = () => JSON.parse(JSON.stringify(toBackup(dump, 4, now))) as Record<string, unknown>
@@ -89,7 +98,22 @@ describe('backup', () => {
       songs: dump.songs,
       sounds: [soundRow],
       licks: [lickRow],
+      plays: [playRow],
     })
+  })
+
+  // ungraded play came into backups with version 7 (P13-T5)
+  it('a file without plays imports, leaving the stored plays be', () => {
+    const old: Record<string, unknown> = { ...file(), version: 6 }
+    delete old.plays
+    expect(parseBackup(old, 7)).toMatchObject({ licks: [lickRow], plays: null })
+  })
+
+  it('rejects damaged plays, or two that began at once', () => {
+    const plays = (rows: unknown) => parseBackup({ ...file(), plays: rows }, 7)
+    expect(plays([{ ...playRow, seconds: 'long' }])).toBe(DAMAGED_BACKUP)
+    expect(plays([playRow, playRow])).toBe(DAMAGED_BACKUP)
+    expect(plays({})).toBe(NOT_A_BACKUP)
   })
 
   // your licks came into backups with version 6 (P6-T5)

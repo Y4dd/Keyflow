@@ -132,21 +132,23 @@ test('the database upgrade to version 3 keeps settings and takes', async ({ page
       }),
   )
   expect(stored).toEqual({
-    version: 60,
-    stores: ['items', 'licks', 'reviewLogs', 'settings', 'songs', 'sounds', 'takes'],
+    version: 70,
+    stores: ['items', 'licks', 'plays', 'reviewLogs', 'settings', 'songs', 'sounds', 'takes'],
     takes: 1,
   })
 })
 
-// Version 4 (the backlog's song memory) only adds `songs`, version 5 (P6-T2) only `sounds` and
-// version 6 (P6-T5) only `licks`: a database a version older (IndexedDB version 30, 40 or 50), as a visit before it left one, holding a
-// row in every table, comes through with every row as it was. The item and its log are the app's
+// Version 4 (the backlog's song memory) only adds `songs`, version 5 (P6-T2) only `sounds`,
+// version 6 (P6-T5) only `licks` and version 7 (P13-T5) only `plays`: a database a version older
+// (IndexedDB version 30 to 60), as a visit before it left one, holding a row in every table, comes
+// through with every row as it was. The item and its log are the app's
 // own, written through it first; the other rows are written by hand, as the version 3 test's are.
 const V3_STORES = ['items', 'reviewLogs', 'settings', 'takes'] as const
 const UPGRADES = [
   { to: 4, from: 30, stores: V3_STORES, added: 'songs' },
   { to: 5, from: 40, stores: [...V3_STORES, 'songs'], added: 'sounds' },
   { to: 6, from: 50, stores: [...V3_STORES, 'songs', 'sounds'], added: 'licks' },
+  { to: 7, from: 60, stores: [...V3_STORES, 'songs', 'sounds', 'licks'], added: 'plays' },
 ] as const
 type Rows = Record<string, unknown[]>
 
@@ -195,6 +197,7 @@ for (const { to, from, stores, added } of UPGRADES)
     before.takes = [{ id: 1, events: [], lengthMs: 1000 }]
     before.songs = [{ id: 'song-hash', key: { tonic: 0, mode: 'minor' } }]
     before.sounds = [{ id: 'snd-1', name: 'Night Drive', knobs: {} }]
+    before.licks = [{ id: 'mine-1', name: 'Bar two climb', notes: [] }]
 
     // the same rows in the older database, with its tables and indexes
     await page.evaluate(
@@ -220,6 +223,7 @@ for (const { to, from, stores, added } of UPGRADES)
               logs.createIndex('at', 'at')
               if (names.includes('songs')) db.createObjectStore('songs', { keyPath: 'id' })
               if (names.includes('sounds')) db.createObjectStore('sounds', { keyPath: 'id' })
+              if (names.includes('licks')) db.createObjectStore('licks', { keyPath: 'id' })
             }
             req.onerror = () => reject(req.error)
             req.onsuccess = () => {
@@ -243,10 +247,11 @@ for (const { to, from, stores, added } of UPGRADES)
         .card.reps,
     ).toBe(1)
     const after = await readAll(page)
-    expect(after.version).toBe(60)
+    expect(after.version).toBe(70)
     expect(after.stores).toEqual([
       'items',
       'licks',
+      'plays',
       'reviewLogs',
       'settings',
       'songs',
