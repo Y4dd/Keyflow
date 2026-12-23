@@ -104,7 +104,9 @@ export interface TakesState {
   saved: number
   /** Three-note solo's three, named once played in the count-in (P12-T3): "You chose 1, ♭3 and 5." */
   chosen: string | null
-  /** Three-note solo's question after the run (P12-T3), then its answer; null with none. */
+  /** Three-note solo's question (P12-T3) is due or waits for its key: Enter skips it. */
+  asking: boolean
+  /** That question from when a key answers it, then its answer; null with none. */
   land: string | null
 }
 
@@ -121,6 +123,7 @@ export const useTakesStore = create<TakesState>(() => ({
   result: null,
   saved: 0,
   chosen: null,
+  asking: false,
   land: null,
 }))
 
@@ -238,32 +241,38 @@ async function finishRecording() {
 }
 
 /** Three-note solo's question (P12-T3), asked once the run is checked. */
-export const LAND_QUESTION = 'Which did you land on most? Play it.'
+const LAND_QUESTION = 'Which did you land on most? Play it.'
 /**
  * How long the question waits for a key before it goes, ms: a Today block's buttons wait for it.
  * shortcut: a guess; tune it if the question goes before it's answered.
  */
 const LAND_WAIT_MS = 12_000
-/** Ends a question still waiting, unanswered (a new run, a replay, Enter in a Today block). */
+/** Ends a question due or waiting, unanswered (a new run, a replay, Enter in a Today block). */
 let unask: (() => void) | null = null
 
 /**
- * Asks which note the run's phrases landed on most and waits for one key pressed from `from`
- * (performance ms: as it shows and past the run's end, so the solo's last note isn't the answer), or LAND_WAIT_MS.
+ * Asks at `from` (performance ms: past the run's end, so the solo's last note isn't the answer)
+ * which note the run's phrases landed on most, and waits for one key, or LAND_WAIT_MS. The question
+ * shows only once a key answers it: shown as the groove stopped, it dropped a quick answer.
  */
 function ask(landed: Map<number, number>, tonic: number, from: number) {
+  let off = () => {}
   const close = (line: string | null) => {
     unask = null
     off()
     window.clearTimeout(timer)
-    set({ land: line })
+    set({ asking: false, land: line })
   }
-  const off = inputBus.subscribe((e) => {
-    if (e.kind === 'noteOn' && e.time >= from) close(landingLine(e.note, landed, tonic))
-  })
-  const timer = window.setTimeout(() => close(null), LAND_WAIT_MS)
+  let timer = window.setTimeout(() => {
+    const shown = performance.now()
+    off = inputBus.subscribe((e) => {
+      if (e.kind === 'noteOn' && e.time >= shown) close(landingLine(e.note, landed, tonic))
+    })
+    timer = window.setTimeout(() => close(null), LAND_WAIT_MS)
+    set({ land: LAND_QUESTION })
+  }, from - performance.now())
   unask = () => close(null)
-  set({ land: LAND_QUESTION })
+  set({ asking: true })
 }
 
 /** Checks an exercise run's take, shows the verdict and logs the rating on its item. */
@@ -290,7 +299,7 @@ function rate(
   // with two phrases or more, once no new run has started; a beat past the end, so a solo that
   // resolves on the downbeat after its last bar doesn't answer it
   if ([...landed.values()].reduce((x, y) => x + y, 0) > 1 && !recording)
-    ask(landed, take.tonic, Math.max(end + 60_000 / take.bpm, performance.now()))
+    ask(landed, take.tonic, end + 60_000 / take.bpm)
   const { rating, attempt, text } = exerciseResult(check, run.hint, repeat)
   set({ checking: false, result: { take: id, exercise: run.exercise, met: check.met, text } })
   // on demand: state/items.ts loads the FSRS scheduler, which the app doesn't need at start
@@ -614,8 +623,8 @@ export const takes = {
 
   /**
    * What Enter does for the exercise chosen in Jam's Takes panel (P13-T7), or null while it isn't
-   * the step: starts its run, or skips Three-note solo's question while that waits. Nothing while
-   * the last run's take saves, as its verdict comes next.
+   * the step: starts its run, or skips Three-note solo's question while that's due or waits.
+   * Nothing while the last run's take saves, as its verdict comes next.
    */
   step(): (() => void) | null {
     const { recording, replaying, checking } = get()

@@ -24,7 +24,7 @@ import { licks, useLickStore } from './licks.ts'
 import { allLicks, myLicks } from './mylicks.ts'
 import { useShellStore } from './route.ts'
 import { session, useSessionStore } from './session.ts'
-import { LAND_QUESTION, takes, useTakesStore } from './takes.ts'
+import { takes, useTakesStore } from './takes.ts'
 import { useViewStore, view } from './view.ts'
 
 /** The attempts the plan reads: today.ts's TODAY.days, which only loads with the planner. */
@@ -137,7 +137,7 @@ const idle = () => {
 }
 /** The Jam panel the block's result shows in. */
 const panelOf = (o: Opens | undefined) => (o?.route === 'jam' && o.lick ? 'licks' : 'takes')
-const asking = () => useTakesStore.getState().land === LAND_QUESTION
+const asking = () => useTakesStore.getState().asking
 /** A run ended in the open block, nothing plays and, in Jam, the panel its result is on shows. */
 const waiting = (route: string) => {
   const s = get()

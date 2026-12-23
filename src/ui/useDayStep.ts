@@ -10,7 +10,7 @@ function useDay() {
   useTodayStore()
   useGrooveStore((s) => s.playing)
   useTakesStore((s) => s.recording || s.checking || s.replaying !== null)
-  useTakesStore((s) => s.land)
+  useTakesStore((s) => s.asking)
   useLickStore((s) => s.passing)
   useShellStore((s) => s.panel)
   useAudioStore((s) => s.status)

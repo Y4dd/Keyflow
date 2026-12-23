@@ -350,13 +350,19 @@ test('Three-note solo names the three you chose, grades on them, and asks where 
   await expect(result).toHaveAttribute('data-met', 'false', { timeout: 30_000 })
   await expect(result).toContainText('You chose 1, ♭3 and 5, and played ♭7 too: keep to your three')
   const land = takes.getByTestId('exercise-land')
-  await expect(land).toHaveText('Which did you land on most? Play it.')
-  await page.evaluate(
-    () =>
+  // a key pressed the moment the question shows answers it
+  await page.waitForFunction(
+    (note) => {
+      const land = document.querySelector('[data-testid="exercise-land"]')?.textContent
+      if (land !== 'Which did you land on most? Play it.') return false
       void (window as DevWindow).__keyflow!.inject([
-        { kind: 'noteOn', note: 53, velocity: 0.6, at: 600 }, // F, an octave down
-        { kind: 'noteOff', note: 53, at: 750 },
-      ]),
+        { kind: 'noteOn', note, velocity: 0.6 },
+        { kind: 'noteOff', note, at: 150 },
+      ])
+      return true
+    },
+    53, // F, an octave down
+    { timeout: 30_000 },
   )
   await expect(land).toHaveText('Yes: 6 of your 8 phrases ended on ♭3.')
   await expect.poll(() => logs(page, 'solo:three').then((l) => l.length)).toBe(1)

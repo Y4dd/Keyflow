@@ -42,7 +42,7 @@ import {
 } from '../state/groove.ts'
 import { lickById, licks, lickStep, stepLabel, useLickStore } from '../state/licks.ts'
 import { useRoute, useShellStore } from '../state/route.ts'
-import { LAND_QUESTION, takes, useTakesStore } from '../state/takes.ts'
+import { takes, useTakesStore } from '../state/takes.ts'
 import { today, useTodayStore } from '../state/today.ts'
 import { useDayStep, useExerciseStep } from './useDayStep.ts'
 import { EXERCISE, EXERCISES, exerciseFits } from '../practice/exercises.ts'
@@ -307,7 +307,7 @@ export function GrooveNote() {
       ? EXERCISES.find((e) => e.id === s.exercise && exerciseFits(e.id, grooveOf(grooveId)))
       : undefined,
   )
-  const asking = useTakesStore((s) => s.land === LAND_QUESTION)
+  const asking = useTakesStore((s) => s.asking)
   const lick = useLickStore((s) => (lickStep(s) ? stepLabel(s.ladder) : undefined))
   const lickScale = useLickStore((s) => (lickStep(s) ? lickById(s.lick)?.scale : undefined))
   const dayStep = useDayStep(route ?? '')

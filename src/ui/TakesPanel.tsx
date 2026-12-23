@@ -38,7 +38,7 @@ import { loadItems, type StoredTake } from '../storage/db.ts'
 import { useAudioStore } from '../state/audio.ts'
 import { chartBlocker, grooveOf, useGrooveStore } from '../state/groove.ts'
 import { songTitle } from '../state/song.ts'
-import { canReplay, LAND_QUESTION, takes, useTakesStore, type TakesState } from '../state/takes.ts'
+import { canReplay, takes, useTakesStore, type TakesState } from '../state/takes.ts'
 import { today, useTodayStore } from '../state/today.ts'
 import { cantCut, lastBar, pickBar, type Cut } from '../analysis/phrase.ts'
 import { barAtX, drawRoll, noteLabel, type RollFocus } from './canvas/roll.ts'
@@ -648,7 +648,7 @@ function ExerciseRow({ recording, start }: { recording: boolean; start: boolean 
 
 /** An exercise run's verdict and its one tip, then Three-note solo's question (P12-T3). */
 function Verdict({ result, held }: { result: NonNullable<TakesState['result']>; held?: boolean }) {
-  const land = useTakesStore((s) => s.land)
+  const land = useTakesStore((s) => s.land ?? (s.asking ? '\u00a0' : null)) // due: its room is kept
   return (
     <p
       className="take-tip take-verdict"
@@ -675,7 +675,7 @@ function Verdict({ result, held }: { result: NonNullable<TakesState['result']>; 
  */
 function StartExercise() {
   const exercise = useTakesStore((s) => EXERCISES.find((e) => e.id === s.exercise))
-  const held = useTakesStore((s) => s.checking || s.land === LAND_QUESTION)
+  const held = useTakesStore((s) => s.checking || s.asking)
   const busy = useTakesStore((s) => s.recording || s.replaying !== null)
   const running = useAudioStore((s) => s.status === 'running')
   const dayStep = useDayStep('jam') // the day's next block, offered in the top line, comes first

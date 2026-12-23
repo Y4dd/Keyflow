@@ -179,18 +179,20 @@ test('a 15-minute day runs Core, then its solo block in Jam, and ends; the minut
     [events, origin!] as const,
   )
 
-  // Three-note solo's question (P12-T3): the block ends once it's answered on the keys (a beat
-  // past the run's end, so a last note on the next downbeat isn't the answer)
-  await expect(page.getByTestId('exercise-land')).toHaveText(
-    'Which did you land on most? Play it.',
-    { timeout: 30_000 },
-  )
-  await page.evaluate(
-    () =>
+  // Three-note solo's question (P12-T3): the block ends once it's answered on the keys, by a key
+  // pressed the moment it shows. It used to show up to a second before a key counted.
+  await page.waitForFunction(
+    (note) => {
+      const land = document.querySelector('[data-testid="exercise-land"]')?.textContent
+      if (land !== 'Which did you land on most? Play it.') return false
       void (window as DevWindow).__keyflow!.inject([
-        { kind: 'noteOn', note: 64, velocity: 0.6, at: 600 },
-        { kind: 'noteOff', note: 64, at: 750 },
-      ]),
+        { kind: 'noteOn', note, velocity: 0.6 },
+        { kind: 'noteOff', note, at: 150 },
+      ])
+      return true
+    },
+    64,
+    { timeout: 30_000 },
   )
   // the goal is met: the block stays in Jam with its result, and Enter ends the day (P13-T6)
   const step = page.getByTestId('block-step')
@@ -268,9 +270,15 @@ test('a missed solo offers Again, a met one Next; later runs are repeats, the ke
   await page.keyboard.press('Enter')
   await playBars(page, 140, eight([62, 65, 67]))
   await expect.poll(() => key(page, 62)).toMatchObject({ tier: null, lit: false })
-  await expect(result).toHaveAttribute('data-met', 'true', { timeout: 30_000 })
-  await page.keyboard.press('Enter') // the question
+  // Enter the moment the verdict shows, before the question does, skips it for good
+  await page.waitForFunction(() => document.querySelector('[data-met="true"]'), null, {
+    timeout: 30_000,
+  })
+  await page.keyboard.press('Enter')
   await expect(next).toHaveClass(/primary/)
+  await page.waitForTimeout(1500) // longer than the question was due in
+  await expect(land).toHaveCount(0)
+  await expect(next).toBeVisible()
   await expect(again).toBeVisible()
   await expect(page.locator('button.primary')).toHaveCount(1)
   // the second run is a repeat: logged, and the card stays as the first left it
