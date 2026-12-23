@@ -91,6 +91,8 @@ Phase 2's entries up to its close are in [`docs/decisions/phase-2.md`](docs/deci
 - 2026-12-23: **Tone stays at 15.1.22 with a local patch.** It never disconnects ended oscillators, which put Firefox’s audio clock 6 s behind after a minute of groove. `src/audio/tone/oscillatorLeak.ts` fixes it in the live engine. When a stable Tone has the fix (`Oscillator._cleanUpConnections`), upgrade and delete the file; it throws at load if both are present.
 - 2026-12-23: **Critique round 2, the days.** Today’s solo and comp blocks stay on the vamp until Target the 3rd and its comp run are each rated Good once (P13-T2 moved on with the drills), and a block’s Next waits for a third of its minutes (P13-T10). It’s the last change to the daily path: once it’s live the ten days start, and the critique loop works elsewhere until they’re done.
 - 2026-12-23: **Critique round 4, Firefox.** The first groove after each load was scored 46 to 91 ms early there; fixed and re-checked on 7123a8f (P13-T13), so the ten days can run in either browser. [The critique](docs/design/critique-2026-12-23-round-4.md).
+- 2026-12-23: **A press made while sound is starting waits for it.** In Jam and Comp the Enter that starts sound still does only that; one more Enter while sound is starting is Play's, and plays once sound runs. Any new control that plays something and works with sound off asks `audio.hold` first (`docs/architecture.md`).
+- 2026-12-23: **The critique loop pauses after round 4** (a27072e). What it could check without the learner is checked, in both browsers. It resumes on a bug met while practising, or on the export after the ten days.
 
 ---
 
