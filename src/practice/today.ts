@@ -4,11 +4,18 @@
 // modes read (P7-T3), so neither shares this file's code.
 
 import { Note } from 'tonal'
+import { requiredTones } from '../analysis/comping.ts'
 import type { Groove } from '../grooves/groove.ts'
 import { ELECTRO_FUNK_VAMP, grooveFor } from '../grooves/library.ts'
 import type { Lick } from '../grooves/lick.ts'
 import { chordOf, pc, type ScaleId } from '../music/harmony.ts'
-import { progOf, PROG_KEYS } from '../music/progressions.ts'
+import {
+  progItem,
+  progOf,
+  PROGRESSIONS,
+  PROG_KEYS,
+  type Progression,
+} from '../music/progressions.ts'
 import { pretty } from '../music/spelling.ts'
 import { ANSWER_ITEM } from './answer.ts'
 import { currentSet } from './curriculum.ts'
@@ -197,11 +204,22 @@ function openChords(input: TodayInput) {
   })
 }
 
-/** Whether every chord of a groove in a key is open. */
-const opensGroove = (g: Groove, tonic: number, open: ReturnType<typeof openChords>) =>
+/** Whether every chord of a groove in a key is open; `graded`: with every note a run scores it on. */
+const opensGroove = (
+  g: Groove,
+  tonic: number,
+  open: ReturnType<typeof openChords>,
+  graded = false,
+) =>
   g.progression.every(({ rn }) => {
     const c = chordOf(rn, tonic)
-    return open.some((o) => o.root === c.root && o.pcs.every((p) => c.tones.includes(p)))
+    const needs = graded ? requiredTones(c.tones) : []
+    return open.some(
+      (o) =>
+        o.root === c.root &&
+        o.pcs.every((p) => c.tones.includes(p)) &&
+        needs.every((t) => o.pcs.includes(t)),
+    )
   })
 
 // ---- Apply candidates ----
@@ -253,8 +271,46 @@ function solo(input: TodayInput): Candidate {
   }
 }
 
+/**
+ * The progression whose chords a groove plays, in order (P13-T3), or undefined: only a progression
+ * has Comp's ladder and a rating. Not one in a jazz shape: shells and rootless are steps of their own.
+ */
+const progressionOf = (g: Groove) =>
+  PROGRESSIONS.find(
+    (p) =>
+      !p.voicing &&
+      p.mode === g.key.mode &&
+      p.numerals.join() === g.progression.map((s) => s.rn).join(),
+  )
+
+const NEW_RUN = 'New to you: it starts at Roots, the backing waiting on each chord.'
+
+/**
+ * A progression's run, in this order (P13-T3): the one today's groove plays while it's never been
+ * rated, then a due one, then today's groove's again, then one in the session's key. With none, a
+ * groove whose chords are all open: its progression, or its own chords, unscored.
+ */
 function comping(input: TodayInput): Candidate | null {
   const { core, items, now, grooves } = input
+  // never rated in any key: Comp opens it at Roots (P11-T3), and it was never due "again"
+  const rated = (p: Progression) =>
+    items.some((i) => i.id.startsWith(`prog:${p.id}:`) && i.card.reps > 0)
+  const run = (p: Progression, groove: Groove, tonic: number, why: string): Candidate => ({
+    pillar: 'comping',
+    title: `Comp the ${p.title} in ${keyName(tonic)}`,
+    why: rated(p) ? why : NEW_RUN,
+    opens: { route: 'comp', grooveId: groove.id, tonic, prog: p.id },
+  })
+  const open = openChords(input)
+  // the progression to open a groove on. Rated in another key only, it opens In time (P11-T3), so
+  // the 7ths it's graded on must be open too, not just their triads
+  const runOf = (g: Groove, tonic: number) => {
+    const p = progressionOf(g)
+    const here = (i: Item) => p && i.id === progItem(p.id, tonic) && i.card.reps > 0
+    return opensGroove(g, tonic, open, p && rated(p) && !items.some(here)) ? p : undefined
+  }
+  const today = todayKey(input)
+  const own = runOf(today.groove, today.tonic)
   // a row whose progression is gone (renamed, an old backup) is passed over
   const progs = items.filter((i) => typeOf(i.id) === 'prog' && i.unlocked && isProg(i.id))
   // today's key: the last chord in a key the session drills (rn:G:major:vi is G major)
@@ -264,27 +320,21 @@ function comping(input: TodayInput): Candidate | null {
     const p = progOf(i.id)
     return rn && p.tonic === noteOf(root!) && p.progression.mode === mode
   })
-  const due = progs.filter((i) => isDue(i, now))
-  const prog = pick(due, now) ?? pick(inKey, now)
-  if (prog) {
-    const p = progOf(prog.id)
+  const due = pick(
+    progs.filter((i) => isDue(i, now)),
+    now,
+  )
+  if (own && (!rated(own) || !due))
+    return run(own, today.groove, today.tonic, `Over the ${today.groove.name}, today’s groove.`)
+  const known = due ?? pick(inKey, now)
+  if (known) {
+    const p = progOf(known.id)
     const groove = grooveFor(p.progression, undefined, grooves)
-    // never rated in any key: Comp opens it at Roots (P11-T3), and it was never due "again"
-    const rated = items.some((i) => i.id.startsWith(`prog:${p.progression.id}:`) && i.card.reps > 0)
-    return {
-      pillar: 'comping',
-      title: `Comp the ${p.progression.title} in ${pretty(p.key)}`,
-      why: !rated
-        ? 'New to you: it starts at Roots, the backing waiting on each chord.'
-        : isDue(prog, now)
-          ? 'Due again.'
-          : 'In the key of today’s session.',
-      opens: { route: 'comp', grooveId: groove.id, tonic: p.tonic, prog: p.progression.id },
-    }
+    const why = due ? 'Due again.' : 'In the key of today’s session.'
+    return run(p.progression, groove, p.tonic, why)
   }
-  // no progression open yet: a groove on its own chords, only once they're all open (P11-T1),
-  // one that plays a chord from today first; with none, no comping today
-  const open = openChords(input)
+  // none of those: a groove only once its chords are all open (P11-T1), one that plays a
+  // chord from today first; with none, no comping today
   const grooveOf = (id: string) => grooves.find((g) => g.id === id)!
   const chord = [...core.drills]
     .reverse()
@@ -298,12 +348,15 @@ function comping(input: TodayInput): Candidate | null {
   if (!chord && !other) return null
   const groove = chord ? grooveOf(chord.grooveId) : other!.g
   const tonic = chord?.tonic ?? other!.tonic
+  const why = chord
+    ? `${chord.chord} is in today’s session, and this groove plays it.`
+    : 'Its chords are all ones you’ve opened: one voicing on each change.'
+  const p = runOf(groove, tonic)
+  if (p) return run(p, groove, tonic, why)
   return {
     pillar: 'comping',
     title: `Comp the ${groove.name} in ${keyName(tonic)} ${groove.key.mode}`,
-    why: chord
-      ? `${chord.chord} is in today’s session, and this groove plays it.`
-      : 'Its chords are all ones you’ve opened: one voicing on each change.',
+    why,
     opens: { route: 'comp', grooveId: groove.id, tonic, prog: null },
   }
 }
@@ -472,9 +525,10 @@ export function planToday(input: TodayInput): Block[] {
   slots.slice(0, count).forEach((p, i) => {
     const c = all[p]!
     // cite the logs only when they put this pillar first, ahead of one the priorities put
-    // first: ranked by score, the first is then the hardest
+    // first: ranked by score, the first is then the hardest. Never a progression not played yet
     const moved =
       i === 0 &&
+      c.why !== NEW_RUN &&
       ranked.slice(1).some((q) => APPLY_ORDER.indexOf(q) < APPLY_ORDER.indexOf(ranked[0]!))
     blocks.push({
       kind: 'apply',

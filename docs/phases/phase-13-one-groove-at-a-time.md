@@ -68,13 +68,20 @@ Two groove sets open before the 12-key stages. This reverses part of the user's 
 - **Answer the groove's turn** is a third, shorter Apply block (about 8 minutes each on a 30-minute day) unless it was rated on one of the last three practice days. It takes nothing from comping, and skipped, it is offered again the next day. The hour's plan is then five blocks, checked to fit at both sizes.
 - **Tests:** `replay.test.ts` replays the 30 days 12 times per rating mix (three seeds, practising every day and every second day, with three or all ten black keys' names open). With the no-starving rule off, it fails.
 
-### P13-T3: Today's Comp block climbs the ladder
+### P13-T3: Today's Comp block climbs the ladder [done 2026-12-22]
 **Depends on:** P13-T2. **Model:** Opus.
 
 When today's groove plays a progression whose chords are all open, the Comp block opens that progression, not "the groove's own chords": the Dorian funk vamp in D for set 1, the I–vi–ii–V turnaround in E♭ for set 2. A progression never rated opens at Roots, as P11-T3 meant it to. The In time run rates it, so it comes back spaced.
 - Fix it where Today picks (`comping()` in `src/practice/today.ts`). A groove with no matching progression keeps its own chords.
 - **Automated:** `today.test`: with set 1's chords open and no `prog:` item, the block is `prog: 'dorian-vamp'` in D; e2e: that block opens at Roots, and an In time run logs `prog:dorian-vamp:D`.
 - **Manual:** none.
+
+**Built:** `comping()` in `src/practice/today.ts` matches a groove's chords, in order, with a progression's (`progressionOf`), so the block has the ladder and, In time, a rating.
+- **Order:** today's groove's progression while it has never been rated in any key, then a due one, then today's groove's again, then one in the session's key. New comes before due so that a run due elsewhere can't hold up the set's own progression; after its first rating a due one goes first, so the vamp comes back during set 2. "In any key", because after the sets the key moves daily, and each new key would otherwise push the due runs back.
+- **Any groove Today falls back to** gets the same match, not only today's: the vamp in E on open E minor and A triads is the Dorian funk vamp in E too. Own chords, unscored, are left for the Neo-soul drift, the Brushes ballad and the Minor walk, whose changes only a shells progression has: a jazz shape is a step of its own, so it isn't offered as the groove's.
+- **Graded only on what's open:** a progression rated in another key opens In time, so in a new key its 7ths must be open, not just their triads (weeks later, in the 12-key stages); until then the block is a set's progression in its own key, or, on a day drilling one of the triads, the groove's own chords, unscored. Never rated, it needs only the triads: the ladder teaches the 7ths.
+- **Practice's start card overflowed** by up to 66px once the first set's items spanned three tracks (P13-T2's fit check had only two open, so no track chips). The chips' column was a fixed height and the line under it wasn't counted. From the second block on, the chips stand three to a column; under 820px tall, a fourth block takes the "more types open" line's room, and a fifth (an hour with Answer the groove's turn) the heatmap's, which a shorter day shows again. Hidden rather than shrunk: five rows need 102px and that day leaves 74. The fit tests now run every day length with the first set open, with five tracks begun and with every type open. A track of more than five rows a table (Jazz shapes) keeps only its chips from the third block on. Not covered: a result of three lines beside Next still overflows a three- or four-block day; P13-T6 moves results into the mode.
+- **Known limit:** the ladder's step isn't saved (P11-T3), and a Roots pass ends the block (P11-T7). A progression that's never played In time opens at Roots again the next day, stays "New to you", and keeps a due run waiting behind it. P13-T6 takes the block up the ladder, which is when this should stop mattering.
 
 ### P13-T4: Read the real use in one command [done 2026-12-22]
 **Depends on:** none. **Model:** Sonnet.

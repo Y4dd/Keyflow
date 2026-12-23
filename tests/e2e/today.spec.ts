@@ -245,21 +245,105 @@ test('the Today screen fits with a full hour, at both sizes', async ({ page }) =
   await expectViewFitsEverywhere(page, 'between blocks')
 })
 
-test('an unscored block offers the next one in its mode, and the day can end there (P7-T12)', async ({
+// P13-T3: the first groove set's items span three tracks, so Progress has its chips and a grid under
+// the day's blocks
+test('the Today screen fits with the first groove set open, at every length', async ({ page }) => {
+  await page.evaluate(async () => {
+    const { record } = (window as DevWindow).__keyflow!.items
+    const good = { ms: 800, hintLevel: 0, wrongNotes: 0 }
+    for (const n of ['C', 'D', 'E', 'F', 'G', 'A', 'B']) await record(`geo:${n}`, 3, good)
+    for (const id of [
+      'scale:D:minPent:asc1',
+      'chord:D:min:root',
+      'chord:G:maj:root',
+      'chord:D:m7:any',
+      'chord:G:7:any',
+      'chord:G:7:guide',
+    ])
+      await record(id, 3, good)
+  })
+  await page.reload()
+  await expect(page.getByRole('radiogroup', { name: 'Track' })).toBeVisible()
+  for (const m of [15, 30, 60]) {
+    await minutes(page, m)
+    await expect(blocks(page)).toHaveCount({ 15: 2, 30: 4, 60: 5 }[m]!)
+    await expect(page.locator('table.heatmap')).toHaveCount(1)
+    await expect(page.locator('table.heatmap')).toBeVisible({ visible: m !== 60 })
+    await expectViewFitsEverywhere(page, `with ${m} minutes planned`)
+  }
+})
+
+// P13-T3
+test('the Comp block opens the groove’s progression at Roots, and an In time run rates it', async ({
   page,
 }) => {
   test.setTimeout(90_000)
-  // D minor and G major open, so the vamp in D (Dm7, G7) is a comp block (P11-T1: only what's open)
   await page.evaluate(async () => {
     const good = { ms: 800, hintLevel: 0, wrongNotes: 0 }
-    // Answer the groove played today, so it isn't its turn (P13-T2) and the hour is four blocks
-    for (const id of ['chord:D:min:root', 'chord:G:maj:root', 'solo:answer'])
+    for (const id of ['chord:D:min:root', 'chord:G:maj:root'])
       await (window as DevWindow).__keyflow!.items.record(id, 3, good)
   })
   await page.reload()
   await page.waitForFunction(() => (window as DevWindow).__keyflow !== undefined)
+  await minutes(page, 30)
+  await expect(blocks(page).nth(2)).toContainText('Comp the Dorian funk vamp in D')
+  await card(page).getByRole('button', { name: 'Start today’s session' }).click()
+  await expect(page.getByTestId('drill-prompt')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await card(page).getByRole('button', { name: 'Skip it' }).click() // Core
+  await card(page).getByRole('button', { name: 'Skip it' }).click() // the solo block
+  await card(page)
+    .getByRole('button', { name: /^Next: Comp the Dorian funk vamp in D/ })
+    .click()
+  await expect(page).toHaveURL(/#\/comp$/)
+  await expect(page.getByRole('combobox', { name: 'Chords' })).toHaveValue('dorian-vamp')
+  await expect(page.getByRole('radio', { name: 'Roots', exact: true })).toBeChecked()
+
+  await page.getByRole('radio', { name: 'In time', exact: true }).check()
+  await page.locator('.view').click({ position: { x: 5, y: 5 } }) // any press starts sound
+  await expect(page.getByTestId('audio-status')).toHaveAttribute('data-status', 'running')
+  const bpm = 140
+  await page.getByTestId('groove').getByLabel('Tempo').fill(String(bpm))
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+  await page.keyboard.press('Enter')
+  const origin = await page
+    .waitForFunction(() => (window as DevWindow).__keyflow!.groove.runOrigin())
+    .then((h) => h.jsonValue())
+  // Dm7 and G7 by turns, a bar each, after the count-in
+  const bar = (4 * 60_000) / bpm
+  const events = Array.from({ length: 8 }, (_, b) =>
+    (b % 2 ? [59, 65, 67, 74] : [60, 65, 69, 74]).flatMap((note) => [
+      { kind: 'noteOn', note, velocity: 0.6, at: (b + 1) * bar + 20 },
+      { kind: 'noteOff', note, at: (b + 1) * bar + bar / 2 },
+    ]),
+  ).flat()
+  await page.evaluate(
+    ([events, origin]) => void (window as DevWindow).__keyflow!.inject(events, origin),
+    [events, origin!] as const,
+  )
+  const logs = () =>
+    page.evaluate(() => (window as DevWindow).__keyflow!.items.logs('prog:dorian-vamp:D'))
+  await expect.poll(logs, { timeout: 30_000 }).toHaveLength(1)
+})
+
+test('an unscored block offers the next one in its mode, and the day can end there (P7-T12)', async ({
+  page,
+}) => {
+  test.setTimeout(90_000)
+  // the Neo-soul drift's chords open in F minor, one of them due: no progression has its changes,
+  // so the comp block is the groove's own chords, unscored (P13-T3)
+  await page.evaluate(async () => {
+    const { record } = (window as DevWindow).__keyflow!.items
+    const good = { ms: 800, hintLevel: 0, wrongNotes: 0 }
+    await record('chord:F:sus2:root', 3, good, Date.now() - 10 * 86_400_000)
+    // Answer the groove played today, so it isn't its turn (P13-T2) and the hour is four blocks
+    for (const id of ['chord:Bb:min:root', 'chord:Db:maj:root', 'chord:Eb:maj:root', 'solo:answer'])
+      await record(id, 3, good)
+  })
+  await page.reload()
+  await page.waitForFunction(() => (window as DevWindow).__keyflow !== undefined)
   await minutes(page, 60) // an hour: Core, Three-note solo, Comp on its own chords, a jam
-  await expect(blocks(page).nth(2)).toContainText(/Comp the /)
+  await expect(blocks(page).nth(2)).toContainText('Comp the Neo-soul drift in F minor')
   await card(page).getByRole('button', { name: 'Start today’s session' }).click()
   await expect(page.getByTestId('drill-prompt')).toBeVisible()
   await page.keyboard.press('Escape')

@@ -117,6 +117,8 @@ export function ProgressPanel() {
     '--tracks': tables.length,
     '--side': whole ? 0 : 1,
     '--chips': groups.length,
+    '--chips-long': Math.min(3, groups.length),
+    '--cols-long': Math.ceil(groups.length / 3),
     '--more': rest > 0 ? 1 : 0,
   } as CSSProperties
 
@@ -168,7 +170,11 @@ export function ProgressPanel() {
         </p>
       )}
       {opened && (
-        <div className="heatmaps" style={fit}>
+        <div
+          className="heatmaps"
+          style={fit}
+          data-tall={tables.some((g) => g.rows.length > TALL) || undefined}
+        >
           <div className="heatmaps-row">
             {!whole && (
               <div className="chips heatmap-tracks" role="radiogroup" aria-label="Track">

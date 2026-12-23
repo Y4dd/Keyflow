@@ -10,6 +10,7 @@ import { exerciseItem } from './exercises.ts'
 import { newItem, review, type Item, type ReviewLog } from './items.ts'
 import { planSession, SESSION } from './session.ts'
 import { planToday, TODAY, type Block } from './today.ts'
+import { progItem } from '../music/progressions.ts'
 
 const DAY = 86_400_000
 const START = new Date('2026-12-22T18:00:00')
@@ -41,7 +42,7 @@ interface PracticeDay {
   blocks: Block[]
 }
 
-/** 30 practice days of 30 minutes, one every `every` days: each drill and exercise offered is rated. */
+/** 30 practice days of 30 minutes, one every `every` days: each drill, exercise and run offered is rated. */
 function replay(mix: readonly number[], seed: number, every: number, black: number): PracticeDay[] {
   const rate = rater(mix, seed)
   const items = new Map<string, Item>()
@@ -73,8 +74,10 @@ function replay(mix: readonly number[], seed: number, every: number, black: numb
     })
     const opened = core.drills.map((x) => x.item).filter((id) => !items.get(id)?.unlocked)
     for (const x of core.drills) play(x.item, now)
-    for (const { opens: o } of blocks)
+    for (const { opens: o } of blocks) {
       if (o.route === 'jam' && o.exercise) play(exerciseItem(o.exercise), now)
+      if (o.route === 'comp' && o.prog) play(progItem(o.prog, o.tonic), now) // its In time run
+    }
     return { items: before, opened, blocks }
   })
 }
@@ -119,6 +122,22 @@ describe.each([
       }
     }
     expect(offered).toEqual(new Set(['three', 'third']))
+  })
+
+  // P13-T3
+  it('comps the vamp in D on the ladder, then the turnaround in E♭ beside it', () => {
+    for (const days of runs) {
+      const vamp = days.findIndex((d) => passed('electro-funk-vamp', d.items))
+      const soul = days.findIndex((d) => passed('soul-groove', d.items))
+      const comps = days.slice(0, soul).map((d) => {
+        const o = d.blocks.find((b) => b.pillar === 'comping')?.opens
+        return o?.route === 'comp' ? progItem(String(o.prog), o.tonic) : null
+      })
+      expect(new Set(comps.slice(0, vamp).filter(Boolean))).toEqual(new Set(['prog:dorian-vamp:D']))
+      expect(new Set(comps.slice(vamp))).toEqual(
+        new Set(['prog:dorian-vamp:D', 'prog:turnaround:Eb']),
+      )
+    }
   })
 
   it('brings Answer the groove at least once in every four days', () => {

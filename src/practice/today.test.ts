@@ -194,14 +194,47 @@ describe('planToday', () => {
     expect(known.why).toBe('Due again.')
   })
 
-  it('with no progression open, comps a groove that plays a chord from today, and says only that', () => {
-    // G7 is the vamp's IV, not its home: the line mustn't claim home
-    const core = { ...coreOf(0), drills: [drillOf('chord:E:min:root'), drillOf('chord:G:7:any')] }
-    // the vamp in D is Dm7 and G7: D minor open (P11-T1), G7 from today
-    const items = [{ ...tried('chord:D:min:root', 5), unlocked: daysAgo(30) }]
+  it('comps a groove no progression matches on its own chords, by a chord from today', () => {
+    // E♭9 is the Neo-soul drift's ♭VII, not its home: the line mustn't claim home
+    const core = {
+      ...coreOf(0),
+      drills: ['chord:E:min:root', 'chord:Eb:9:rootless'].map((id) => drillOf(id)),
+    }
+    const items = ['chord:F:min:root', 'chord:Bb:min:root', 'chord:Db:maj:root'].map((id) => ({
+      ...tried(id, 5),
+      unlocked: daysAgo(30),
+    }))
     const comp = planToday(input({ core, items })).find((b) => b.pillar === 'comping')!
-    expect(comp.opens).toMatchObject({ route: 'comp', prog: null })
-    expect(comp.why).toMatch(/^G7 is in today’s session, and this groove plays it\.$/)
+    expect(comp.title).toBe('Comp the Neo-soul drift in F minor')
+    expect(comp.opens).toMatchObject({ route: 'comp', tonic: 5, prog: null })
+    expect(comp.why).toMatch(/^E♭9.* is in today’s session, and this groove plays it\.$/)
+  })
+
+  it('grades a known progression in a new key only once its 7ths are open there', () => {
+    // past the sets, the day's groove is the vamp in E: rated in D, it would open In time
+    const triads = ['chord:E:min:root', 'chord:A:maj:root']
+    const comp = (ids: string[], core = coreOf(12)) =>
+      planToday(
+        input({
+          core,
+          items: [
+            ...pastSets,
+            ...[...triads, 'prog:dorian-vamp:D', ...ids].map((id) => ({
+              ...tried(id, 5),
+              unlocked: daysAgo(30),
+            })),
+          ],
+        }),
+      ).find((b) => b.pillar === 'comping')!.opens
+    const inE = { tonic: 4, prog: 'dorian-vamp' }
+    const inD = { ...inE, tonic: 2 } // the set's own key, its chords all open
+    expect(comp([])).toMatchObject(inD)
+    expect(comp(['chord:E:m7:any'])).toMatchObject(inD)
+    expect(comp(['chord:E:m7:any', 'chord:A:7:guide'])).toMatchObject(inE)
+    expect(comp(['prog:dorian-vamp:E'])).toMatchObject(inE) // graded in E before
+    // a day drilling E minor still comps in E, on the groove's own chords: nothing graded
+    const core = { ...coreOf(0), drills: [scaleDrill, drillOf('chord:E:min:root')] }
+    expect(comp([], core)).toMatchObject({ tonic: 4, prog: null })
   })
 
   it('solos in the key of today’s chords when the session drills no scale', () => {
@@ -239,16 +272,15 @@ describe('only what’s open', () => {
     expect(s!.why).toBe('New to you, in a scale you’ve opened.')
   })
 
-  it('with triads open and no progression, comps only a groove whose chords are all open', () => {
+  it('with triads open and no progression rated, comps only a groove whose chords are all open', () => {
     // D minor alone: the vamp in D also plays G7, so no comping
     const dm = planToday(input({ items: [...notes, ...open('chord:D:min:root')] }))
     expect(dm.map((b) => b.pillar)).not.toContain('comping')
     // E minor and A major: the vamp in E is Em7 and A7, each with its triad open
     const items = [...notes, ...open('chord:E:min:root', 'chord:A:maj:root')]
     const comp = planToday(input({ items })).find((b) => b.pillar === 'comping')!
-    expect(comp.title).toBe('Comp the Electro-funk vamp in E minor')
-    expect(comp.opens).toEqual({ route: 'comp', grooveId: GROOVES[0]!.id, tonic: 4, prog: null })
-    expect(comp.why).toBe('Its chords are all ones you’ve opened: one voicing on each change.')
+    expect(comp.title).toBe('Comp the Dorian funk vamp in E')
+    expect(comp.opens).toMatchObject({ grooveId: GROOVES[0]!.id, tonic: 4, prog: 'dorian-vamp' })
   })
 })
 
@@ -281,6 +313,46 @@ describe('a groove set', () => {
       tonic: 3,
       exercise: 'space',
     })
+  })
+
+  // P13-T3: Comp's block is a progression's run, so it has the ladder and a rating
+  it('comps the progression its groove plays once its chords are open, at Roots until rated', () => {
+    const comp = (...items: Item[]) =>
+      planToday(input({ items: [...names, ...items] })).find((b) => b.pillar === 'comping')
+    const chords = (...ids: string[]) => pastSets.filter((i) => ids.includes(i.id))
+    const isNew = 'New to you: it starts at Roots, the backing waiting on each chord.'
+    const vamp = { route: 'comp', grooveId: 'electro-funk-vamp', tonic: 2, prog: 'dorian-vamp' }
+    const soul = { route: 'comp', grooveId: 'soul-groove', tonic: 3, prog: 'turnaround' }
+    const one = chords('chord:D:min:root', 'chord:G:maj:root')
+    expect(comp(one[0]!)).toBeUndefined()
+    expect(comp(...one)).toMatchObject({
+      ...{ title: 'Comp the Dorian funk vamp in D', why: isNew, opens: vamp },
+    })
+    // rated by an In time run: every day over its groove, and due when its card says so
+    const run = (id: string, due: number) => ({ ...tried(id, due), unlocked: daysAgo(30) })
+    expect(comp(...one, run('prog:dorian-vamp:D', 5))).toMatchObject({
+      ...{ why: 'Over the Electro-funk vamp, today’s groove.', opens: vamp },
+    })
+    expect(comp(...one, run('prog:dorian-vamp:D', -1))).toMatchObject({
+      ...{ why: 'Due again.', opens: vamp },
+    })
+    // still new when the chords' misses put comping first: not yet its hardest (P13-T3)
+    const missed = Array.from({ length: 4 }, () => log('chord:G:7:any', 1))
+    const first = planToday(input({ items: [...names, ...one], logs: missed }))[1]!
+    expect(first).toMatchObject({ pillar: 'comping', why: isNew })
+    // a run due in another key doesn't hold up the groove's own, still new
+    expect(comp(...one, run('prog:ii-V-I:G', -9))).toMatchObject({ why: isNew, opens: vamp })
+
+    // the second set: the vamp until the soul groove's four chords are open, then the turnaround,
+    // new before the vamp's due run, and rated, after it
+    const due = run('prog:dorian-vamp:D', -1)
+    const eb = chords('chord:Eb:maj:root', 'chord:C:min:root', 'chord:F:min:root')
+    expect(comp(...set1, ...eb)).toMatchObject({ opens: vamp })
+    const two = [...set1, ...eb, ...chords('chord:Bb:maj:root'), due]
+    expect(comp(...two)).toMatchObject({
+      ...{ title: 'Comp the I–vi–ii–V turnaround in E♭', why: isNew, opens: soul },
+    })
+    expect(comp(...two, run('prog:turnaround:Eb', 5))).toMatchObject({ opens: vamp })
   })
 
   it('gives Answer the groove a slot of its own on its turn, and never comping’s', () => {

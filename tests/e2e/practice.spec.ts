@@ -347,12 +347,24 @@ test('a guide-tone drill takes the 3rd and 7th, with the root added', async ({ p
   )
 })
 
+/** A day's blocks once comping is open, on Answer the groove's turn (P13-T2). */
+const BLOCKS: Record<number, number> = { 5: 1, 15: 2, 30: 4, 60: 5 }
+
 /**
  * The start fits (P2-T26) at both sizes: the view doesn't scroll, and no table spills out of the
  * fitted heatmap box, down or sideways (which the view's own padding could hide from
  * expectViewFits).
  */
-async function expectStartFits(page: Page, what: string) {
+async function expectStartFits(page: Page, what: string, lengths = [5]) {
+  for (const m of lengths) {
+    await page.getByTestId('drills').getByText(`${m} min`, { exact: true }).click()
+    await expect(page.getByTestId('today-blocks').locator('li')).toHaveCount(BLOCKS[m]!)
+    // an hour's five blocks take the heatmap's room, and only they do (P13-T3)
+    await expect(page.locator('.heatmaps')).toBeVisible({ visible: m !== 60 })
+    await expectStartFitsNow(page, `${what}, ${m} minutes planned`)
+  }
+}
+async function expectStartFitsNow(page: Page, what: string) {
   for (const size of FIT_SIZES) {
     await page.setViewportSize(size)
     const where = `at ${size.width}×${size.height} ${what}`
@@ -436,7 +448,7 @@ test('the whole Practice start fits: 16 items, every triad and scale, every type
   await expect(row('chord:C:min:inv2')).toBeVisible()
   await expect(page.getByTestId('progress-days')).toContainText('9 in a row')
   await expect(page.getByTestId('progress-more')).toHaveText('29 more types open as you go.')
-  await expectStartFits(page, 'with every triad and scale open')
+  await expectStartFits(page, 'with every triad and scale open', [60, 30, 15, 5])
   // past two short tracks, one shows at a time (the P3-T10 audit's full grid): the newest open
   // here, since note names are what's next, its ten rows over two tables at nearly full size
   const tracks = page.getByRole('radiogroup', { name: 'Track' })
@@ -448,6 +460,12 @@ test('the whole Practice start fits: 16 items, every triad and scale, every type
   await expect(page.locator('td[data-item="scale:C:major:asc1"]')).toHaveCount(1)
   await expect(page.locator('table.heatmap')).toHaveCount(2)
   await expectStartFits(page, 'showing the scales')
+
+  // five tracks with types still to open: the tallest column of chips over the count line
+  for (const shape of ['any', 'guide', 'shell']) await record(`chord:C:m7:${shape}`)
+  await expect(tracks.getByRole('radio')).toHaveCount(5)
+  await expect(page.getByTestId('progress-more')).toBeVisible()
+  await expectStartFits(page, 'with five tracks begun', [60, 30, 15, 5])
 
   // one item of each of the 45 types: five tracks, every row (P3-T3 added the voicings, P4-T17
   // the contrast drill, P8-T4 the triad over a bass, P10-T5 the jazz shapes' own track)
@@ -482,5 +500,11 @@ test('the whole Practice start fits: 16 items, every triad and scale, every type
   expect(await cell()).toBeGreaterThanOrEqual(21)
   await page.screenshot({ path: test.info().outputPath('practice-full-grid.png') })
   await expect(page.getByTestId('progress-more')).toHaveCount(0) // nothing left to open
-  await expectStartFits(page, 'with every type open')
+  await expectStartFits(page, 'with every type open', [60, 30, 15, 5])
+  // no room for eight rows under a 30-minute plan: the chips stay, to pick a shorter track
+  await page.getByTestId('drills').getByText('30 min', { exact: true }).click()
+  await expect(first).toBeHidden()
+  await tracks.getByText('Triads').click()
+  await expect(page.locator('table.heatmap').first()).toBeVisible()
+  await expectStartFits(page, 'back on the triads', [30])
 })
