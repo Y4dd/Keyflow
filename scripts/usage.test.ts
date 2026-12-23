@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterAll, describe, expect, it } from 'vitest'
+import { CURRICULUM } from '../src/practice/curriculum.ts'
 import { EXERCISES } from '../src/practice/exercises.ts'
 import { newItem, review } from '../src/practice/items.ts'
 import { newestBackup, SOLO_NAMES, summarize } from './usage.ts'
@@ -77,6 +78,26 @@ describe('summarize', () => {
     expect(report).toMatch(/nothing open in: .*scales \d+/)
     expect(report).toContain('geo    2 rated (1/0/1/0), median 2.0 s, hints 0:1 2:1, repeats 1')
     expect(report).toContain('prog   2 rated (1/0/1/0), median 65 ms off beat')
+  })
+
+  it('lists a groove’s set under its groove, the rest by stage, and no item twice', () => {
+    const [set] = CURRICULUM.flatMap((u) => u.set ?? [])
+    const inSet = CURRICULUM.filter((u) => u.set === set).flatMap((u) => u.items)
+    const half = inSet.slice(0, inSet.length / 2)
+    const open = [...half, 'scale:C:major:asc1'].map((id) => newItem(id, at(1, 10), at(1, 10)))
+    const raw = { app: 'keyflow', items: JSON.parse(JSON.stringify(open)), reviewLogs: [] }
+    const out = summarize(raw, at(14, 9))!
+    const rows = out.slice(out.indexOf('Items by'), out.indexOf('Attempts by type'))
+    expect(rows).toMatch(new RegExp(`${set} +${half.length} open, 0 stable, of ${inSet.length}\n`))
+    expect(rows).toMatch(/scales +1 open, 0 stable, of \d+/)
+    // every curriculum item is in one row or in the shared "nothing open" line
+    const counted = [...rows.matchAll(/(\d+) open, \d+ stable, of (\d+)/g)]
+    const rest = /nothing open in: (.*)/.exec(rows)![1]!.split(', ')
+    const sum = (ns: string[]) => ns.reduce((a, n) => a + Number(n), 0)
+    expect(sum(counted.map((m) => m[1]!))).toBe(open.length)
+    expect(sum([...counted.map((m) => m[2]!), ...rest.map((r) => r.split(' ').at(-1)!)])).toBe(
+      CURRICULUM.flatMap((u) => u.items).length,
+    )
   })
 
   it('counts the days each exercise and run was Good with no help', () => {

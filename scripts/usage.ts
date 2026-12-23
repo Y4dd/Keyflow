@@ -8,7 +8,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { CURRICULUM, STAGES, stagesOf, UNLOCK } from '../src/practice/curriculum.ts'
+import { CURRICULUM, setsOf, STAGES, stagesOf, UNLOCK } from '../src/practice/curriculum.ts'
 import { RATING } from '../src/practice/grading.ts'
 import {
   newItem,
@@ -100,8 +100,12 @@ function byStage(items: readonly Item[]): string[] {
   const byId = new Map(items.map((i) => [i.id, i]))
   const stage = stagesOf()
   const ear = (track: string) => track === 'ear'
+  // a groove's set is listed by its groove, ahead of the stages it opens before (P13-T2)
+  const sets = setsOf(CURRICULUM)
+  const staging = CURRICULUM.filter((u) => !u.set && !ear(u.track))
   const groups = [
-    ...STAGES.map((s, n) => [s, CURRICULUM.filter((u) => !ear(u.track) && stage.get(u.id) === n)]),
+    ...sets.map((set) => [set, CURRICULUM.filter((u) => u.set === set)]),
+    ...STAGES.map((s, n) => [s, staging.filter((u) => stage.get(u.id) === n)]),
     ['ear (beside)', CURRICULUM.filter((u) => ear(u.track))],
   ] as [string, typeof CURRICULUM][]
   // the stages with nothing open share a line, so the report stays one screen
@@ -115,7 +119,7 @@ function byStage(items: readonly Item[]): string[] {
       return []
     }
     const stable = open.filter((i) => i.card.stability >= UNLOCK.stableDays)
-    return [`  ${name.padEnd(16)}${open.length} open, ${stable.length} stable, of ${ids.length}`]
+    return [`  ${name.padEnd(19)}${open.length} open, ${stable.length} stable, of ${ids.length}`]
   })
   if (untouched.length) rows.push(`  nothing open in: ${untouched.join(', ')}`)
   const staged = new Set(CURRICULUM.flatMap((u) => u.items))
@@ -124,7 +128,7 @@ function byStage(items: readonly Item[]): string[] {
     if (i.unlocked && !staged.has(i.id)) other.set(typeOf(i.id), (other.get(typeOf(i.id)) ?? 0) + 1)
   if (other.size)
     rows.push(`  outside the stages: ${[...other].map(([t, n]) => `${t} ${n}`).join(', ')}`)
-  return ['Items by stage:', ...rows]
+  return ['Items by groove set, then stage:', ...rows]
 }
 
 function byType(logs: readonly ReviewLog[]): string[] {

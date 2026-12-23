@@ -491,7 +491,7 @@ export const unitProgress = (unit: Unit, items: readonly Progress[]): number =>
   shareOf(unit.items, items, isStable)
 
 /** The groove sets' grooves, in order. */
-const setsOf = (units: readonly Unit[]) => [...new Set(units.flatMap((x) => x.set ?? []))]
+export const setsOf = (units: readonly Unit[]) => [...new Set(units.flatMap((x) => x.set ?? []))]
 
 /**
  * The groove set being learned (P13-T2), as its groove's id: the first with less than UNLOCK.share
