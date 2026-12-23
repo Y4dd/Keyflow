@@ -515,7 +515,9 @@ test('a view whose file doesn’t load says so, and a reload gets it', async ({ 
   await page.route(chunks, (route) => route.abort())
   const line = page.getByTestId('load-failed')
   await page.goto('/#/practice')
-  await expect(line).toContainText('The progress charts didn’t load. Reload the page to see them.')
+  await expect(line).toContainText(
+    'The progress charts didn’t load. Check your connection, then reload the page.',
+  )
   // the rest of Practice still works
   await expect(page.getByRole('button', { name: 'Start today’s session' })).toBeVisible()
   await go(page, 'Learn')

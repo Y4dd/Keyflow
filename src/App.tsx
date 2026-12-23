@@ -29,7 +29,7 @@ const Inspector = __KEYFLOW_DEV_TOOLS__
 const view = (
   load: () => Promise<ComponentType>,
   box = 'card load-failed',
-  line = 'This didn’t load. Reload the page to open it.',
+  line = 'This didn’t load. Check your connection, then reload the page.',
 ) =>
   lazy<ComponentType>(() =>
     load().then(
@@ -52,7 +52,7 @@ const view = (
 const ProgressPanel = view(
   () => import('./ui/ProgressPanel.tsx').then((m) => m.ProgressPanel),
   'load-failed',
-  'The progress charts didn’t load. Reload the page to see them.',
+  'The progress charts didn’t load. Check your connection, then reload the page.',
 )
 
 // On demand too: the library's vocabulary is the curriculum's.

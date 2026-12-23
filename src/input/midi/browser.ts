@@ -5,7 +5,7 @@ import type { PermissionHint } from './onboarding.ts'
 
 export type BrowserKind = 'firefox' | 'chromium' | 'other'
 
-/** Only used to pick onboarding copy; behaviour never depends on it. */
+/** Picks onboarding copy, and how often storage is asked for (state/persist.ts). */
 export function detectBrowser(userAgent: string = navigator.userAgent): BrowserKind {
   if (/Firefox\//.test(userAgent)) return 'firefox'
   if (/Chrome\/|Chromium\//.test(userAgent)) return 'chromium'

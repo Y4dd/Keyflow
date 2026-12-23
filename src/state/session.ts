@@ -151,9 +151,10 @@ export const session = {
       // an empty session leaves a drill opened from the library alone
       if (useSessionStore.getState().at > 0) {
         drills.stop()
-        // the drills' progress is saved and nothing is running: a moment to ask the browser to
-        // keep it. shortcut: only drills ask; add a take's save if someone only ever jams.
-        void keepStorage()
+        // progress is saved (unless every drill was skipped) and nothing is running: a moment to
+        // ask the browser to keep it. shortcut: only drills ask; add a take's save if someone
+        // only ever jams.
+        if (log.some((t) => t.rating !== null)) void keepStorage()
       }
       endedAt = performance.now()
       // what was new and answered, and one place to use it: the last of them that has one

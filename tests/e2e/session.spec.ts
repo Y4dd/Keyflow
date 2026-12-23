@@ -446,6 +446,17 @@ test('the session’s end asks the browser to keep the learner’s data', async 
   await page.reload()
   await page.waitForFunction(() => (window as DevWindow).__keyflow !== undefined)
   const asked = () => page.evaluate(() => (window as Window & { __asked?: number }).__asked ?? 0)
+  // skipped from end to end: nothing was saved, so there is nothing to ask for
+  await card(page).getByRole('button', { name: 'Start today’s session' }).click()
+  for (let i = 1; i <= 3; i++) {
+    await expect(page.getByTestId('session-count')).toHaveText(`Session: ${i} of 3`)
+    await card(page).getByRole('button', { name: 'Skip this one' }).click()
+  }
+  await expect(page.getByTestId('session-done')).toBeVisible()
+  expect(await asked()).toBe(0)
+  await page.reload()
+  await page.waitForFunction(() => (window as DevWindow).__keyflow !== undefined)
+
   await card(page).getByRole('button', { name: 'Start today’s session' }).click()
   for (const [i, note] of [60, 62, 64].entries()) {
     await expect(page.getByTestId('session-count')).toHaveText(`Session: ${i + 1} of 3`)
