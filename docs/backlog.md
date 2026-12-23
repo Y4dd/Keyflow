@@ -36,5 +36,4 @@ Ideas and findings that aren't in a phase yet. A phase's design round puts all b
 - **A replay in Free play’s jam counts that block as played** (P13-T11, 2026-12-23), because the block ends when any groove stops.
 - **A replay over a song leaves Song’s speed at the take’s** (P13-T11, 2026-12-23), where a replay over a groove gives Jam its settings back.
 - **Comp doesn’t say where its take went** (P13-T11, 2026-12-23). Song now does, with a link to Jam’s Takes.
-- **An error while drawing any view blanks the whole app** (found through `session.spec.ts:301`, 2026-12-23; only a test's fake clock has caused one). React removes everything, and the learner sees an empty page with no way on but a reload. An error boundary around the view could say so, with Reload, as a view that fails to load does.
 - **Jam forgets its groove, key and tempo on a reload** ([critique round 4](design/critique-2026-12-23-round-4.md), 2026-12-23). It always opens on the vamp in D minor at 108, which suits the first groove; decide whether it should remember once the learner moves on.
