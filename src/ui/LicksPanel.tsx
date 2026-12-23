@@ -224,6 +224,7 @@ export function LicksPanel() {
   const { lick: id, ladder, passing, line, due, firstAsked, rated } = useLickStore()
   // a Today block after a run (P13-T6): its two buttons take the pass's button's place
   const blockStep = useTodayStore((s) => today.stepIn('licks', s))
+  const inBlock = useTodayStore((s) => today.blockIn('jam', s) !== null)
   useMyLicks((s) => s.mine) // your licks, read again on entering (P6-T5)
   const list = licksFor(grooveId)
   // the lick Delete asked about: another pick drops the question (as a take's)
@@ -342,7 +343,7 @@ export function LicksPanel() {
             </button>
           )}
           {isMine(lick.id) &&
-            !blockStep &&
+            !inBlock &&
             (deciding ? (
               // inline, as a take's Delete: its ratings stay, the lick goes (P6-T5)
               <span className="take-confirm" role="group" aria-label="Delete this lick for good?">

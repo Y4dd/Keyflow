@@ -126,9 +126,13 @@ test('a 15-minute day runs Core, then its solo block in Jam, and ends; the minut
   await next.click()
 
   await expect(page).toHaveURL(/#\/jam$/)
-  await expect(page.getByTestId('takes').getByRole('combobox', { name: 'Exercise' })).toHaveValue(
-    'three',
-  )
+  // P13-T7: what the block isn't about is hidden; its groove and key are named, not picked
+  await expect(page.getByRole('radiogroup', { name: 'Panel' })).toHaveCount(0)
+  for (const name of ['Exercise', 'Groove', 'Key', 'Take'])
+    await expect(page.getByRole('combobox', { name, exact: true })).toHaveCount(0)
+  await expect(page.getByTestId('block-groove')).toHaveText('Electro-funk vamp in D minor')
+  // the goal, before any press
+  await expect(page.getByTestId('exercise-ask')).toContainText('Solo on three notes.')
   // the mode says it's the day's and which block, beside the exercise; its own line stays whole
   // (P7-T8's backlog)
   await expect(page.getByTestId('takes').getByTestId('day-block')).toHaveText('Today, block 2 of 2')
@@ -140,7 +144,12 @@ test('a 15-minute day runs Core, then its solo block in Jam, and ends; the minut
   await groove.getByLabel('Tempo').fill('140')
   // P12-T1: the block's keys start dark, whatever the saved level (Names, the default)
   await expect.poll(() => key(page, 62)).toMatchObject({ tier: null, lit: false })
-  await groove.getByRole('button', { name: 'Record', exact: true }).click()
+  // the yellow button is the exercise's, and Enter presses it; Play is an outlined warm-up (P13-T7)
+  await expect(page.locator('button.primary')).toHaveText(/^Start Three-note solo/)
+  await expect(groove.getByRole('button', { name: /^Play/ })).toBeEnabled()
+  await expectViewFitsEverywhere(page, 'with the exercise’s goal')
+  await page.keyboard.press('Enter')
+  await expect(page.getByTestId('jam-line')).toHaveText(/^Three-note solo: 8 bars, then it stops/)
   // Show the keys lights them at the saved level for a bar (1.7 s at 140), then dark again
   await groove.getByRole('button', { name: 'Show the keys' }).click()
   await expect.poll(() => key(page, 62).then((k) => k?.tier && !k.lit)).toBeTruthy()
@@ -195,6 +204,9 @@ test('a 15-minute day runs Core, then its solo block in Jam, and ends; the minut
   await page.evaluate(() => (location.hash = '#/jam'))
   await expect.poll(() => key(page, 62).then((k) => k?.tier && !k.lit)).toBeTruthy()
   await expect(page.getByRole('button', { name: 'Show the keys' })).toHaveCount(0)
+  // and the block's exercise went with it: Enter plays the groove, not a rated run (P13-T7)
+  await expect(page.getByRole('combobox', { name: 'Exercise' })).toHaveValue('')
+  await expect(page.locator('button.primary')).toHaveText(/^Play/)
 })
 
 // P13-T6: a block lasts until its goal is met or its minutes are up, and only its first run is rated
@@ -284,6 +296,27 @@ test('leaving after a run ticks the block, and leaves the learner where they wen
   await page.evaluate(() => (location.hash = '#/practice'))
   await expect(blocks(page).nth(1)).toHaveAttribute('data-state', 'done')
   await expect(line(page)).toContainText('That’s today.')
+})
+
+test('leaving a block’s run part way stops it, rates nothing and leaves the day at it', async ({
+  page,
+}) => {
+  await minutes(page, 15)
+  await openBlock(page, /Three-note solo/)
+  await expect(page).toHaveURL(/#\/jam$/)
+  await startSound(page)
+  await page.keyboard.press('Enter')
+  await page.waitForFunction(() => (window as DevWindow).__keyflow!.groove.runOrigin())
+  await page.evaluate(() => (location.hash = '#/practice'))
+  await expect(page.getByRole('button', { name: 'Stop groove' })).toHaveCount(0)
+  await expect(card(page).getByRole('button', { name: /^Next: Three-note solo/ })).toBeVisible()
+  expect(
+    await page.evaluate(() => (window as DevWindow).__keyflow!.items.logs('solo:three')),
+  ).toEqual([])
+  // its exercise went too, the recording having closed first
+  await page.evaluate(() => (location.hash = '#/jam'))
+  await expect(page.getByRole('combobox', { name: 'Exercise' })).toHaveValue('')
+  await expect(page.locator('button.primary')).toHaveText(/^Play/)
 })
 
 test('ending Core early leaves it next; a skip moves on, and Enter takes the step', async ({
@@ -424,6 +457,8 @@ test('the Comp block opens the groove’s progression at Roots, and an In time r
   await expect(page).toHaveURL(/#\/comp$/)
   await expect(page.getByRole('combobox', { name: 'Chords' })).toHaveValue('dorian-vamp')
   await expect(page.getByRole('radio', { name: 'Roots', exact: true })).toBeChecked()
+  await expect(page.getByRole('combobox', { name: 'Groove' })).toHaveCount(0) // P13-T7
+  await expect(page.getByTestId('block-groove')).toHaveText('Electro-funk vamp in D minor')
 
   await startSound(page)
   await page.getByTestId('groove').getByLabel('Tempo').fill('140')
@@ -489,6 +524,16 @@ test('a lick block’s pass from memory offers its button and Next (P13-T6)', as
   await expect(step.getByRole('button', { name: /^Next: |^Finish today/ })).toBeVisible()
   await expect(page.locator('button.primary')).toHaveCount(1)
   await expectViewFitsEverywhere(page, 'with a lick’s result')
+
+  // a free take ends in the block's own panel: with the panel chips hidden there'd be no way back
+  await expect(page.getByRole('radiogroup', { name: 'Panel' })).toHaveCount(0) // P13-T7
+  await page.getByRole('button', { name: 'Record', exact: true }).click()
+  await page.waitForTimeout(2500) // past the count-in
+  await tap(page, 71)
+  await page.getByRole('button', { name: 'Save take' }).click()
+  await expect(page.getByRole('button', { name: 'Record', exact: true })).toBeVisible()
+  await expect(panel).toBeVisible()
+  await expect(step.getByRole('button', { name: /^Play along at / })).toHaveClass(/primary/)
 })
 
 // Your licks load on demand; the plan has to read them itself, as the Licks panel may not have shown

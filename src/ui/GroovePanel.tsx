@@ -42,9 +42,9 @@ import {
 } from '../state/groove.ts'
 import { licks, useLickStore } from '../state/licks.ts'
 import { useRoute, useShellStore } from '../state/route.ts'
-import { takes, useTakesStore } from '../state/takes.ts'
-import { today } from '../state/today.ts'
-import { useDayStep } from './useDayStep.ts'
+import { LAND_QUESTION, takes, useTakesStore } from '../state/takes.ts'
+import { today, useTodayStore } from '../state/today.ts'
+import { useDayStep, useExerciseStep } from './useDayStep.ts'
 import { EXERCISE, EXERCISES, exerciseFits } from '../practice/exercises.ts'
 import { STEP_NAMES, stepShape, type CompStep } from '../practice/comprun.ts'
 import { HelpTip } from './HelpTip.tsx'
@@ -299,13 +299,16 @@ export function GrooveNote() {
   const replaying = useTakesStore((s) => s.replaying !== null)
   const soloRun = useGrooveStore((s) => s.solo) // a free take started in Comp is no run
   const route = useRoute()
+  const panel = useShellStore((s) => s.panel)
   // an exercise (P4-T2) is Jam's: Comp's Record is a free take, and so is one that doesn't fit
-  // the groove (Answer the groove on swing 8, P12-T2)
+  // the groove (Answer the groove on swing 8, P12-T2). Its Start is in the Takes panel (P13-T7)
   const exercise = useTakesStore((s) =>
-    route === 'jam'
+    route === 'jam' && (panel === 'takes' || s.recording)
       ? EXERCISES.find((e) => e.id === s.exercise && exerciseFits(e.id, grooveOf(grooveId)))
       : undefined,
   )
+  const asking = useTakesStore((s) => s.land === LAND_QUESTION)
+  const dayStep = useDayStep(route ?? '')
   const mode = shownGroove().key.mode // a run's progression has its own
   useGrooveStore((s) => s.chart) // its blocker follows the chart's text
   const blocked = chartBlocker()
@@ -326,6 +329,7 @@ export function GrooveNote() {
     replaying,
     bars: EXERCISE.bars,
     blocked: blocked ?? undefined,
+    held: dayStep || asking,
   })
   return (
     <p className="jam-line" data-testid="jam-line">
@@ -419,12 +423,16 @@ export function Transport() {
   const licksOpen = useLickStore((s) => s.open)
   // the day has the step once an unscored block counted here (P7-T12) or a run ended in one (P13-T6)
   const dayStep = useDayStep(route ?? '')
+  const exerciseStep = useExerciseStep() // or the exercise chosen (P13-T7)
+  const taken = dayStep || exerciseStep
+  // a Today block plays its own groove and key: named here, not picked (P13-T7)
+  const inBlock = useTodayStore((s) => today.blockIn(route ?? '', s) !== null)
   useEffect(() => {
-    // a Play or Record just pressed keeps focus, and would take Enter from the day's step
+    // a Play or Record just pressed keeps focus, and would take Enter from that step
     const f = document.activeElement
-    if (dayStep && f instanceof HTMLElement && f.matches('.transport-play, .transport-record'))
+    if (taken && f instanceof HTMLElement && f.matches('.transport-play, .transport-record'))
       f.blur()
-  }, [dayStep])
+  }, [taken])
   const lickPass = useLickStore((s) => s.passing)
   const locked = useLocked()
   const mode = shownGroove().key.mode
@@ -464,7 +472,7 @@ export function Transport() {
       else if (dayStep) dayStep()
       else if (useLickStore.getState().open)
         licks.play() // the Licks panel's step (P6-T4)
-      else groove.play()
+      else (takes.step() ?? groove.play)()
     }
     window.addEventListener('keydown', onKey)
     window.addEventListener('keydown', onEnter)
@@ -488,26 +496,31 @@ export function Transport() {
         // the Licks panel's step is the yellow one while it shows (P6-T4)
         // nor while the chart can't play: fixing it is the step, which the top line names (P7-T11)
         className={
-          running && !playing && !licksOpen && !unread && !dayStep
+          running && !playing && !licksOpen && !unread && !taken
             ? 'transport-play primary'
             : 'transport-play'
         }
         data-on={playing}
-        aria-keyshortcuts={dayStep ? undefined : 'Enter'}
+        aria-keyshortcuts={taken ? undefined : 'Enter'}
         disabled={!running || (unread && !playing)}
         title={blocked ?? undefined}
         onClick={playing ? groove.stop : groove.play}
       >
         <TransportIcon playing={playing} />
         {playing ? 'Stop' : 'Play'}
-        {!dayStep && <kbd aria-hidden="true">Enter</kbd>}
+        {!taken && <kbd aria-hidden="true">Enter</kbd>}
       </button>
       <button
         type="button"
         className="transport-record"
         data-on={recording}
         disabled={!running || replaying || prog !== null || lickPass}
-        onClick={recording ? groove.stop : () => takes.record(route === 'jam')}
+        // the exercise only from the panel that names it (P13-T7): elsewhere a free take
+        onClick={
+          recording
+            ? groove.stop
+            : () => takes.record(route === 'jam' && useShellStore.getState().panel === 'takes')
+        }
       >
         <RecordIcon />
         {recording ? 'Save take' : 'Record'}
@@ -526,48 +539,56 @@ export function Transport() {
           Show the keys
         </button>
       )}
-      <label className="field">
-        Groove
-        <select
-          value={grooveId}
-          disabled={locked}
-          onChange={(e) => {
-            groove.setGroove(e.target.value)
-            // the chart's editor shows with it (Jam's panel; Comp has none)
-            if (e.target.value === CHART_ID && route === 'jam')
-              useShellStore.setState({ panel: 'chart' })
-            blur(e)
-          }}
-        >
-          {GROOVES.map((x) => (
-            <option key={x.id} value={x.id}>
-              {x.name}
-            </option>
-          ))}
-          <option value={CHART_ID}>Your chart</option>
-        </select>
-      </label>
-      <label className="field">
-        Key
-        <select
-          value={charted ? `${tonic} ${mode}` : tonic}
-          disabled={locked}
-          onChange={(e) => {
-            const [pc, m] = e.target.value.split(' ')
-            groove.setTonic(Number(pc))
-            if (m === 'major' || m === 'minor') groove.setChartMode(m)
-            blur(e)
-          }}
-        >
-          {(charted ? (['major', 'minor'] as const) : [mode]).flatMap((m) =>
-            Array.from({ length: 12 }, (_, pc) => (
-              <option key={`${pc} ${m}`} value={charted ? `${pc} ${m}` : pc}>
-                {keyName({ tonic: pc, mode: m })} {m}
-              </option>
-            )),
-          )}
-        </select>
-      </label>
+      {inBlock ? (
+        <p className="transport-groove" data-testid="block-groove">
+          {g.name} in {keyName({ tonic, mode })} {mode}
+        </p>
+      ) : (
+        <>
+          <label className="field">
+            Groove
+            <select
+              value={grooveId}
+              disabled={locked}
+              onChange={(e) => {
+                groove.setGroove(e.target.value)
+                // the chart's editor shows with it (Jam's panel; Comp has none)
+                if (e.target.value === CHART_ID && route === 'jam')
+                  useShellStore.setState({ panel: 'chart' })
+                blur(e)
+              }}
+            >
+              {GROOVES.map((x) => (
+                <option key={x.id} value={x.id}>
+                  {x.name}
+                </option>
+              ))}
+              <option value={CHART_ID}>Your chart</option>
+            </select>
+          </label>
+          <label className="field">
+            Key
+            <select
+              value={charted ? `${tonic} ${mode}` : tonic}
+              disabled={locked}
+              onChange={(e) => {
+                const [pc, m] = e.target.value.split(' ')
+                groove.setTonic(Number(pc))
+                if (m === 'major' || m === 'minor') groove.setChartMode(m)
+                blur(e)
+              }}
+            >
+              {(charted ? (['major', 'minor'] as const) : [mode]).flatMap((m) =>
+                Array.from({ length: 12 }, (_, pc) => (
+                  <option key={`${pc} ${m}`} value={charted ? `${pc} ${m}` : pc}>
+                    {keyName({ tonic: pc, mode: m })} {m}
+                  </option>
+                )),
+              )}
+            </select>
+          </label>
+        </>
+      )}
       <label className="tempo">
         <span>Tempo</span>
         <input

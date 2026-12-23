@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, type ComponentType } from 'react'
 import { useRoute, useShellStore, type JamPanel, type Route } from './state/route.ts'
 import { useDrillStage } from './state/session.ts'
 import { useTakesStore } from './state/takes.ts'
+import { today, useTodayStore } from './state/today.ts'
 import { CalibrationPanel } from './ui/CalibrationPanel.tsx'
 import { ChordAlong } from './ui/ChordAlong.tsx'
 import { DataPanel } from './ui/DataPanel.tsx'
@@ -127,29 +128,34 @@ const PANELS = [
 function JamView() {
   const panel = useShellStore((s) => s.panel)
   const setPanel = (p: JamPanel) => useShellStore.setState({ panel: p })
-  // A recording that ends is saved, so show it.
+  // a Today block keeps to its own panel (P13-T7)
+  const inBlock = useTodayStore((s) => today.blockIn('jam', s) !== null)
+  // A recording that ends is saved, so show it: not in a block, which has no way back.
   useEffect(
     () =>
       useTakesStore.subscribe((s, prev) => {
-        if (prev.recording && !s.recording) useShellStore.setState({ panel: 'takes' })
+        if (prev.recording && !s.recording && !today.blockIn('jam'))
+          useShellStore.setState({ panel: 'takes' })
       }),
     [],
   )
   return (
     <>
-      <div className="chips jam-chips" role="radiogroup" aria-label="Panel">
-        {PANELS.map((p) => (
-          <label key={p.id} className="chip">
-            <input
-              type="radio"
-              name="jam-panel"
-              checked={panel === p.id}
-              onChange={() => setPanel(p.id)}
-            />
-            {p.label}
-          </label>
-        ))}
-      </div>
+      {!inBlock && (
+        <div className="chips jam-chips" role="radiogroup" aria-label="Panel">
+          {PANELS.map((p) => (
+            <label key={p.id} className="chip">
+              <input
+                type="radio"
+                name="jam-panel"
+                checked={panel === p.id}
+                onChange={() => setPanel(p.id)}
+              />
+              {p.label}
+            </label>
+          ))}
+        </div>
+      )}
       {panel === 'takes' ? (
         <TakesPanel />
       ) : panel === 'licks' ? (

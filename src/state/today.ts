@@ -228,6 +228,14 @@ export const today = {
    */
   ready: (route: string): boolean =>
     waiting(route) && !asking() && !useTakesStore.getState().checking,
+  /**
+   * The practice block open in `route`: what isn't its material is hidden there (P13-T7). Free play
+   * hides nothing.
+   */
+  blockIn(route: string, s = get()): Block | null {
+    const b = s.blocks[s.ends.length]
+    return s.open === route && b?.kind === 'apply' ? b : null
+  },
   /** The open Jam block's step, for the panel its result shows in; null in the other, or before a run. */
   stepIn: (panel: 'takes' | 'licks', s = get()) =>
     s.open === 'jam' && panelOf(s.blocks[s.ends.length]?.opens) === panel ? s.step : null,

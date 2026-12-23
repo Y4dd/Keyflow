@@ -80,8 +80,8 @@ test('an exercise run is checked at its end, shown and rated; one stopped early 
   await expect(takes.getByRole('button', { name: 'About Exercise' })).toHaveAccessibleDescription(
     /^Space: At most 4 notes in any bar/,
   )
-  await expect(page.getByTestId('jam-line')).toHaveText(/^Press Record for Space: 8 bars/)
-  await expectLineFits(page, 'Press Record for Play two, rest two: 8 bars, checked.')
+  await expect(page.getByTestId('jam-line')).toHaveText(/^Start Space: 8 bars/)
+  await expectLineFits(page, 'Start Play two, rest two: 8 bars, checked.')
 
   await groove.getByRole('button', { name: 'Record', exact: true }).click()
   await expect(picker).toBeDisabled()
@@ -107,8 +107,12 @@ test('an exercise run is checked at its end, shown and rated; one stopped early 
   await expect(result).toContainText('Help on the keys was on, so it comes back sooner.')
   await expect(picker.locator('option', { hasText: 'Space (due)' })).toHaveCount(0)
 
+  // with the take back in the panel, Start is beside the picker, still Enter's (P13-T7)
+  const start = takes.getByRole('button', { name: /^Start Space/ })
+  await expect(start).toHaveClass(/primary/)
+  await expect(takes.getByRole('combobox', { name: 'Take' })).toBeVisible()
   // Too busy: not yet, rated Again, the busiest bar named.
-  await groove.getByRole('button', { name: 'Record', exact: true }).click()
+  await page.keyboard.press('Enter')
   await playRun(page, 6)
   await expect(result).toHaveAttribute('data-met', 'false', { timeout: 30_000 })
   await expect(result).toHaveText(/^Space: not yet\. Bar \d had 6 notes/)
@@ -338,4 +342,63 @@ test('Three-note solo names the three you chose, grades on them, and asks where 
   await expect(land).toHaveText('Yes: 6 of your 8 phrases ended on ♭3.')
   await expect.poll(() => logs(page, 'solo:three').then((l) => l.length)).toBe(1)
   expect((await logs(page, 'solo:three'))[0]).toMatchObject({ rating: 1, wrongNotes: 1 })
+})
+
+// P13-T7: the yellow button and Enter start what was chosen, whose goal is on screen before it
+test('a chosen exercise shows its goal and Enter starts it; with none, Enter plays the groove', async ({
+  page,
+}) => {
+  test.setTimeout(90_000)
+  await open(page)
+  await page.keyboard.press('Enter') // starts sound
+  await expect(page.getByTestId('audio-status')).toHaveAttribute('data-status', 'running')
+  const groove = page.getByTestId('groove')
+  const takes = page.getByTestId('takes')
+  const picker = takes.getByRole('combobox', { name: 'Exercise' })
+  const ask = takes.getByTestId('exercise-ask')
+  const yellow = page.locator('button.primary')
+  const line = page.getByTestId('jam-line')
+  await expect(yellow).toHaveText(/^Play/)
+
+  const names = await picker.locator('option').allTextContents()
+  for (const label of names.slice(1)) {
+    await picker.selectOption({ label })
+    await expect(yellow).toHaveText(new RegExp(`^Start ${label}`))
+    for (const size of FIT_SIZES) {
+      await page.setViewportSize(size)
+      await expectViewFits(page, `with ${label}’s goal`)
+    }
+  }
+
+  await picker.selectOption({ label: 'Space' })
+  await expect(ask).toHaveText(/^Leave space: 4 notes a bar at most\. At most 4 notes in any bar/)
+  await page.keyboard.press('Enter')
+  await expect(line).toHaveText(/^Space: 8 bars, then it stops/)
+  await expect(ask).toHaveCount(0)
+  await page.keyboard.press('Enter') // stopped with nothing played: no take, and the goal again
+  await expect(ask).toBeVisible()
+
+  // Record on a panel that doesn't name the exercise is a free take
+  await page.getByRole('radio', { name: 'Mix' }).check()
+  await groove.getByRole('button', { name: 'Record', exact: true }).click()
+  await expect(line).toHaveText(/^Recording: play over the groove/)
+  await groove.getByRole('button', { name: 'Save take' }).click()
+  await expect(yellow).toHaveText(/^Start Space/) // back on Takes, nothing recorded
+
+  // Play is a warm-up: it checks nothing, and Start waits outlined
+  await groove.getByRole('button', { name: /^Play/ }).click()
+  await expect(line).toHaveText(/^Electro-funk vamp: solo in/)
+  await expect(ask).toBeVisible()
+  await expect(yellow).toHaveCount(0)
+  await groove.getByRole('button', { name: /^Stop/ }).click()
+  await expect(yellow).toHaveText(/^Start Space/)
+  await page.keyboard.press('Enter') // the exercise, though Stop was just pressed
+  await expect(line).toHaveText(/^Space: 8 bars, then it stops/)
+  await page.keyboard.press('Enter')
+
+  await picker.selectOption({ label: 'Free play' })
+  await expect(ask).toHaveCount(0)
+  await expect(yellow).toHaveText(/^Play/)
+  await page.keyboard.press('Enter')
+  await expect(line).toHaveText(/^Electro-funk vamp: solo in/)
 })

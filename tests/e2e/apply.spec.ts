@@ -99,7 +99,7 @@ test('a soloing exercise opens in today’s key and scale, records its run, and 
     'Start audio to solo in E minor pentatonic.',
   )
   await startSound(page)
-  await expect(page.getByTestId('jam-line')).toHaveText(/^Press Record for Three-note solo/)
+  await expect(page.getByTestId('jam-line')).toHaveText(/^Start Three-note solo/)
   await groove.getByLabel('Tempo').fill('140')
   await groove.getByRole('button', { name: 'Record', exact: true }).click()
   await playBars(page, 140, 8, [[64, 67, 69]]) // E, G, A: three notes

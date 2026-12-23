@@ -46,6 +46,17 @@ describe('jamLine', () => {
     expect(jamLine({ ...base, playing: false, scale: 'dorian' })).toBe(
       'Press Play, then solo in F♯ Dorian.',
     )
+    // an exercise's own start (P13-T7), until a warm-up plays
+    const exercise = { ...base, exercise: 'Space' }
+    expect(jamLine({ ...exercise, playing: false })).toBe('Start Space: 8 bars, checked.')
+    expect(jamLine(exercise)).toBe('Soul groove: solo in F♯ minor pentatonic.')
+    // a Today block's Again and Next have the step after a run: the line names it, asking nothing
+    const held = { ...base, playing: false, held: true }
+    expect(jamLine({ ...held, exercise: 'Space' })).toBe('Space: 8 bars, checked.')
+    expect(jamLine(held)).toBe('Solo in F♯ minor pentatonic.')
+    expect(jamLine({ ...held, route: 'comp', run: 'Minor i–iv' })).toBe(
+      'Comp Minor i–iv in F♯ minor.',
+    )
   })
 
   it('says the key and each chord’s scale on a groove that follows its chords (P10-T6)', () => {

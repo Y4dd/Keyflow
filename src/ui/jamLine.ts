@@ -32,6 +32,7 @@ export interface LineState {
   replaying: boolean
   bars: number // an exercise run's length
   blocked?: string // why Play can't start (Jam's chart, P7-T11), said in place of "Press Play"
+  held?: boolean // a Today block's buttons or a question have the step (P13-T6): no command here
 }
 
 /** What is playing, or the one next step. */
@@ -49,7 +50,11 @@ export function jamLine(s: LineState): string {
   if (s.recording) return 'Recording: play over the groove, then Save take.'
   if (s.replaying) return 'Replaying a take over its groove, key and tempo.'
   if (s.blocked && s.running && !s.playing) return s.blocked
-  if (s.exercise && s.running) return `Press Record for ${s.exercise}: ${s.bars} bars, checked.`
+  if (s.held && s.running && !s.playing)
+    return s.exercise
+      ? `${s.exercise}: ${s.bars} bars, checked.`
+      : `${solo[0]!.toUpperCase()}${solo.slice(1)}.`
+  if (s.exercise && s.running && !s.playing) return `Start ${s.exercise}: ${s.bars} bars, checked.`
   if (!s.running) return `Start audio to ${solo}.`
   // the key is said once: by the solo scale, the run, or (Comp's own chords) after the groove
   if (s.playing)

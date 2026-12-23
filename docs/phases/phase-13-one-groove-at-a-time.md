@@ -140,7 +140,7 @@ Today ends an Apply block at its first logged run, about 20 seconds into a block
 - **On the last block Next reads "Finish today"** and goes to Practice. Practice no longer repeats a block's verdict, which also ends P13-T3's leftover overflow.
 - **Known limit:** a run stopped early, or a groove only played along to, starts no buttons before the block's first run; P13-T7 gives the first start its yellow button.
 
-### P13-T7: The yellow button starts the exercise
+### P13-T7: The yellow button starts the exercise [built 2026-12-23, manual check pending]
 **Depends on:** P13-T6. **Model:** Opus.
 
 With an exercise chosen in Jam, the top line says "Press Record", but the yellow button and Enter are Play, which loops the groove and checks nothing. What to do sits behind "?" until the count-in.
@@ -149,6 +149,19 @@ With an exercise chosen in Jam, the top line says "Press Record", but the yellow
 - Free Jam with no exercise is unchanged.
 - **Automated:** e2e: Enter in a Three-note solo block starts the checked run; the goal is on screen before it; free Jam's Enter still plays the groove.
 - **Manual:** one taste step, joined to P13-T6's.
+
+**Built:** `takes.step()` (`src/state/takes.ts`) is the one place that says Enter is the exercise's, and Play, the new Start button and the Enter key all read it. `today.blockIn(route)` is the practice block open there, which is what hides things.
+- **The goal is a few new words per exercise** ("Solo on three notes.", `goal` in `src/practice/exercises.ts`) at prompt size, with the old "?" text under it at result size: that text at prompt size would run to six lines.
+- **Start stands where Again will be,** so the yellow button holds its place through a block. In free Jam the take comes back once one is recorded, and Start moves up beside the Exercise picker; picking an exercise shows its goal again. Old takes wait behind the goal until then.
+- **Enter waits for the verdict and skips Three-note solo's question** in free Jam too, as in a block: before, it started the groove over them.
+- **The groove and key are named where their menus were** ("Electro-funk vamp in D minor"): with the keys dark, nothing else said the key. Comp's blocks hide those two menus too, but keep Chords, Rhythm and the ladder's steps, which are the block's material.
+- **Free play hides nothing:** it's the learner's own time, as with its lit keys (P12-T1).
+- **A block keeps to its own panel:** a free take recorded in a lick block used to switch to Takes, and with the panel chips hidden there would be no way back. It is saved, and shows in free Jam.
+- **An ungraded jam block** (a swing-8 groove, where Answer the groove doesn't run) says what it is in the goal's place, and Play stays yellow.
+- **Record starts the exercise too, from the Takes panel only.** On Mix, Chart or Licks, where nothing names the exercise, it's a free take.
+- **A block takes its exercise with it when it ends.** Left chosen, it would make Enter in free Jam start a rated run nobody asked for. Leaving part way through a run stops it, unrated, as Comp and Licks already did.
+- **After a run in a block the top line asks for nothing** ("Three-note solo: 8 bars, checked."): Again and Next have the step.
+- **Known limit:** in free Jam with an exercise chosen, Enter pressed while bars of a take are being cut as a lick, with nothing in that row focused, starts the exercise and drops the cut.
 
 ### P13-T8: The app opens where today's plan is [done 2026-12-23]
 **Depends on:** none. **Model:** Sonnet.

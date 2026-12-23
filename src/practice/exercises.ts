@@ -45,6 +45,8 @@ export type ExerciseId =
 export interface Exercise {
   id: ExerciseId
   name: string
+  /** The goal in a few words, read from the stand before a run (P13-T7). */
+  goal: string
   /** What it asks, for its "?" (P3-T13), in the learner's words. */
   about: string
 }
@@ -55,38 +57,45 @@ export const EXERCISES: readonly Exercise[] = [
   {
     id: 'three',
     name: 'Three-note solo',
+    goal: 'Solo on three notes.',
     about: `Play your three notes once in the count-in, keys dark, then solo on them for ${B} bars, in any octave, and make it move with rhythm alone.`,
   },
   {
     id: 'rest',
     name: 'Play two, rest two',
+    goal: 'Play two bars, rest two.',
     about: `Play for two bars, then rest for two while the groove answers, twice through the ${B} bars.`,
   },
   {
     id: 'motif',
     name: 'Rhythm motif',
+    goal: 'Keep one rhythm, change the notes.',
     about: `Pick one rhythm and play it in at least ${EXERCISE.motifBars} of the ${B} bars, with different notes each time.`,
   },
   {
     id: 'third',
     name: 'Target the 3rd',
+    goal: 'Land on each chord’s 3rd.',
     about:
       'Land on each chord’s 3rd right as the chord comes in, the note that says major or minor, at 3 changes in 4 or more.',
   },
   {
     id: 'slide',
     name: 'Slide into it',
+    goal: 'Slide in every phrase.',
     about:
       'In every phrase, hold a note and press a chord tone before you let go, so the lead slides into it.',
   },
   {
     id: 'space',
     name: 'Space',
+    goal: `Leave space: ${EXERCISE.maxPerBar} notes a bar at most.`,
     about: `At most ${EXERCISE.maxPerBar} notes in any bar, over at least ${EXERCISE.spaceBars} of the ${B} bars: let the rests speak.`,
   },
   {
     id: 'blue',
     name: 'Blue note',
+    goal: 'Pass through the blue note.',
     about:
       'Use the blue note, the key’s ♭5, on the way between two notes, never as the note you stop on.',
   },
@@ -94,6 +103,7 @@ export const EXERCISES: readonly Exercise[] = [
   {
     id: 'answer',
     name: 'Answer the groove',
+    goal: 'Play each call back.',
     about:
       'The groove plays a short call, then leaves a gap as long: play the call back in it, in any octave, with the keys dark. Each call’s degrees are named after your answer.',
   },

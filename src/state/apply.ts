@@ -65,6 +65,12 @@ export const apply = {
       subs.push(() => groove.setDark(false)) // free Jam after the block shows the saved level
       blockRuns.start()
       subs.push(blockRuns.end)
+      // free Jam after it has no exercise, or its Enter would start a rated run nobody chose (P13-T7)
+      if (opens.route === 'jam' && opens.exercise)
+        subs.push(() => {
+          if (useTakesStore.getState().recording) groove.stop() // left mid-run: unrated, as in Comp
+          takes.setExercise(null)
+        })
     }
     let runs = 0
     const ran = (met: boolean) => {

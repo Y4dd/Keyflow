@@ -671,8 +671,14 @@ strong {
 }
 
 /* Comp's row spaces its items by its gap; Jam's exercise row has none */
-.exercise-row > .day-place {
+.exercise-row > :is(.day-place, button):not(:first-child) {
   margin-left: 24px;
+}
+
+/* as tall as the picker, so the take under it keeps its room */
+.exercise-row > button {
+  height: 36px;
+  padding-block: 0;
 }
 
 .day-note-next {
@@ -1877,6 +1883,12 @@ kbd {
   padding-inline: 12px;
 }
 
+/* A Today block's groove and key, where their pickers stand outside one (P13-T7). */
+.transport-groove {
+  margin: 0;
+  white-space: nowrap;
+}
+
 .transport:has(.transport-peek) .tempo {
   grid-template-columns: max-content minmax(32px, 1fr) 4.6em;
 }
@@ -2157,8 +2169,18 @@ select:disabled,
   line-height: 1.1;
 }
 
-.block-result .take-verdict > strong {
+.block-result .take-verdict > strong,
+.take-ask > strong {
   font-size: var(--prompt-size);
+}
+
+/* the goal, then how to play it */
+.take-ask > strong {
+  display: block;
+  margin-bottom: 8px;
+  font-weight: 650;
+  line-height: 1.1;
+  text-wrap: balance;
 }
 
 /* an instruction read from the stand, where a take's roll no longer needs the room */

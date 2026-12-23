@@ -62,7 +62,8 @@ import { answer } from './answer.ts'
 import { audio, useAudioStore } from './audio.ts'
 import { blockRuns } from './blockRuns.ts'
 import { useCalibrationStore } from './calibration.ts'
-import { groove, grooveOf, jamScale, shownWheels, useGrooveStore } from './groove.ts'
+import { chartBlocker, groove, grooveOf, jamScale, shownWheels, useGrooveStore } from './groove.ts'
+import { routeNow, useShellStore } from './route.ts'
 import { song, useSongStore } from './song.ts'
 import { chartTick, songChart, useSongChartStore } from './songChart.ts'
 import { useSongKeyStore } from './songKey.ts'
@@ -83,6 +84,8 @@ export interface TakesState {
   error: string | null
   /** The soloing exercise Record runs (P4-T2), or null for a free take. */
   exercise: ExerciseId | null
+  /** The exercise was chosen and nothing recorded since: its goal shows in the take's place (P13-T7). */
+  asks: boolean
   /** An exercise run ended and its take is being saved: its verdict comes next. */
   checking: boolean
   /** The last exercise run's verdict, on the take it made. */
@@ -102,6 +105,7 @@ export const useTakesStore = create<TakesState>(() => ({
   selected: null,
   error: null,
   exercise: null,
+  asks: false,
   checking: false,
   result: null,
   saved: 0,
@@ -210,7 +214,11 @@ async function finishRecording() {
         'This take couldn’t be saved in the browser, so it goes when you reload. Export it as .mid to keep it.',
     })
   }
-  set((s) => ({ takes: [{ ...take, id }, ...s.takes].slice(0, TAKE_LIST_LIMIT), selected: id }))
+  set((s) => ({
+    takes: [{ ...take, id }, ...s.takes].slice(0, TAKE_LIST_LIMIT),
+    selected: id,
+    asks: false,
+  }))
   if (run) rate(take, id, run, end, repeat)
 }
 
@@ -337,6 +345,13 @@ function endReplay() {
 
 const DELETE_FAILED = 'That take couldn’t be deleted from the browser, so it’s still here.'
 
+/** The exercise Jam's Record runs: Answer the groove needs 16th swing (P12-T2), else it's a free take. */
+const fitting = () => {
+  const { exercise } = get()
+  const { grooveId } = useGrooveStore.getState()
+  return exercise && exerciseFits(exercise, grooveOf(grooveId)) ? exercise : null
+}
+
 export const takes = {
   /** Reads the saved takes, newest first. */
   async load() {
@@ -361,10 +376,7 @@ export const takes = {
    */
   record(jam = false) {
     if (recording || get().replaying !== null) return
-    const chosen = jam ? get().exercise : null
-    // Answer the groove needs 16th swing (P12-T2): elsewhere Record is a free take
-    const exercise =
-      chosen && exerciseFits(chosen, grooveOf(useGrooveStore.getState().grooveId)) ? chosen : null
+    const exercise = jam ? fitting() : null
     // its gaps are played with the keys dark, a Today block's dark or its own (P12-T2)
     // and Three-note solo's count-in, where you choose your three by ear (P12-T3)
     const darkened =
@@ -556,11 +568,25 @@ export const takes = {
   /** Closes Three-note solo's waiting question, unanswered (P12-T3). */
   unask: () => unask?.(),
 
+  /**
+   * What Enter does for the exercise chosen in Jam's Takes panel (P13-T7), or null while it isn't
+   * the step: starts its run, or skips Three-note solo's question while that waits. Nothing while
+   * the last run's take saves, as its verdict comes next.
+   */
+  step(): (() => void) | null {
+    const { recording, replaying, checking } = get()
+    if (routeNow() !== 'jam' || useShellStore.getState().panel !== 'takes' || !fitting())
+      return null
+    if (recording || replaying !== null || useGrooveStore.getState().playing) return null
+    if (useAudioStore.getState().status !== 'running' || chartBlocker() !== null) return null
+    if (checking) return () => {}
+    return unask ?? (() => takes.record(true))
+  },
   /** Chooses the exercise Record runs (null: a free take). Not while recording. */
   setExercise(exercise: ExerciseId | null) {
     if (recording) return
     unask?.()
-    set({ exercise, result: null, land: null })
+    set({ exercise, asks: exercise !== null, result: null, land: null })
     if (exercise === 'answer') answer.prepare()
   },
 

@@ -36,15 +36,16 @@ import { CALL_TRIES, type CallTry } from '../practice/answer.ts'
 import { answer, useAnswerStore } from '../state/answer.ts'
 import { loadItems, type StoredTake } from '../storage/db.ts'
 import { useAudioStore } from '../state/audio.ts'
-import { grooveOf, useGrooveStore } from '../state/groove.ts'
+import { chartBlocker, grooveOf, useGrooveStore } from '../state/groove.ts'
 import { songTitle } from '../state/song.ts'
-import { canReplay, takes, useTakesStore, type TakesState } from '../state/takes.ts'
+import { canReplay, LAND_QUESTION, takes, useTakesStore, type TakesState } from '../state/takes.ts'
 import { today, useTodayStore } from '../state/today.ts'
 import { cantCut, lastBar, pickBar, type Cut } from '../analysis/phrase.ts'
 import { barAtX, drawRoll, noteLabel, type RollFocus } from './canvas/roll.ts'
 import { LickCut } from './LickCut.tsx'
 import { HelpTip } from './HelpTip.tsx'
 import { TrashIcon } from './icons.tsx'
+import { useDayStep, useExerciseStep } from './useDayStep.ts'
 
 const clock = (ms: number) => {
   const s = Math.round(ms / 1000)
@@ -530,13 +531,15 @@ function TakeView({
   )
 }
 
-const ABOUT_EXERCISES = `An exercise is one goal over ${EXERCISE.bars} bars of the groove: pick one, press Record, and the take is checked against it. Each comes back when it’s due.`
+const ABOUT_EXERCISES = `An exercise is one goal over ${EXERCISE.bars} bars of the groove: pick one and start it, and the take is checked against it. Each comes back when it’s due.`
 
 /**
  * The soloing exercise Record runs (P4-T2), a due one marked; its "?" says what the chosen one
- * asks, since an option can't carry a tip (as Comp's Rhythm).
+ * asks, since an option can't carry a tip (as Comp's Rhythm). A Today block has chosen it already
+ * (P13-T7). `start`: its Start is here, as a take has the room below.
  */
-function ExerciseRow({ recording }: { recording: boolean }) {
+function ExerciseRow({ recording, start }: { recording: boolean; start: boolean }) {
+  const inBlock = useTodayStore((s) => today.blockIn('jam', s) !== null)
   const exercise = useTakesStore((s) => s.exercise)
   const saved = useTakesStore((s) => s.saved)
   const chosen = EXERCISES.find((e) => e.id === exercise)
@@ -559,33 +562,35 @@ function ExerciseRow({ recording }: { recording: boolean }) {
   }, [saved])
   return (
     <div className="exercise-row">
-      <span className="tipped">
-        <label className="field">
-          Exercise
-          <select
-            value={exercise ?? ''}
-            disabled={recording}
-            onChange={(e) => {
-              takes.setExercise((e.target.value || null) as ExerciseId | null)
-              e.currentTarget.blur() // a focused menu takes the computer keys
-            }}
-          >
-            <option value="">Free play</option>
-            {EXERCISES.filter((x) => exerciseFits(x.id, g) || x.id === exercise).map((x) => (
-              <option key={x.id} value={x.id}>
-                {x.name}
-                {due.has(exerciseItem(x.id)) ? ' (due)' : ''}
-              </option>
-            ))}
-          </select>
-        </label>
-        <HelpTip
-          about="Exercise"
-          text={chosen ? `${chosen.name}: ${chosen.about}` : ABOUT_EXERCISES}
-        />
-      </span>
+      {!inBlock && (
+        <span className="tipped">
+          <label className="field">
+            Exercise
+            <select
+              value={exercise ?? ''}
+              disabled={recording}
+              onChange={(e) => {
+                takes.setExercise((e.target.value || null) as ExerciseId | null)
+                e.currentTarget.blur() // a focused menu takes the computer keys
+              }}
+            >
+              <option value="">Free play</option>
+              {EXERCISES.filter((x) => exerciseFits(x.id, g) || x.id === exercise).map((x) => (
+                <option key={x.id} value={x.id}>
+                  {x.name}
+                  {due.has(exerciseItem(x.id)) ? ' (due)' : ''}
+                </option>
+              ))}
+            </select>
+          </label>
+          <HelpTip
+            about="Exercise"
+            text={chosen ? `${chosen.name}: ${chosen.about}` : ABOUT_EXERCISES}
+          />
+        </span>
+      )}
       {/* shortcut: P12-T2's audition of the call's sound and length, removed once one is picked */}
-      {exercise === 'answer' && (
+      {exercise === 'answer' && !inBlock && (
         <label className="field">
           Call
           <select
@@ -605,6 +610,7 @@ function ExerciseRow({ recording }: { recording: boolean }) {
           </select>
         </label>
       )}
+      {start && <StartExercise />}
       <DayPlace route="jam" />
     </div>
   )
@@ -634,27 +640,59 @@ function Verdict({ result, held }: { result: NonNullable<TakesState['result']>; 
 }
 
 /**
- * A Today block after a run (P13-T6), in the take's place and read from the stand: the verdict,
- * with Again and Next beside it. With no verdict (a run stopped early, another exercise picked),
- * what the exercise asks.
+ * Starts the exercise chosen (P13-T7): yellow and Enter's while nothing plays, as a lick's pass is.
+ * Not while Three-note solo's question waits, which the keys answer.
  */
-function BlockResult() {
+function StartExercise() {
+  const exercise = useTakesStore((s) => EXERCISES.find((e) => e.id === s.exercise))
+  const held = useTakesStore((s) => s.checking || s.land === LAND_QUESTION)
+  const busy = useTakesStore((s) => s.recording || s.replaying !== null)
+  const running = useAudioStore((s) => s.status === 'running')
+  const dayStep = useDayStep('jam') // the day's next block, offered in the top line, comes first
+  const step = useExerciseStep() && !dayStep && !held
+  return (
+    exercise && (
+      <button
+        type="button"
+        className={step ? 'primary' : undefined}
+        aria-keyshortcuts={step ? 'Enter' : undefined}
+        disabled={!running || busy || chartBlocker() !== null}
+        onClick={() => takes.record(true)}
+      >
+        Start {exercise.name}
+        {step && <kbd aria-hidden="true">Enter</kbd>}
+      </button>
+    )
+  )
+}
+
+/**
+ * What to do or how it went, in the take's place and read from the stand, with its buttons beside
+ * it: before a run, the exercise's goal and Start (P13-T7); in a Today block after one, the verdict,
+ * Again and Next (P13-T6). A block's jam with no exercise says so.
+ */
+function Ask() {
   const result = useTakesStore((s) => s.result)
   const exercise = useTakesStore((s) => EXERCISES.find((e) => e.id === s.exercise))
+  const block = useTodayStore((s) => today.blockIn('jam', s))
+  const ran = useTodayStore((s) => today.stepIn('takes', s) !== null)
   return (
     <div className="block-result">
       {result ? (
         <Verdict result={result} />
       ) : (
-        <p className="take-goal">
-          {exercise && (
-            <>
-              <strong>{exercise.name}.</strong> {exercise.about}
-            </>
-          )}
+        <p className="take-goal take-ask" data-testid="exercise-ask">
+          <strong>{exercise ? exercise.goal : block?.title}</strong>{' '}
+          {exercise ? exercise.about : block?.why}
         </p>
       )}
-      <BlockStep route="jam" />
+      {ran ? (
+        <BlockStep route="jam" />
+      ) : (
+        <div className="block-step">
+          <StartExercise />
+        </div>
+      )}
     </div>
   )
 }
@@ -668,6 +706,8 @@ export function TakesPanel() {
     recording,
     error,
     exercise,
+    asks,
+    replaying,
     result,
     chosen,
     land,
@@ -681,11 +721,15 @@ export function TakesPanel() {
   const verdict = EXERCISES.find((e) => e.id === result?.exercise)?.name
   // Answer the groove's line after each answer, naming the call (P12-T2)
   const answerLine = useAnswerStore((s) => s.line)
-  const inBlock = useTodayStore((s) => today.stepIn('takes', s) !== null)
+  const inBlock = useTodayStore((s) => today.blockIn('jam', s) !== null)
+  const g = grooveOf(useGrooveStore((s) => s.grooveId))
+  const fits = exercise !== null && exerciseFits(exercise, g)
+  // old takes wait until the exercise has run, and out of a Today block altogether (P13-T7)
+  const ask = inBlock || (asks && fits && replaying === null)
 
   return (
     <section className="card takes" aria-label="Takes" data-testid="takes">
-      <ExerciseRow recording={recording} />
+      <ExerciseRow recording={recording} start={fits && !ask && !recording} />
       {error && <p className="hint">{error}</p>}
       {/* never unmounted, so a run's verdict is announced as it lands; the take shows it */}
       <p className="visually-hidden" aria-live="polite">
@@ -705,8 +749,8 @@ export function TakesPanel() {
             <>{goal.about} Then it stops and checks the take.</>
           )}
         </p>
-      ) : inBlock ? (
-        <BlockResult />
+      ) : ask ? (
+        <Ask />
       ) : !take ? (
         // one span, so the framed line stays one flowing sentence (a flex item each otherwise)
         <p className="blurb takes-empty">

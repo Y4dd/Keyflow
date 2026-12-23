@@ -1,8 +1,8 @@
 import { useAudioStore } from '../state/audio.ts'
 import { useGrooveStore } from '../state/groove.ts'
 import { useLickStore } from '../state/licks.ts'
-import { useShellStore } from '../state/route.ts'
-import { useTakesStore } from '../state/takes.ts'
+import { useRoute, useShellStore } from '../state/route.ts'
+import { takes, useTakesStore } from '../state/takes.ts'
 import { today, useTodayStore } from '../state/today.ts'
 
 /** Re-renders as anything today's says, ready or enter read changes. */
@@ -32,4 +32,14 @@ export function useReady(route: string): boolean {
 export function useDayStep(route: string): boolean {
   useDay()
   return today.enter(route) !== null
+}
+
+/** Whether Enter is the chosen exercise's (takes.step, P13-T7): Play then gives way, as in Licks. */
+export function useExerciseStep(): boolean {
+  useDay()
+  useRoute()
+  useTakesStore((s) => s.exercise)
+  useGrooveStore((s) => s.grooveId)
+  useGrooveStore((s) => s.chart)
+  return takes.step() !== null
 }
