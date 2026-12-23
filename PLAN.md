@@ -92,6 +92,7 @@ Phase 2's entries up to its close are in [`docs/decisions/phase-2.md`](docs/deci
 - 2026-12-22: **A standing critique loop (the user).** The Main Agent keeps critiquing the app, its viability and its UI, and has the changes built, bold ones included. It changes, joins or removes what exists so the path to soloing and comping gets shorter; the pause above still holds for new phases and new features. A theme change stays the user’s call.
 - 2026-12-22: **Critique round 1.** A Today block now lasts until the learner has practised, not until one run is logged (reverses P7-T2’s flow); the yellow button starts an exercise; the app opens on Practice (reverses P2-T12). Hiding Song and the Sound lab waits for P13-T5’s minutes by view. Findings: [the critique](docs/design/critique-2026-12-22.md); tasks P13-T6 to T8.
 - 2026-12-22 (P13-T4): `npm run usage` loads `practice/` curriculum, session, items and grading under plain Node; a test fails if they come to reach `@tonejs/midi` (through `analysis/take.ts`).
+- 2026-12-23: **Tone stays at 15.1.22 with a local patch.** It never disconnects ended oscillators, which put Firefox’s audio clock 6 s behind after a minute of groove. `src/audio/tone/oscillatorLeak.ts` fixes it in the live engine. When a stable Tone has the fix (`Oscillator._cleanUpConnections`), upgrade and delete the file; it throws at load if both are present.
 
 ---
 
