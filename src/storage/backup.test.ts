@@ -102,6 +102,13 @@ describe('backup', () => {
     })
   })
 
+  it('keeps which exercise each take ran, and takes from before they said (P13-T11)', () => {
+    const takes = [{ ...take, exercise: 'space' }, { ...take, exercise: null }, take]
+    const back = JSON.parse(JSON.stringify(toBackup({ ...dump, takes }, 7, now))) as unknown
+    expect(parseBackup(back, 7)).toMatchObject({ takes })
+    expect((parseBackup(back, 7) as { takes: object[] }).takes[2]).toEqual(take)
+  })
+
   // ungraded play came into backups with version 7 (P13-T5)
   it('a file without plays imports, leaving the stored plays be', () => {
     const old: Record<string, unknown> = { ...file(), version: 6 }

@@ -569,6 +569,8 @@ test('the keys follow the song’s chart, and a take over it records, reads the 
   await page.keyboard.press('ArrowRight')
   await expect(record).toHaveText('Record')
   expect((await info(page))!.paused).toBe(true)
+  const note = page.getByTestId('song-note')
+  await expect(note).toBeEmpty()
 
   // F on bar 2's downbeat, B off the beat after it, C on bar 3's (the chart's C again), timed from
   // the take's own first downbeat
@@ -596,12 +598,17 @@ test('the keys follow the song’s chart, and a take over it records, reads the 
   await expect(record).toHaveText('Record')
   expect((await info(page))!.paused).toBe(true)
 
-  // it's in Jam's Takes, read against the chart
-  await page.locator('.topbar').getByRole('link', { name: 'Jam', exact: true }).click()
+  // the top line says where it went (P13-T11): Jam's Takes, where it's read against the chart
+  await expect(note).toHaveText('Your take is in Jam’s Takes.')
+  expect(await note.evaluate((p) => p.scrollWidth <= p.clientWidth)).toBe(true)
+  await expectViewFitsEverywhere(page, 'with the take’s line')
+  await note.getByRole('link', { name: 'Jam’s Takes' }).click()
+  await expect(page).toHaveURL(/#\/jam$/)
   const takes = page.getByTestId('takes')
   await expect(page.getByRole('combobox', { name: 'Take', exact: true })).toContainText(
     'Song: clicks · C major · 100 BPM',
   )
+  await expect(takes.locator('.take-pick optgroup')).toHaveAttribute('label', 'Free takes')
   const roll = takes.locator('.roll-canvas')
   await expect(roll).toHaveAttribute('data-strong', '2')
   await expect(roll).toHaveAttribute('data-chord-tones', '2')

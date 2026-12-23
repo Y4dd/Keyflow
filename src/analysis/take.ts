@@ -66,7 +66,21 @@ export interface Take {
    * key's mode; the tonic is the take's.
    */
   chart?: { text: string; mode: KeyMode }
+  /**
+   * The soloing exercise it ran, by id (P13-T11), or null for a free take. Absent on a take saved
+   * before this, which could be either.
+   */
+  exercise?: string | null
 }
+
+/** How the list groups takes, in its order: 'earlier' ones don't say which they were (P13-T11). */
+export const TAKE_KINDS = ['free', 'earlier', 'exercise'] as const
+export const kindOf = ({ exercise }: Pick<Take, 'exercise'>): (typeof TAKE_KINDS)[number] =>
+  exercise === undefined ? 'earlier' : exercise === null ? 'free' : 'exercise'
+
+/** Free takes first, so runs of an exercise never push one out of sight; else as given. */
+export const byKind = <T extends Pick<Take, 'exercise'>>(takes: readonly T[]): T[] =>
+  TAKE_KINDS.flatMap((k) => takes.filter((t) => kindOf(t) === k))
 
 /** A song take's `grooveId`: no groove has it. */
 export const SONG_TAKE = 'song'
@@ -232,6 +246,8 @@ export function parseTake(raw: unknown): Take | null {
     leadMs: t.leadMs as number | null,
     ...(song && { song }),
     ...(chart && { chart }),
+    // any id: a take outlives its exercise. Unreadable, it's a take that doesn't say
+    ...((t.exercise === null || typeof t.exercise === 'string') && { exercise: t.exercise }),
   }
 }
 

@@ -17,7 +17,7 @@ import { MidiPanel } from './ui/MidiPanel.tsx'
 import { MoreBelow } from './ui/MoreBelow.tsx'
 import { SetupSticker } from './ui/SetupSteps.tsx'
 import { SoundStatus } from './ui/SoundPanel.tsx'
-import { TakesPanel } from './ui/TakesPanel.tsx'
+import { SongNote, TakesPanel } from './ui/TakesPanel.tsx'
 import { Welcome } from './ui/Welcome.tsx'
 
 // A literal false in production builds, so the inspector isn't bundled there.
@@ -106,13 +106,14 @@ function TopBar({ route, inert }: { route: Route | null; inert: boolean }) {
           ))}
         </ul>
       </nav>
-      {/* A view's one line (Jam's, P2-T25); empty, it keeps the right end right. */}
+      {/* A view's one line (Jam's, P2-T25; Song's, P13-T11); empty, it keeps the right end right. */}
       <div className="topbar-line">
         {(route === 'jam' || route === 'comp') && (
           <DayNote route={route}>
             <GrooveNote />
           </DayNote>
         )}
+        {route === 'song' && <SongNote />}
       </div>
       <div className="topbar-end">
         <StopGroove />

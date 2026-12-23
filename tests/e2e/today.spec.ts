@@ -579,6 +579,95 @@ test('an In time Comp block opens at the last day’s tempo, and one good run ea
   await expect(ramp).not.toBeChecked()
 })
 
+// P13-T11: a replay gives back the groove it covered, never over what a block set since.
+test('a replay leaves Comp’s kept tempo and Free play’s groove as the day set them', async ({
+  page,
+}) => {
+  test.setTimeout(90_000)
+  await page.evaluate(async () => {
+    const good = { ms: 800, hintLevel: 0, wrongNotes: 0 }
+    const { record } = (window as DevWindow).__keyflow!.items
+    for (const id of ['chord:D:min:root', 'chord:G:maj:root', 'prog:dorian-vamp:D'])
+      await record(id, 3, good, Date.now() - 2 * 86_400_000)
+    // a minute over another groove, in another key and slower
+    await new Promise<void>((resolve, reject) => {
+      const req = indexedDB.open('keyflow')
+      req.onerror = () => reject(req.error)
+      req.onsuccess = () => {
+        const tx = req.result.transaction('takes', 'readwrite')
+        tx.objectStore('takes').add({
+          format: 1,
+          createdAt: Date.now() - 86_400_000,
+          grooveId: 'neo-soul-drift',
+          tonic: 4,
+          bpm: 70,
+          scale: 'dorian',
+          countIn: false,
+          lengthMs: 60_000,
+          events: [
+            { kind: 'noteOn', note: 64, velocity: 0.5, at: 0 },
+            { kind: 'noteOff', note: 64, at: 200 },
+          ],
+          offsetMs: null,
+          offsetLeadMs: null,
+          leadMs: null,
+          exercise: null,
+        })
+        tx.oncomplete = () => (req.result.close(), resolve())
+        tx.onerror = () => reject(tx.error)
+      }
+    })
+  })
+  await minutes(page, 30)
+  await page.evaluate(() => (window as DevWindow).__keyflow!.flushSettings())
+  await page.reload()
+  await page.waitForFunction(() => (window as DevWindow).__keyflow !== undefined)
+  const groove = page.getByTestId('groove')
+  const tempo = groove.locator('.tempo output')
+  const replay = page.getByRole('button', { name: 'Replay', exact: true })
+  const next = card(page).getByRole('button', { name: /^Next: / })
+
+  // the day waits at Comp while a take replays in Jam, and Next opens it over the replay
+  await openBlock(page, /Comp the Dorian funk vamp in D/)
+  await startSound(page)
+  await expect(tempo).toHaveText('76 BPM')
+  await page.evaluate(() => (location.hash = '#/jam'))
+  await expect(tempo).toHaveText('108 BPM')
+  await replay.click()
+  await expect(tempo).toHaveText('70 BPM')
+  await page.evaluate(() => (location.hash = '#/practice'))
+  await next.click()
+  await expect(page).toHaveURL(/#\/comp$/)
+  await expect(page.getByRole('radio', { name: 'In time', exact: true })).toBeChecked()
+  await expect(groove.getByRole('button', { name: 'Play' })).toBeVisible() // the replay ended
+  await expect(tempo).toHaveText('76 BPM')
+  await expect(page.getByRole('checkbox', { name: 'Ramp tempo' })).toBeChecked()
+  await expect(page.getByTestId('block-groove')).toHaveText('Electro-funk vamp in D minor')
+
+  // inside Free play's jam, the one block that hides no takes, opened as the day opens it
+  await page.evaluate(
+    () =>
+      void (window as DevWindow).__keyflow!.apply({
+        route: 'jam',
+        grooveId: 'electro-funk-vamp',
+        tonic: 2,
+        scale: 'minor pentatonic',
+        exercise: null,
+        lick: null,
+      }),
+  )
+  await expect(page).toHaveURL(/#\/jam$/)
+  const key = groove.getByRole('combobox', { name: /^Key/ })
+  await expect(tempo).toHaveText('108 BPM')
+  await replay.click()
+  await expect(tempo).toHaveText('70 BPM')
+  await expect(key).toHaveValue('4')
+  await page.getByRole('button', { name: 'Stop replay' }).click()
+  await expect(tempo).toHaveText('108 BPM')
+  await expect(key).toHaveValue('2')
+  await expect(groove.getByRole('combobox', { name: 'Groove' })).toHaveValue('electro-funk-vamp')
+})
+
 // The phrase's slow pass and the ramp's start are both 76 BPM, the vamp's own 108. Leaving Jam closes
 // the Licks panel some time after Next opened Comp; `late` holds that back until Comp is set up.
 for (const late of [false, true])

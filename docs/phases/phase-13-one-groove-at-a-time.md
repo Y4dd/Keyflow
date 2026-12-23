@@ -220,7 +220,7 @@ Anyone who has started sound here before lands on Jam, which never mentions the 
   - A top bar tab clicked with the pointer lets go of focus, so Enter is the view's step. Opened by key, it keeps the focus.
 - **Comp's advice:** a missed run's line is chosen only from what kept it from Good: the chords or roots under 7 in 8, or the timing or rhythm under 3 in 4. Leaps never cost a Good, so only a passing run hears about them. The same fix covers a chord shortfall hidden by a lower but passing timing share.
 
-### P13-T11: Day 1's take is there on day 10
+### P13-T11: Day 1's take is there on day 10 [done 2026-12-23]
 **Depends on:** P13-T10. **Model:** Opus.
 
 [Critique round 3](../design/critique-2026-12-23-round-3.md). "Done when" compares a one-minute take from day 1 with one from day 10, but the first drops off the list within days.
@@ -231,6 +231,14 @@ Anyone who has started sound here before lands on Jam, which never mentions the 
 - **Song says where its take went,** with a way to it.
 - **Automated:** a free take followed by 21 exercise takes is listed, dated and replays after a reload; the same for takes with no exercise recorded; the time advances while recording; Jam's settings return after a replay stops or ends; a backup round trip keeps the new field.
 - **Manual:** none.
+
+**Built:** a take's optional `exercise` is the exercise's id, null for a free take, and absent on takes saved before this. `parseTake` keeps it, and drops one it can't read rather than the take, so one odd row can't reject a backup.
+- **The list** has no limit. It is grouped: free takes, then "Earlier takes, free or an exercise" for those that don't say, then exercise runs, the newest first in each. Jam opens on the first, so on day 10 that is your newest free take and not the last exercise run. A day 1 take recorded before this ships is an earlier one, found by its date and its length. After a run, its own take still shows with the verdict.
+- **Every take loads at start,** notes and all: 200 takes of 500 events read in about 60 ms and 1,000 in 0.3 s, in both browsers. The `shortcut:` in `src/storage/db.ts` says when to read the notes on demand.
+- **The label** starts with the date in place of the weekday, with no year. It has to show whole beside Save as lick's row at 1280, so an exercise's run names the exercise and the groove but not the key and tempo, and that row's gaps went from 16 to 12 px.
+- **The time** shows in the Takes panel whenever a free take records, not only the first, and matches the length the take is listed with (the count-in included). An exercise's run keeps its goal there, as its length is fixed. Comp, Song and Jam's other panels show no time.
+- **After a replay** Jam gets its groove, key, tempo, scale, count-in and Loop back, and your chart its own key, as the groove stops. That is before a Today block sets its own, so a block's groove and Comp's kept tempo are safe. What you set during a replay stays, except a scale picked for the take's groove when Jam's is another. A replay still plays on into another view, as before, so Comp's Chords menu now stops it before it reads the groove and key.
+- **Song's line** is in the top bar, which was empty there: "Your take is in Jam's Takes.", its link opening that take. It stays until the next recording over a song.
 
 ### P13-T12: Learn opens on this groove
 **Depends on:** P13-T10. **Model:** Opus.

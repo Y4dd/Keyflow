@@ -20,7 +20,7 @@ import {
   type Suggestion,
   type TakeStats,
 } from '../analysis/stats.ts'
-import { takeToMidi, timelineOf, type Take } from '../analysis/take.ts'
+import { kindOf, TAKE_KINDS, takeToMidi, timelineOf, type Take } from '../analysis/take.ts'
 import type { Chart } from '../grooves/chart.ts'
 import { pc } from '../music/harmony.ts'
 import { GROOVES } from '../grooves/library.ts'
@@ -52,12 +52,34 @@ const clock = (ms: number) => {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 }
 
-const when = (t: number) =>
-  new Date(t).toLocaleString(undefined, {
-    weekday: 'short',
-    hour: '2-digit',
-    minute: '2-digit',
-  })
+// one formatter: making one for each of hundreds of takes is slow
+// shortcut: no year; add it once takes a year apart are listed.
+const WHEN = new Intl.DateTimeFormat(undefined, {
+  day: 'numeric',
+  month: 'short',
+  hour: '2-digit',
+  minute: '2-digit',
+})
+
+const KIND_LABELS = {
+  free: 'Free takes',
+  earlier: 'Earlier takes, free or an exercise',
+  exercise: 'Exercise runs',
+}
+
+/**
+ * "21 Dec, 18:04 · 1:00 · Electro-funk vamp · D minor · 108 BPM", or an exercise's run: "… · 0:20 ·
+ * Space · Electro-funk vamp", as both show whole beside Save as lick's row at 1280.
+ */
+const takeLabel = (t: Take) =>
+  [
+    // a time no Date holds (a damaged backup's) would throw, and take the whole list with it
+    Math.abs(t.createdAt) <= 8.64e15 ? WHEN.format(t.createdAt) : 'No date',
+    clock(t.lengthMs),
+    ...(t.exercise
+      ? [EXERCISES.find((e) => e.id === t.exercise)?.name ?? 'Exercise', grooveName(t)]
+      : [grooveName(t), keyOf(t), `${Math.round(t.bpm)} BPM`]),
+  ].join(' · ')
 
 // shortcut: a take whose groove was removed from the app shows the first groove's key mode (none
 // exists yet); store the groove's name and mode in the take if one does.
@@ -360,14 +382,28 @@ function TakeView({
   list,
   take,
   running,
-  recording,
 }: {
   list: readonly StoredTake[]
   take: StoredTake
   running: boolean
-  recording: boolean
 }) {
   const a = useMemo(() => analyse(take), [take])
+  // hundreds of options, kept while a drag over the roll renders this again and again
+  const options = useMemo(
+    () =>
+      TAKE_KINDS.map((kind) => [kind, list.filter((t) => kindOf(t) === kind)] as const)
+        .filter(([, of]) => of.length > 0)
+        .map(([kind, of]) => (
+          <optgroup key={kind} label={KIND_LABELS[kind]}>
+            {of.map((t) => (
+              <option key={t.id} value={t.id}>
+                {takeLabel(t)}
+              </option>
+            ))}
+          </optgroup>
+        )),
+    [list],
+  )
   const state = useRef<RollState>({ focus: null, cut: null })
   // Save as lick (P6-T5): the bars chosen, for this take, and the line saying how it went.
   const [cut, setCut] = useState<Cut | null>(null)
@@ -405,12 +441,7 @@ function TakeView({
         <label className="take-pick">
           Take
           <select value={take.id} onChange={(e) => takes.select(Number(e.target.value))}>
-            {list.map((t) => (
-              <option key={t.id} value={t.id}>
-                {grooveName(t)} · {keyOf(t)} · {Math.round(t.bpm)} BPM · {clock(t.lengthMs)} ·{' '}
-                {when(t.createdAt)}
-              </option>
-            ))}
+            {options}
           </select>
         </label>
         {asking === take.id ? (
@@ -435,7 +466,6 @@ function TakeView({
             <button
               type="button"
               className="remove"
-              disabled={recording}
               onClick={() => {
                 closeAsk()
                 void takes.remove(take.id)
@@ -458,7 +488,7 @@ function TakeView({
           <>
             <button
               type="button"
-              disabled={!running || recording || !canReplay(take)}
+              disabled={!running || !canReplay(take)}
               title={
                 !canReplay(take)
                   ? take.song
@@ -485,7 +515,7 @@ function TakeView({
             </button>
             <button
               type="button"
-              disabled={recording || cantSave !== null}
+              disabled={cantSave !== null}
               title={cantSave ?? 'Pick bars of this take to learn as a lick, in every key.'}
               onClick={() => {
                 setSaid(null)
@@ -503,7 +533,7 @@ function TakeView({
               ref={deleteRef}
               className="remove"
               aria-label="Delete this take"
-              disabled={recording || isReplaying}
+              disabled={isReplaying}
               // Enter held through an answer repeats onto this pill once it has focus again: not a new ask
               onKeyDown={(e) => e.key === 'Enter' && e.repeat && e.preventDefault()}
               onClick={(e) => {
@@ -697,6 +727,46 @@ function Ask() {
   )
 }
 
+/**
+ * A free take's time while it records (P13-T11), read from the stand, in the take's place: the
+ * length it will be listed with. An exercise's run is as long as its bars, so it shows its goal.
+ */
+function TakeTime() {
+  const [time, setTime] = useState(clock(0))
+  useEffect(() => {
+    const timer = window.setInterval(() => setTime(clock(takes.elapsed() ?? 0)), 200)
+    return () => window.clearInterval(timer)
+  }, [])
+  return (
+    <div className="block-result">
+      <p className="take-goal take-ask">
+        <strong role="timer" aria-label="Recording time" data-testid="take-time">
+          {time}
+        </strong>{' '}
+        The take lands here once it’s saved.
+      </p>
+    </div>
+  )
+}
+
+/** Song's line in the top bar (P13-T11): where the take just recorded there went. */
+export function SongNote() {
+  const id = useTakesStore((s) => s.takes.find((t) => t.id === s.songTake)?.id)
+  return (
+    <p className="jam-line" role="status" data-testid="song-note">
+      {id !== undefined && (
+        <>
+          Your take is in{' '}
+          <a href="#/jam" onClick={() => takes.select(id)}>
+            Jam’s Takes
+          </a>
+          .
+        </>
+      )}
+    </p>
+  )
+}
+
 /** Saved takes: pick one to see its piano roll, replay it over its groove, or export it. No tab:
  *  Jam's Takes · Mix chips name the panel (P2-T25). */
 export function TakesPanel() {
@@ -749,6 +819,8 @@ export function TakesPanel() {
             <>{goal.about} Then it stops and checks the take.</>
           )}
         </p>
+      ) : recording ? (
+        <TakeTime />
       ) : ask ? (
         <Ask />
       ) : !take ? (
@@ -761,7 +833,7 @@ export function TakesPanel() {
           </span>
         </p>
       ) : (
-        <TakeView list={list} take={take} running={running} recording={recording} />
+        <TakeView list={list} take={take} running={running} />
       )}
     </section>
   )

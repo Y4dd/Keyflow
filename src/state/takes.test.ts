@@ -1,0 +1,227 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { SONG_TAKE, TAKE_FORMAT, type Take } from '../analysis/take.ts'
+
+// A replay gives Jam back what it put the take's own over (P13-T11), however it ends, less what
+// was set meanwhile. Today's blocks set their groove just after stopping one, so the order counts.
+const tempos: number[] = []
+let starts = true // whether the player has sound to start
+const player = { play: () => 1, stop: () => {}, update: () => {}, ticks: () => 0 }
+const engine = {
+  state: () => (starts ? 'running' : 'suspended'),
+  groove: () => player,
+  setTempo: (bpm: number) => tempos.push(bpm),
+  setSoloScale: () => {},
+  clock: () => ({ contextTime: 1, performanceTime: 0, outputTimestampLeadMs: null }),
+}
+vi.mock('./audio.ts', () => ({
+  audio: { engine: () => engine, start: async () => {} },
+  useAudioStore: {
+    getState: () => ({ layout: { split: false }, status: 'running' }),
+    subscribe: () => () => {},
+  },
+}))
+let stored: (Take & { id: number })[] = []
+vi.mock('../storage/db.ts', () => ({
+  loadTakes: async () => stored,
+  deleteTake: async () => {},
+  loadItems: async () => [],
+}))
+vi.mock('./route.ts', () => ({ routeNow: () => 'jam', useShellStore: { getState: () => ({}) } }))
+vi.mock('./answer.ts', () => ({ answer: {} }))
+const SONG = { name: 'clicks.wav', duration: 8 }
+vi.mock('./song.ts', () => ({
+  song: {
+    setRate: () => {},
+    // as song.ts: a pass stops the groove before it starts; this one then doesn't start
+    playPass: async () => {
+      groove.stop()
+      return false
+    },
+  },
+  useSongStore: { getState: () => ({ ...SONG, status: 'ready' }), subscribe: () => {} },
+}))
+vi.mock('./songChart.ts', () => ({ chartTick: () => 0, songChart: {}, useSongChartStore: {} }))
+vi.mock('./songKey.ts', () => ({ useSongKeyStore: {} }))
+vi.mock('./songTempo.ts', () => ({ useSongTempoStore: { subscribe: () => {} } }))
+vi.stubGlobal('window', { setTimeout: () => 0, clearTimeout: () => {} })
+const { groove, useGrooveStore } = await import('./groove.ts')
+const { takes, useTakesStore } = await import('./takes.ts')
+const { CHART_ID } = await import('../grooves/chart.ts')
+
+const VAMP = 'electro-funk-vamp' // D minor, 108 BPM
+const SOUL = 'neo-soul-drift'
+const take = (id: number, more: Partial<Take> = {}): Take & { id: number } => ({
+  id,
+  format: TAKE_FORMAT,
+  createdAt: id,
+  grooveId: VAMP,
+  tonic: 2,
+  bpm: 100,
+  scale: 'minor pentatonic',
+  countIn: true,
+  lengthMs: 5000,
+  events: [{ kind: 'noteOn', note: 62, velocity: 0.5, at: 0 }],
+  offsetMs: null,
+  offsetLeadMs: null,
+  leadMs: null,
+  ...more,
+})
+const jam = () => {
+  const { grooveId, tonic, bpm, scale, chordScales, countIn, loop, chart } =
+    useGrooveStore.getState()
+  return { grooveId, tonic, bpm, scale, chordScales, countIn, loop, chart }
+}
+
+let before: ReturnType<typeof jam>
+beforeEach(async () => {
+  starts = true
+  groove.stop()
+  stored = [
+    take(3, { exercise: 'space' }),
+    take(2, { bpm: 90, countIn: false }),
+    take(1, { exercise: null }),
+  ]
+  useTakesStore.setState({ takes: [], selected: null })
+  await takes.load()
+  groove.setGroove(SOUL)
+  groove.setTonic(4)
+  groove.setBpm(70)
+  groove.setCountIn(false)
+  groove.setLoop(false)
+  before = jam()
+})
+
+describe('a replay', () => {
+  it('gives Jam back its settings, and the engine its tempo, as it stops', () => {
+    takes.replay(3)
+    expect(jam()).toMatchObject({ grooveId: VAMP, tonic: 2, bpm: 100, countIn: true, loop: true })
+    tempos.length = 0
+    takes.stopReplay()
+    expect(useTakesStore.getState().replaying).toBeNull()
+    expect(jam()).toEqual(before)
+    expect(tempos).toEqual([70])
+  })
+
+  it('gives them back once, so a choice made after it stays', () => {
+    takes.replay(3)
+    groove.stop()
+    groove.setGroove(VAMP)
+    groove.play()
+    groove.stop()
+    expect(jam()).toMatchObject({ grooveId: VAMP, bpm: 108 })
+  })
+
+  it('gives back Jam’s own after another replay replaces it', () => {
+    takes.replay(3)
+    takes.replay(2)
+    expect(useTakesStore.getState().replaying).toBe(2)
+    expect(jam()).toMatchObject({ grooveId: VAMP, bpm: 90, countIn: false, loop: true })
+    groove.stop()
+    expect(jam()).toEqual(before)
+  })
+
+  it('gives them back when a take over a song replaces it, the engine’s tempo too', async () => {
+    const ref = { ...SONG, at: 0, rate: 1, startTick: 0, chart: '', mode: 'major' } as const
+    stored = [take(9, { grooveId: SONG_TAKE, song: ref })]
+    await takes.load()
+    takes.replay(3)
+    takes.replay(9)
+    expect(jam()).toEqual(before)
+    expect(tempos.at(-1)).toBe(70)
+  })
+
+  it('gives them back when sound stops under it', () => {
+    takes.replay(3)
+    useGrooveStore.setState({ playing: false, hear: false }) // groove.ts, on the audio's status
+    expect(useTakesStore.getState().replaying).toBeNull()
+    expect(jam()).toEqual(before)
+  })
+
+  it('changes nothing when it can’t start', () => {
+    starts = false
+    takes.replay(3)
+    expect(useTakesStore.getState().replaying).toBeNull()
+    expect(jam()).toEqual(before)
+  })
+
+  it('never undoes a block that opens over it', () => {
+    takes.replay(3)
+    // apply.open's order: the groove stops, then the block's groove, key and ramp go on
+    groove.stop()
+    groove.setGroove(VAMP)
+    groove.setProg('dorian-vamp', 2)
+    groove.setRamp(true, 81)
+    expect(jam()).toMatchObject({ grooveId: VAMP, tonic: 2, bpm: 81 })
+    groove.stop()
+    expect(jam()).toMatchObject({ grooveId: VAMP, tonic: 2, bpm: 81 })
+    groove.setProg(null)
+  })
+
+  it('keeps the Loop and Count-in set during it', () => {
+    takes.replay(3)
+    groove.setCountIn(false)
+    groove.setCountIn(true) // Jam's was off: on is the choice now, though the take's was on too
+    groove.setLoop(false)
+    groove.setLoop(true)
+    groove.stop()
+    expect(jam()).toEqual({ ...before, countIn: true, loop: true })
+  })
+
+  it('keeps a groove set during it whole, whatever it shares with the take’s', () => {
+    takes.replay(3)
+    groove.setGroove(VAMP) // its own 108: only the tempo differs from the take's
+    groove.stop()
+    expect(jam()).toMatchObject({
+      grooveId: VAMP,
+      tonic: 2,
+      bpm: 108,
+      countIn: false,
+      loop: false,
+    })
+  })
+
+  it('keeps a scale picked during it only over Jam’s own groove', () => {
+    takes.replay(3)
+    groove.setScale('minor blues')
+    groove.stop()
+    expect(jam()).toEqual(before) // picked for the take's groove, which has gone
+
+    groove.setGroove(VAMP)
+    takes.replay(3)
+    groove.setScale('minor blues')
+    groove.stop()
+    expect(jam()).toMatchObject({
+      grooveId: VAMP,
+      bpm: 108,
+      scale: 'minor blues',
+      chordScales: false,
+    })
+  })
+
+  it('over your chart gives the chart’s own key back', () => {
+    groove.setChart({ ...before.chart, text: '| Am7 | D7 |', tonic: 0, mode: 'major' })
+    const { chart } = useGrooveStore.getState()
+    stored = [take(9, { grooveId: CHART_ID, tonic: 9, chart: { text: chart.text, mode: 'minor' } })]
+    return takes.load().then(() => {
+      takes.replay(9)
+      expect(jam()).toMatchObject({ grooveId: CHART_ID, chart: { tonic: 9, mode: 'minor' } })
+      groove.stop()
+      expect(jam()).toEqual({ ...before, chart })
+    })
+  })
+})
+
+describe('the list', () => {
+  it('holds every take, free ones first, and deleting shows the next in it', async () => {
+    const ids = () => useTakesStore.getState().takes.map((t) => t.id)
+    stored = Array.from({ length: 60 }, (_, i) => take(62 - i, { exercise: 'space' }))
+    stored.push(take(2), take(1, { exercise: null }))
+    useTakesStore.setState({ takes: [] })
+    await takes.load()
+    expect(ids()).toEqual([1, 2, ...Array.from({ length: 60 }, (_, i) => 62 - i)])
+    takes.select(1)
+    await takes.remove(1)
+    expect(useTakesStore.getState()).toMatchObject({ selected: 2 })
+    expect(ids()).toHaveLength(61)
+  })
+})

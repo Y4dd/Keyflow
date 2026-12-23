@@ -3,6 +3,7 @@ import { Midi } from '@tonejs/midi'
 import { createSimPlayer, type SimClock } from '../input/sim/player.ts'
 import type { InputEvent } from '../input/types.ts'
 import {
+  byKind,
   createTakeRecorder,
   msAt,
   parseTake,
@@ -214,6 +215,27 @@ describe('parseTake', () => {
       { kind: 'noteOn', note: 60, velocity: 0.5, at: 0 },
       { kind: 'bend', semitones: 1, at: 3 },
     ])
+  })
+})
+
+describe('the exercise a take ran (P13-T11)', () => {
+  it('is kept, and a take that doesn’t say or can’t be read still loads', () => {
+    for (const exercise of ['space', 'one since removed', null])
+      expect(parseTake({ ...take([]), exercise })).toEqual({ ...take([]), exercise })
+    expect(parseTake({ ...take([]), exercise: 3 })).toEqual(take([]))
+    expect('exercise' in parseTake(take([]))!).toBe(false)
+  })
+
+  it('lists free takes first, then those that don’t say, each kind as given', () => {
+    const takes = [
+      { id: 6, exercise: 'space' },
+      { id: 5, exercise: null },
+      { id: 4, exercise: 'third' },
+      { id: 3, exercise: null },
+      { id: 2 },
+      { id: 1 },
+    ]
+    expect(byKind(takes).map((t) => t.id)).toEqual([5, 3, 2, 1, 6, 4])
   })
 })
 

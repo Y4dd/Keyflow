@@ -146,7 +146,26 @@ test('an exercise run is checked at its end, shown and rated; one stopped early 
   await groove.getByRole('button', { name: 'Record', exact: true }).click()
   await expect(page.getByTestId('jam-line')).toHaveText(/^Recording: play over the groove/)
   expect(await page.evaluate(() => (window as DevWindow).__keyflow!.groove.runOrigin())).toBeNull()
+  await page.evaluate(() =>
+    (window as DevWindow).__keyflow!.inject([
+      { kind: 'noteOn', note: 62, velocity: 0.6, at: 0 },
+      { kind: 'noteOff', note: 62, at: 150 },
+    ]),
+  )
   await groove.getByRole('button', { name: 'Save take' }).click()
+
+  // P13-T11: each take was saved with what it ran, the early-stopped one too, and the free one
+  // leads the list, though it isn't the only one from today
+  await page.evaluate(() => (location.hash = '#/jam'))
+  await page.reload()
+  const options = (group: string) =>
+    takes.getByRole('combobox', { name: 'Take' }).locator(`optgroup[label="${group}"] option`)
+  await expect(options('Free takes')).toHaveCount(1)
+  await expect(options('Exercise runs')).toHaveText([
+    / · Three-note solo · /,
+    / · Space · /,
+    / · Space · /,
+  ])
 })
 
 /** Where the roll, the verdict and the stats sit, and the verdict's size. */

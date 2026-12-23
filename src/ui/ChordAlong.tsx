@@ -516,6 +516,8 @@ function RunRow() {
             disabled={locked}
             onChange={(e) => {
               const id = e.target.value || null
+              // a run starts from Play; first, as a replay's end gives Jam its groove and key back
+              if (useGrooveStore.getState().playing) groove.stop()
               const { grooveId, tonic: now } = useGrooveStore.getState()
               // a shaped run opens over a jazz groove (P10-T7 audit), in the transport's key
               const shaped = PROGRESSIONS.find((p) => p.id === id)

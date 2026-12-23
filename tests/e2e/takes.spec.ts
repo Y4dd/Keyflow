@@ -483,3 +483,206 @@ test('the empty Takes card frames the room the first take will fill', async ({ p
   expect(await empty.evaluate((e) => getComputedStyle(e).borderTopStyle)).toBe('dashed')
   await expectViewFitsEverywhere(page, 'with no takes')
 })
+
+// P13-T11: a take from day 1 is still there on day 10.
+
+/** Writes takes straight to the store, oldest first, as the app saves them. */
+const seedTakes = (page: Page, takes: Record<string, unknown>[]) =>
+  page.evaluate(
+    (rows) =>
+      new Promise<void>((resolve, reject) => {
+        const req = indexedDB.open('keyflow')
+        req.onerror = () => reject(req.error)
+        req.onsuccess = () => {
+          const tx = req.result.transaction('takes', 'readwrite')
+          for (const t of rows) tx.objectStore('takes').add(t)
+          tx.oncomplete = () => (req.result.close(), resolve())
+          tx.onerror = () => reject(tx.error)
+        }
+      }),
+    takes,
+  )
+
+const DAY_1 = new Date(2026, 11, 14, 18, 4) // a Monday
+const later = (days: number, min = 0) => DAY_1.getTime() + days * 86_400_000 + min * 60_000
+const saved = (createdAt: number, more: Record<string, unknown> = {}) => ({
+  format: 1,
+  createdAt,
+  grooveId: 'electro-funk-vamp',
+  tonic: 2,
+  bpm: 108,
+  scale: 'minor pentatonic',
+  countIn: false,
+  lengthMs: 20_000,
+  events: [
+    { kind: 'noteOn', note: 62, velocity: 0.6, at: 100 },
+    { kind: 'noteOff', note: 62, at: 300 },
+  ],
+  offsetMs: null,
+  offsetLeadMs: null,
+  leadMs: null,
+  ...more,
+})
+const DAY_1_TAKE = saved(DAY_1.getTime(), {
+  lengthMs: 1500,
+  events: [
+    { kind: 'noteOn', note: 64, velocity: 0.6, at: 100 },
+    { kind: 'noteOff', note: 64, at: 300 },
+    { kind: 'noteOn', note: 67, velocity: 0.6, at: 500 },
+    { kind: 'noteOff', note: 67, at: 900 },
+  ],
+})
+
+for (const [say, day1, runs] of [
+  ['which exercise they ran', { exercise: null }, { exercise: 'space' }],
+  ['nothing of it, from before P13-T11', {}, {}],
+] as const)
+  test(`a free take followed by 21 runs that say ${say} is listed, dated, and replays`, async ({
+    page,
+  }) => {
+    await open(page)
+    await seedTakes(page, [
+      { ...DAY_1_TAKE, ...day1 },
+      // the oldest with a time no date holds, as a damaged backup's could be: listed all the same
+      ...Array.from({ length: 21 }, (_, i) => saved(i === 0 ? 1e17 : later(7, i), runs)),
+    ])
+    await page.reload()
+    await openTakes(page)
+    const takes = page.getByTestId('takes')
+    await expect(takeOptions(page)).toHaveCount(22)
+    // found by its length; its day and month, in the browser's own words, tell two Mondays apart
+    const first = takeOptions(page).filter({ hasText: ' · 0:02 · ' })
+    await expect(first).toHaveCount(1)
+    const parts = await page.evaluate((t) => {
+      const f = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short' })
+      return f.formatToParts(t).flatMap((p) => (p.type === 'literal' ? [] : [p.value]))
+    }, DAY_1.getTime())
+    for (const p of parts) await expect(first).toContainText(p)
+    await expect(first).not.toContainText('Space')
+
+    const picker = page.getByRole('combobox', { name: 'Take', exact: true })
+    const groups = picker.locator('optgroup')
+    if ('exercise' in day1) {
+      // the free take leads the list and shows, though 21 runs came after it
+      await expect(groups.first()).toHaveAttribute('label', 'Free takes')
+      await expect(groups.first().locator('option')).toHaveCount(1)
+      await expect(groups.last().locator('option').first()).toContainText(' · 0:20 · Space · ')
+      await expect(takes.locator('.roll-canvas')).toHaveAccessibleName(/^Piano roll: 2 notes/)
+    } else {
+      await expect(groups).toHaveCount(1)
+      await expect(groups).toHaveAttribute('label', 'Earlier takes, free or an exercise')
+      await picker.selectOption(await first.getAttribute('value'))
+    }
+    await expect(takes.locator('.roll-canvas')).toHaveAccessibleName(/^Piano roll: 2 notes/)
+
+    await startSound(page)
+    await page.evaluate(() => {
+      const w = window as DevWindow
+      w.__heard = []
+      w.__keyflow!.subscribe((e) => w.__heard!.push({ ...e }))
+    })
+    await takes.getByRole('button', { name: 'Replay', exact: true }).click()
+    await expect(takes.getByRole('button', { name: 'Stop replay' })).toBeVisible()
+    await expect(takes.getByRole('button', { name: 'Replay', exact: true })).toBeVisible({
+      timeout: 10_000,
+    })
+    const heard = await page.evaluate(() => (window as DevWindow).__heard!)
+    expect(heard.map((e) => `${e.kind} ${e.note}`)).toEqual([
+      'noteOn 64',
+      'noteOff 64',
+      'noteOn 67',
+      'noteOff 67',
+    ])
+    await expectViewFitsEverywhere(page, 'with a long take list')
+  })
+
+test('the time passes while a take records, the first one too, and is the length it’s listed with', async ({
+  page,
+}) => {
+  await open(page)
+  await startSound(page)
+  const takes = page.getByTestId('takes')
+  const groove = page.getByTestId('groove')
+  const time = takes.getByTestId('take-time')
+  for (const n of [1, 2]) {
+    await groove.getByRole('button', { name: 'Record', exact: true }).click()
+    await expect(takes).not.toContainText('No takes yet')
+    await expect(time).toHaveText('0:01')
+    await expect(time).toHaveText('0:03')
+    if (n === 1) await expectViewFitsEverywhere(page, 'recording')
+    await page.evaluate(() =>
+      (window as DevWindow).__keyflow!.inject([
+        { kind: 'noteOn', note: 62, velocity: 0.8, at: 0 },
+        { kind: 'noteOff', note: 62, at: 50 },
+      ]),
+    )
+    const [m, s] = (await time.textContent())!.split(':').map(Number) as [number, number]
+    await groove.getByRole('button', { name: 'Save take' }).click()
+    await expect(time).toHaveCount(0)
+    await expect(takeOptions(page)).toHaveCount(n)
+    const { lengthMs } = (await storedTakes(page)).at(-1)!
+    expect(lengthMs / 1000).toBeGreaterThan(m * 60 + s - 1)
+    expect(await takeOptions(page).first().textContent()).toContain(
+      ` · 0:0${Math.round(lengthMs / 1000)} · `,
+    )
+  }
+})
+
+for (const how of ['stops', 'ends', 'plays on into another view'] as const)
+  test(`Jam has its groove, key, tempo, scale, count-in and loop back once a replay ${how}`, async ({
+    page,
+  }) => {
+    await open(page)
+    await seedTakes(page, [{ ...DAY_1_TAKE, countIn: true, lengthMs: 4000, exercise: null }])
+    await page.reload()
+    await openTakes(page)
+    await startSound(page)
+    const groove = page.getByTestId('groove')
+    await groove.getByRole('combobox', { name: 'Groove' }).selectOption({ label: 'Neo-soul drift' })
+    await groove.getByRole('combobox', { name: /^Key/ }).selectOption({ label: 'E minor' })
+    await groove.getByRole('slider').fill('70')
+    await options(page)
+    await groove.getByRole('combobox', { name: 'Scale' }).selectOption({ label: 'Dorian' })
+    await groove.getByLabel('Count-in', { exact: true }).uncheck()
+    await groove.getByLabel('Loop', { exact: true }).uncheck()
+    const settings = async () => ({
+      groove: await groove.getByRole('combobox', { name: 'Groove' }).inputValue(),
+      key: await groove.getByRole('combobox', { name: /^Key/ }).inputValue(),
+      tempo: await groove.locator('.tempo output').textContent(),
+      scale: await groove.getByRole('combobox', { name: 'Scale' }).inputValue(),
+      countIn: await groove.getByLabel('Count-in', { exact: true }).isChecked(),
+      loop: await groove.getByLabel('Loop', { exact: true }).isChecked(),
+    })
+    const jam = await settings()
+    expect(jam).toEqual({
+      groove: 'neo-soul-drift',
+      key: '4',
+      tempo: '70 BPM',
+      scale: 'dorian',
+      countIn: false,
+      loop: false,
+    })
+
+    const takes = page.getByTestId('takes')
+    await takes.getByRole('button', { name: 'Replay', exact: true }).click()
+    await expect(groove.locator('.tempo output')).toHaveText('108 BPM')
+    await options(page)
+    expect(await settings()).toMatchObject({ groove: 'electro-funk-vamp', key: '2', loop: true })
+    if (how === 'stops') await takes.getByRole('button', { name: 'Stop replay' }).click()
+    if (how === 'plays on into another view') {
+      // Comp's Chords pick stops it, and runs over Jam's groove, not the take's
+      await page.evaluate(() => (location.hash = '#/comp'))
+      await expect(groove.getByRole('button', { name: 'Stop' })).toBeVisible()
+      await page
+        .getByRole('combobox', { name: 'Chords', exact: true })
+        .selectOption({ label: 'Minor ii–V–i in shells' }) // over a jazz groove, in Jam's key
+      await expect(groove.getByRole('button', { name: 'Play' })).toBeVisible()
+      await expect(groove.getByRole('combobox', { name: /^Key/ })).toHaveValue('4')
+      return
+    }
+    await expect(takes.getByRole('button', { name: 'Replay', exact: true })).toBeVisible({
+      timeout: 10_000,
+    })
+    await options(page)
+    expect(await settings()).toEqual(jam)
+  })

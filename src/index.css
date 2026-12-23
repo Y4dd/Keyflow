@@ -2112,15 +2112,15 @@ select:disabled,
   display: flex;
   flex: none;
   align-items: center;
-  gap: 16px;
+  gap: 12px;
 }
 
 .lick-cut > button {
   flex: none;
 }
 
-/* shortcut: 11ch fits the longest groove name's label at 1280 with about 20px to spare; a longer
-   groove name or take label needs the select's label shortened instead */
+/* shortcut: 11ch and the 12px gaps fit the longest take label at 1280 (ten minutes in C♯ minor over
+   the Electro-funk vamp) with 4px to spare; a longer one needs the label shortened instead */
 .lick-cut input[type='text'] {
   width: 11ch;
 }
@@ -2218,6 +2218,11 @@ select:disabled,
   font-weight: 650;
   line-height: 1.1;
   text-wrap: balance;
+}
+
+/* a take's time as it records: its digits hold still */
+.take-ask > [role='timer'] {
+  font-variant-numeric: tabular-nums;
 }
 
 /* an instruction read from the stand, where a take's roll no longer needs the room */

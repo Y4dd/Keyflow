@@ -26,16 +26,16 @@ const at = (step: number, bar = 0) => ms(tick(step) + bar * 768)
 
 const dump = (page: Page) => page.evaluate(() => (window as DevWindow).__keyflow!.dump())
 
-// Pinned to the label CI failed on as 1px short; on Windows Firefox it is 0.00003px (selectClips).
-const CREATED = new Date(2026, 11, 8, 2, 33).getTime() // "Tue 02:33 AM", local time
+// Pinned to the time CI failed on as 1px short; on Windows Firefox it is 0.00003px (selectClips).
+const CREATED = new Date(2026, 11, 8, 2, 33).getTime() // "Dec 8, 02:33 AM", local time
 
-async function seedTake(page: Page) {
+async function seedTake(page: Page, more: { exercise?: string } = {}) {
   const events = KEYS.flatMap((note, i) => [
     { kind: 'noteOn', note, velocity: 0.7, at: at(STEPS[i]!, 1) + 4 },
     { kind: 'noteOff', note, at: at(STEPS[i]! + 1, 1) - 30 },
   ])
   await page.evaluate(
-    ({ events, createdAt }) =>
+    ({ events, createdAt, more }) =>
       new Promise<void>((resolve, reject) => {
         const req = indexedDB.open('keyflow')
         req.onerror = () => reject(req.error)
@@ -54,6 +54,7 @@ async function seedTake(page: Page) {
             offsetMs: null,
             offsetLeadMs: null,
             leadMs: null,
+            ...more,
           })
           tx.oncomplete = () => {
             req.result.close()
@@ -62,21 +63,20 @@ async function seedTake(page: Page) {
           tx.onerror = () => reject(tx.error)
         }
       }),
-    { events, createdAt: CREATED },
+    { events, createdAt: CREATED, more },
   )
 }
 
-/** How many pixels the take's select is short of showing its chosen label whole: its width beside
- *  a copy holding only that label at its natural width, in the same place and font. Whole pixels,
- *  after a 0.01px allowance: on "Tue 02:33 AM" Windows Firefox puts the copy 0.00003px wider than
- *  the select it matches, which rounded up to a 1px clip. */
+/** How many pixels the take's select is short of showing its longest label whole: its width beside a
+ *  copy at its natural width, in the same place and font. Whole pixels, after a 0.01px allowance: on
+ *  "Tue 02:33 AM" Windows Firefox put the copy 0.00003px wider than the select it matches, which
+ *  rounded up to a 1px clip. */
 const selectClips = (page: Page) =>
   page
     .getByTestId('takes')
     .locator('.take-pick select')
     .evaluate((s: HTMLSelectElement) => {
-      const one = s.cloneNode(false) as HTMLSelectElement
-      one.append(new Option(s.selectedOptions[0]!.text))
+      const one = s.cloneNode(true) as HTMLSelectElement
       Object.assign(one.style, { position: 'absolute', maxWidth: 'none', visibility: 'hidden' })
       s.parentElement!.append(one)
       const short = Math.ceil(
@@ -91,7 +91,8 @@ test('the save row, then the saved line, is the one line under the roll, and the
 }) => {
   await page.goto('/#/jam')
   await page.waitForFunction(() => (window as DevWindow).__keyflow !== undefined)
-  await seedTake(page)
+  await seedTake(page, { exercise: 'answer' }) // the longest name an exercise's run can carry
+  await seedTake(page) // no exercise, so it leads the list
   await page.reload()
   const takesCard = page.getByTestId('takes')
   const tip = takesCard.locator('.take-tip:not(.take-why)')

@@ -109,6 +109,7 @@ async function seed(page: Page) {
             scale: 'minor pentatonic',
             countIn: true,
             lengthMs: 2000,
+            exercise: 'space', // P13-T11
             events: [
               { kind: 'noteOn', note: 64, velocity: 0.6, at: 100 },
               { kind: 'noteOff', note: 64, at: 400 },

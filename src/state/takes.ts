@@ -13,8 +13,9 @@
 // a run that played to its end is checked (src/practice/exercises.ts), its verdict and one tip
 // shown in place of the take's suggestion, and rated on its `solo:` item. A run stopped early
 // (Save take, Stop, leaving sound) is kept as a take, unrated, as a comping run is.
-// shortcut: the verdict lives for this visit only, as the take doesn't store its exercise; store
-// it in the take (with a TAKE_FORMAT migration) if reopening a take should show it.
+// The take says which exercise it ran (P13-T11).
+// shortcut: the verdict lives for this visit only; store it in the take too, as an optional field,
+// if reopening a take should show it.
 //
 // Over a song (P5-T6), Record plays the Song view's song one pass (song.ts's `playPass`: no loop
 // wrap, and a seek, speed or loop change pauses it) and the take runs on the song's own clock:
@@ -33,6 +34,7 @@ import { create } from 'zustand'
 import { rightHand } from '../analysis/comping.ts'
 import { analyzeSolo } from '../analysis/solo.ts'
 import {
+  byKind,
   createTakeRecorder,
   SONG_TAKE,
   TAKE_FORMAT,
@@ -62,24 +64,32 @@ import { answer } from './answer.ts'
 import { audio, useAudioStore } from './audio.ts'
 import { blockRuns } from './blockRuns.ts'
 import { useCalibrationStore } from './calibration.ts'
-import { chartBlocker, groove, grooveOf, jamScale, shownWheels, useGrooveStore } from './groove.ts'
+import {
+  chartBlocker,
+  groove,
+  grooveOf,
+  jamScale,
+  shownWheels,
+  useGrooveStore,
+  type GrooveState,
+} from './groove.ts'
 import { routeNow, useShellStore } from './route.ts'
 import { song, useSongStore } from './song.ts'
 import { chartTick, songChart, useSongChartStore } from './songChart.ts'
 import { useSongKeyStore } from './songKey.ts'
 import { useSongTempoStore } from './songTempo.ts'
 
-/** How many takes the list shows, newest first. */
-export const TAKE_LIST_LIMIT = 20
-
 export interface TakesState {
   /** The groove is playing and your input is going into a take. */
   recording: boolean
   /** The take replaying, by id. */
   replaying: number | null
+  /** Every take, in the list's order (byKind): free ones first, the newest first in each kind. */
   takes: StoredTake[]
-  /** The take the piano roll shows. */
+  /** The take the piano roll shows; null: the list's first. */
   selected: number | null
+  /** The take just recorded over a song, until the next: Song says where it went (P13-T11). */
+  songTake: number | null
   /** What went wrong saving or reading takes, as one next step. */
   error: string | null
   /** The soloing exercise Record runs (P4-T2), or null for a free take. */
@@ -103,6 +113,7 @@ export const useTakesStore = create<TakesState>(() => ({
   replaying: null,
   takes: [],
   selected: null,
+  songTake: null,
   error: null,
   exercise: null,
   asks: false,
@@ -152,8 +163,11 @@ const replayer = createSimPlayer(
   inputBus.emit,
 )
 let replayEnd = 0
-// The Loop setting before a replay, which turns it on so the groove outlasts the take.
-let loopBefore: boolean | null = null
+/**
+ * Jam's settings under a groove replay, given back as it ends (P13-T11), less any set since: the
+ * replay turns Loop on, so the groove outlasts the take, and puts the take's own over the rest.
+ */
+let before: Partial<GrooveState> | null = null
 
 /** The song loaded now is the one a song take was recorded over (by name and length). */
 const isLoaded = (ref: SongRef) => {
@@ -215,8 +229,9 @@ async function finishRecording() {
     })
   }
   set((s) => ({
-    takes: [{ ...take, id }, ...s.takes].slice(0, TAKE_LIST_LIMIT),
+    takes: byKind([{ ...take, id }, ...s.takes]),
     selected: id,
+    songTake: take.song ? id : s.songTake,
     asks: false,
   }))
   if (run) rate(take, id, run, end, repeat)
@@ -315,10 +330,28 @@ function rateAnswers(
     .catch((err: unknown) => console.error('Keyflow: could not save the run', err))
 }
 
-function restoreLoop() {
-  if (loopBefore !== null) useGrooveStore.setState({ loop: loopBefore })
-  loopBefore = null
+function giveBack() {
+  if (!before) return
+  const was = before
+  before = null // first: the write below is nobody's choice
+  useGrooveStore.setState(was)
+  audio.engine()?.setTempo(useGrooveStore.getState().bpm) // a synced wobble follows Jam's again
 }
+
+// What is set during a replay stays set. A scale belongs to its groove, so one picked for the
+// take's stays only if that is Jam's groove too.
+useGrooveStore.subscribe((s, prev) => {
+  if (!before) return
+  const was = before
+  const changed = (...keys: (keyof GrooveState)[]) => keys.some((k) => s[k] !== prev[k])
+  const drop = (...keys: (keyof GrooveState)[]) => keys.forEach((k) => delete was[k])
+  if (changed('loop')) drop('loop')
+  if (changed('countIn')) drop('countIn')
+  if (changed('grooveId', 'tonic', 'bpm'))
+    drop('grooveId', 'tonic', 'bpm', 'scale', 'chordScales', 'chart')
+  else if (changed('scale', 'chordScales') && was.grooveId === s.grooveId && !was.chart)
+    drop('scale', 'chordScales')
+})
 
 async function replaySong(take: Take, id: number, ref: SongRef) {
   replayOver = 'song'
@@ -340,7 +373,7 @@ function endReplay() {
   window.clearTimeout(replayEnd)
   replayer.stop() // releases whatever the take still holds: notes, the pedal, a bend
   set({ replaying: null })
-  restoreLoop()
+  giveBack()
 }
 
 const DELETE_FAILED = 'That take couldn’t be deleted from the browser, so it’s still here.'
@@ -353,17 +386,13 @@ const fitting = () => {
 }
 
 export const takes = {
-  /** Reads the saved takes, newest first. */
+  /** Reads every saved take. */
   async load() {
     try {
-      const saved = await loadTakes(TAKE_LIST_LIMIT)
+      const saved = await loadTakes()
       // A take recorded while loading stays at the top.
       set((s) => ({
-        takes: [...s.takes, ...saved.filter((t) => !s.takes.some((x) => x.id === t.id))].slice(
-          0,
-          TAKE_LIST_LIMIT,
-        ),
-        selected: s.selected ?? saved[0]?.id ?? null,
+        takes: byKind([...s.takes, ...saved.filter((t) => !s.takes.some((x) => x.id === t.id))]),
       }))
     } catch {
       set({ error: 'Your saved takes couldn’t be read. New takes are kept for this visit.' })
@@ -407,6 +436,7 @@ export const takes = {
         offsetMs: c.offsetMs,
         offsetLeadMs: c.outputTimestampLeadMs,
         leadMs: started.lead,
+        exercise,
         ...(g.grooveId === CHART_ID && { chart: { text: g.chart.text, mode: g.chart.mode } }),
       },
       unsubscribe: inputBus.subscribe(recorder.add),
@@ -501,6 +531,7 @@ export const takes = {
         offsetMs: c.offsetMs,
         offsetLeadMs: c.outputTimestampLeadMs,
         leadMs: null,
+        exercise: null,
         song: {
           name,
           duration,
@@ -514,7 +545,7 @@ export const takes = {
       unsubscribe: inputBus.subscribe(recorder.add),
       run: null,
     }
-    set({ recording: true, error: null, result: null })
+    set({ recording: true, error: null, result: null, songTake: null })
   },
 
   /** Ends a replay: pauses its song, or stops its groove. */
@@ -529,8 +560,7 @@ export const takes = {
     if (take.song) return void replaySong(take, id, take.song)
     replayOver = 'groove'
     const { grooveId, tonic, bpm, scale, countIn } = take
-    loopBefore = useGrooveStore.getState().loop
-    const { chart } = useGrooveStore.getState()
+    const own = useGrooveStore.getState()
     useGrooveStore.setState({
       grooveId,
       tonic,
@@ -539,11 +569,22 @@ export const takes = {
       countIn,
       loop: true,
       // its chart's key (the same text: canReplay), so the chart reads as it was played
-      ...(take.chart && { chart: { ...chart, tonic, mode: take.chart.mode } }),
+      ...(take.chart && { chart: { ...own.chart, tonic, mode: take.chart.mode } }),
     })
+    // after the write above, which isn't a change to keep
+    before = {
+      grooveId: own.grooveId,
+      tonic: own.tonic,
+      bpm: own.bpm,
+      scale: own.scale,
+      chordScales: own.chordScales,
+      countIn: own.countIn,
+      loop: own.loop,
+      ...(take.chart && { chart: own.chart }),
+    }
     const started = playFromTop()
     if (!started) {
-      restoreLoop()
+      giveBack()
       return
     }
     const { origin } = started
@@ -558,6 +599,9 @@ export const takes = {
   },
 
   select: (id: number) => set({ selected: id }),
+
+  /** How long the take recording is so far, ms, as its length will say; null while none is. */
+  elapsed: () => recording?.recorder.snapshot(performance.now()).lengthMs ?? null,
 
   /**
    * An exercise run's transport start, or a song take's first downbeat (P5-T6), performance ms,
@@ -609,7 +653,6 @@ export const takes = {
       // Only a failed delete's own message goes: another one still holds.
       return { takes: rest, selected: next, error: s.error === DELETE_FAILED ? null : s.error }
     })
-    await takes.load() // a take past the list's limit moves up into it
   },
 }
 

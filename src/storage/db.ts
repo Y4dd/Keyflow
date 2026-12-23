@@ -135,11 +135,12 @@ export async function deleteTake(id: number): Promise<void> {
 }
 
 /**
- * The newest takes first, checked by parseTake (one that can't be read is left out).
- * shortcut: the latest `limit` only; page through older ones once a long list gets in the way.
+ * Every take, the newest first, checked by parseTake (one that can't be read is left out).
+ * shortcut: each comes with its notes. 200 takes of 500 events read in about 60 ms and 1,000 in
+ * 0.3 s (P13-T11, both browsers); read the notes as one is chosen once the start feels it.
  */
-export async function loadTakes(limit: number): Promise<StoredTake[]> {
-  const rows = await db.takes.reverse().limit(limit).toArray()
+export async function loadTakes(): Promise<StoredTake[]> {
+  const rows = await db.takes.reverse().toArray()
   return rows.flatMap((row) => {
     const take = parseTake(row)
     return take ? [{ ...take, id: row.id }] : []
