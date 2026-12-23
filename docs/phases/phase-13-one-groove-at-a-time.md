@@ -1,12 +1,12 @@
 # Phase 13: One Groove at a Time
 
-**Status:** see `PLAN.md`. Proposed 2026-12-22: nothing here starts until the user says yes. **Depends on:** Phase 2 (the curriculum's stages), Phase 7 (Today), Phase 11 (Comp's ladder), Phase 12 (practice in the dark, Answer the groove). **Read first:** `CLAUDE.md`, [`../architecture.md`](../architecture.md), [`../learning-design.md`](../learning-design.md) (the curriculum's stages and the Instructional-design checklist).
+**Status:** see `PLAN.md`. Proposed 2026-12-22. P13-T2, P13-T3 and the pause under "Done when" wait for the user's yes; P13-T1, P13-T4 and P13-T5 don't depend on it. **Depends on:** Phase 2 (the curriculum's stages), Phase 7 (Today), Phase 11 (Comp's ladder), Phase 12 (practice in the dark, Answer the groove). **Read first:** `CLAUDE.md`, [`../architecture.md`](../architecture.md), [`../learning-design.md`](../learning-design.md) (the curriculum's stages and the Instructional-design checklist).
 
 ## Goal
 
 The learner solos and comps over **one** groove, the Electro-funk vamp in D minor, from memory with the keys dark. Then a second groove.
 
-The project review of 2026-12-22 found that Today doesn't lead to the learner's own priorities (solo, then comping):
+The [project review of 2026-12-22](../design/review-2026-12-22.md) found that Today doesn't lead to the learner's own priorities (solo, then comping):
 - **Breadth before use.** After the note names, the curriculum opens major and minor scales in all 12 keys, then triads in all 12. Replaying the learner's saved progress through the real planner (a simulation: Core's ratings are assumed, 30-minute days), Today first offers comping after about 40 to 60 practice days. 7th chords, which every groove needs, come after about 60. Progressions come after 150 or more.
 - **A new key every day.** The day's solo block follows the last scale drilled, so for the first weeks it moves through D, D♭, A, E, C, A♭ and B major. No groove or key is kept long enough to learn.
 - **Today can't introduce a progression.** Only a rated run in Comp opens a `prog:` item, and Today offers only open ones. So its Comp block falls back to "the groove's own chords", which has no ladder (P11-T3) and is never rated.
@@ -53,9 +53,9 @@ Two groove sets open before the 12-key stages. This reverses part of the user's 
 - Set 1 opens once the white keys are stable. Black-key names carry on beside it.
 - **A set is one gate.** Set 2 opens when half of set 1's items are stable. One gate per small unit stalled in the simulation: nothing new opened after the third day.
 - **No starving:** when ratings are poor, new items must not stop for weeks (in the simulation they did, for up to 37 practice days, with a quarter rated Again). The builder picks the rule and records it.
-- **Today:** the solo block stays on the set's groove and key. Answer the groove keeps a regular turn on a 30-minute day after comping opens.
-- After set 2 the 12-key stages run as now. Update `learning-design.md`'s stages and Practice's first-visit line.
-- **Automated:** a test replays 30 practice days through `planSession` and `planToday`, once with mostly Good and once with a quarter Again: comping is offered by the third day, set 1's solo blocks stay in D minor, Answer the groove appears at least once in every four days, and no more than five sessions in a row open nothing new outside the ear track while a set has items left to open or the next set is waiting.
+- **Today:** the solo block stays on the set's groove and key. For set 1 it offers only **Three-note solo** and **Target the 3rd**, the research's stages B and C; the other exercises wait for set 2 (its rank 9, in part) and stay open in Jam. Answer the groove keeps a regular turn on a 30-minute day after comping opens.
+- After set 2 the 12-key stages run as now, so the long scales stage comes back after about 12 to 25 practice days, and 12-key triads are still about 50 days in. That is this phase's known limit: whether more sets should replace those stages is decided from the ten days' export. Update `learning-design.md`'s stages and Practice's first-visit line.
+- **Automated:** a test replays 30 practice days through `planSession` and `planToday`, once with mostly Good and once with a quarter Again: comping is offered by the third day, set 1's solo blocks stay in D minor on those two exercises, Answer the groove appears at least once in every four days, and no more than five sessions in a row open nothing new outside the ear track while a set has items left to open or the next set is waiting.
 - **Manual:** none of its own (the ten days below).
 
 ### P13-T3: Today's Comp block climbs the ladder
@@ -74,6 +74,7 @@ When today's groove plays a progression whose chords are all open, the Comp bloc
 - It prints practice days and sittings, items open and stable by stage, each item type's attempts, ratings, median time and hint levels, the features never logged, and what the planner would open over the next 10 practice days.
 - It reads only, and writes nothing. Its test uses a made-up export, never the user's.
 - Update "Real use" in `CLAUDE.md` and "Closing a phase" in the `main-agent` skill to use it.
+- Plain Node can't import `src/practice/today.ts` (it reaches `@tonejs/midi` through `analysis/take.ts`, which has no named ESM export there), so print Core's plan from `session.ts`, which does import, or move the type that pulls it in.
 - **Automated:** unit tests on the made-up export; a file that isn't a Keyflow backup gives a plain error.
 - **Manual:** none.
 
@@ -98,4 +99,4 @@ Free jams, Comp on a groove's own chords, song play and blocks left early log no
 
 Record a one-minute take on the first day and another on the tenth, and compare them by ear.
 
-**No Phase 14 is planned before then.** Until the export is read, only bugs met while practising get built. If the ten days don't happen, the next plan is about why, not about features.
+**No Phase 14 is planned before then.** Until the export is read, only bugs met while practising get built. If the ten days happen and a line above isn't met, the next plan works on that line only. If they don't happen, the next plan is about why, not about features.

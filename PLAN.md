@@ -68,7 +68,7 @@ Each phase file stands alone: goal, scope, tasks with IDs and acceptance criteri
 | 10 | Cool jazz, voicings and grooves | Done (2026-12-10) | [phase-10-cool-jazz.md](docs/phases/phase-10-cool-jazz.md) |
 | 11 | Smaller steps: open material only, items to criterion, a comping ladder, say the names | Done (2026-12-08) | [phase-11-smaller-steps.md](docs/phases/phase-11-smaller-steps.md) |
 | 12 | Learn by ear: practice blocks start dark, call and response, named notes, Hear it, one room for the band | Built (2026-12-11): T1, T2, T3, T4 and T6 must-pass checks waiting; the rest done | [phase-12-learn-by-ear.md](docs/phases/phase-12-learn-by-ear.md) |
-| 13 | One groove at a time: solo and comp one vamp from memory, then ten days of real use | Proposed (2026-12-22), waits for the user’s yes | [phase-13-one-groove-at-a-time.md](docs/phases/phase-13-one-groove-at-a-time.md) |
+| 13 | One groove at a time: solo and comp one vamp from memory, then ten days of real use | Proposed (2026-12-22): T2, T3 and the pause wait for the user’s yes | [phase-13-one-groove-at-a-time.md](docs/phases/phase-13-one-groove-at-a-time.md) |
 
 Status values: `Not started`, `In progress (task X)`, `Done`, `Revised (see log)`.
 
@@ -86,7 +86,7 @@ Newest last. Format: `YYYY-MM-DD: decision. Reason.` This log holds only decisio
 
 Phase 2's entries up to its close are in [`docs/decisions/phase-2.md`](docs/decisions/phase-2.md), Phase 3's in [`docs/decisions/phase-3.md`](docs/decisions/phase-3.md), Phase 4's to its close (2026-12-05) in [`docs/decisions/phase-4.md`](docs/decisions/phase-4.md), Phase 5's in [`docs/decisions/phase-5.md`](docs/decisions/phase-5.md), Phase 6's (with the workflow review and the Fable decision) in [`docs/decisions/phase-6.md`](docs/decisions/phase-6.md), Phase 7's in [`docs/decisions/phase-7.md`](docs/decisions/phase-7.md), Phase 8's in [`docs/decisions/phase-8.md`](docs/decisions/phase-8.md), Phase 9's in [`docs/decisions/phase-9.md`](docs/decisions/phase-9.md), Phases 10 and 11's in [`docs/decisions/phase-10-11.md`](docs/decisions/phase-10-11.md), and Phase 12's in [`docs/decisions/phase-12.md`](docs/decisions/phase-12.md).
 
-- 2026-12-22: **Project review (the user asked for one).** Building outran use: Today would take about 40 practice days to reach comping, and changes key daily until then. The evidence and the fix are in [Phase 13](docs/phases/phase-13-one-groove-at-a-time.md).
+- 2026-12-22: **Project review (the user asked for one).** Building outran use: Today would take about 40 to 60 practice days to reach comping, and changes key nearly every day until then. The critique is in [the review](docs/design/review-2026-12-22.md), the fix in [Phase 13](docs/phases/phase-13-one-groove-at-a-time.md).
 - 2026-12-22: **19 taste checks expired, defaults kept.** Phases 4 to 9 close. The waiting must-pass checks are Phase 12’s five.
 - 2026-12-22: **Proposed, not in force until the user says yes:** (1) two groove sets open before the 12-key stages, which changes the staging of 2026-12-03 (P2-T40, P2-T41); (2) after Phase 13 nothing new is planned until an export shows ten practice days, which overrides “With no export, work carries on” in `CLAUDE.md`.
 
@@ -94,5 +94,5 @@ Phase 2's entries up to its close are in [`docs/decisions/phase-2.md`](docs/deci
 
 ## Open questions
 
-- **Phase 13: yes or no?** Its P13-T2 and its pause on new work are the user’s call (see the log, 2026-12-22).
+- **Phase 13: yes or no?** P13-T2, P13-T3 and the pause on new work are the user’s call (see the log, 2026-12-22).
 - Per-phase open questions are listed in each phase file.
