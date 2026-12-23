@@ -20,7 +20,14 @@ import {
   type ExpressionTargets,
   LEAD_FEEL,
 } from '../expression.ts'
-import { readClock, readLatency, type ClockPair, type LatencyReadout } from '../latency.ts'
+import {
+  createClockReader,
+  currentTimeAt,
+  readClock,
+  readLatency,
+  type ClockPair,
+  type LatencyReadout,
+} from '../latency.ts'
 import { defaultKnobs, getPreset, LAB_SYNTH } from '../presets/index.ts'
 import type { KnobValues, Preset, PresetId } from '../presets/types.ts'
 import { createZoneRouter, ZONE_IDS, type KeyboardLayout, type ZoneId } from '../zones.ts'
@@ -69,7 +76,7 @@ export interface Engine {
   releaseAll(): void
   latency(): LatencyReadout
   latencyHint(): string
-  /** The audio clock against performance time (src/audio/latency.ts, readClock). */
+  /** The audio clock against performance time (src/audio/latency.ts, createClockReader). */
   clock(): ClockPair
   /**
    * Schedules metronome clicks at audio-clock times (s), the first of every `accentEvery`
@@ -233,7 +240,7 @@ export function createEngine(options: EngineOptions): Engine {
   }
   function groove() {
     if (groovePlayer) return groovePlayer
-    groovePlayer = createGroovePlayer({
+    const player = createGroovePlayer({
       part,
       destination: buses.channels.drums,
       click: buses.groove,
@@ -242,9 +249,24 @@ export function createEngine(options: EngineOptions): Engine {
       },
       onScale: chordScale,
       band: buses.band,
+      now: () => Math.max(Tone.immediate(), currentTimeAt(clocks.clock(), performance.now())),
     })
+    groovePlayer = {
+      ...player,
+      play(...args) {
+        clocks.mark() // before it builds the groove's sounds
+        return player.play(...args)
+      },
+    }
     return groovePlayer
   }
+
+  const clocks = createClockReader(() =>
+    readClock(context.rawContext, performance.now(), Tone.immediate()),
+  )
+  context.on('tick', () => {
+    if (state === 'running') clocks.sample()
+  })
 
   const resume = () => Tone.start().catch(() => {}) // retried on the next gesture
 
@@ -259,6 +281,7 @@ export function createEngine(options: EngineOptions): Engine {
     const next = toState(context.state)
     if (next === state) return
     state = next
+    clocks.reset()
     // Notes held across a suspension would play stale on resume; so would the groove.
     if (state !== 'running') {
       groovePlayer?.stop()
@@ -346,7 +369,7 @@ export function createEngine(options: EngineOptions): Engine {
     releaseAll,
     latency: () => readLatency(context.rawContext),
     latencyHint: () => String(context.latencyHint),
-    clock: () => readClock(context.rawContext, performance.now(), Tone.immediate()),
+    clock: clocks.clock,
     playClicks(times, accentEvery) {
       // Through the master like every sound, so the offset includes its 6 ms.
       const click = new Tone.Synth({

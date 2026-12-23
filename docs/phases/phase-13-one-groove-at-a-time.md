@@ -259,7 +259,7 @@ Anyone who has started sound here before lands on Jam, which never mentions the 
 - **The readout spells by the key Learn shows,** also before one is picked, so Jam on a groove in another key doesn't change the names.
 - **Known limit:** a groove, a key or a chord picked in Learn stays until the page reloads, as before. A tab left open overnight opens on what was last shown, with the groove's chips above it.
 
-### P13-T13: Firefox times the first groove right
+### P13-T13: Firefox times the first groove right [done 2026-12-23]
 **Depends on:** P13-T10. **Model:** Opus.
 
 A bug on the daily path, from [critique round 4](../design/critique-2026-12-23-round-4.md). In Firefox the first groove after every page load is mapped 46 to 91 ms late, so playing on the beat is scored early: a perfect Comp run was logged Hard, and a take recorded first is stored early.
@@ -267,6 +267,13 @@ A bug on the daily path, from [critique round 4](../design/critique-2026-12-23-r
 - **Calibration too:** find out whether a calibration made as the first sound of a visit was skewed the same way, and say what a learner who has one should do.
 - **Automated:** in both browsers, the first groove after a load scores notes on the beat as on time, to within 15 ms, for Comp, a solo run and a take's replay; the test fails on the old code in Firefox.
 - **Manual:** none.
+
+**Built:** `createClockReader` (`src/audio/latency.ts`), behind the engine's `clock()`, so no caller changed. The Main Agent's reading of the cause was right: the error was the length of the task that built the sounds (51 to 107 ms), plus 0 to 12 ms that Firefox's clock is behind between tasks.
+- **The mapping:** the engine reads the clocks on each of Tone's context ticks (every 50 ms) and `clock()` gives the truest of the last second's. A held clock errs one way only, so that is the one putting a sound earliest. Ten loads each, against the browser's own clocks: Firefox's first groove is within 3 ms (was 58 to 118 late in my loads, 46 to 91 in the critic's), its later ones too (were 3 to 15 late), and Chromium's within 0.1 ms (was 0.8). Live notes and the input path are untouched.
+- **The groove's start was wrong too.** It was one look-ahead (100 ms) after the held clock, so it came as little as 0 to 40 ms after the build, and was already past in the slowest. With the build slowed to 0.9 s, the first click sounded 0.8 s late and the second was lost. The start now counts from the end of the build.
+- **Calibration wasn't skewed by a build,** first sound of a visit or not: it reads the clocks before it makes its click. It had the 0 to 12 ms (6 on average). So a saved Firefox offset can now read notes up to 12 ms late, against a 40 ms window: nothing needs doing, and calibrating again removes it. Saved offsets, takes and ratings are left as they are, so a take recorded first after a load in Firefox before this fix stays stored early.
+- **Known limit:** in the first quarter second of sound there is one reading or none, so a run started by the same gesture that starts sound (a first click on Record, or on a lick's step) can be about 12 ms off. Record was 58 to 70 off. In Chromium such a take was 12 and 22 ms early in 2 of 28 tries: its own timestamps read early until they settle (`SETTLE_S`), so this isn't new.
+- **Tests:** `tests/e2e/first-groove.spec.ts` times the beat from the browser's clocks, as the app's own origin can't show this bug. Three of its four tests fail on the old code in Firefox; the fourth starts a groove as sound comes back from a pause, and guards the engine's forgetting of old readings.
 
 ## Open questions
 - Which browser and address does the learner practise in? Progress is kept per browser and per address, so days split between Chrome and Firefox, or between the live site and `localhost`, are two learners to the app. If they are split, the fix is to pick one and import the other's backup, not to build sync.

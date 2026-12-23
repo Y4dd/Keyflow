@@ -96,6 +96,8 @@ export function createGroovePlayer(options: {
   onScale?(scale: number[], time: number): void
   /** The band's shared room and spread (P12-T6), set for each groove's genre. */
   band?: MixBuses['band']
+  /** The audio clock now, s, also late in a long task (createClockReader); offline, the clock's. */
+  now?(): number
 }): GroovePlayer {
   const transport = Tone.getTransport()
   // The schedule's ticks assume Tone's default PPQ.
@@ -283,7 +285,9 @@ export function createGroovePlayer(options: {
       )
       // One look-ahead out: the Clock runs ticks from where it last got to, which is up to a
       // look-ahead past the audio clock, so an earlier start would skip tick 0.
-      const start = Math.max(Tone.immediate() + context.lookAhead, at ?? 0)
+      // From the clock as it is after the build above, which Firefox's own doesn't show: a start
+      // already past would play the first clicks late (P13-T13).
+      const start = Math.max((options.now ?? Tone.immediate)() + context.lookAhead, at ?? 0)
       transport.start(start)
       options.onStart(start)
       return start
