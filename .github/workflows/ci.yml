@@ -49,16 +49,29 @@ jobs:
         with:
           path: dist
 
-  # One job per browser, so they run in parallel with each other and with `check`.
+  # Each browser's suite in Playwright shards, all in parallel with each other and with `check`.
   e2e:
+    name: e2e (${{ matrix.name }})
     runs-on: ubuntu-latest
-    # the suite runs about 18 min in Chromium on a runner now (the sound audits take most);
-    # shortcut: 30 min only buys room, shard the job or slim the audits when it nears 30 again.
-    timeout-minutes: 30
+    # the slowest shard takes about 10 min;
+    # shortcut: add a shard to whichever group nears 15, before the limit does it for you.
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        browser: [chromium, firefox]
+        # A shard takes an equal count of tests in file order, so the sound audits (a few tests,
+        # over half of Chromium's time) would land nearly all in one: Chromium shards them apart
+        # from the rest. `-G` (--grep-invert) names the same file as the audit rows, so nothing is
+        # left out. Firefox skips the audits, so it needs no split.
+        # shortcut: most audits are auditions; once those go, an audit row runs nothing and still
+        # passes, so merge the two.
+        include:
+          - { name: chromium audits 1, browser: chromium, shard: 1/2, tests: sound-audit.spec }
+          - { name: chromium audits 2, browser: chromium, shard: 2/2, tests: sound-audit.spec }
+          - { name: chromium 1, browser: chromium, shard: 1/2, tests: -G sound-audit.spec }
+          - { name: chromium 2, browser: chromium, shard: 2/2, tests: -G sound-audit.spec }
+          - { name: firefox 1, browser: firefox, shard: 1/2 }
+          - { name: firefox 2, browser: firefox, shard: 2/2 }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -109,7 +122,7 @@ jobs:
           pactl load-module module-null-sink sink_name=silent
           pactl set-default-sink silent
           pactl info
-      - run: npx playwright test --project=${{ matrix.browser }}
+      - run: npx playwright test --project=${{ matrix.browser }} --shard=${{ matrix.shard }} ${{ matrix.tests }}
         env:
           # e2e serves the build at the local root, not the Pages sub-path.
           VITE_BASE: /
