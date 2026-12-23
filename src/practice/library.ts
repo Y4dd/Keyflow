@@ -13,6 +13,7 @@ import {
   SECONDARY_DOMINANTS,
   type Key,
   type KeyMode,
+  type ScaleId,
 } from '../music/harmony.ts'
 import { PROGRESSIONS, type Progression } from '../music/progressions.ts'
 import { keyName, numeralText, pretty } from '../music/spelling.ts'
@@ -97,7 +98,7 @@ export interface Entry {
   inversions: number
   /**
    * The key ("E♭ minor"), its diatonic triads by Roman numeral, and which one is shown (-1); for a
-   * chord shown over the triads, its secondary dominants too, and which of them is shown (-1).
+   * chord, its secondary dominants too, and which of them is shown (-1).
    */
   key: { name: string; chords: Diatonic[]; shown: number; secondary: Secondary[]; second: number }
   /** Hear it: a chord block then broken, a scale up and down; times from HEAR_BPM. */
@@ -513,11 +514,17 @@ export const heldVoicing = <
     (v) => checkChord(held, v.tones, v.mode).ok || (!!v.alt && checkChord(held, v.alt, v.mode).ok),
   )
 
+/** A solo scale's quality here. */
+const SCALE_ID: Record<string, string> = Object.fromEntries(
+  Object.entries(SCALES).map(([id, s]) => [s.tonal, id]),
+)
+
 /**
- * A groove's own chords (P3-T9), each once, in its key (pass the transposed tonic). Jam's chart
- * (P7-T10) can hold chords the library doesn't (C6, G13, a slash chord): those stay off the row.
+ * A groove's own chords (P3-T9), each once, and its solo scale (P13-T12), in its key (pass the
+ * transposed tonic). Jam's chart (P7-T10) can hold chords the library doesn't (C6, G13, a slash
+ * chord): those stay off the row.
  */
-export function grooveChords(key: Key, rns: readonly string[]) {
+export function grooveRow(key: Key, rns: readonly string[], soloScale: ScaleId) {
   const known = [...new Set(rns)].filter((rn) => {
     try {
       return QUALITY_ID[chordOf(rn, key.tonic).quality] !== undefined && !rn.includes('/')
@@ -525,22 +532,32 @@ export function grooveChords(key: Key, rns: readonly string[]) {
       return false
     }
   })
-  return chordsInKey(key, known)
+  const quality = SCALE_ID[soloScale]!
+  const pick: Pick = { root: plain(keyName(key)), type: 'scale', quality, inversion: 0 }
+  const name = `${keyName(key)} ${SCALES[quality as keyof typeof SCALES].word}`
+  return { ...chordsInKey(key, known), scale: { name, pick } }
 }
 
-export function libraryEntry({ root, type, quality, inversion }: Pick, k: LibraryKey): Entry {
+/**
+ * `leads` false: a V7 shown as a groove's own chord (P13-T12), so nothing says or plays where it
+ * would lead in the key; the vamp's G7 goes back to Dm7, not to C7.
+ */
+export function libraryEntry(
+  { root, type, quality, inversion }: Pick,
+  k: LibraryKey,
+  leads = true,
+): Entry {
   const same = (c: Diatonic) => idRoot(c.pick.root) === idRoot(root) && c.pick.quality === quality
   const secondary = type === 'chord' ? secondaryOf(k.tonic, k.mode) : []
   const second = secondary.findIndex(same)
-  // a secondary dominant keeps the key's triads, whose row has room for the V7s' line under it;
-  // the key's own 7ths take two lines, that line's room too, so the V7s give way to them (P8-T3)
+  // a secondary dominant keeps the key's triads, as it is none of the key's own 7ths
   const sevenths =
     type === 'chord' &&
     second < 0 &&
     ChordType.get(CHORDS[quality as keyof typeof CHORDS].tonal).intervals.length > 3
   const { name, chords } = keyOf(k.tonic, k.mode, sevenths)
   const shown = type === 'chord' ? chords.findIndex(same) : -1
-  const key = { name, chords, shown, secondary: sevenths ? [] : secondary, second }
+  const key = { name, chords, shown, secondary, second }
   if (type === 'scale') {
     const s = SCALES[quality as keyof typeof SCALES]
     const d = drillOf(`scale:${root}:${quality}:updown1`)
@@ -624,7 +641,7 @@ export function libraryEntry({ root, type, quality, inversion }: Pick, k: Librar
     // Learn's view can't scroll (P4-T11)
     // P4-T20: the keys counted from the root first, as the hint's ruler counts them (a 9th's 14
     // says it's past the octave, and the counts say every other note, so neither needs words)
-    explain: `${sec ? `It leads to ${sec.to.symbol} as ${v7!.symbol} leads home to ${home!.symbol}. ` : ''}${q.word}: ${formulaOf(d.tones)}, the ${ords} of ${rootName} major${
+    explain: `${sec && leads ? `It leads to ${sec.to.symbol} as ${v7!.symbol} leads home to ${home!.symbol}. ` : ''}${q.word}: ${formulaOf(d.tones)}, the ${ords} of ${rootName} major${
       nums.includes(3) ? '' : `, the ${ordinal(nums[1]!)} in place of the 3rd`
     }${changes.length ? `, with ${changes.join('; ')}` : ''}. ${
       bass === 0 ? 'Root position' : `${ordinal(bass)} inversion`
@@ -638,7 +655,7 @@ export function libraryEntry({ root, type, quality, inversion }: Pick, k: Librar
       ...chord(d.answer, { holdMs: STEP * 4 }),
       ...sequence(d.answer, { at: STEP * 5, stepMs: STEP, gateMs: STEP * 0.9 }),
       // a V7 then goes where it leads (A7 to Dm7), so its why is heard too (P8-T3, checklist 6)
-      ...(sec
+      ...(sec && leads
         ? chord(resolution(d.answer, d.tones[0]!, sec.to), {
             at: STEP * (6 + d.answer.length),
             holdMs: STEP * 4,

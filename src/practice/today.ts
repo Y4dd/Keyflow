@@ -185,15 +185,16 @@ export const FIRST_GOALS: readonly string[] = [
  * Whether the solo, comp and Answer blocks still stay on the first groove (P13-T10): until each
  * goal has been Good once, first run or not. The drills move on by currentSet alone.
  */
-const onFirst = ({ goals }: TodayInput) =>
+const onFirst = ({ goals }: Pick<TodayInput, 'goals'>) =>
   !FIRST_GOALS.every((id) => goals.some((l) => l.item === id && l.rating >= RATING.good))
 /**
- * The groove set Today's blocks are on, by its groove's id, or null after the sets.
+ * The groove set Today's blocks are on, by its groove's id, or null after the sets. Learn opens on
+ * it too (P13-T12).
  * shortcut: a learner whose drills pass the second set before both goals are met (about 1 in 20
  * simulated ones on 30-minute days, half on 15) goes from the first groove straight past the second; give
  * the second set goals too if the ten days show it matters.
  */
-const blockSet = (input: TodayInput) =>
+export const blockSet = (input: Pick<TodayInput, 'items' | 'goals'>) =>
   onFirst(input) ? ELECTRO_FUNK_VAMP.id : currentSet(input.items)
 
 /**

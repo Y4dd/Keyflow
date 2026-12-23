@@ -271,6 +271,24 @@ export const today = {
     if (asking()) return takes.unask // skips the question: the two buttons come
     return get().step === 'next' ? today.goOn : today.again
   },
+  /**
+   * The groove being practised, for Learn to open on (P13-T12): a running day's own, else the set
+   * the blocks are on, or null past the sets. Read only.
+   */
+  async groove(): Promise<{ id: string; tonic: number } | null> {
+    const { status, blocks, ends } = get()
+    const day = status === 'on' ? [blocks[ends.length], ...blocks] : []
+    for (const b of day)
+      if (b && 'grooveId' in b.opens) return { id: b.opens.grooveId, tonic: b.opens.tonic }
+    const { blockSet, FIRST_GOALS } = await import('../practice/today.ts') // on demand
+    const [items, goals] = await Promise.all([
+      loadItems().catch(() => []), // database unavailable: a new learner's
+      loadReviewLogsOf(FIRST_GOALS).catch(() => []),
+    ])
+    const set = blockSet({ items, goals })
+    const g = GROOVES.find((x) => x.id === set)
+    return g ? { id: g.id, tonic: g.key.tonic } : null
+  },
   /** The next block, while a day runs. */
   next: (): Block | null => today.after(0),
   /** The block `n` after the next one, while a day runs: 1 is after the block open now. */

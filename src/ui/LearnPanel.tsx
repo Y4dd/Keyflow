@@ -4,11 +4,11 @@ import { inputBus } from '../input/bus.ts'
 import { CHART_ID } from '../grooves/chart.ts'
 import { GROOVES, grooveFor } from '../grooves/library.ts'
 import type { Progression } from '../music/progressions.ts'
-import { pretty } from '../music/spelling.ts'
+import { keyName, pretty } from '../music/spelling.ts'
 import { VOICING } from '../music/voicing.ts'
 import { drillOf, qualityWord, SCALE_BPM } from '../practice/drills.ts'
 import {
-  grooveChords,
+  grooveRow,
   idRoot,
   LIBRARY,
   libraryEntry,
@@ -30,9 +30,10 @@ import { apply } from '../state/apply.ts'
 import { drills } from '../state/drills.ts'
 import { useAudioStore } from '../state/audio.ts'
 import { useCompRunStore } from '../state/comprun.ts'
-import { groove, grooveOf, useGrooveStore } from '../state/groove.ts'
-import { library, sound, useLibraryStore } from '../state/library.ts'
+import { grooveOf, useGrooveStore } from '../state/groove.ts'
+import { library, sound, useLibraryStore, type GrooveIn } from '../state/library.ts'
 import { useTakesStore } from '../state/takes.ts'
+import { today } from '../state/today.ts'
 import { HelpTip } from './HelpTip.tsx'
 import { LearnVoicings } from './LearnVoicings.tsx'
 
@@ -43,47 +44,70 @@ const word = (type: Pick['type'], q: string) => {
   const w = qualityWord(type, q)!
   return w[0]!.toUpperCase() + w.slice(1)
 }
+// what a chart with no chord the library knows opens on
 const home = (k: LibraryKey): Pick => ({
   root: k.tonic,
   type: 'chord',
   quality: k.mode === 'minor' ? 'min' : 'maj',
   inversion: 0,
 })
+const same = (a: Pick, b: Pick) =>
+  a.type === b.type && a.quality === b.quality && idRoot(a.root) === idRoot(b.root)
+const own = (id: string): GrooveIn => ({ id, tonic: grooveOf(id).key.tonic })
+const valueOf = (g: GrooveIn) => `${g.id} ${g.tonic}`
 
 /**
- * The chord and scale library (P2-T10): pick a key and a chord or scale, see it on the pinned
- * keyboard (names over degrees) with each inversion, how it's built and the key's chords, hear it,
- * and drill it. The key is Learn's own (P2-T20): choosing one of its chords changes only what's
- * shown. Renders on a pick, never per note.
+ * The chord and scale library (P2-T10). It opens on the groove being practised (P13-T12): its
+ * chords and its solo scale, the first of them shown on the pinned keyboard (names over degrees)
+ * with how it's built, to hear and to drill. One button unfolds the rest: every key and quality,
+ * each inversion, a key's chords and their V7s, voicings, progressions and the other grooves. The
+ * key and the groove are Learn's own (P2-T20): nothing picked here changes another view. Renders on
+ * a pick, never per note.
  */
 export function LearnPanel() {
   const stored = useLibraryStore((s) => s.key)
   const storedPick = useLibraryStore((s) => s.pick)
-  const grooveTonic = useGrooveStore((s) => s.tonic)
-  const grooveId = useGrooveStore((s) => s.grooveId)
-  const grooveMode = grooveOf(grooveId).key.mode
-  // as Jam's picker: a take, a replay or a run keeps its groove
+  const open = useLibraryStore((s) => s.open)
+  const jamId = useGrooveStore((s) => s.grooveId)
+  const jamTonic = useGrooveStore((s) => s.tonic)
+  const its = useLibraryStore((s) => s.groove ?? s.practised)
+  const { id: grooveId, tonic: grooveTonic } = its ?? { id: jamId, tonic: jamTonic }
+  const { name: grooveName, key: grooveKey } = grooveOf(grooveId)
+  useEffect(() => {
+    today
+      .groove()
+      .then((practised) => useLibraryStore.setState({ practised }))
+      .catch(() => undefined) // a chunk gone after a deploy: the last one known stays
+  }, [])
+  // Comp it waits for a take, a replay or a run, which keep their groove
   const takeLock = useTakesStore((s) => s.recording || s.replaying !== null)
   const grooveLocked = useCompRunStore((s) => s.running) || takeLock
-  // the groove's own chords, in its key as transposed, beside Learn's key (P3-T9)
-  const grooveRow = useMemo(
-    () =>
-      grooveChords(
-        { tonic: grooveTonic, mode: grooveMode },
-        grooveOf(grooveId).progression.map((p) => p.rn),
-      ),
-    [grooveId, grooveTonic, grooveMode],
-  )
+  // the groove's own chords and solo scale, beside Learn's key (P3-T9)
+  const row = useMemo(() => {
+    const g = grooveOf(grooveId)
+    const rns = g.progression.map((p) => p.rn)
+    return grooveRow({ tonic: grooveTonic, mode: g.key.mode }, rns, g.soloScale)
+  }, [grooveId, grooveTonic])
+  // every groove in its own key, and as transposed in Jam or by Today
+  const grooves = [...GROOVES.map((g) => own(g.id)), own(CHART_ID)]
+  for (const g of [
+    { id: jamId, tonic: jamTonic },
+    { id: grooveId, tonic: grooveTonic },
+  ])
+    if (!grooves.some((x) => valueOf(x) === valueOf(g))) grooves.push(g)
   // the groove's key until one is picked here
   const key = useMemo(
-    () => stored ?? { tonic: ROOTS[grooveTonic]!, mode: grooveMode },
-    [stored, grooveTonic, grooveMode],
+    () => stored ?? { tonic: ROOTS[grooveTonic]!, mode: grooveKey.mode },
+    [stored, grooveTonic, grooveKey.mode],
   )
-  const pick = useMemo(() => storedPick ?? home(key), [storedPick, key])
-  const show = (p: Pick, k: LibraryKey = key) => useLibraryStore.setState({ key: k, pick: p })
+  const pick = useMemo(() => storedPick ?? row.chords[0]?.pick ?? home(key), [storedPick, row, key])
+  const ofGroove = [...row.chords.map((c) => c.pick), row.scale.pick].some((p) => same(p, pick))
+  // anything else shown (back from drilling it) keeps the rest unfolded, where its chips are
+  const all = open || (storedPick !== null && !ofGroove)
+  const show = (p: Pick, k = stored) => useLibraryStore.setState({ key: k, pick: p })
   const { split, splitNote } = useAudioStore((s) => s.layout)
   const entry = useMemo(() => {
-    const e = libraryEntry(pick, key)
+    const e = libraryEntry(pick, key, all)
     // up by octaves above the split, so the main sound plays it and the bass zone stays clear
     // shortcut: a split above about C6 lifts a scale's top past the keyboard; clamp if anyone does that
     const lift = split ? 12 * Math.max(0, Math.ceil((splitNote - e.tones[0]!.note) / 12)) : 0
@@ -92,7 +116,7 @@ export function LearnPanel() {
       tones: e.tones.map((t) => ({ ...t, note: t.note + lift })),
       hear: e.hear.map((x) => ('note' in x ? { ...x, note: x.note + lift } : x)),
     }
-  }, [pick, key, split, splitNote])
+  }, [pick, key, all, split, splitNote])
   const listed = LIBRARY.some((g) => g.type === pick.type && g.qualities.includes(pick.quality))
   // Hear it's Stop also stops a progression from the list, which has no Stop of its own
   const hearing = useLibraryStore((s) => s.hearing && s.heard === 'it')
@@ -108,8 +132,8 @@ export function LearnPanel() {
   const shapes = useMemo(() => shapesOf(pick, key), [pick, key])
   const [jazz, setJazz] = useState(false)
   const compared = jazz || !voicings.length ? shapes : voicings
-  const showList = panel === 'progs' && pick.type === 'chord'
-  const showVoicings = panel === 'voicings' && compared.length > 0
+  const showList = all && panel === 'progs' && pick.type === 'chord'
+  const showVoicings = all && panel === 'voicings' && compared.length > 0
   // above the split, so the main sound voices it and the bass zone takes the bass
   const playing = useRef<Labels[]>([])
   const play = (g: Progression) => {
@@ -162,199 +186,246 @@ export function LearnPanel() {
     show(c ? { ...c.pick, inversion: pick.inversion } : other, k)
   }
 
+  // folding goes back to the groove: its chord or scale shown, else its first chord
+  const fold = () => {
+    setPanel(null)
+    useLibraryStore.setState(
+      all
+        ? { open: false, key: null, pick: ofGroove ? { ...pick, inversion: 0 } : null }
+        : { open: true },
+    )
+  }
+
   useEffect(() => {
     library.stop()
     useLibraryStore.setState({
+      spell: key,
       marks: new Map(
         entry.tones.map((t) => [t.note, { label: `${t.name}\n${t.degree}`, degree: t.tag }]),
       ),
     })
-  }, [entry])
+  }, [entry, key])
   useEffect(
     () => () => {
       library.stop()
-      useLibraryStore.setState({ marks: null })
+      useLibraryStore.setState({ marks: null, spell: null })
     },
     [],
   )
 
   return (
-    <section className="card learn" aria-labelledby="learn-tab" data-testid="learn">
+    <section
+      className="card learn"
+      aria-labelledby="learn-tab"
+      data-testid="learn"
+      data-all={all || undefined}
+    >
       {/* One card in the view: the top bar's view tab names it (P2-T24). */}
       <h2 className="visually-hidden" id="learn-tab">
         Learn
       </h2>
       <div className="learn-pick">
-        <div className="learn-key-set">
-          <div className="chips learn-roots" role="radiogroup" aria-label="Key root">
-            {ROOTS.map((r) => (
-              <label key={r} className="chip">
-                <input
-                  type="radio"
-                  name="learn-root"
-                  checked={idRoot(key.tonic) === r}
-                  onChange={() => rekey({ ...key, tonic: r }, { ...pick, root: r })}
-                />
-                {pretty(r)}
+        <div className="learn-groove">
+          {all ? (
+            <div className="learn-row">
+              <label className="field">
+                This groove
+                <select
+                  value={valueOf({ id: grooveId, tonic: grooveTonic })}
+                  onChange={(e) => {
+                    const [id, tonic] = e.target.value.split(' ')
+                    // its first chord shows, unless a key was picked here
+                    const pick = stored ? storedPick : null
+                    useLibraryStore.setState({ groove: { id: id!, tonic: Number(tonic) }, pick })
+                    e.currentTarget.blur() // as Jam's: a focused select would take the computer keys
+                  }}
+                >
+                  {grooves.map((g) => {
+                    const { name, key } = grooveOf(g.id)
+                    const moved = g.tonic !== key.tonic
+                    return (
+                      <option key={valueOf(g)} value={valueOf(g)}>
+                        {g.id === CHART_ID ? 'Your chart' : name}
+                        {moved && ` in ${keyName({ tonic: g.tonic, mode: key.mode })}`}
+                      </option>
+                    )
+                  })}
+                </select>
               </label>
-            ))}
-          </div>
-          {/* the key's mode beside what to show, a row less, so the explanation fits (P4-T11) */}
-          <div className="learn-row">
-            <div className="chips" role="radiogroup" aria-labelledby="learn-mode-label">
-              {/* labelled where it shows, so "Minor" reads as the key's, not the triad's */}
-              <span className="chips-label" id="learn-mode-label">
-                Key
-              </span>
-              {MODES.map((mode) => (
-                <label key={mode} className="chip">
-                  <input
-                    type="radio"
-                    name="learn-mode"
-                    checked={key.mode === mode}
-                    onChange={() => rekey({ ...key, mode }, pick)}
-                  />
-                  {mode === 'major' ? 'Major' : 'Minor'}
-                </label>
-              ))}
+              {/* outside the label, so the select's name stays "This groove" */}
+              <span className="chips-label">in {row.name}</span>
             </div>
-            <label className="field">
-              Chord or scale
-              <select
-                value={`${pick.type}:${pick.quality}`}
-                onChange={(e) => {
-                  const [type, quality] = e.target.value.split(':') as [Pick['type'], string]
-                  // a scale is the key's own, so the key's chips always say where it sits
-                  set({ type, quality, inversion: 0, ...(type === 'scale' && { root: key.tonic }) })
-                }}
-              >
-                {LIBRARY.map((g) => (
-                  <optgroup key={g.group} label={g.group}>
-                    {g.qualities.map((q) => (
-                      <option key={q} value={`${g.type}:${q}`}>
-                        {word(g.type, q)}
-                        {g.group === 'Triads' && ' triad'}
-                      </option>
-                    ))}
-                    {/* a groove's 9th or a key's half-diminished 7th: listed while it's shown */}
-                    {g.type === pick.type && g.group !== 'Triads' && !listed && (
-                      <option value={`${pick.type}:${pick.quality}`}>
-                        {word(pick.type, pick.quality)}
-                      </option>
-                    )}
-                  </optgroup>
-                ))}
-              </select>
-            </label>
-          </div>
-        </div>
-        {pick.type === 'chord' && (
-          <div className="learn-key">
-            <div
-              className="chips"
-              role="radiogroup"
-              aria-labelledby="learn-key-name"
-              // digits pick by degree; arrows walk them natively
-              onKeyDown={(e) => {
-                if (e.ctrlKey || e.metaKey || e.altKey) return // Ctrl+1 and Alt+1 are the browser's
-                const n = Number(e.key)
-                const radio = n >= 1 ? e.currentTarget.querySelectorAll('input')[n - 1] : undefined
-                if (!radio) return
-                radio.focus()
-                radio.click()
-              }}
-            >
-              {/* inline, so a 7th's wider row wraps once, not under its own label line */}
-              <span className="chips-label" id="learn-key-name">
-                In {entry.key.name}
-              </span>
-              {entry.key.chords.map((c, i) => (
-                <label key={c.numeral} className="chip">
-                  <input
-                    type="radio"
-                    name="learn-degree"
-                    aria-keyshortcuts={String(i + 1)}
-                    checked={entry.key.shown === i}
-                    onChange={() => show(c.pick)}
-                  />
-                  {c.numeral} <span className="learn-symbol">{c.symbol}</span>
-                </label>
-              ))}
-            </div>
-            {/* P8-T3: a second line, each the V7 of one of the chords above; the why shows with it.
-                Under the triads only: the key's 7ths take this line's room (library.ts) */}
-            {entry.key.secondary.length > 0 && (
-              <div
-                className="chips learn-secondary"
-                role="radiogroup"
-                aria-labelledby="learn-secondary-name"
-              >
-                <span className="chips-label" id="learn-secondary-name">
-                  Their own V7s
-                </span>
-                {entry.key.secondary.map((c, i) => (
-                  <label key={c.numeral} className="chip">
-                    <input
-                      type="radio"
-                      name="learn-secondary"
-                      checked={entry.key.second === i}
-                      onChange={() => show(c.pick)}
-                    />
-                    {c.numeral} <span className="learn-symbol">{c.symbol}</span>
-                  </label>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
-        <div className="learn-key learn-groove">
-          {/* the groove itself, here too (P3-T14): Jam's own, so both views show the same one */}
-          <label className="field">
-            This groove
-            <select
-              value={grooveId}
-              disabled={grooveLocked}
-              onChange={(e) => {
-                groove.setGroove(e.target.value)
-                e.currentTarget.blur() // as Jam's: a focused select would take the computer keys
-              }}
-            >
-              {GROOVES.map((x) => (
-                <option key={x.id} value={x.id}>
-                  {x.name}
-                </option>
-              ))}
-              <option value={CHART_ID}>Your chart</option>
-            </select>
-          </label>
-          {/* the key beside the picker, so a groove's four chords fit one line under it; outside
-              the label, so the select's name stays "This groove" */}
-          <span className="chips-label">in {grooveRow.name}</span>
-          {/* shows its chord without moving Learn's key, so G7 over D minor can be seen */}
-          <div className="chips" role="radiogroup" aria-label={`This groove, in ${grooveRow.name}`}>
-            {grooveRow.chords.map((c) => (
+          ) : (
+            <p className="learn-groove-name" data-testid="learn-groove">
+              {grooveId === CHART_ID ? 'Your chart' : grooveName} in {row.name}
+            </p>
+          )}
+          <div className="chips" role="radiogroup" aria-label={`This groove, in ${row.name}`}>
+            {/* a chord shows without moving Learn's key, so G7 over C minor can be seen */}
+            {row.chords.map((c) => (
               <label key={c.numeral} className="chip">
                 <input
                   type="radio"
                   name="learn-groove"
-                  checked={
-                    pick.type === 'chord' &&
-                    pick.quality === c.pick.quality &&
-                    idRoot(pick.root) === idRoot(c.pick.root)
-                  }
+                  checked={same(c.pick, pick)}
                   onChange={() => show(c.pick)}
                 />
                 {c.numeral} <span className="learn-symbol">{c.symbol}</span>
               </label>
             ))}
+            {/* a scale is the key's own, so Learn's key goes back to the groove's */}
+            <label className="chip">
+              <input
+                type="radio"
+                name="learn-groove"
+                checked={same(row.scale.pick, pick)}
+                onChange={() => show(row.scale.pick, null)}
+              />
+              {row.scale.name}
+            </label>
           </div>
+          <button type="button" className="learn-fold" aria-expanded={all} onClick={fold}>
+            {all ? 'Just this groove' : 'All keys and voicings'}
+          </button>
         </div>
+        {all && (
+          <>
+            <div className="learn-key-set">
+              <div className="chips learn-roots" role="radiogroup" aria-label="Key root">
+                {ROOTS.map((r) => (
+                  <label key={r} className="chip">
+                    <input
+                      type="radio"
+                      name="learn-root"
+                      checked={idRoot(key.tonic) === r}
+                      onChange={() => rekey({ ...key, tonic: r }, { ...pick, root: r })}
+                    />
+                    {pretty(r)}
+                  </label>
+                ))}
+              </div>
+              {/* the key's mode beside what to show, a row less, so the explanation fits (P4-T11) */}
+              <div className="learn-row">
+                <div className="chips" role="radiogroup" aria-labelledby="learn-mode-label">
+                  {/* labelled where it shows, so "Minor" reads as the key's, not the triad's */}
+                  <span className="chips-label" id="learn-mode-label">
+                    Key
+                  </span>
+                  {MODES.map((mode) => (
+                    <label key={mode} className="chip">
+                      <input
+                        type="radio"
+                        name="learn-mode"
+                        checked={key.mode === mode}
+                        onChange={() => rekey({ ...key, mode }, pick)}
+                      />
+                      {mode === 'major' ? 'Major' : 'Minor'}
+                    </label>
+                  ))}
+                </div>
+                <label className="field">
+                  Chord or scale
+                  <select
+                    value={`${pick.type}:${pick.quality}`}
+                    onChange={(e) => {
+                      const [type, quality] = e.target.value.split(':') as [Pick['type'], string]
+                      // a scale is the key's own, so the key's chips always say where it sits
+                      set({
+                        type,
+                        quality,
+                        inversion: 0,
+                        ...(type === 'scale' && { root: key.tonic }),
+                      })
+                    }}
+                  >
+                    {LIBRARY.map((g) => (
+                      <optgroup key={g.group} label={g.group}>
+                        {g.qualities.map((q) => (
+                          <option key={q} value={`${g.type}:${q}`}>
+                            {word(g.type, q)}
+                            {g.group === 'Triads' && ' triad'}
+                          </option>
+                        ))}
+                        {/* a groove's 9th or a key's half-diminished 7th: listed while it's shown */}
+                        {g.type === pick.type && g.group !== 'Triads' && !listed && (
+                          <option value={`${pick.type}:${pick.quality}`}>
+                            {word(pick.type, pick.quality)}
+                          </option>
+                        )}
+                      </optgroup>
+                    ))}
+                  </select>
+                </label>
+              </div>
+            </div>
+            {pick.type === 'chord' && (
+              <div className="learn-key">
+                <div
+                  className="chips"
+                  role="radiogroup"
+                  aria-labelledby="learn-key-name"
+                  // digits pick by degree; arrows walk them natively
+                  onKeyDown={(e) => {
+                    if (e.ctrlKey || e.metaKey || e.altKey) return // Ctrl+1 and Alt+1 are the browser's
+                    const n = Number(e.key)
+                    const radio =
+                      n >= 1 ? e.currentTarget.querySelectorAll('input')[n - 1] : undefined
+                    if (!radio) return
+                    radio.focus()
+                    radio.click()
+                  }}
+                >
+                  {/* inline, so a 7th's wider row wraps once, not under its own label line */}
+                  <span className="chips-label" id="learn-key-name">
+                    In {entry.key.name}
+                  </span>
+                  {entry.key.chords.map((c, i) => (
+                    <label key={c.numeral} className="chip">
+                      <input
+                        type="radio"
+                        name="learn-degree"
+                        aria-keyshortcuts={String(i + 1)}
+                        checked={entry.key.shown === i}
+                        onChange={() => show(c.pick)}
+                      />
+                      {c.numeral} <span className="learn-symbol">{c.symbol}</span>
+                    </label>
+                  ))}
+                </div>
+                {/* P8-T3: a second line, each the V7 of one of the chords above; the why shows with it.
+                Under the key's 7ths too (P13-T12), so they're there from the groove's first chord */}
+                {entry.key.secondary.length > 0 && (
+                  <div
+                    className="chips learn-secondary"
+                    role="radiogroup"
+                    aria-labelledby="learn-secondary-name"
+                  >
+                    <span className="chips-label" id="learn-secondary-name">
+                      Their own V7s
+                    </span>
+                    {entry.key.secondary.map((c, i) => (
+                      <label key={c.numeral} className="chip">
+                        <input
+                          type="radio"
+                          name="learn-secondary"
+                          checked={entry.key.second === i}
+                          onChange={() => show(c.pick)}
+                        />
+                        {c.numeral} <span className="learn-symbol">{c.symbol}</span>
+                      </label>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </>
+        )}
       </div>
       <div className="learn-shown">
         <p className="learn-title" data-testid="learn-title">
           {entry.title}
         </p>
-        {entry.inversions > 0 && (
+        {all && entry.inversions > 0 && (
           <div className="chips">
             {/* the radios their own group, so Jazz shapes after them isn't one of them */}
             <span
@@ -476,14 +547,14 @@ export function LearnPanel() {
           </button>
           {/* each opens its panel, and while it's open reads How it's built, the way back, in its
               place (P8-T8's backlog: a pressed toggle didn't say so; a third button didn't fit) */}
-          {pick.type === 'chord' && (showList || progs.length > 0) && (
+          {all && pick.type === 'chord' && (showList || progs.length > 0) && (
             <button type="button" onClick={() => setPanel(showList ? null : 'progs')}>
               {showList
                 ? 'How it’s built'
                 : `In ${progs.length} progression${progs.length === 1 ? '' : 's'}`}
             </button>
           )}
-          {compared.length > 0 && (
+          {all && compared.length > 0 && (
             <button type="button" onClick={() => setPanel(showVoicings ? null : 'voicings')}>
               {showVoicings ? 'How it’s built' : 'Voicings'}
             </button>

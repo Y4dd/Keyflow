@@ -52,8 +52,8 @@ export function LiveInput() {
       const learn = useLibraryStore.getState() // its marks are set only while Learn shows
       const songKey = routeNow() === 'song' ? useSongKeyStore.getState().confirmed : null
       const key =
-        learn.marks && learn.key
-          ? { tonic: Note.chroma(learn.key.tonic)!, mode: learn.key.mode }
+        learn.marks && learn.spell
+          ? { tonic: Note.chroma(learn.spell.tonic)!, mode: learn.spell.mode }
           : (songKey ?? groove)
       // Learn's and the song's keys have no solo scale: their pentatonic adds no names the key doesn't.
       const keyScale =

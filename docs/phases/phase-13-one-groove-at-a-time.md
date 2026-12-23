@@ -240,7 +240,7 @@ Anyone who has started sound here before lands on Jam, which never mentions the 
 - **After a replay** Jam gets its groove, key, tempo, scale, count-in and Loop back, and your chart its own key, as the groove stops. That is before a Today block sets its own, so a block's groove and Comp's kept tempo are safe. What you set during a replay stays, except a scale picked for the take's groove when Jam's is another. A replay still plays on into another view, as before, so Comp's Chords menu now stops it before it reads the groove and key.
 - **Song's line** is in the top bar, which was empty there: "Your take is in Jam's Takes.", its link opening that take. It stays until the next recording over a song.
 
-### P13-T12: Learn opens on this groove
+### P13-T12: Learn opens on this groove [built 2026-12-23, manual check pending]
 **Depends on:** P13-T10. **Model:** Opus.
 
 [Critique round 3](../design/critique-2026-12-23-round-3.md). Learn opens on a D minor triad among 30 chips, two menus and four buttons, with the groove's own chords last and its solo scale missing.
@@ -248,6 +248,15 @@ Anyone who has started sound here before lands on Jam, which never mentions the 
 - **The rest folds away:** the 12 roots and "Their own V7s" stay one click off. Nothing is removed.
 - **Automated:** on a fresh open, Dm7, G7 and D minor pentatonic are each one click away; every chord and scale reachable today still is.
 - **Manual:** one taste step, the screen read from the stand.
+
+**Built:** Learn opens on the groove's name, its chords and its solo scale as chips, the first chord shown at prompt size with its notes, how it's built, Hear it and Drill this. One button, "All keys and voicings", unfolds everything the screen had; "Just this groove" folds it again. That is 3 chips, no menu and 3 buttons, from 30 chips, two menus and four buttons.
+- **The groove being practised** is Today's, by P13-T10's own rule (`blockSet` in `today.ts`, now exported): the vamp in D minor until both of its goals are Good, then the set the drills are on. While a day runs it is the groove of the block that day is at, so a goal met halfway doesn't change it. Past the sets it is Jam's. The vamp shows until that is read, and is what a new learner or an unreadable database gets.
+- **Learn's groove is its own.** Its picker used to change Jam's groove, key and tempo too (P3-T14). Now nothing picked in Learn changes another view, so it isn't locked during a take either. A groove transposed in Jam is on the list under its key ("Neo-soul drift in E"). Comp it still opens Comp, over Learn's groove when the progression fits it.
+- **Folding goes back to the groove:** its chord or scale stays, in root position, and anything else gives way to its first chord. A chord from outside the groove shows unfolded, so coming back from drilling one finds it and its chips.
+- **"Their own V7s" now show under a key's 7ths too,** with slimmer chips to make the room (P8-T3 had left them out). They'd otherwise be two clicks from Dm7.
+- **Folded, G7 is the vamp's own chord:** it doesn't say "It leads to C7", and Hear it plays only G7, as the vamp goes back to Dm7. Unfolded, both are there as before.
+- **The readout spells by the key Learn shows,** also before one is picked, so Jam on a groove in another key doesn't change the names.
+- **Known limit:** a groove or a chord picked in Learn stays until the page reloads, as before. A tab left open overnight opens on what was last shown, with the groove's chips above it.
 
 ## Open questions
 - Which browser and address does the learner practise in? Progress is kept per browser and per address, so days split between Chrome and Firefox, or between the live site and `localhost`, are two learners to the app. If they are split, the fix is to pick one and import the other's backup, not to build sync.

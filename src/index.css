@@ -2948,15 +2948,64 @@ button kbd {
 
 .learn {
   display: grid;
-  grid-template-columns: minmax(0, 640px) minmax(0, 1fr);
   gap: 16px 48px;
   align-items: start;
 }
 
+.learn[data-all] {
+  grid-template-columns: minmax(0, 640px) minmax(0, 1fr);
+}
+
 .learn-pick {
   display: grid;
-  justify-items: start;
-  gap: 16px;
+  gap: 12px;
+}
+
+/* The groove being practised comes first (P13-T12): its name, its chords and solo scale, and the
+   button that unfolds the rest. Folded, that is all there is to pick, so it's one line and what's
+   shown reads from the stand; unfolded, the chips take a line of their own under the picker. */
+.learn-groove {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+.learn-groove-name {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.learn-fold {
+  margin-left: auto;
+}
+
+.learn[data-all] .learn-groove {
+  display: grid;
+  grid-template-columns: 1fr auto;
+}
+
+.learn[data-all] .learn-groove > .chips {
+  grid-area: 2 / 1 / auto / span 2;
+}
+
+.learn:not([data-all]) .learn-title {
+  font-size: var(--prompt-size);
+}
+
+.learn:not([data-all]) :is(.learn-tones, .learn-tones-row) {
+  font-size: var(--result-size);
+}
+
+.learn:not([data-all]) .learn-explain {
+  max-width: 90ch;
+  font-size: 18px;
+}
+
+/* unfolded, slimmer chips, as Your sound's, so the V7s fit under a key's 7ths */
+.learn[data-all] .learn-pick .chip {
+  padding-block: 2px;
 }
 
 .learn-title {
@@ -3420,13 +3469,8 @@ button kbd {
   }
 }
 
-/* the groove's chords always on their own line, under its picker (P3-T14) */
-.learn-groove > .chips {
-  flex-basis: 100%;
-}
-
 @media (max-width: 960px) {
-  .learn {
+  .learn[data-all] {
     grid-template-columns: minmax(0, 1fr);
   }
 }

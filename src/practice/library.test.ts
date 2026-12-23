@@ -1,12 +1,13 @@
 import { Chord, Note, Scale } from 'tonal'
 import { describe, expect, it } from 'vitest'
 import { CURRICULUM } from './curriculum.ts'
+import type { Key } from '../music/harmony.ts'
 import { PROGRESSIONS } from '../music/progressions.ts'
 import { CHORDS, drillOf, SCALES } from './drills.ts'
 import { ELECTRO_FUNK_VAMP, GROOVES, NEO_SOUL_DRIFT, SOUL_GROOVE } from '../grooves/library.ts'
 import { barsOf, chartOf } from '../grooves/chart.ts'
 import {
-  grooveChords,
+  grooveRow,
   keyOf,
   secondaryOf,
   LIBRARY,
@@ -436,9 +437,10 @@ describe('the groove’s own chords (P3-T9)', () => {
       barsOf('| Dm7 | G13 | C6 | Eb7 | G7#9 | Cadd9 | C/E | F#dim7 | A7 |'),
       key,
     )
-    const row = grooveChords(
+    const row = grooveRow(
       key,
       chart!.progression.map((p) => p.rn),
+      'major pentatonic',
     )
     expect(row.chords.map((c) => c.symbol)).toEqual(['Dm7', 'E♭7', 'A7'])
     for (const c of row.chords)
@@ -446,6 +448,8 @@ describe('the groove’s own chords (P3-T9)', () => {
   })
 
   const rns = (g: { progression: { rn: string }[] }) => g.progression.map((p) => p.rn)
+  const grooveChords = (key: Key, numerals: string[]) =>
+    grooveRow(key, numerals, 'minor pentatonic')
 
   it('lists each chord once, by numeral in the groove’s key, as a pick at its root', () => {
     const d = grooveChords({ tonic: 2, mode: 'minor' }, rns(ELECTRO_FUNK_VAMP))
@@ -482,9 +486,30 @@ describe('the groove’s own chords (P3-T9)', () => {
     for (const g of GROOVES)
       for (let tonic = 0; tonic < 12; tonic++) {
         const k: LibraryKey = { tonic: ROOTS[tonic]!, mode: g.key.mode }
-        for (const c of grooveChords({ tonic, mode: g.key.mode }, rns(g)).chords)
+        const row = grooveRow({ tonic, mode: g.key.mode }, rns(g), g.soloScale)
+        expect(row.chords.length, g.id).toBeGreaterThan(0)
+        for (const c of row.chords)
           expect(libraryEntry(c.pick, k).tones.length, `${g.id} ${c.symbol}`).toBeGreaterThan(2)
+        // and its solo scale (P13-T12), on the key's own tonic, titled as its chip says
+        const scale = libraryEntry(row.scale.pick, k)
+        expect(scale.title).toBe(row.scale.name)
+        expect(scale.tones[0]!.note % 12).toBe(tonic)
       }
+    const vamp = grooveRow({ tonic: 2, mode: 'minor' }, rns(ELECTRO_FUNK_VAMP), 'minor pentatonic')
+    expect(vamp.scale.name).toBe('D minor pentatonic')
+    expect(libraryEntry(vamp.scale.pick, { tonic: 'D', mode: 'minor' }).item).toBe(
+      'scale:D:minPent:asc1',
+    )
+  })
+
+  it('shows a groove’s chord on its own, not as the V7 of a chord the groove hasn’t', () => {
+    const d: LibraryKey = { tonic: 'D', mode: 'minor' }
+    const g7: Pick = { root: 'G', type: 'chord', quality: '7', inversion: 0 }
+    const alone = libraryEntry(g7, d, false)
+    expect(alone.title).toBe('G7, the IV7 chord in D minor')
+    expect(alone.explain).toMatch(/^Dominant 7th: /)
+    expect(alone.hear.length).toBeLessThan(libraryEntry(g7, d).hear.length)
+    expect(libraryEntry(g7, d).explain).toMatch(/^It leads to C7 /)
   })
 })
 
@@ -540,8 +565,8 @@ describe('secondary dominants (P8-T3)', () => {
     // a diatonic chord isn't one, and a scale has none
     const g7 = entry({ root: 'G', type: 'chord', quality: '7', inversion: 0 }, c)
     expect([g7.key.shown, g7.key.second]).toEqual([4, -1])
-    // the key's 7ths take the V7s' line, and a shown V7 keeps the triads with its line under them
-    expect(g7.key.secondary).toEqual([])
+    // the V7s stay under the key's 7ths too (P13-T12), and a shown V7 keeps the triads
+    expect(g7.key.secondary).toEqual(a7.key.secondary)
     expect(a7.key.chords.map((x) => x.numeral)).toEqual(['I', 'ii', 'iii', 'IV', 'V', 'vi', 'vii°'])
     expect(
       entry({ root: 'C', type: 'scale', quality: 'major', inversion: 0 }, c).key.secondary,

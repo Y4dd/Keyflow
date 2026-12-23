@@ -3,7 +3,8 @@ import { expectTextFont, expectViewFitsEverywhere, FIT_SIZES } from './fit.ts'
 
 // The chord and scale library (P2-T10): the marked notes, each inversion, a key's chords, Hear it
 // through the input bus, and Drill this opening the item shown in Practice. Which notes, degrees
-// and names an entry has is unit-tested against tonal (src/practice/library.test.ts).
+// and names an entry has is unit-tested against tonal (src/practice/library.test.ts). Each test starts
+// unfolded, on the key's own triad; how Learn opens is learn-groove.spec.ts (P13-T12).
 
 interface BusEvent {
   kind: string
@@ -25,7 +26,8 @@ const marked = (page: Page) =>
 test.beforeEach(async ({ page }) => {
   await page.goto('/#/learn')
   await page.waitForFunction(() => (window as DevWindow).__keyflow !== undefined)
-  await expect(card(page)).toBeVisible()
+  await card(page).getByRole('button', { name: 'All keys and voicings' }).click()
+  await card(page).getByLabel('Chord or scale').selectOption({ label: 'Minor triad' })
 })
 
 test('a chord, its inversions and its key’s chords, with the keys in view', async ({ page }) => {
@@ -68,7 +70,7 @@ test('the key stays while you walk its chords', async ({ page }) => {
   await expect(title).toHaveText('Fm, the iv chord in C minor')
   expect((await marked(page)).map((n) => n % 12)).toEqual([5, 8, 0])
   await expect(c.getByRole('radio', { name: 'C', exact: true })).toBeChecked()
-  await expect(c.getByRole('radio', { name: 'Minor' })).toBeChecked()
+  await expect(c.getByRole('radio', { name: 'Minor', exact: true })).toBeChecked()
   await expect(chords).toHaveText(seven)
 
   await c.getByRole('radio', { name: /^iv / }).press('ArrowRight')
@@ -81,7 +83,7 @@ test('the key stays while you walk its chords', async ({ page }) => {
 
   // a new key keeps the degree shown; a scale sits on the key's tonic and shows no key chords
   await c.getByRole('radio', { name: /^iv / }).check()
-  await c.getByRole('radio', { name: 'Major' }).check()
+  await c.getByRole('radio', { name: 'Major', exact: true }).check()
   await expect(title).toHaveText('F, the IV chord in C major')
   await c.getByRole('radio', { name: 'D', exact: true }).check()
   await expect(title).toHaveText('G, the IV chord in D major')
@@ -192,7 +194,7 @@ test('Learn fits the view with a triad and a 7th, its card named but untabbed', 
   await expectViewFitsEverywhere(page, 'with a half-diminished 7th in 3rd inversion')
   // the longest title over it: E♯m7♭5 in F♯ major
   await c.getByRole('radio', { name: 'F♯', exact: true }).check()
-  await c.getByRole('radio', { name: 'Major' }).check()
+  await c.getByRole('radio', { name: 'Major', exact: true }).check()
   await c.getByRole('radio', { name: 'viiø7' }).check()
   await c.getByRole('radio', { name: '3rd' }).check()
   await expect(page.getByTestId('learn-title')).toHaveText(
@@ -257,7 +259,7 @@ test('This groove shows the groove’s chords and keeps Learn’s key', async ({
   const c = card(page)
   const title = page.getByTestId('learn-title')
   const groove = c.getByRole('radiogroup', { name: 'This groove, in D minor' })
-  await expect(groove.locator('label')).toHaveText(['i7 Dm7', 'IV7 G7'])
+  await expect(groove.locator('label')).toHaveText(['i7 Dm7', 'IV7 G7', 'D minor pentatonic'])
 
   await c.getByRole('radio', { name: 'C', exact: true }).check() // Learn's key: C minor
   await groove.getByRole('radio', { name: /^IV7 / }).check()
@@ -284,8 +286,8 @@ test('This groove shows the groove’s chords and keeps Learn’s key', async ({
   await expect(title).toHaveText('Em7, the i7 chord in E minor')
 })
 
-// P3-T14: the row picks its own groove, which is Jam's groove too; with no key picked in Learn,
-// Learn's key follows the groove, as it does when the groove changes in Jam.
+// P3-T14: the row picks its own groove, which is Learn's alone (P13-T12); with no key picked in
+// Learn, its key follows the groove.
 test('a groove’s 9th shows in Learn, listed in the select, and Learn still fits', async ({
   page,
 }) => {
@@ -299,7 +301,9 @@ test('a groove’s 9th shows in Learn, listed in the select, and Learn still fit
     'iv9 B♭m9',
     '♭VImaj7 D♭maj7',
     '♭VII9 E♭9',
+    'F minor pentatonic',
   ])
+  await expect(page.getByTestId('learn-title')).toHaveText('Fm9') // its first chord
   await groove.getByRole('radio', { name: /^♭VII9 / }).check()
   await expect(page.getByTestId('learn-title')).toHaveText('E♭9')
   await expect(c.getByLabel('Chord or scale').locator('option:checked')).toHaveText('Dominant 9th')
@@ -307,7 +311,7 @@ test('a groove’s 9th shows in Learn, listed in the select, and Learn still fit
   await expectViewFitsEverywhere(page, 'with a groove’s 9th')
   await page.evaluate(() => (location.hash = '#/jam'))
   await expect(page.getByTestId('groove').getByRole('combobox', { name: 'Groove' })).toHaveValue(
-    'neo-soul-drift',
+    'electro-funk-vamp',
   )
 })
 
@@ -319,15 +323,21 @@ test('a picked key stays when the row changes the groove', async ({ page }) => {
   await expect(c.getByRole('radio', { name: 'C', exact: true })).toBeChecked()
 })
 
-test('the row’s groove is locked while a take records', async ({ page }) => {
-  await page.goto('/#/jam')
-  await page.getByRole('button', { name: 'Start audio' }).click()
+test('picking a groove here leaves a take being recorded on its own', async ({ page }) => {
+  await page.goto('/#/jam') // the press that unfolded Learn started sound
   await expect(page.getByTestId('audio-status')).toHaveAttribute('data-status', 'running')
   await page.getByTestId('groove').getByRole('button', { name: 'Record', exact: true }).click()
   await page.evaluate(() => (location.hash = '#/learn'))
-  await expect(card(page).getByRole('combobox', { name: 'This groove' })).toBeDisabled()
-  await page.getByRole('button', { name: 'Stop groove' }).click()
-  await expect(card(page).getByRole('combobox', { name: 'This groove' })).toBeEnabled()
+  const own = card(page).getByRole('combobox', { name: 'This groove' })
+  await own.selectOption({ label: 'Neo-soul drift' })
+  await expect(
+    card(page).getByRole('radiogroup', { name: 'This groove, in F minor' }),
+  ).toBeVisible()
+  await page.evaluate(() => (location.hash = '#/jam'))
+  await page.getByTestId('groove').getByRole('button', { name: 'Save take' }).click()
+  await expect(page.getByTestId('groove').getByRole('combobox', { name: 'Groove' })).toHaveValue(
+    'electro-funk-vamp',
+  )
 })
 
 // A 7-note scale and its octave hold one line at 1280 (the P4-T9 audit), the widest names too:
@@ -351,7 +361,7 @@ test('the key’s own V7s sit under its chords, each saying where it leads', asy
   const c = card(page)
   const title = page.getByTestId('learn-title')
   await c.getByRole('radio', { name: 'C', exact: true }).check()
-  await c.getByRole('radio', { name: 'Major' }).check()
+  await c.getByRole('radio', { name: 'Major', exact: true }).check()
   const row = c.getByRole('radiogroup', { name: 'Their own V7s' })
   await expect(row.locator('label')).toHaveText(['VI7 A7', 'VII7 B7', 'I7 C7', 'II7 D7', 'III7 E7'])
 
@@ -371,9 +381,9 @@ test('the key’s own V7s sit under its chords, each saying where it leads', asy
 
   // a new mode keeps the numeral where the mode has it: I7 is in both, VI7 only in major
   await row.getByRole('radio', { name: 'I7 C7' }).check()
-  await c.getByRole('radio', { name: 'Minor' }).check()
+  await c.getByRole('radio', { name: 'Minor', exact: true }).check()
   await expect(title).toHaveText('C7, the I7 chord in C minor')
-  await c.getByRole('radio', { name: 'Major' }).check()
+  await c.getByRole('radio', { name: 'Major', exact: true }).check()
   await row.getByRole('radio', { name: 'VI7 A7' }).check()
 
   // a new key keeps it: VI7 in E♭ is C7
@@ -400,7 +410,7 @@ test('Hear it on a V7 goes on to the chord it leads to', async ({ page }) => {
   })
   const c = card(page)
   await c.getByRole('radio', { name: 'C', exact: true }).check()
-  await c.getByRole('radio', { name: 'Major' }).check()
+  await c.getByRole('radio', { name: 'Major', exact: true }).check()
   await c
     .getByRole('radiogroup', { name: 'Their own V7s' })
     .getByRole('radio', { name: 'VI7 A7' })
@@ -423,7 +433,7 @@ test('Learn fits with each triad and each V7 shown, in every key and mode', asyn
   const c = card(page)
   const over: string[] = []
   for (const mode of ['Major', 'Minor']) {
-    await c.getByRole('radio', { name: mode }).check()
+    await c.getByRole('radio', { name: mode, exact: true }).check()
     for (const root of ['C', 'D♭', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B']) {
       await c.getByRole('radio', { name: root, exact: true }).check()
       for (const row of [/^In /, 'Their own V7s']) {
@@ -458,7 +468,7 @@ test('a chord lists the progressions that use it, plays one and opens it in Comp
   })
   const c = card(page)
   await c.getByRole('radio', { name: 'E', exact: true }).check()
-  await c.getByRole('radio', { name: 'Major' }).check()
+  await c.getByRole('radio', { name: 'Major', exact: true }).check()
   await c.getByRole('radio', { name: 'V B', exact: true }).check()
   await c.getByRole('button', { name: 'In 5 progressions' }).click()
   const list = c.getByRole('radiogroup', { name: 'Hear it in' })
@@ -500,7 +510,7 @@ test('a chord lists the progressions that use it, plays one and opens it in Comp
 test('the longest progression list fits the view', async ({ page }) => {
   const c = card(page)
   await c.getByRole('radio', { name: 'F♯', exact: true }).check()
-  await c.getByRole('radio', { name: 'Major' }).check()
+  await c.getByRole('radio', { name: 'Major', exact: true }).check()
   await c.getByRole('radio', { name: 'I F♯', exact: true }).check()
   await c.getByRole('button', { name: 'In 9 progressions' }).click()
   await expectViewFitsEverywhere(page, 'with nine progressions')
@@ -526,7 +536,7 @@ test('voicings of a chord are pinned, heard in turn and named as played', async 
   })
   const c = card(page)
   await c.getByRole('radio', { name: 'C', exact: true }).check()
-  await c.getByRole('radio', { name: 'Major' }).check()
+  await c.getByRole('radio', { name: 'Major', exact: true }).check()
   await c.getByRole('radio', { name: 'ii Dm' }).check()
   await c.getByRole('combobox', { name: 'Chord or scale' }).selectOption({ label: 'Minor 7th' })
   await c.getByRole('button', { name: 'Voicings' }).click()
@@ -595,7 +605,7 @@ test('voicings of a chord are pinned, heard in turn and named as played', async 
 test('the compare fits the view and rings the held slot', async ({ page }) => {
   const c = card(page)
   await c.getByRole('radio', { name: 'F♯', exact: true }).check()
-  await c.getByRole('radio', { name: 'Major' }).check()
+  await c.getByRole('radio', { name: 'Major', exact: true }).check()
   await c.getByRole('radio', { name: 'ii G♯m' }).check()
   await c.getByRole('button', { name: 'Voicings' }).click()
   await expectViewFitsEverywhere(page, "with a triad's voicings")
@@ -655,7 +665,7 @@ test('the keys mark the voicing or progression that sounds, then the chord shown
 }) => {
   const c = card(page)
   await c.getByRole('radio', { name: 'C', exact: true }).check()
-  await c.getByRole('radio', { name: 'Major' }).check()
+  await c.getByRole('radio', { name: 'Major', exact: true }).check()
   await c.getByRole('radio', { name: 'ii Dm' }).check()
   await c.getByRole('combobox', { name: 'Chord or scale' }).selectOption({ label: 'Minor 7th' })
   const keys = page.locator('canvas.piano-canvas')
@@ -709,7 +719,7 @@ test('the keys mark the voicing or progression that sounds, then the chord shown
 test('only the button whose sound plays reads Stop', async ({ page }) => {
   const c = card(page)
   await c.getByRole('radio', { name: 'C', exact: true }).check()
-  await c.getByRole('radio', { name: 'Major' }).check()
+  await c.getByRole('radio', { name: 'Major', exact: true }).check()
   await c.getByRole('radio', { name: 'ii Dm' }).check()
   await c.getByRole('combobox', { name: 'Chord or scale' }).selectOption({ label: 'Minor 7th' })
   await c.getByRole('button', { name: 'Voicings' }).click()
@@ -728,7 +738,7 @@ test('only the button whose sound plays reads Stop', async ({ page }) => {
 test('a shell and rootless A and B are named as played, their degrees marked', async ({ page }) => {
   const c = card(page)
   await c.getByRole('radio', { name: 'C', exact: true }).check()
-  await c.getByRole('radio', { name: 'Major' }).check()
+  await c.getByRole('radio', { name: 'Major', exact: true }).check()
   await c.getByRole('radio', { name: 'ii Dm' }).check()
   await c.getByRole('combobox', { name: 'Chord or scale' }).selectOption({ label: 'Minor 7th' })
   await expect(c.getByRole('checkbox', { name: 'Jazz shapes' })).toHaveCount(0) // the compare's own
@@ -784,7 +794,7 @@ test('a shell and rootless A and B are named as played, their degrees marked', a
 test('the jazz shapes fit the view', async ({ page }) => {
   const c = card(page)
   await c.getByRole('radio', { name: 'F♯', exact: true }).check()
-  await c.getByRole('radio', { name: 'Major' }).check()
+  await c.getByRole('radio', { name: 'Major', exact: true }).check()
   await c.getByRole('radio', { name: 'ii G♯m' }).check()
   await c.getByRole('combobox', { name: 'Chord or scale' }).selectOption({ label: 'Minor 7th' })
   await c.getByRole('radio', { name: '3rd' }).check()
@@ -830,7 +840,7 @@ test('Learn asks for each name aloud, spelled as the key spells it', async ({ pa
   const c = card(page)
   const say = c.getByTestId('learn-say')
   await c.getByRole('radio', { name: 'C', exact: true }).check()
-  await c.getByRole('radio', { name: 'Minor' }).check()
+  await c.getByRole('radio', { name: 'Minor', exact: true }).check()
   await c.getByRole('radio', { name: 'iv Fm' }).check()
   await expect(say).toContainText('Say each name as you press it:')
   await expect(say.locator('li strong')).toHaveText(['F', 'A♭', 'C'])

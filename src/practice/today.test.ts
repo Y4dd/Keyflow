@@ -8,6 +8,7 @@ import { newItem, review, type Item, type ReviewLog } from './items.ts'
 import { chordOf, scalePcs } from '../music/harmony.ts'
 import { planSession, SESSION, type Plan } from './session.ts'
 import {
+  blockSet,
   FIRST_GOALS,
   MINUTES,
   planToday,
@@ -535,6 +536,17 @@ describe('staying on the first groove', () => {
     const all = opens([], { items: [due] })
     expect(all.every((o) => o.route === 'jam')).toBe(true)
     for (const o of all) expect(o).toMatchObject(vamp)
+  })
+
+  it('names the groove being practised for Learn too (P13-T12), from the same rule', () => {
+    const second = pastSets.filter((i) => /^(chord|scale):(D|G):/.test(i.id))
+    expect(blockSet({ items: [], goals: [] })).toBe('electro-funk-vamp') // a first visit
+    expect(blockSet({ items: second, goals: [] })).toBe('electro-funk-vamp') // the drills moved on
+    expect(blockSet({ items, goals: [log(third, 3)] })).toBe('electro-funk-vamp')
+    expect(blockSet({ items: [], goals: met })).toBe('electro-funk-vamp') // its drills aren't settled
+    expect(blockSet({ items: pastSets, goals: met })).toBeNull()
+    const names = CURRICULUM.find((u) => u.id === 'geo-white')!.items.map((id) => tried(id, 5))
+    expect(blockSet({ items: [...names, ...second], goals: met })).toBe('soul-groove')
   })
 
   it('gives a day’s one slot to solo and Comp in turn, however hard one is', () => {
