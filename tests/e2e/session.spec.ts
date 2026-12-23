@@ -321,8 +321,15 @@ test('a new chord’s retry and repeat ask for the names aloud; a known scale’
     [known, due, Date.now() - 2 * 86_400_000] as const,
   )
   await page.clock.install()
+  // Dexie keeps a stored date whole only if its constructor is the page's Date, which the fake clock
+  // replaces: Progress then threw on a broken copy and the page went blank
+  await page.addInitScript(() => {
+    Date.prototype.constructor = Date
+  })
   await page.reload()
   await page.waitForFunction(() => (window as DevWindow).__keyflow !== undefined)
+  // Progress reads the stored dates: shown before Start, or it broke only when it loaded in time
+  await expect(page.getByTestId('progress')).toContainText('Scales')
   await card(page).getByRole('button', { name: 'Start today’s session' }).click()
 
   const count = page.getByTestId('session-count')

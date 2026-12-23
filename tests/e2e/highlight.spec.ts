@@ -153,7 +153,8 @@ for (const look of LOOKS) {
         }),
     )
     expect(at).not.toBeNull()
-    expect(at!).toBeGreaterThanOrEqual(8 * PPQ - PPQ / 2)
+    // rounded: the clock's float read 1439.9999999999995 for 1440 in CI (2026-12-23)
+    expect(Math.round(at!)).toBeGreaterThanOrEqual(8 * PPQ - PPQ / 2)
     expect(at!).toBeLessThan(8 * PPQ)
     await shows(page, B, 'chord')
 
