@@ -2119,10 +2119,10 @@ select:disabled,
   flex: none;
 }
 
-/* shortcut: 11ch and the 12px gaps fit the longest take label at 1280 (ten minutes in C♯ minor over
-   the Electro-funk vamp) with 4px to spare; a longer one needs the label shortened instead */
+/* shortcut: 10ch and the 12px gaps fit the longest take label at 1280 (ten minutes in C♯ minor over
+   the Electro-funk vamp; mylicks.spec.ts measures it); a longer one needs the label shortened */
 .lick-cut input[type='text'] {
-  width: 11ch;
+  width: 10ch;
 }
 
 /* Save as lick's line, in the one suggestion's place (P6-T10); the suggestion keeps its room

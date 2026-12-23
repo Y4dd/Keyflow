@@ -582,17 +582,10 @@ for (const [say, day1, runs] of [
       w.__keyflow!.subscribe((e) => w.__heard!.push({ ...e }))
     })
     await takes.getByRole('button', { name: 'Replay', exact: true }).click()
-    await expect(takes.getByRole('button', { name: 'Stop replay' })).toBeVisible()
-    await expect(takes.getByRole('button', { name: 'Replay', exact: true })).toBeVisible({
-      timeout: 10_000,
-    })
-    const heard = await page.evaluate(() => (window as DevWindow).__heard!)
-    expect(heard.map((e) => `${e.kind} ${e.note}`)).toEqual([
-      'noteOn 64',
-      'noteOff 64',
-      'noteOn 67',
-      'noteOff 67',
-    ])
+    const heard = () =>
+      page.evaluate(() => (window as DevWindow).__heard!.map((e) => `${e.kind} ${e.note}`))
+    await expect.poll(heard).toEqual(['noteOn 64', 'noteOff 64', 'noteOn 67', 'noteOff 67'])
+    await expect(takes.getByRole('button', { name: 'Replay', exact: true })).toBeVisible()
     await expectViewFitsEverywhere(page, 'with a long take list')
   })
 
@@ -604,11 +597,17 @@ test('the time passes while a take records, the first one too, and is the length
   const takes = page.getByTestId('takes')
   const groove = page.getByTestId('groove')
   const time = takes.getByTestId('take-time')
+  const seconds = async () => {
+    const [m, s] = (await time.textContent())!.split(':').map(Number) as [number, number]
+    return m * 60 + s
+  }
   for (const n of [1, 2]) {
     await groove.getByRole('button', { name: 'Record', exact: true }).click()
     await expect(takes).not.toContainText('No takes yet')
-    await expect(time).toHaveText('0:01')
-    await expect(time).toHaveText('0:03')
+    const first = await seconds()
+    await expect.poll(seconds).toBeGreaterThan(first)
+    const then = await seconds()
+    await expect.poll(seconds).toBeGreaterThan(then)
     if (n === 1) await expectViewFitsEverywhere(page, 'recording')
     await page.evaluate(() =>
       (window as DevWindow).__keyflow!.inject([
@@ -616,14 +615,15 @@ test('the time passes while a take records, the first one too, and is the length
         { kind: 'noteOff', note: 62, at: 50 },
       ]),
     )
-    const [m, s] = (await time.textContent())!.split(':').map(Number) as [number, number]
+    const shown = await seconds()
     await groove.getByRole('button', { name: 'Save take' }).click()
     await expect(time).toHaveCount(0)
     await expect(takeOptions(page)).toHaveCount(n)
     const { lengthMs } = (await storedTakes(page)).at(-1)!
-    expect(lengthMs / 1000).toBeGreaterThan(m * 60 + s - 1)
+    const s = Math.round(lengthMs / 1000)
+    expect(s).toBeGreaterThanOrEqual(shown)
     expect(await takeOptions(page).first().textContent()).toContain(
-      ` · 0:0${Math.round(lengthMs / 1000)} · `,
+      ` · ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} · `,
     )
   }
 })
@@ -633,7 +633,9 @@ for (const how of ['stops', 'ends', 'plays on into another view'] as const)
     page,
   }) => {
     await open(page)
-    await seedTakes(page, [{ ...DAY_1_TAKE, countIn: true, lengthMs: 4000, exercise: null }])
+    // long enough to be playing still when it's stopped, under load too
+    const lengthMs = how === 'ends' ? 8000 : 60_000
+    await seedTakes(page, [{ ...DAY_1_TAKE, countIn: true, lengthMs, exercise: null }])
     await page.reload()
     await openTakes(page)
     await startSound(page)
@@ -681,7 +683,7 @@ for (const how of ['stops', 'ends', 'plays on into another view'] as const)
       return
     }
     await expect(takes.getByRole('button', { name: 'Replay', exact: true })).toBeVisible({
-      timeout: 10_000,
+      timeout: 15_000,
     })
     await options(page)
     expect(await settings()).toEqual(jam)

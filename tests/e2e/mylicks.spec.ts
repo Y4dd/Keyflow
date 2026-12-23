@@ -29,7 +29,10 @@ const dump = (page: Page) => page.evaluate(() => (window as DevWindow).__keyflow
 // Pinned to the time CI failed on as 1px short; on Windows Firefox it is 0.00003px (selectClips).
 const CREATED = new Date(2026, 11, 8, 2, 33).getTime() // "Dec 8, 02:33 AM", local time
 
-async function seedTake(page: Page, more: { exercise?: string } = {}) {
+async function seedTake(
+  page: Page,
+  more: { exercise?: string; tonic?: number; lengthMs?: number } = {},
+) {
   const events = KEYS.flatMap((note, i) => [
     { kind: 'noteOn', note, velocity: 0.7, at: at(STEPS[i]!, 1) + 4 },
     { kind: 'noteOff', note, at: at(STEPS[i]! + 1, 1) - 30 },
@@ -91,7 +94,9 @@ test('the save row, then the saved line, is the one line under the roll, and the
 }) => {
   await page.goto('/#/jam')
   await page.waitForFunction(() => (window as DevWindow).__keyflow !== undefined)
-  await seedTake(page, { exercise: 'answer' }) // the longest name an exercise's run can carry
+  // the longest labels: an exercise's run, and ten minutes in C♯ minor
+  await seedTake(page, { exercise: 'answer' })
+  await seedTake(page, { tonic: 1, lengthMs: 600_000 })
   await seedTake(page) // no exercise, so it leads the list
   await page.reload()
   const takesCard = page.getByTestId('takes')
