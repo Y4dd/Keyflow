@@ -7,7 +7,7 @@ Part of the standing critique loop (`PLAN.md`, 2026-12-22). Every earlier walk u
 ## Bugs
 
 1. **The first groove after a load is timed 46 to 91 ms late (P13-T13),** so notes on the beat read as early: 20 of 20 first grooves; later ones were within about 10 ms. A perfect Comp run scored "0 of 8 changes clean, early, about 50 ms" and was logged Hard; the next scored 8 of 8. A take recorded first is stored early, which spoils comparing day 1 with day 10. The Main Agent traced it: `contextToPerfMs(engine.clock(), start)` runs in the same task that built the groove's sounds, and Firefox holds the audio clock still during a task while `performance.now()` moves on.
-2. **Reloading in the middle of a replay** leaves Jam on the take's groove, key and tempo (3 of 3, and 1 of 1 in Chromium).
+2. **Corrected after a closer look: a reload always opens Jam on the vamp** in D minor at 108, replay or not, because Jam’s groove, key and tempo have never been saved. The real fault beside it was that replaying a take over your own chart saved the take’s key as the chart’s. Fixed in b48f007.
 
 ## What works in Firefox
 
