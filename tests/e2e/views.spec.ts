@@ -62,7 +62,7 @@ test('every view keeps the one keyboard on screen, and a playing groove plays on
   expect(await ticks(page)).toBeNull()
 })
 
-test('first visit: Keyboard, then Sound, then Jam', async ({ page }) => {
+test('first visit: Keyboard, Sound, then Jam; the next visit opens Practice', async ({ page }) => {
   await page.goto('/')
   const welcome = page.getByRole('dialog', { name: 'Keyflow' })
   await expect(welcome).toBeVisible()
@@ -79,9 +79,14 @@ test('first visit: Keyboard, then Sound, then Jam', async ({ page }) => {
   await expect(welcome).toHaveCount(0)
   await expect(page.getByTestId('groove')).toBeInViewport({ ratio: 1 })
 
-  // Sound has run here now, so an empty hash opens Jam from then on.
+  // Sound has run here now, so an empty hash opens Practice from then on (P13-T8).
   await page.waitForTimeout(400) // the settings save is debounced 300 ms
   await page.goto('/')
+  await expect(page).toHaveURL(/#\/practice$/)
+  await expect(page.getByRole('button', { name: 'Start today’s session' })).toBeInViewport()
+  // a mistyped link loaded afresh (not a hash change) still opens Jam
+  await page.goto('about:blank')
+  await page.goto('/#/nope')
   await expect(page).toHaveURL(/#\/jam$/)
 })
 

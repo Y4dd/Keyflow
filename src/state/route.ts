@@ -94,12 +94,14 @@ export const routeNow = () => current
 
 /**
  * After the saved settings are applied: an empty hash opens the first-visit walk-through for
- * someone who has never started sound here, and Jam for everyone else.
+ * someone who has never started sound here, and Practice, with today's plan, for everyone else
+ * (P13-T8). A mistyped link loaded afresh still opens Jam, as one typed into the running app does.
  */
 export function startRoute() {
   if (current !== null || tryDrill(location.hash)) return
   const s = useAudioStore.getState() // sound started while settings loaded counts too
-  location.replace(s.startedBefore || s.status === 'running' ? '#/jam' : '#/welcome')
+  const back = location.hash.replace(/^#\/?/, '') ? '#/jam' : '#/practice'
+  location.replace(s.startedBefore || s.status === 'running' ? back : '#/welcome')
 }
 
 /** What the drawer over the keys holds: a zone's sounds, or the pedal (P2-T38). One at a time. */

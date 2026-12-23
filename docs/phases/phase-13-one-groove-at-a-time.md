@@ -130,12 +130,14 @@ With an exercise chosen in Jam, the top line says "Press Record", but the yellow
 - **Automated:** e2e: Enter in a Three-note solo block starts the checked run; the goal is on screen before it; free Jam's Enter still plays the groove.
 - **Manual:** one taste step, joined to P13-T6's.
 
-### P13-T8: The app opens where today's plan is
+### P13-T8: The app opens where today's plan is [done 2026-12-23]
 **Depends on:** none. **Model:** Sonnet.
 
 Anyone who has started sound here before lands on Jam, which never mentions the plan. `startRoute()` in `src/state/route.ts` opens Practice for them instead (P2-T12 chose Jam before Today existed). A link to a view still opens that view, and a first visit still opens the walk-through.
 - **Automated:** e2e: a returning visit to the bare address opens Practice; specs that relied on Jam ask for it.
 - **Manual:** none.
+
+**Built:** `startRoute()` sends a returning visit with an empty hash to Practice. A mistyped link loaded afresh still goes to Jam, as before, so only the bare address moved. Sound started while the settings load counts as returning, as it did.
 
 ## Open questions
 - Which browser and address does the learner practise in? Progress is kept per browser and per address, so days split between Chrome and Firefox, or between the live site and `localhost`, are two learners to the app. If they are split, the fix is to pick one and import the other's backup, not to build sync.
