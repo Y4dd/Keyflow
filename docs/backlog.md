@@ -21,3 +21,7 @@ Ideas and findings that aren't in a phase yet. A phase's design round puts all b
 - **A 5-minute day has no playing in it, and 5 is the default** ([critique round 2](design/critique-2026-12-23.md), 2026-12-23). A 15-minute day never holds Answer the groove. Consider 15 as the default, and a 5-minute day that is one short solo.
 - **Black-key names crowd the drills** ([critique round 2](design/critique-2026-12-23.md), 2026-12-23). They were 7 of day 4's 9 drills and 7 of day 5's 14, and the solo and comp blocks barely use them.
 - **Answer the groove says "met" at 2 of 4 calls but rates Good only at 4 of 4** ([critique round 2](design/critique-2026-12-23.md), 2026-12-23), and "Done when" line 3 needs the Good.
+- **A reload forgets the day's place** (acceptance check of P13-T10, 2026-12-23). No rated run is lost, but Today starts over and offers another session with new items.
+- **The soul groove can be skipped** (P13-T10, 2026-12-23). If the drills pass set 2 before both vamp goals are met, Today's blocks go from the vamp straight to 12-key material: about 1 simulated learner in 20 on 30-minute days, half on 15-minute days.
+- **15-minute days cover less** (acceptance check of P13-T10, 2026-12-23). In ten of them, 9 of 20 simulated learners met all four of set 1's solo exercises, and Answer the groove never comes.
+- **`song.spec.ts:746` was flaky once in CI** (run 51286955069, 2026-12-23): Song's Record button didn't read "Save take" within 5 seconds. It passed on retry.
