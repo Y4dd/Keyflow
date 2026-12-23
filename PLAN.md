@@ -68,7 +68,7 @@ Each phase file stands alone: goal, scope, tasks with IDs and acceptance criteri
 | 10 | Cool jazz, voicings and grooves | Done (2026-12-10) | [phase-10-cool-jazz.md](docs/phases/phase-10-cool-jazz.md) |
 | 11 | Smaller steps: open material only, items to criterion, a comping ladder, say the names | Done (2026-12-08) | [phase-11-smaller-steps.md](docs/phases/phase-11-smaller-steps.md) |
 | 12 | Learn by ear: practice blocks start dark, call and response, named notes, Hear it, one room for the band | Built (2026-12-11): T1, T2, T3, T4 and T6 must-pass checks waiting; the rest done | [phase-12-learn-by-ear.md](docs/phases/phase-12-learn-by-ear.md) |
-| 13 | One groove at a time: solo and comp one vamp from memory, then ten days of real use | In progress (approved 2026-12-22): T1, T2 and T4 building | [phase-13-one-groove-at-a-time.md](docs/phases/phase-13-one-groove-at-a-time.md) |
+| 13 | One groove at a time: solo and comp one vamp from memory, then ten days of real use | In progress (approved 2026-12-22) | [phase-13-one-groove-at-a-time.md](docs/phases/phase-13-one-groove-at-a-time.md) |
 
 Status values: `Not started`, `In progress (task X)`, `Done`, `Revised (see log)`.
 
@@ -89,6 +89,7 @@ Phase 2's entries up to its close are in [`docs/decisions/phase-2.md`](docs/deci
 - 2026-12-22: **Project review (the user asked for one).** Building outran use: Today would take about 40 to 60 practice days to reach comping, and changes key nearly every day until then. The critique is in [the review](docs/design/review-2026-12-22.md), the fix in [Phase 13](docs/phases/phase-13-one-groove-at-a-time.md).
 - 2026-12-22: **19 taste checks expired, defaults kept.** Phases 4 to 9 close. The waiting must-pass checks are Phase 12’s five.
 - 2026-12-22: **Phase 13 approved (the user):** (1) two groove sets open before the 12-key stages, which changes the staging of 2026-12-03 (P2-T40, P2-T41); (2) after Phase 13 nothing new is planned until an export shows ten practice days, so “With no export, work carries on” is gone from `CLAUDE.md`. Until then only bugs met while practising get built.
+- 2026-12-22: **A standing critique loop (the user).** The Main Agent keeps critiquing the app, its viability and its UI, and has the changes built, bold ones included. It changes, joins or removes what exists so the path to soloing and comping gets shorter; the pause above still holds for new phases and new features. A theme change stays the user’s call.
 
 ---
 
