@@ -162,10 +162,14 @@ test('Jam on another groove leaves Learn on the vamp, and Learn leaves Jam alone
   const c = card(page)
   await expect(title(page)).toHaveText('Dm7, the i7 chord in D minor')
   // spelled by the key shown, not Jam's E minor
-  await page.evaluate(() =>
-    (window as DevWindow).__keyflow!.inject([{ kind: 'noteOn', note: 70, velocity: 0.8 }]),
-  )
+  const press = (kind: 'noteOn' | 'noteOff') =>
+    page.evaluate(
+      (k) => (window as DevWindow).__keyflow!.inject([{ kind: k, note: 70, velocity: 0.8 }]),
+      kind,
+    )
+  await press('noteOn')
   await expect(page.getByTestId('held-notes')).toHaveText('B♭4')
+  await press('noteOff')
 
   // the groove as Jam has it is on the list, and any pick here is Learn's own
   await unfold(page).click()
@@ -188,6 +192,8 @@ test('Jam on another groove leaves Learn on the vamp, and Learn leaves Jam alone
   await expect(groove).toHaveValue('neo-soul-drift')
   await expect(key).toHaveValue('4')
   await expect(jam.locator('.tempo output')).toHaveText('75 BPM')
+  await press('noteOn')
+  await expect(page.getByTestId('held-notes')).toHaveText('A♯4') // Jam's own spelling again
 })
 
 test('a chord picked over one groove gives way when Learn moves to another', async ({ page }) => {
