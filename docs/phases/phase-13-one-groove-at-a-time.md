@@ -229,7 +229,7 @@ Anyone who has started sound here before lands on Jam, which never mentions the 
 2. Target the 3rd or Three-note solo met with no help, on two different days;
 3. Answer the groove rated Good once.
 
-The days start once P13-T3, T6 and T7 are live. From then on the daily path (Today, the drills, the exercises, Comp) changes only to fix a bug, so the first day and the tenth are the same app.
+The path is ready as of 2026-12-23 (180f3e0, P13-T10’s follow-up): the days start with the user’s next practice. From then on the daily path (Today, the drills, the exercises, Comp) changes only to fix a bug, so the first day and the tenth are the same app.
 
 Record a one-minute take on the first day and another on the tenth, and compare them by ear.
 
