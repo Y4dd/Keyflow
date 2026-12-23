@@ -9,8 +9,8 @@ It is for adults who know a bit of theory but can't yet play it without thinking
 ## What's in it
 
 - **Jam:** solo over the built-in grooves or your own chord chart, with the notes that fit lit on the on-screen keys. Learn short licks, try soloing exercises, record takes and export them as MIDI.
-- **Comp:** play the chord changes in time. A run is scored on chords, timing and rhythm, with one suggestion.
-- **Practice:** a short daily session, 5 to 60 minutes, of what is due and what is new: notes, chords, scales and ear training.
+- **Comp:** play the chord changes in time. A run is scored on chords and timing, plus rhythm if you pick one, and you get one suggestion.
+- **Practice:** a daily plan for the time you have, 5 to 60 minutes: drills on what is due and new (notes, chords, scales, ear training), and on longer days soloing and comping over the grooves.
 - **Learn:** look up chords and scales in every key, see and hear them, then drill them.
 - **Song:** load a song you own, loop it, slow it down, get suggestions for its key and chords, and jam over it. The file never leaves your computer.
 - **Sounds:** split the keyboard into bass and lead, set what the sustain pedal does, and build your own sounds in the sound lab.
