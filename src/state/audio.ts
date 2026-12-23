@@ -86,6 +86,10 @@ const pendingNotes = new Map<number, number>()
 // neither does its note-off.
 let learningSplit = false
 const swallowed = new Set<number>()
+// A press that plays something, made before sound could (audio.hold).
+let waiting: { play: () => void; timed: boolean; at: string } | null = null
+/** The gesture that last started or resumed sound (audio.woke). */
+let waker: Event | null = null
 
 const set = useAudioStore.setState
 const get = useAudioStore.getState
@@ -97,12 +101,30 @@ function onContextState(state: ContextState) {
   if (state === 'running') {
     set({ status: 'running', notesWaiting: false })
     playPending()
+    playWaiting()
     refreshLatency()
     setTimeout(refreshLatency, LATENCY_REREAD_MS)
   } else if (state === 'suspended') {
     // Before the first resume succeeds this is still "starting", not a pause.
-    if (get().status !== 'starting') set({ status: 'suspended' })
-  } else set({ status: 'failed', error: 'The browser closed the audio output.' })
+    if (get().status !== 'starting') {
+      waiting = null
+      set({ status: 'suspended' })
+    }
+  } else {
+    waiting = null
+    set({ status: 'failed', error: 'The browser closed the audio output.' })
+  }
+}
+
+/** Whether a press can play now; a `timed` one needs the audio clock settled too. */
+const canPlay = (timed: boolean) =>
+  engine !== null && (timed ? engine.settled() : engine.state() === 'running')
+
+function playWaiting() {
+  const w = waiting
+  if (!w || !canPlay(w.timed)) return
+  waiting = null
+  if (w.at === location.hash) w.play()
 }
 
 function playPending() {
@@ -137,17 +159,49 @@ export const audio = {
     loading = import('../audio/tone/engine.ts')
       .then(({ createEngine }) => {
         const { layout, knobs, expression, mixer } = get()
-        engine = createEngine({ layout, knobs, expression, mixer, onStateChange: onContextState })
+        engine = createEngine({
+          layout,
+          knobs,
+          expression,
+          mixer,
+          onStateChange: onContextState,
+          // after the tick's own task, which runs the transport's clock too
+          onSettled: () => waiting && queueMicrotask(playWaiting),
+        })
         loading = null
         onContextState(engine.state())
       })
       .catch((err: unknown) => {
         loading = null
+        waiting = null
         pendingNotes.clear()
         set({ status: 'failed', error: err instanceof Error ? err.message : String(err) })
       })
     return loading
   },
+
+  /**
+   * What a press can ask for before sound runs asks this first, with itself: false when it can go
+   * on. Else true: it is called again as soon as it can, and sound is started if needed. `timed`
+   * waits for the audio clock to settle too (half a second in), for what is graded against it.
+   * One press waits at a time, so it plays once. `drop` forgets it: a stop, another start or
+   * something else chosen; so do leaving the view, and sound failing or pausing.
+   * shortcut: if sound comes only with a much later press on nothing, the old one still plays then;
+   * give it a time limit if that ever surprises.
+   */
+  hold(play: () => void, timed = false): boolean {
+    waiting = null
+    if (canPlay(timed)) return false
+    waiting = { play, timed, at: location.hash }
+    void audio.start()
+    return true
+  },
+  /** Drops a press still waiting. */
+  drop() {
+    waiting = null
+  },
+  /** Whether `e` is the gesture that started sound, which in Jam does nothing else (P2-T29). */
+  woke: (e: Event) => e === waker,
 
   /** Input bus listener (hot path). */
   handle(event: InputEvent) {
@@ -255,8 +309,9 @@ function setLayout(layout: KeyboardLayout) {
  * the browser pauses it later. Capture phase, so it runs before the piano's own handlers.
  */
 export function attachAudioUnlock(target: Window): () => void {
-  const unlock = () => {
+  const unlock = (e: Event) => {
     const { status } = get()
+    if (status === 'off' || status === 'suspended') waker = e
     if (status === 'off' || status === 'starting' || status === 'suspended') void audio.start()
   }
   target.addEventListener('pointerdown', unlock, true)

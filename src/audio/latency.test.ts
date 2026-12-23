@@ -161,6 +161,23 @@ describe('createClockReader', () => {
     expect(error(b.reader.clock())).toBeCloseTo(2)
   })
 
+  it('is settled once eight readings are kept, and not after a reset', () => {
+    const b = browser()
+    const settledAt = () => {
+      for (let n = 1; n < 20; n++) {
+        b.run(60) // about a tick
+        b.reader.sample()
+        if (b.reader.settled()) return n
+      }
+      return null
+    }
+    expect(b.reader.settled()).toBe(false)
+    expect(settledAt()).toBe(10) // the first two are within the 100 ms
+    b.reader.reset()
+    expect(b.reader.settled()).toBe(false)
+    expect(settledAt()).toBe(10)
+  })
+
   it('reads as it comes with no output timestamp, and never takes that over one with it', () => {
     const b = browser()
     b.run(500)

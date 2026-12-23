@@ -467,10 +467,15 @@ export function Transport() {
     const onEnter = (e: KeyboardEvent) => {
       if (e.key !== 'Enter' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return
       if (isTextEntry(e.target) || (e.target as Element).closest?.('a, button, summary')) return
-      if (useShellStore.getState().drawer !== null) return // as in Practice: tuning a sound
-      // With sound off, the press only starts it (attachAudioUnlock): Play comes next.
-      if (useAudioStore.getState().status !== 'running') return
+      // With sound off, the press only starts it (attachAudioUnlock): Play comes next. One more
+      // while it starts is Play's, and what that is (takes.step) is known only once sound runs.
+      const { status } = useAudioStore.getState()
+      if (status !== 'running' && (status !== 'starting' || audio.woke(e))) return
       e.preventDefault()
+      if (status === 'running' || !audio.hold(enter, true)) enter()
+    }
+    const enter = () => {
+      if (useShellStore.getState().drawer !== null) return // as in Practice: tuning a sound
       const dayStep = today.enter(location.hash.slice(2)) // P7-T12, P13-T6
       if (useGrooveStore.getState().playing) groove.stop()
       else if (dayStep) dayStep()

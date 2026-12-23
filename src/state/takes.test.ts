@@ -13,8 +13,9 @@ const engine = {
   setSoloScale: () => {},
   clock: () => ({ contextTime: 1, performanceTime: 0, outputTimestampLeadMs: null }),
 }
+let drops = 0 // presses waiting for sound forgotten (audio.drop)
 vi.mock('./audio.ts', () => ({
-  audio: { engine: () => engine, start: async () => {} },
+  audio: { engine: () => engine, drop: () => void drops++ },
   useAudioStore: {
     getState: () => ({ layout: { split: false }, status: 'running' }),
     subscribe: () => () => {},
@@ -230,4 +231,13 @@ describe('the list', () => {
     expect(useTakesStore.getState()).toMatchObject({ selected: 2 })
     expect(ids()).toHaveLength(61)
   })
+})
+
+it('drops a press waiting for sound as another exercise is chosen, or a groove starts', () => {
+  for (const act of [() => takes.setExercise('space'), () => groove.play()]) {
+    drops = 0
+    act()
+    expect(drops).toBeGreaterThan(0)
+  }
+  takes.setExercise(null)
 })

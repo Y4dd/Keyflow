@@ -356,6 +356,7 @@ let endedByItself = false
 
 /** groove.play, from audio-clock time `at` when given (Hear it's run after it), else at once. */
 function start(at?: number): number | null {
+  audio.drop() // this one plays instead of a press still waiting
   const engine = audio.engine()
   if (!engine || engine.state() !== 'running') return null
   if (get().grooveId === CHART_ID && !jamChart().chart) return null // a bar doesn't read
@@ -400,6 +401,7 @@ export const groove = {
     if (start() === null) set({ hear: false })
   },
   stop() {
+    audio.drop()
     audio.engine()?.groove().stop()
     set({ playing: false, hear: false })
   },
@@ -552,8 +554,10 @@ useAudioStore.subscribe((s, prev) => {
     sendScale()
   }
 })
-useGrooveStore.subscribe((s) => {
+useGrooveStore.subscribe((s, prev) => {
   sendScale()
+  // something else to play: a press still waiting for sound was for the last one
+  if (s.grooveId !== prev.grooveId || s.tonic !== prev.tonic || s.prog !== prev.prog) audio.drop()
   // the chart's key is the one chosen while it's the groove (a replay sets it too)
   if (s.grooveId === CHART_ID && s.tonic !== s.chart.tonic)
     set({ chart: { ...s.chart, tonic: s.tonic } })

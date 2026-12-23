@@ -374,6 +374,7 @@ function finish(p: Pass) {
 export const licks = {
   /** Chooses a lick (null: none); its scale becomes the groove's, for the bend. */
   choose(id: string | null) {
+    audio.drop()
     if (pass) groove.stop()
     const l = lickById(id)
     set({
@@ -392,6 +393,7 @@ export const licks = {
   go(stage: Stage) {
     const s = get()
     if (!s.ladder || s.passing) return
+    audio.drop()
     const tempo = grooveOf(useGrooveStore.getState().grooveId).tempo
     const ladder = goTo(s.ladder, stage, tempo, s.known)
     refresh({ ladder, line: STEP_LINE[stage], grade: null, rated: null, firstAsked: false })
@@ -409,6 +411,7 @@ export const licks = {
    * the lick's key and scale. Stops what plays first. Starts sound if needed (a click is a gesture).
    */
   play() {
+    if (audio.hold(licks.play, true)) return
     const s = get()
     const l = lickById(s.lick)
     if (!l || !s.ladder) return
@@ -419,10 +422,7 @@ export const licks = {
     useGrooveStore.setState({ lick: jam ? null : l.id })
     groove.setBpm(s.ladder.bpm)
     lent = true // after the store's subscriber below, which takes any change for someone else's
-    // audio.start may never settle without a gesture, so wait for it a moment at most
-    void Promise.race([audio.start(), new Promise((ok) => setTimeout(ok, 400))]).then(() => {
-      if (groove.play() === null && !jam) useGrooveStore.setState({ lick: null })
-    })
+    if (groove.play() === null && !jam) useGrooveStore.setState({ lick: null })
   },
   /**
    * Opening the panel: the lick shown again (marks, scale), or the groove's first. Your licks are
@@ -455,6 +455,7 @@ export const licks = {
   },
   /** Leaving the panel: a pass stops unrated, the keys unmark, a pass's tempo gives way (`lent`). */
   leave() {
+    audio.drop() // a step still waiting for sound
     set({ open: false })
     if (pass || get().passing) groove.stop()
     player?.stop()

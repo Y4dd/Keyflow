@@ -32,6 +32,7 @@ function silence() {
     () => calibration.cancel(), // its clicks don't go through the instruments
     () => library.stop(),
     () => song.pause(),
+    () => audio.drop(), // a press that waits for sound
     () => useGrooveStore.getState().playing && groove.stop(),
     () => audio.engine()?.releaseAll(),
   ]
@@ -55,8 +56,8 @@ export class Boundary extends Component<{ children: ReactNode }, { failed: boole
 
   componentDidCatch() {
     silence()
-    // A groove a press or a run's end had already set off (licks.play, Hear it) starts after the
-    // call above, so stop once more. shortcut: one later than this would play on.
+    // A groove a run's end had already set off (Hear it) starts after the call above, so stop once
+    // more. shortcut: one later than this would play on.
     setTimeout(silence, 500)
   }
 

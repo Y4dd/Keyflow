@@ -25,7 +25,11 @@ function SoundOff({ jam }: { jam: boolean }) {
         <button
           type="button"
           className={jam ? 'primary' : undefined}
-          onClick={() => void audio.start()}
+          onClick={(e) => {
+            void audio.start()
+            // after a click, Enter is the view's, while sound starts too
+            if (e.detail > 0) e.currentTarget.blur()
+          }}
         >
           {label}
         </button>

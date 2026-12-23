@@ -103,6 +103,8 @@ export interface ClockReader {
   sample(): void
   /** As a long task starts (a groove's build): its own reading, for when none is kept yet. */
   mark(): void
+  /** Whether enough readings are kept to start a graded pass on: about half a second of sound. */
+  settled(): boolean
   /** The truest pair of the last second or so. Calibration and grading must both map with this. */
   clock(): ClockPair
   /** The audio clock stopped or started: what was read before no longer holds. */
@@ -111,6 +113,8 @@ export interface ClockReader {
 
 /** Readings kept: about a second of the context's ticks (50 ms apart). */
 const READINGS = 20
+/** In Firefox a visit's first pass was then up to 7 ms late (60 loads), against 10 with four. */
+const ENOUGH = 8
 // Chromium's timestamps are 17 to 450 ms early for up to 70 ms after sound starts or resumes.
 const SETTLE_S = 0.1
 
@@ -121,9 +125,10 @@ const SETTLE_S = 0.1
  * tasks it is still 0 to 12 ms behind. Both err one way only, so of the readings kept, the one that
  * puts a sound earliest is the truest. Chromium's readings agree to within 1 ms.
  * shortcut: a dropout within that second moves the clocks apart, and this reads early by its length;
- * read again after the start if grading is ever off after one (none over 4 ms while building). And in
- * the first quarter second of sound there is one reading or none, so it can be 12 ms late (20 on a
- * loaded machine); read more often then if a first click on Record is ever seen to matter.
+ * read again after the start if grading is ever off after one (none over 4 ms while building). And
+ * until it is settled() it can be 12 ms late (20 on a loaded machine). A lick's pass waits for that
+ * (audio.hold); Play and Record don't, so have them wait too if a first click on Record is ever seen
+ * to matter.
  */
 export function createClockReader(read: () => ClockPair): ClockReader {
   let kept: ClockPair[] = []
@@ -143,6 +148,7 @@ export function createClockReader(read: () => ClockPair): ClockReader {
     mark() {
       begun = read()
     },
+    settled: () => kept.length >= ENOUGH,
     clock() {
       const now = read()
       // the audio clock hasn't moved since the mark: one moment, and the mark paired it first

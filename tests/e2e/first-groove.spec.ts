@@ -4,7 +4,9 @@ import { expect, test, type Page } from '@playwright/test'
 // a task runs, so the first groove, which builds its sounds, used to be mapped 46 to 118 ms late:
 // notes on the beat read early. These time the beat apart from the app, off the browser's own
 // clocks: read between short tasks for a second, the least difference is the true one. Every other
-// spec times its notes from the app's own origin, so it can't see this. Browsers are muted.
+// spec times its notes from the app's own origin, so it can't see this. The last tests press before
+// sound runs, held back here for as long as a slow load takes: the press plays once it can, once, and
+// as well timed. Browsers are muted.
 
 /** How far the app's beat may be from the true one, ms. */
 const WITHIN = 15
@@ -26,16 +28,25 @@ type ClockWindow = Window & {
   /** The least of a second's readings: performance time less audio time, ms. */
   apart?(): Promise<number>
   heard?: number[]
+  /** Lets sound run, where `open` holds it back. */
+  letRun?(): void
 }
 
-async function open(page: Page, view: string) {
-  await page.addInitScript(() => {
+async function open(page: Page, view: string, hold = false) {
+  await page.addInitScript((hold) => {
     const w = window as ClockWindow
+    const gate = new Promise<void>((ok) => (w.letRun = ok))
     const Native = window.AudioContext
     window.AudioContext = class extends Native {
       constructor(options?: AudioContextOptions) {
         super(options)
         w.context ??= this
+        // a context made after a press may run without being asked to
+        if (hold) void super.suspend()
+      }
+      override async resume() {
+        if (hold) await gate
+        return super.resume()
       }
     }
     const createGain = BaseAudioContext.prototype.createGain
@@ -54,7 +65,7 @@ async function open(page: Page, view: string) {
       }
       return least
     }
-  })
+  }, hold)
   await page.goto(`/#/${view}`)
   await page.waitForFunction(() => (window as ClockWindow).__keyflow !== undefined)
 }
@@ -208,4 +219,143 @@ test('a run started as sound comes back from a pause forgets the clocks from bef
   await running(page)
   const { app, real } = await origins(page)
   expect(Math.abs(app - real)).toBeLessThan(2 * WITHIN) // one reading, so less sure
+})
+
+const status = (page: Page) => page.getByTestId('audio-status')
+const starts = (page: Page) =>
+  page.evaluate(() => (window as ClockWindow).__keyflow!.groove.startedAt())
+const letRun = async (page: Page) => {
+  await page.evaluate(() => (window as ClockWindow).letRun!())
+  await expect(status(page)).toHaveAttribute('data-status', 'running')
+}
+
+/** After a press made while sound was starting: it waits, then plays once, on the true beat. */
+async function playsOnce(page: Page) {
+  await expect(status(page)).toHaveAttribute('data-status', 'starting')
+  await page.waitForTimeout(500) // longer than a press used to wait for sound
+  expect(await starts(page)).toBeNull()
+  await letRun(page)
+  await expect.poll(() => starts(page)).not.toBeNull()
+  const first = await starts(page)
+  if (await page.evaluate(() => (window as ClockWindow).__keyflow!.groove.runOrigin() !== null)) {
+    const { app, real } = await origins(page)
+    expect(Math.abs(app - real)).toBeLessThan(WITHIN)
+  } else await page.waitForTimeout(1000)
+  expect(await starts(page)).toBe(first)
+  await expect(page.getByRole('button', { name: 'Stop' }).first()).toBeVisible()
+}
+
+/** Jam's Licks panel, sound off, on the lick's `step`; choosing it starts sound, held back. */
+async function openLicks(page: Page, step: string) {
+  await open(page, 'comp', true)
+  await page.getByRole('link', { name: 'Jam', exact: true }).click()
+  await page.getByRole('radio', { name: 'Licks' }).check()
+  const panel = page.getByTestId('licks')
+  await panel.getByRole('radio', { name: step }).check()
+  return panel
+}
+const STEPS = { Listen: /^Listen/, 'From memory': /^Play from memory/, Jam: /^Jam/ }
+
+for (const [step, name] of Object.entries(STEPS))
+  test(`a lick’s step pressed before sound runs plays once it does: ${step}`, async ({ page }) => {
+    const button = (await openLicks(page, step)).getByRole('button', { name })
+    await button.click()
+    await button.click() // nothing seems to happen, so again
+    await playsOnce(page)
+  })
+
+for (const [what, view, choose] of [
+  ['the groove', 'jam', null],
+  ['a scored run', 'comp', { name: 'Chords', label: 'Dorian funk vamp' }],
+  ['a solo run', 'jam', { name: 'Exercise', label: 'Space' }],
+  ['Answer the groove', 'jam', { name: 'Exercise', label: 'Answer the groove' }],
+] as const)
+  test(`Enter as sound starts plays once it runs: ${what}`, async ({ page }) => {
+    await open(page, view, true)
+    if (choose)
+      await page
+        .getByRole('combobox', { name: choose.name, exact: true })
+        .selectOption({ label: choose.label })
+    // what waits for sound shows it, so no press there is lost
+    for (const name of ['Play', 'Record', /^Start Space/, /^Hear it/])
+      for (const b of await page.getByRole('button', { name }).all()) await expect(b).toBeDisabled()
+    if (what === 'the groove') await page.getByRole('button', { name: 'Start audio' }).click()
+    else {
+      await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+      await page.keyboard.press('Enter') // starts sound, and only that
+    }
+    await page.keyboard.press('Enter')
+    await page.keyboard.press('Enter') // nothing seems to happen, so again
+    await playsOnce(page)
+  })
+
+for (const [what, act] of [
+  ['another step', (p) => p.getByRole('radio', { name: 'Slow' }).check()],
+  ['another lick', (p) => p.getByRole('combobox', { name: 'Lick' }).selectOption({ index: 1 })],
+  ['another key', (p) => p.getByRole('combobox', { name: /^Key/ }).selectOption({ index: 5 })],
+  ['another panel', (p) => p.getByRole('radio', { name: 'Takes' }).check()],
+  ['another view', (p) => p.getByRole('link', { name: 'Comp', exact: true }).click()],
+  ['the browser’s Back', (p) => p.goBack()],
+  ['Enter for the sound alone', null],
+] as [string, ((p: Page) => Promise<unknown>) | null][])
+  test(`a press waiting for sound gives way: ${what}`, async ({ page }) => {
+    if (act) {
+      const panel = await openLicks(page, 'Listen')
+      await panel.getByRole('button', { name: STEPS.Listen }).click()
+      await act(page)
+    } else {
+      await open(page, 'jam', true)
+      await page.keyboard.press('Enter')
+    }
+    await letRun(page)
+    await page.waitForTimeout(1500)
+    expect(await starts(page)).toBeNull()
+  })
+
+test('Learn’s Hear it, pressed before sound runs, sounds every note', async ({ page }) => {
+  await open(page, 'learn', true)
+  await page.evaluate(() => {
+    const w = window as ClockWindow
+    w.heard = []
+    w.__keyflow!.subscribe((e) => e.kind === 'noteOn' && w.heard!.push(e.time))
+  })
+  const heard = () => page.evaluate(() => (window as ClockWindow).heard!.length)
+  await page.getByRole('button', { name: 'Hear it', exact: true }).click()
+  await expect(status(page)).toHaveAttribute('data-status', 'starting')
+  await page.waitForTimeout(600)
+  expect(await heard()).toBe(0)
+  await letRun(page)
+  await expect.poll(heard).toBeGreaterThan(2)
+})
+
+test('Match a sound, heard before sound runs, isn’t counted until it sounds', async ({ page }) => {
+  await open(page, 'lab', true)
+  // by script, which is no gesture: the press on Hear the sound is the one that starts it
+  await page
+    .getByRole('radio', { name: 'Match a sound' })
+    .evaluate((e) => (e as HTMLElement).click())
+  await page.getByRole('button', { name: 'Hear the sound' }).click()
+  await expect(status(page)).toHaveAttribute('data-status', 'starting')
+  // turning a knob to it is no other choice: the sound still comes
+  await page.getByTestId('match').getByRole('radio').last().check()
+  await page.waitForTimeout(600)
+  await expect(page.getByRole('button', { name: 'Check' })).toBeDisabled()
+  await letRun(page)
+  await expect(page.getByRole('button', { name: 'Check' })).toBeEnabled()
+})
+
+test('sound that can’t start leaves Try again, and nothing playing', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.AudioContext = class {
+      constructor() {
+        throw new Error('no audio device')
+      }
+    } as unknown as typeof AudioContext
+  })
+  await page.goto('/#/jam')
+  await page.getByRole('radio', { name: 'Licks' }).check()
+  await page.getByTestId('licks').getByRole('button', { name: STEPS.Listen }).click()
+  await expect(status(page)).toHaveAttribute('data-status', 'failed')
+  await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Stop' })).toHaveCount(0)
 })

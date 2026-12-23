@@ -641,6 +641,7 @@ export const takes = {
   /** Chooses the exercise Record runs (null: a free take). Not while recording. */
   setExercise(exercise: ExerciseId | null) {
     if (recording) return
+    audio.drop()
     unask?.()
     set({ exercise, asks: exercise !== null, result: null, land: null })
     if (exercise === 'answer') answer.prepare()

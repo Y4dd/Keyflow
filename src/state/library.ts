@@ -63,8 +63,9 @@ let run = 0
 // shortcut: a take being recorded in Jam would capture Hear it's notes too; filter by source
 // in takes.ts if recording ever spans views.
 export const library = {
-  /** Plays the events (stopping what plays now); resolves when they're done or stopped. */
+  /** Plays the events, once sound can (stopping what plays now). */
   hear(events: readonly SimEvent[], heard: 'each' | 'it' = 'it') {
+    if (audio.hold(() => library.hear(events, heard))) return
     library.stop()
     player ??= createSimPlayer(
       {
@@ -75,16 +76,15 @@ export const library = {
       inputBus.emit,
     )
     const r = ++run
-    const p = player
     useLibraryStore.setState({ hearing: true, heard })
-    // audio.start may never settle without a gesture, so wait for it a moment at most
-    void Promise.race([audio.start(), new Promise((ok) => setTimeout(ok, 400))])
-      .then(() => (r === run ? p.play(events) : undefined))
+    void player
+      .play(events)
       .finally(() => r === run && useLibraryStore.setState({ hearing: false }))
   },
   /** Stops Hear it and releases its notes. */
   stop() {
     run++
+    audio.drop()
     player?.stop()
     useLibraryStore.setState({ hearing: false })
   },

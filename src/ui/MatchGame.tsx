@@ -60,11 +60,11 @@ export function MatchGame() {
           <button
             type="button"
             className={!heard && !result ? 'primary' : undefined}
-            onClick={() => void match.hear('target')}
+            onClick={() => match.hear('target')}
           >
             Hear the sound
           </button>
-          <button type="button" onClick={() => void match.hear('yours')}>
+          <button type="button" onClick={() => match.hear('yours')}>
             Hear yours
           </button>
           {result ? (

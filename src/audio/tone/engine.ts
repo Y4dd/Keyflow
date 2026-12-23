@@ -54,6 +54,8 @@ export interface EngineOptions {
   expression: ExpressionSettings
   mixer: MixerSettings
   onStateChange(state: ContextState): void
+  /** Each context tick (50 ms) while `settled()`. */
+  onSettled(): void
 }
 
 export interface Engine {
@@ -78,6 +80,8 @@ export interface Engine {
   latencyHint(): string
   /** The audio clock against performance time (src/audio/latency.ts, createClockReader). */
   clock(): ClockPair
+  /** Sound runs and has for long enough that `clock()` can be trusted. */
+  settled(): boolean
   /**
    * Schedules metronome clicks at audio-clock times (s), the first of every `accentEvery`
    * higher. Returns a function that stops and removes them.
@@ -265,7 +269,9 @@ export function createEngine(options: EngineOptions): Engine {
     readClock(context.rawContext, performance.now(), Tone.immediate()),
   )
   context.on('tick', () => {
-    if (state === 'running') clocks.sample()
+    if (state !== 'running') return
+    clocks.sample()
+    if (clocks.settled()) options.onSettled()
   })
 
   const resume = () => Tone.start().catch(() => {}) // retried on the next gesture
@@ -370,6 +376,7 @@ export function createEngine(options: EngineOptions): Engine {
     latency: () => readLatency(context.rawContext),
     latencyHint: () => String(context.latencyHint),
     clock: clocks.clock,
+    settled: clocks.settled,
     playClicks(times, accentEvery) {
       // Through the master like every sound, so the offset includes its 6 ms.
       const click = new Tone.Synth({

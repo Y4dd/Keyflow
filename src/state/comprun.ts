@@ -372,6 +372,7 @@ export const compRun = {
   /** A step chosen (Comp's chips): it wins over the one a progression opens at. */
   choose(step: CompStep) {
     asked++
+    audio.drop()
     groove.setStep(step)
   },
   /** The run's transport start, performance ms, while one plays (e2e times its input from it). */

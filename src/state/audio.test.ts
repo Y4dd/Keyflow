@@ -6,6 +6,8 @@ const fake = vi.hoisted(() => ({
   handled: [] as unknown[],
   state: 'running' as 'running' | 'suspended' | 'closed',
   onStateChange: null as null | ((s: 'running' | 'suspended' | 'closed') => void),
+  settled: false,
+  onSettled: null as null | (() => void),
   layouts: [] as unknown[],
   created: null as unknown,
   knobs: [] as unknown[],
@@ -20,9 +22,11 @@ vi.mock('../audio/tone/engine.ts', () => ({
     layout: unknown
     expression: unknown
     onStateChange: (s: 'running' | 'suspended' | 'closed') => void
+    onSettled: () => void
   }) => {
     if (fake.fail) throw new Error('no audio device')
     fake.onStateChange = o.onStateChange
+    fake.onSettled = o.onSettled
     fake.created = o.layout
     fake.expression = o.expression
     return {
@@ -31,6 +35,7 @@ vi.mock('../audio/tone/engine.ts', () => ({
         if (e.kind !== 'noteOn' || fake.state === 'running') fake.handled.push(e)
       },
       state: () => fake.state,
+      settled: () => fake.settled,
       resume: async () => {
         fake.resumes++
       },
@@ -71,6 +76,7 @@ async function load() {
 beforeEach(() => {
   fake.handled = []
   fake.state = 'running'
+  fake.settled = false
   fake.layouts = []
   fake.created = null
   fake.knobs = []
@@ -232,5 +238,99 @@ describe('audio controller', () => {
     await audio.start()
     audio.handle(on(50))
     expect(fake.handled).toEqual([on(50)])
+  })
+})
+
+describe('a press made before sound can play (hold)', () => {
+  const place = { hash: '#/jam' }
+  vi.stubGlobal('location', place)
+
+  /** The controller, and a start that asks hold first, as a lick's step does. */
+  async function pressing() {
+    place.hash = '#/jam'
+    const m = await load()
+    const played: string[] = []
+    const press = (what: string, timed = true) => {
+      if (!m.audio.hold(() => press(what, timed), timed)) played.push(what)
+    }
+    /** Two more of the engine's ticks with its clock settled. */
+    const settle = async () => {
+      fake.settled = true
+      for (let i = 0; i < 2; i++) fake.onSettled!()
+      await Promise.resolve()
+    }
+    return { ...m, press, played, settle }
+  }
+
+  it('starts sound and plays once its clock is settled, once', async () => {
+    const { audio, press, played, settle } = await pressing()
+    press('lick')
+    press('lick') // and again, impatient
+    await audio.start()
+    expect(played).toEqual([]) // it runs, but its clock can't be read yet
+    await settle()
+    await settle()
+    expect(played).toEqual(['lick'])
+    press('again') // now at once
+    expect(played).toEqual(['lick', 'again'])
+  })
+
+  it('plays as soon as sound runs when nothing is timed by it', async () => {
+    const { audio, press, played } = await pressing()
+    press('chord', false)
+    expect(played).toEqual([])
+    await audio.start()
+    expect(played).toEqual(['chord'])
+    press('chord', false)
+    expect(played).toEqual(['chord', 'chord'])
+  })
+
+  it('waits however long sound takes to come, and resumes it if it was paused', async () => {
+    const { audio, press, played, settle } = await pressing()
+    fake.state = 'suspended'
+    await audio.start()
+    press('lick')
+    expect(fake.resumes).toBe(1)
+    fake.state = 'running'
+    fake.onStateChange!('running')
+    await settle()
+    expect(played).toEqual(['lick'])
+  })
+
+  for (const [what, act] of [
+    ['a stop, or something else chosen', (a) => a.drop()],
+    ['leaving the view', () => (place.hash = '#/comp')],
+    ['the browser pausing sound', () => fake.onStateChange!('suspended')],
+    ['the browser closing sound', () => fake.onStateChange!('closed')],
+  ] as [string, (a: { drop(): void }) => unknown][])
+    it(`is dropped by ${what}`, async () => {
+      const { audio, press, played, settle } = await pressing()
+      press('lick')
+      await audio.start()
+      act(audio)
+      await settle()
+      expect(played).toEqual([])
+    })
+
+  it('goes when sound can’t start, so a later start is quiet', async () => {
+    const { audio, useAudioStore, press, played, settle } = await pressing()
+    fake.fail = true
+    press('lick')
+    await audio.start()
+    expect(useAudioStore.getState().status).toBe('failed')
+    fake.fail = false
+    await audio.start()
+    await settle()
+    expect(played).toEqual([])
+  })
+
+  it('tells the gesture that started sound from the next', async () => {
+    const { audio, attachAudioUnlock } = await pressing()
+    const page = new EventTarget()
+    attachAudioUnlock(page as Window)
+    const [first, second] = [new Event('keydown'), new Event('keydown')]
+    page.dispatchEvent(first)
+    page.dispatchEvent(second)
+    expect([first, second].map(audio.woke)).toEqual([true, false])
   })
 })

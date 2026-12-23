@@ -4,7 +4,7 @@
 import { useSyncExternalStore, type MouseEvent } from 'react'
 import { create } from 'zustand'
 import type { ZoneId } from '../audio/zones.ts'
-import { useAudioStore } from './audio.ts'
+import { audio, useAudioStore } from './audio.ts'
 import { calibration } from './calibration.ts'
 import { compRun } from './comprun.ts'
 import { drillOf, SCALE_BPM } from '../practice/drills.ts'
@@ -117,6 +117,8 @@ export const useShellStore = create<{ drawer: Drawer | null; byKey: boolean; pan
     panel: 'takes',
   }),
 )
+// a press still waiting for sound was for the panel left (Enter's step is the panel's)
+useShellStore.subscribe((s, prev) => s.panel !== prev.panel && audio.drop())
 
 /**
  * Opens a drawer over the keys, or closes it if it's already open. `byKey`: opened from the

@@ -90,20 +90,19 @@ export const match = {
     if (mine === run) begin(nextRound(items, new Date(), Math.random))
   },
 
-  /** Plays the target, or your knobs, on the round's phrase; stops what played before. */
-  async hear(which: 'target' | 'yours'): Promise<void> {
+  /** Plays the target, or your knobs, on the round's phrase, once sound can; stops what played before. */
+  hear(which: 'target' | 'yours') {
     const round = get().round
-    if (!round) return
-    match.stop()
-    await audio.start()
+    if (!round || audio.hold(() => match.hear(which))) return
     const engine = audio.engine()
-    if (!engine || get().round !== round) return
-    match.stop() // a second click while the engine loaded must not play twice
+    if (!engine) return
+    match.stop()
     stop = engine.playPatch(round.context.phrase, which === 'target' ? round.target : yours())
     if (which === 'target') set({ heard: true })
   },
 
   stop() {
+    audio.drop()
     stop?.()
     stop = null
   },
