@@ -45,7 +45,7 @@ vi.mock('./songKey.ts', () => ({ useSongKeyStore: {} }))
 vi.mock('./songTempo.ts', () => ({ useSongTempoStore: { subscribe: () => {} } }))
 vi.stubGlobal('window', { setTimeout: () => 0, clearTimeout: () => {} })
 const { groove, useGrooveStore } = await import('./groove.ts')
-const { takes, useTakesStore } = await import('./takes.ts')
+const { ownChart, takes, useTakesStore } = await import('./takes.ts')
 const { CHART_ID } = await import('../grooves/chart.ts')
 
 const VAMP = 'electro-funk-vamp' // D minor, 108 BPM
@@ -198,16 +198,22 @@ describe('a replay', () => {
     })
   })
 
-  it('over your chart gives the chart’s own key back', () => {
+  it('over your chart gives the chart’s own key back, the one saved meanwhile', async () => {
     groove.setChart({ ...before.chart, text: '| Am7 | D7 |', tonic: 0, mode: 'major' })
     const { chart } = useGrooveStore.getState()
     stored = [take(9, { grooveId: CHART_ID, tonic: 9, chart: { text: chart.text, mode: 'minor' } })]
-    return takes.load().then(() => {
-      takes.replay(9)
-      expect(jam()).toMatchObject({ grooveId: CHART_ID, chart: { tonic: 9, mode: 'minor' } })
-      groove.stop()
-      expect(jam()).toEqual({ ...before, chart })
-    })
+    await takes.load()
+    takes.replay(9)
+    expect(jam()).toMatchObject({ grooveId: CHART_ID, chart: { tonic: 9, mode: 'minor' } })
+    expect(ownChart()).toEqual(chart)
+    groove.stop()
+    expect(jam()).toEqual({ ...before, chart })
+    // a session's Jam sets its groove during one: the chart is still yours
+    takes.replay(9)
+    groove.setGroove('soul-groove')
+    expect(ownChart()).toEqual(chart)
+    groove.stop()
+    expect(jam()).toMatchObject({ grooveId: 'soul-groove', chart })
   })
 })
 

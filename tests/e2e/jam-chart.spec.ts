@@ -322,3 +322,41 @@ test('a take over the chart is scored against it, and replays only over the same
   await expect(replay).toBeDisabled()
   await expect(replay).toHaveAccessibleDescription(/^Your chart has changed since/)
 })
+
+// Critique round 4: the replay's key was saved as the chart's own, and a reload kept it
+test('a reload mid-replay keeps the chart’s own key, and what you changed meanwhile', async ({
+  page,
+}) => {
+  await open(page)
+  await chooseChart(page)
+  await field(page).fill('| Dm7 | G7 |')
+  await startSound(page)
+  // a take in C major, then the chart moves to A minor
+  await transport(page).getByRole('button', { name: 'Record', exact: true }).click()
+  await page.evaluate(() =>
+    (window as DevWindow).__keyflow!.inject([
+      { kind: 'noteOn', note: 64, velocity: 0.6, at: 0 },
+      { kind: 'noteOff', note: 64, at: 500 },
+    ]),
+  )
+  await page.waitForTimeout(8000) // it has to be replaying still at the end
+  await transport(page).getByRole('button', { name: 'Save take' }).click()
+  const key = transport(page).getByRole('combobox', { name: /^Key/ })
+  await key.selectOption({ label: 'A minor' })
+  const flush = () => page.evaluate(() => (window as DevWindow).__keyflow!.flushSettings())
+  await flush()
+
+  await page.getByTestId('takes').getByRole('button', { name: 'Replay', exact: true }).click()
+  await expect(key.locator('option:checked')).toHaveText('C major')
+  await page.locator('.groove-options').evaluate((d) => ((d as HTMLDetailsElement).open = true))
+  const help = page.getByRole('combobox', { name: 'Help on the keys' })
+  await help.selectOption({ label: 'Off' })
+  await flush()
+  await expect(key.locator('option:checked')).toHaveText('C major') // replaying still
+  await page.reload()
+
+  await page.getByRole('radio', { name: 'Chart' }).check()
+  await expect(line(page)).toContainText('2 bars in A minor')
+  await page.locator('.groove-options').evaluate((d) => ((d as HTMLDetailsElement).open = true))
+  await expect(help.locator('option:checked')).toHaveText('Off')
+})

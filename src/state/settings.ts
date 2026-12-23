@@ -18,6 +18,7 @@ import { useCalibrationStore } from './calibration.ts'
 import { groove, useGrooveStore } from './groove.ts'
 import { laptopBend } from './input.ts'
 import { midi, useMidiStore } from './midi.ts'
+import { ownChart } from './takes.ts'
 import { useViewStore, view } from './view.ts'
 
 // Sliders change knobs many times a second; one write per pause.
@@ -57,7 +58,7 @@ function collect(): Settings {
     todayMinutes: useViewStore.getState().todayMinutes,
     lastSolo: useViewStore.getState().lastSolo,
     audioStarted: a.startedBefore || a.status === 'running',
-    jamChart: useGrooveStore.getState().chart,
+    jamChart: ownChart(),
     ramps: useGrooveStore.getState().ramps,
   }
 }

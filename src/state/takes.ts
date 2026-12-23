@@ -339,6 +339,9 @@ function rateAnswers(
     .catch((err: unknown) => console.error('Keyflow: could not save the run', err))
 }
 
+/** Jam's own chart, for the settings: a replay shows the take's key on it, which isn't saved. */
+export const ownChart = () => before?.chart ?? useGrooveStore.getState().chart
+
 function giveBack() {
   if (!before) return
   const was = before
@@ -348,7 +351,8 @@ function giveBack() {
 }
 
 // What is set during a replay stays set. A scale belongs to its groove, so one picked for the
-// take's stays only if that is Jam's groove too.
+// take's stays only if that is Jam's groove too. Your chart can't be edited meanwhile, so it always
+// comes back.
 useGrooveStore.subscribe((s, prev) => {
   if (!before) return
   const was = before
@@ -356,8 +360,7 @@ useGrooveStore.subscribe((s, prev) => {
   const drop = (...keys: (keyof GrooveState)[]) => keys.forEach((k) => delete was[k])
   if (changed('loop')) drop('loop')
   if (changed('countIn')) drop('countIn')
-  if (changed('grooveId', 'tonic', 'bpm'))
-    drop('grooveId', 'tonic', 'bpm', 'scale', 'chordScales', 'chart')
+  if (changed('grooveId', 'tonic', 'bpm')) drop('grooveId', 'tonic', 'bpm', 'scale', 'chordScales')
   else if (changed('scale', 'chordScales') && was.grooveId === s.grooveId && !was.chart)
     drop('scale', 'chordScales')
 })
