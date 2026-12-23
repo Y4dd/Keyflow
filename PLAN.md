@@ -93,6 +93,8 @@ Phase 2's entries up to its close are in [`docs/decisions/phase-2.md`](docs/deci
 - 2026-12-22: **Critique round 1.** A Today block now lasts until the learner has practised, not until one run is logged (reverses P7-T2’s flow); the yellow button starts an exercise; the app opens on Practice (reverses P2-T12). Hiding Song and the Sound lab waits for P13-T5’s minutes by view. Findings: [the critique](docs/design/critique-2026-12-22.md); tasks P13-T6 to T8.
 - 2026-12-22 (P13-T4): `npm run usage` loads `practice/` curriculum, session, items and grading under plain Node; a test fails if they come to reach `@tonejs/midi` (through `analysis/take.ts`).
 - 2026-12-23: **Tone stays at 15.1.22 with a local patch.** It never disconnects ended oscillators, which put Firefox’s audio clock 6 s behind after a minute of groove. `src/audio/tone/oscillatorLeak.ts` fixes it in the live engine. When a stable Tone has the fix (`Oscillator._cleanUpConnections`), upgrade and delete the file; it throws at load if both are present.
+- 2026-12-23 (P13-T5): `npm run usage` counts ungraded play over 20 s as practice, so it adds to the ten practice days. The app’s Progress view still counts rated attempts only, so the two can differ.
+- 2026-12-23: **Critique round 2, the teaching.** Set 1’s solo block gains Pocket pickup and Rhythm motif, so the first groove asks for a phrase and a rhythm, not only notes; Target the 3rd names a scale it can be met in (P13-T9). [The critique](docs/design/critique-2026-12-23.md).
 
 ---
 

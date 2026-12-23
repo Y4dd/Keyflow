@@ -20,7 +20,7 @@ The [2026-12-10 research](../design/research-2026-12-10-curriculum.md) already d
 - Today's Comp block on the ladder, rated.
 - Reading the real use in one command, and counting the playing nothing grades.
 - Removing the auditions whose checks expired.
-- What the first [critique round](../design/critique-2026-12-22.md) found on the daily path (P13-T6 to T8, added 2026-12-22 under the user's critique loop): changes to what exists, nothing new.
+- What the first [critique round](../design/critique-2026-12-22.md) found on the daily path (P13-T6 to T8, added 2026-12-22 under the user's critique loop): changes to what exists, nothing new. Round 2 added P13-T9 (2026-12-23).
 
 ## Out of scope
 - New grooves, sounds, licks, chords, exercises, screens or song features.
@@ -171,6 +171,18 @@ Anyone who has started sound here before lands on Jam, which never mentions the 
 - **Manual:** none.
 
 **Built:** `startRoute()` sends a returning visit with an empty hash to Practice. A mistyped link loaded afresh still goes to Jam, as before, so only the bare address moved. Sound started while the settings load counts as returning, as it did.
+
+### P13-T9: The first groove asks for a phrase and a rhythm
+**Depends on:** P13-T7. **Model:** Opus.
+
+[Critique round 2](../design/critique-2026-12-23.md) read the first ten days as a teacher would. The notes and the order suit the learner, but nothing on the path asks for a funk rhythm, and one goal can't be met. Everything below moves or corrects what the app already has.
+- **Target the 3rd names a scale that holds every chord's 3rd.** Over the vamp the 3rds are F (Dm7) and B (G7). D minor pentatonic and D minor blues have no B, so staying in the scale lands 2 of the 4 changes, and the goal is 3. Today opens this exercise in the first of the session's scale, the groove's own scale and its `altScales` that has them all: D Dorian here, E♭ major for the soul groove.
+- **Set 1's solo block offers, in this order when new:** Three-note solo, **Pocket pickup** in D minor, **Rhythm motif**, Target the 3rd. What's due still comes first. This replaces P13-T2's "only Three-note solo and Target the 3rd".
+- **Pocket pickup** (`src/grooves/licks.ts`) is A C D, rest, A C D, rest, C A: one syncopated cell on three notes, played from memory and graded for its rhythm. Its item is spaced like the others once rated. The same lick is never both the solo and the leads block of one day. A learner stuck on it can always go on to the next block (P13-T6's Next, or the day's Skip), without having to leave the view.
+- **Feedback says only what was measured.** Three-note solo's "the rhythm carried it" (`exercises.ts`) becomes the three degrees it was played on: rhythm isn't checked there. Comp's In time run with no Rhythm chosen says it checks beat 1 of each change, so playing the groove's own offbeat stabs isn't just called late.
+- Update `replay.test.ts` and `learning-design.md`'s line on set 1.
+- **Automated:** for every groove and progression Today can pick, Target the 3rd's scale has each chord's 3rd; the 30-day replay offers all four in set 1 within its first ten practice days and keeps P13-T2's other promises; e2e: a day whose solo block is Pocket pickup opens Licks on it in D, dark, and Next goes on without a rated pass once the block's minutes are up.
+- **Manual:** none.
 
 ## Open questions
 - Which browser and address does the learner practise in? Progress is kept per browser and per address, so days split between Chrome and Firefox, or between the live site and `localhost`, are two learners to the app. If they are split, the fix is to pick one and import the other's backup, not to build sync.
