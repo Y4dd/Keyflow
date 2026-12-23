@@ -66,7 +66,7 @@ When today's groove plays a progression whose chords are all open, the Comp bloc
 - **Automated:** `today.test`: with set 1's chords open and no `prog:` item, the block is `prog: 'dorian-vamp'` in D; e2e: that block opens at Roots, and an In time run logs `prog:dorian-vamp:D`.
 - **Manual:** none.
 
-### P13-T4: Read the real use in one command
+### P13-T4: Read the real use in one command [done 2026-12-22]
 **Depends on:** none. **Model:** Sonnet.
 
 `npm run usage [file]` reads a backup export and prints one screen, so a phase is never again planned without looking.
@@ -77,6 +77,8 @@ When today's groove plays a progression whose chords are all open, the Comp bloc
 - Plain Node can't import `src/practice/today.ts` (it reaches `@tonejs/midi` through `analysis/take.ts`, which has no named ESM export there), so print Core's plan from `session.ts`, which does import, or move the type that pulls it in.
 - **Automated:** unit tests on the made-up export; a file that isn't a Keyflow backup gives a plain error.
 - **Manual:** none.
+
+**Built:** `scripts/usage.ts`. It checks rows with `parseItem` and `parseReviewLog` and counts damaged ones rather than rejecting the file, because `parseBackup` can't load under plain Node. It takes `local/` before Downloads, as this task says, and prints the file and its export date so a stale one shows. A sitting ends after 30 minutes with no attempt or take. The next ten days assume one session a day with every drill Good, so they are the fastest case. Solo and Comp rows are per item with the days Good with no help; a `solo:` log holds no groove or key, so those days count any.
 
 ### P13-T5: Count the playing nothing grades
 **Depends on:** P13-T4. **Model:** Opus.
