@@ -25,3 +25,4 @@ Ideas and findings that aren't in a phase yet. A phase's design round puts all b
 - **The soul groove can be skipped** (P13-T10, 2026-12-23). If the drills pass set 2 before both vamp goals are met, Today's blocks go from the vamp straight to 12-key material: about 1 simulated learner in 20 on 30-minute days, half on 15-minute days.
 - **15-minute days cover less** (acceptance check of P13-T10, 2026-12-23). In ten of them, 9 of 20 simulated learners met all four of set 1's solo exercises, and Answer the groove never comes.
 - **`song.spec.ts:746` was flaky once in CI** (run 51286955069, 2026-12-23): Song's Record button didn't read "Save take" within 5 seconds. It passed on retry.
+- **`chart-editor.spec.ts:108` can be flaky** (P13-T10, 2026-12-23): it reads a cell's colour while the 160 ms fade is still running. It failed once in a full Chromium run and passes 15 of 15 alone.
