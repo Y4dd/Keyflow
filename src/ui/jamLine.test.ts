@@ -50,6 +50,13 @@ describe('jamLine', () => {
     const exercise = { ...base, exercise: 'Space' }
     expect(jamLine({ ...exercise, playing: false })).toBe('Start Space: 8 bars, checked.')
     expect(jamLine(exercise)).toBe('Soul groove: solo in F♯ minor pentatonic.')
+    // the Licks panel's step, which is Enter's there (P13-T10)
+    const lick = { ...base, lick: 'Play along at 76 BPM' }
+    expect(jamLine({ ...lick, playing: false })).toBe(
+      'Play along at 76 BPM: a lick in F♯ minor pentatonic.',
+    )
+    expect(jamLine({ ...lick, playing: false, held: true })).toBe('Solo in F♯ minor pentatonic.')
+    expect(jamLine(lick)).toBe('Soul groove: solo in F♯ minor pentatonic.')
     // a Today block's Again and Next have the step after a run: the line names it, asking nothing
     const held = { ...base, playing: false, held: true }
     expect(jamLine({ ...held, exercise: 'Space' })).toBe('Space: 8 bars, checked.')

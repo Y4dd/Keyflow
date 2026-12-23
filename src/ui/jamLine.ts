@@ -25,6 +25,7 @@ export interface LineState {
   step?: string // Comp: a waiting step of its ladder (P11-T3), by name; none for In time
   hear?: boolean // Comp: Hear it plays the run for you first (P12-T4)
   exercise?: string // Jam: the exercise chosen
+  lick?: string // Jam: the Licks panel's step, as its button says it
   soloRun: boolean // an exercise run is recording
   running: boolean // sound is on
   playing: boolean
@@ -55,6 +56,7 @@ export function jamLine(s: LineState): string {
       ? `${s.exercise}: ${s.bars} bars, checked.`
       : `${solo[0]!.toUpperCase()}${solo.slice(1)}.`
   if (s.exercise && s.running && !s.playing) return `Start ${s.exercise}: ${s.bars} bars, checked.`
+  if (s.lick && s.running && !s.playing) return `${s.lick}: a lick${solo.slice(4)}.`
   if (!s.running) return `Start audio to ${solo}.`
   // the key is said once: by the solo scale, the run, or (Comp's own chords) after the groove
   if (s.playing)

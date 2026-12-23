@@ -92,7 +92,13 @@ function TopBar({ route, inert }: { route: Route | null; inert: boolean }) {
         <ul className="views">
           {VIEWS.map((v) => (
             <li key={v.route}>
-              <a href={`#/${v.route}`} aria-current={route === v.route ? 'page' : undefined}>
+              <a
+                href={`#/${v.route}`}
+                aria-current={route === v.route ? 'page' : undefined}
+                // a pointer lets go, so Enter is the view's step; a key press keeps the focus. Not
+                // click's `detail`: on a link, Firefox gives a key press 1 too
+                onPointerUp={(e) => e.currentTarget.blur()}
+              >
                 {v.label}
               </a>
             </li>

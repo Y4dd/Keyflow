@@ -87,6 +87,8 @@ const eight = (...bars: number[][]) => Array.from({ length: 8 }, (_, b) => bars[
 
 /** Starts the day and opens its block titled `title`, skipping what comes before it. */
 async function openBlock(page: Page, title: RegExp) {
+  // the saved minutes are in: until then it's the default 5, whose day is Core alone
+  await expect(blocks(page).nth(1)).toBeVisible()
   await card(page).getByRole('button', { name: 'Start today’s session' }).click()
   await expect(page.getByTestId('drill-prompt')).toBeVisible()
   await page.keyboard.press('Escape')
@@ -577,6 +579,51 @@ test('an In time Comp block opens at the last day’s tempo, and one good run ea
   await expect(ramp).not.toBeChecked()
 })
 
+// The phrase's slow pass and the ramp's start are both 76 BPM, the vamp's own 108. Leaving Jam closes
+// the Licks panel some time after Next opened Comp; `late` holds that back until Comp is set up.
+for (const late of [false, true])
+  test(`Comp keeps its ramp’s tempo after a phrase block${late ? ', the panel closing last' : ''}`, async ({
+    page,
+  }) => {
+    test.setTimeout(90_000)
+    await minutes(page, 30)
+    await page.evaluate(async () => {
+      const good = { ms: 800, hintLevel: 0, wrongNotes: 0 }
+      const { record } = (window as DevWindow).__keyflow!.items
+      for (const id of ['chord:D:min:root', 'chord:G:maj:root', 'prog:dorian-vamp:D'])
+        await record(id, 3, good, Date.now() - 2 * 86_400_000)
+      await record('solo:three', 4, good, Date.now() - 86_400_000)
+      await (window as DevWindow).__keyflow!.flushSettings()
+    })
+    if (late)
+      await page.addInitScript(() =>
+        window.addEventListener(
+          'hashchange',
+          (e) => {
+            if (!e.isTrusted || location.hash !== '#/comp') return
+            e.stopImmediatePropagation()
+            setTimeout(() => window.dispatchEvent(new HashChangeEvent('hashchange')), 700)
+          },
+          true,
+        ),
+      )
+    await page.reload()
+    await page.waitForFunction(() => (window as DevWindow).__keyflow !== undefined)
+    await openBlock(page, /Pocket pickup in D/)
+    await startSound(page)
+    const panel = page.getByTestId('licks')
+    await panel.getByRole('radio', { name: 'Slowly' }).check()
+    await panel.getByRole('button', { name: 'Play along at 76 BPM' }).click()
+    await page
+      .getByTestId('block-step')
+      .getByRole('button', { name: /^Next: Comp the Dorian funk vamp in D/ })
+      .click({ timeout: 20_000 })
+    await expect(page.getByRole('radio', { name: 'In time', exact: true })).toBeChecked()
+    await page.waitForTimeout(300) // the panel's leaving comes after the new view's paint
+    await expect(page.getByTestId('groove').locator('.tempo output')).toHaveText('76 BPM')
+    await expect(page.getByRole('checkbox', { name: 'Ramp tempo' })).toBeChecked()
+  })
+
 test('a lick block’s pass from memory offers its button and Next (P13-T6)', async ({ page }) => {
   test.setTimeout(90_000)
   await page.evaluate(async () => {
@@ -642,8 +689,27 @@ for (const late of [false, true])
     await expect(page.getByTestId('day-block')).toHaveText(/^Today, block 2 of /)
     await expect.poll(() => key(page, 69)).toMatchObject({ tier: null, lit: false })
 
+    // the top line, the one Enter badge and Enter itself all say Listen, not the transport's Play
+    const says = page.getByTestId('jam-line')
+    await expect(says).toHaveText('Listen: a lick in D minor pentatonic.')
+    await expect(page.locator('.view kbd, .transport kbd')).toHaveCount(1)
+    await expect(panel.getByRole('button', { name: /^Listen/ }).locator('kbd')).toBeVisible()
+    await expect(page.locator('button.primary')).toHaveCount(1)
+    const cut = await says.evaluate((e) => {
+      const was = e.textContent
+      e.textContent = 'Play along at 108 BPM: a lick in F♯ major pentatonic.' // the longest
+      const over = e.scrollWidth - e.clientWidth
+      e.textContent = was
+      return over
+    })
+    expect(cut, 'px the top line cuts off').toBeLessThanOrEqual(0)
+
     // heard, then played along at half a go: a pass nobody rates still brings the way on
-    await panel.getByRole('button', { name: /^Listen/ }).click()
+    await page.keyboard.press('Enter')
+    await expect(panel.getByRole('button', { name: 'Stop' })).toBeVisible()
+    await expect(
+      page.getByTestId('groove').getByRole('button', { name: 'Stop' }).locator('kbd'),
+    ).toBeVisible() // Enter's, while it plays
     const along = panel.getByRole('button', { name: /^Play along at / })
     await expect(along).toBeVisible({ timeout: 20_000 })
     await expect(step).toHaveCount(0) // only heard: not a run yet

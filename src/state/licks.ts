@@ -10,8 +10,8 @@
 // it, so a bend reaches the lick's next scale tone (P6-T3's markings).
 // shortcut: a lick's place on the ladder lives for this visit; a known lick (rated before) starts
 // from memory. Store the place per item if coming back mid-ladder matters.
-// shortcut: the panel owns the tempo while a lick is chosen and gives the groove its own back on
-// leaving; keep Jam's own tempo aside if that surprises anyone.
+// shortcut: leaving the panel after a pass gives the groove its own tempo back, not one set by hand
+// before the pass; keep Jam's own tempo aside if that surprises anyone.
 
 import { create } from 'zustand'
 import type { Grade } from 'ts-fsrs'
@@ -148,6 +148,24 @@ const STEP_LINE: Record<Stage, string> = {
   jam: 'Jam with it over the groove: drop it in where it fits.',
 }
 
+/** What the ladder's step is called: on its button, and in Jam's top line. */
+export function stepLabel(ladder: Ladder | null): string {
+  switch (ladder?.stage) {
+    case 'slow':
+    case 'full':
+      return `Play along at ${ladder.bpm} BPM`
+    case 'memory':
+      return 'Play from memory'
+    case 'jam':
+      return 'Jam with it'
+    default:
+      return 'Listen'
+  }
+}
+
+/** Whether Enter is the Licks panel's step while nothing plays: it shows, with a lick chosen. */
+export const lickStep = (s = get()): boolean => s.open && s.lick !== null
+
 function refresh(patch: Partial<LickState> = {}) {
   set(patch)
   set({ marks: marksOf() })
@@ -211,6 +229,11 @@ export interface Follow {
   next: number | null
 }
 let pass: Pass | null = null
+/**
+ * The tempo is the last pass's: nothing else has set it since. Leaving gives back only that one, as
+ * React closes the panel after Today's Next has opened Comp, whose ramp may already be on (P13-T10).
+ */
+let lent = false
 let player: SimPlayer | null = null
 let settle = 0
 /** A pass that has ended, graded once its last note's window has passed. */
@@ -395,6 +418,7 @@ export const licks = {
     const jam = s.ladder.stage === 'jam'
     useGrooveStore.setState({ lick: jam ? null : l.id })
     groove.setBpm(s.ladder.bpm)
+    lent = true // after the store's subscriber below, which takes any change for someone else's
     // audio.start may never settle without a gesture, so wait for it a moment at most
     void Promise.race([audio.start(), new Promise((ok) => setTimeout(ok, 400))]).then(() => {
       if (groove.play() === null && !jam) useGrooveStore.setState({ lick: null })
@@ -429,7 +453,7 @@ export const licks = {
       firstAsked: false,
     })
   },
-  /** Leaving the panel: a pass stops unrated, the keys unmark, the groove gets its tempo back. */
+  /** Leaving the panel: a pass stops unrated, the keys unmark, a pass's tempo gives way (`lent`). */
   leave() {
     set({ open: false })
     if (pass || get().passing) groove.stop()
@@ -437,10 +461,12 @@ export const licks = {
     flush()
     set({ marks: null })
     // not under a take that's recording or replaying (Record stays in the dock)
+    // shortcut: a pass's tempo then stays in Jam until this panel is left again; give it back as the
+    // take ends if that's ever noticed.
     const t = useTakesStore.getState()
-    if (t.recording || t.replaying !== null) return
-    const { grooveId } = useGrooveStore.getState()
-    groove.setBpm(grooveOf(grooveId).tempo)
+    if (!lent || t.recording || t.replaying !== null) return
+    lent = false
+    groove.setBpm(grooveOf(useGrooveStore.getState().grooveId).tempo)
   },
   /** Where the pass playing is, or null: none, or its groove stopped (P6-T12). */
   follow(): Follow | null {
@@ -478,6 +504,7 @@ export const licks = {
 }
 
 useGrooveStore.subscribe((s, prev) => {
+  if (s.bpm !== prev.bpm || s.ramp !== prev.ramp) lent = false
   if (s.playing && !prev.playing && s.lick !== null) begin()
   else if (!s.playing && prev.playing && pass) end()
   // a new key or groove: a new item, or a lick that no longer fits

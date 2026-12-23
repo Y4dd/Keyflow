@@ -40,7 +40,7 @@ import {
   tempoRange,
   useGrooveStore,
 } from '../state/groove.ts'
-import { licks, useLickStore } from '../state/licks.ts'
+import { lickById, licks, lickStep, stepLabel, useLickStore } from '../state/licks.ts'
 import { useRoute, useShellStore } from '../state/route.ts'
 import { LAND_QUESTION, takes, useTakesStore } from '../state/takes.ts'
 import { today, useTodayStore } from '../state/today.ts'
@@ -308,6 +308,8 @@ export function GrooveNote() {
       : undefined,
   )
   const asking = useTakesStore((s) => s.land === LAND_QUESTION)
+  const lick = useLickStore((s) => (lickStep(s) ? stepLabel(s.ladder) : undefined))
+  const lickScale = useLickStore((s) => (lickStep(s) ? lickById(s.lick)?.scale : undefined))
   const dayStep = useDayStep(route ?? '')
   const mode = shownGroove().key.mode // a run's progression has its own
   useGrooveStore((s) => s.chart) // its blocker follows the chart's text
@@ -317,11 +319,13 @@ export function GrooveNote() {
     groove: grooveOf(grooveId).name,
     root: keyName({ tonic, mode }),
     mode,
-    scale: jamScale() ?? 'each chord',
+    // at rest the line names the Licks panel's step, which plays in the lick's own scale
+    scale: (!playing && lickScale) || (jamScale() ?? 'each chord'),
     run: PROGRESSIONS.find((p) => p.id === prog)?.title,
     step: step === 'time' ? undefined : STEP_NAMES[step],
     hear,
     exercise: exercise?.name,
+    lick,
     soloRun,
     running,
     playing,
@@ -420,11 +424,11 @@ export function Transport() {
   const route = useRoute()
   const recording = useTakesStore((s) => s.recording)
   const replaying = useTakesStore((s) => s.replaying !== null)
-  const licksOpen = useLickStore((s) => s.open)
+  const licksStep = useLickStore(lickStep) && !playing // the Licks panel's, on its button (P6-T4)
   // the day has the step once an unscored block counted here (P7-T12) or a run ended in one (P13-T6)
   const dayStep = useDayStep(route ?? '')
   const exerciseStep = useExerciseStep() // or the exercise chosen (P13-T7)
-  const taken = dayStep || exerciseStep
+  const taken = dayStep || exerciseStep || licksStep
   // a Today block plays its own groove and key: named here, not picked (P13-T7)
   const inBlock = useTodayStore((s) => today.blockIn(route ?? '', s) !== null)
   useEffect(() => {
@@ -470,8 +474,7 @@ export function Transport() {
       const dayStep = today.enter(location.hash.slice(2)) // P7-T12, P13-T6
       if (useGrooveStore.getState().playing) groove.stop()
       else if (dayStep) dayStep()
-      else if (useLickStore.getState().open)
-        licks.play() // the Licks panel's step (P6-T4)
+      else if (lickStep()) licks.play()
       else (takes.step() ?? groove.play)()
     }
     window.addEventListener('keydown', onKey)
@@ -493,12 +496,9 @@ export function Transport() {
       {/* Jam's one next step once sound is on, yellow while stopped (P2-T29). */}
       <button
         type="button"
-        // the Licks panel's step is the yellow one while it shows (P6-T4)
-        // nor while the chart can't play: fixing it is the step, which the top line names (P7-T11)
+        // not while the chart can't play: fixing it is the step, which the top line names (P7-T11)
         className={
-          running && !playing && !licksOpen && !unread && !taken
-            ? 'transport-play primary'
-            : 'transport-play'
+          running && !playing && !unread && !taken ? 'transport-play primary' : 'transport-play'
         }
         data-on={playing}
         aria-keyshortcuts={taken ? undefined : 'Enter'}

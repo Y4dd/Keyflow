@@ -12,7 +12,7 @@ import {
   type Stage,
 } from '../practice/licks.ts'
 import { grooveOf, useGrooveStore } from '../state/groove.ts'
-import { licks, licksFor, useLickStore } from '../state/licks.ts'
+import { licks, licksFor, stepLabel, useLickStore } from '../state/licks.ts'
 import { isMine, myLicks, useMyLicks } from '../state/mylicks.ts'
 import { useTakesStore } from '../state/takes.ts'
 import { today, useTodayStore } from '../state/today.ts'
@@ -20,6 +20,7 @@ import { useAudioStore } from '../state/audio.ts'
 import { RATING } from '../practice/grading.ts'
 import { BlockStep, DayPlace } from './DayNote.tsx'
 import { HelpTip } from './HelpTip.tsx'
+import { useDayStep } from './useDayStep.ts'
 import { BendIcon, SlideIcon, TrashIcon } from './icons.tsx'
 
 // Jam's Licks panel (P6-T4): pick a lick that fits the groove, see its notes on the beat grid,
@@ -56,20 +57,6 @@ const ABOUT = `A lick is a short phrase to learn by heart, then drop into your s
 /** The step's button: what it plays. */
 // Stable, so it focuses once, as the question opens, not on every render
 const focusOnMount = (b: HTMLButtonElement | null) => b?.focus()
-
-function actionLabel(stage: Stage, bpm: number): string {
-  switch (stage) {
-    case 'listen':
-      return 'Listen'
-    case 'slow':
-    case 'full':
-      return `Play along at ${bpm} BPM`
-    case 'memory':
-      return 'Play from memory'
-    case 'jam':
-      return 'Jam with it'
-  }
-}
 
 /** "Fits from bar 1 or 2, over Dm7." in the groove's key. */
 function fitLine(lick: Lick, grooveId: string, tonic: number): string {
@@ -219,6 +206,9 @@ export function LicksPanel() {
   const grooveId = useGrooveStore((s) => s.grooveId)
   const tonic = useGrooveStore((s) => s.tonic)
   const recording = useTakesStore((s) => s.recording || s.replaying !== null)
+  // Enter stops what plays (its Jam step loops the groove), or runs the day's next block
+  const playing = useGrooveStore((s) => s.playing)
+  const dayStep = useDayStep('jam')
   // yellow once sound runs, as the transport's Play: before that, Start audio is the step
   const running = useAudioStore((s) => s.status === 'running')
   const { lick: id, ladder, passing, line, due, firstAsked, rated } = useLickStore()
@@ -250,6 +240,8 @@ export function LicksPanel() {
 
   const stage = ladder?.stage ?? null
   const deciding = asking === lick.id
+  // the delete question, while open, is the next step: no yellow here, and Enter is Keep
+  const isStep = !deciding && !playing && !dayStep
   const shown =
     !ladder || stage === 'listen' || stage === 'jam' ? 'all' : shownKeys(ladder, firstAsked)
   return (
@@ -328,14 +320,16 @@ export function LicksPanel() {
           ) : blockStep ? null : (
             <button
               type="button"
-              // the delete question, while open, is the next step: no yellow here, and Enter is Keep
-              className={running && !deciding ? 'primary' : undefined}
+              className={running && isStep ? 'primary' : undefined}
               disabled={!ladder || recording}
-              aria-keyshortcuts={deciding ? undefined : 'Enter'}
-              onClick={licks.play}
+              aria-keyshortcuts={isStep ? 'Enter' : undefined}
+              onClick={(e) => {
+                e.currentTarget.blur() // Enter then stops what it starts
+                licks.play()
+              }}
             >
-              {ladder ? actionLabel(ladder.stage, ladder.bpm) : 'Listen'}
-              {!deciding && <kbd aria-hidden="true">Enter</kbd>}
+              {stepLabel(ladder)}
+              {isStep && <kbd aria-hidden="true">Enter</kbd>}
             </button>
           )}
           {stage === 'memory' && (
@@ -390,7 +384,7 @@ export function LicksPanel() {
           )}
           {line}
         </p>
-        <BlockStep route="jam" again={ladder ? actionLabel(ladder.stage, ladder.bpm) : undefined} />
+        <BlockStep route="jam" again={stepLabel(ladder)} />
       </div>
     </section>
   )

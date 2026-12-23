@@ -22,6 +22,24 @@ async function go(page: Page, view: string) {
 const canvas = (page: Page) => page.locator('canvas.piano-canvas')
 const ticks = (page: Page) => page.evaluate(() => (window as DevWindow).__keyflow!.groove.ticks())
 
+test('a clicked tab lets go of Enter, which is then the view’s step; one opened by key keeps focus', async ({
+  page,
+}) => {
+  await page.goto('/#/jam')
+  await ready(page)
+  const tab = page.locator('.topbar').getByRole('link', { name: 'Practice', exact: true })
+  await tab.focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('button', { name: 'Start today’s session' })).toBeVisible()
+  await expect(tab).toBeFocused()
+  await go(page, 'Jam')
+  await go(page, 'Practice')
+  await expect(tab).not.toBeFocused()
+  await expect(page.getByRole('button', { name: 'Start today’s session' })).toBeVisible()
+  await page.keyboard.press('Enter')
+  await expect(page.getByTestId('drill-prompt')).toBeVisible()
+})
+
 test('every view keeps the one keyboard on screen, and a playing groove plays on', async ({
   page,
 }) => {

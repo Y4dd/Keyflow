@@ -190,6 +190,34 @@ test('Licks’ Enter badge reads on its yellow button', async ({ page }) => {
 // P6-T12: a pass followed as it plays. The grid's note sounding takes the playing mark in time,
 // the keyboard shows the next key before it's due, a miss is framed once its window closes, and
 // the marks start over on the next pass (and clear on Stop). Timing is read in the page, per frame.
+// P13-T10: the line, the one badge and Enter name one step, at rest and while its Jam step loops
+test('Enter is the panel’s step at rest, and stops the groove its Jam step plays', async ({
+  page,
+}) => {
+  await open(page)
+  await page.getByRole('radio', { name: 'Licks' }).check()
+  await page.getByTestId('licks').locator('.lick-about').click() // any press starts sound
+  await expect(page.getByTestId('audio-status')).toHaveAttribute('data-status', 'running')
+  await page.getByTestId('licks').getByRole('radio', { name: 'Jam' }).check()
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+  const badge = page.locator('.view kbd, .transport kbd')
+  const step = page.getByRole('button', { name: 'Jam with it' })
+  const line = page.getByTestId('jam-line')
+  await expect(line).toHaveText('Jam with it: a lick in D minor pentatonic.')
+  await expect(badge).toHaveCount(1)
+  await expect(step.locator('kbd')).toBeVisible()
+  await expect(step).toHaveClass(/primary/)
+  await step.click()
+  const stop = page.getByTestId('groove').getByRole('button', { name: 'Stop' })
+  await expect(stop.locator('kbd')).toBeVisible()
+  await expect(badge).toHaveCount(1)
+  await expect(page.locator('button.primary')).toHaveCount(0)
+  await page.keyboard.press('Enter')
+  await expect(stop).toHaveCount(0)
+  await expect(line).toHaveText('Jam with it: a lick in D minor pentatonic.')
+  await expect(step.locator('kbd')).toBeVisible()
+})
+
 test('a pass is followed: the note sounding, the next key ahead, a miss, then a fresh start', async ({
   page,
 }) => {
