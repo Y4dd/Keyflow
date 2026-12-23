@@ -37,3 +37,4 @@ Ideas and findings that aren't in a phase yet. A phase's design round puts all b
 - **A replay over a song leaves Song’s speed at the take’s** (P13-T11, 2026-12-23), where a replay over a groove gives Jam its settings back.
 - **Comp doesn’t say where its take went** (P13-T11, 2026-12-23). Song now does, with a link to Jam’s Takes.
 - **Jam forgets its groove, key and tempo on a reload** ([critique round 4](design/critique-2026-12-23-round-4.md), 2026-12-23). It always opens on the vamp in D minor at 108, which suits the first groove; decide whether it should remember once the learner moves on.
+- **A count-in click can be silent in Firefox** (re-check of P13-T13, 2026-12-23): never the first, 1 of 191 normal count-ins and 3 of 105 slowed ones, with the beat unaffected. The one that was logged had been scheduled in time. The recorder used for the check could be the cause, so listen for it before chasing it.

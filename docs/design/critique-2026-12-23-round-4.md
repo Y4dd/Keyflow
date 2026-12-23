@@ -2,6 +2,8 @@
 
 Part of the standing critique loop (`PLAN.md`, 2026-12-22). Every earlier walk used Chromium. A critic played two practice days on bb3c82b in headless Firefox with simulated keys, and checked round 3's changes.
 
+**Update, the same day: Firefox is ready on 7123a8f** (see the re-check at the end). What follows is the first finding.
+
 **Verdict: Firefox isn't ready.** One bug mis-scores the first groove after every page load. The rest of the daily path worked. Until it's fixed, practise in Chrome, where it didn't happen in 6 loads.
 
 ## Bugs
@@ -21,3 +23,7 @@ None is a bug, so they wait until after the ten days (backlog).
 3. After a goal is met, Again stays yellow with no reason given.
 
 **Not checked:** the real keyboard, Firefox's MIDI and storage prompts, anything by ear, and a learner who has calibrated.
+
+## The re-check
+
+On 7123a8f, over 20 fresh loads, the first groove's timing was off by 0.4 ms in the median and 3.3 ms at worst. Perfect In time runs as the first groove scored 8 of 8 clean, 5 times of 5, and playing 80 ms early or late was still caught. Takes were stored within 2.2 ms and replayed within 3.9 ms. A whole 30-minute day ran to its end screen. A calibration made before the fix reads notes 4 to 9 ms late, against a 40 ms window; calibrating again clears it.
