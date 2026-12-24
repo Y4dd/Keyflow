@@ -125,48 +125,59 @@ export const scalePcs = (id: ScaleId, tonic: number): number[] =>
   semis(Scale.get(id).intervals).map((s) => pc(tonic + s))
 
 /**
- * The scale a chord quality implies for its bass line (chord-scale theory).
- * A diminished 7th takes ultralocrian, whose 3rd, 5th and 7th are the chord's own (♭3, ♭5, ♭♭7), so
- * a passing ♯i°7 keeps a groove's bass on chord tones where its pattern plays them (P8-T3).
- * The jazz qualities (P10-T1): lydian for maj7♯11, phrygian dominant for 7♭9 (half-whole has
- * eight notes, so its degree 3 isn't the third), altered for 7alt.
- * shortcut: only these qualities (no sus or aug, whose degree 3 isn't a third in a 7-note scale),
- * add one when a groove uses a new quality. Altered's degree 3 is the ♯9, its 4 the 3rd and its 5
- * the ♭5, so a bass pattern's degrees 3 and 5 over 7alt play the ♯9 and ♭5 (the chord has the 3rd
- * and ♯5); map them when a walking bass meets a 7alt.
+ * The qualities whose usual scale isn't the one `stepsOf` reads off their notes (chord-scale
+ * theory). A diminished 7th takes ultralocrian, whose 3rd, 5th and 7th are the chord's own (♭3, ♭5,
+ * ♭♭7), so a passing ♯i°7 keeps a groove's bass on chord tones where its pattern plays them (P8-T3).
+ * 7♭9 takes phrygian dominant (half-whole has eight notes, so its degree 3 isn't the third).
+ * shortcut: altered's degree 3 is the ♯9, its 4 the 3rd and its 5 the ♭5, so a bass pattern's
+ * degrees 3 and 5 over 7alt play the ♯9 and ♭5 (the chord has the 3rd and ♯5); map them when a
+ * walking bass meets a 7alt.
  */
 const CHORD_SCALE: Record<string, string> = {
-  M: 'major',
-  maj7: 'major',
-  '6': 'major',
-  '7': 'mixolydian',
-  '9': 'mixolydian',
-  '13': 'mixolydian',
   '7#9': 'mixolydian',
-  '6/9': 'major',
-  'maj7#11': 'lydian',
   '7b9': 'phrygian dominant',
   '7alt': 'altered',
-  m: 'dorian',
-  m7: 'dorian',
-  m6: 'dorian',
-  m9: 'dorian',
-  m11: 'dorian',
   m7b5: 'locrian',
   dim: 'locrian',
   dim7: 'ultralocrian',
 }
 
 /**
+ * The seven steps of a chord quality's scale, semitones above its root: its usual one, or the
+ * chord's own notes with the gaps filled as major, mixolydian or dorian would (so C6 and Cmaj9 are
+ * major, Cm9 dorian, Cmaj7♯11 lydian). Any quality tonal reads has one, as a chart takes them all.
+ * With no 3rd, step 3 is what stands there: the 4th of a sus4, the 2nd of a sus2, a power chord's 5th.
+ */
+function stepsOf(quality: string): number[] {
+  const usual = CHORD_SCALE[quality]
+  if (usual) return semis(Scale.get(usual).intervals)
+  const type = ChordType.get(quality)
+  if (type.empty) throw new Error(`No chord scale for "${quality}"`)
+  const tones = semis(type.intervals).map(pc)
+  /** The first of these steps the chord has, else the last. */
+  const step = (...steps: number[]) => steps.find((s) => tones.includes(s)) ?? steps.at(-1)!
+  const third = step(4, 3, 5, 2, 7)
+  const fifth = tones.includes(7) ? 7 : step(8, 6, 7)
+  return [
+    0,
+    third === 4 ? step(2, 1, 3, 2) : step(2, 1, 2),
+    third,
+    fifth === 6 ? 5 : step(5, 6, 5),
+    fifth,
+    fifth === 8 ? 9 : step(9, 8, 9),
+    third === 4 ? step(10, 11) : step(11, 10),
+  ]
+}
+
+/**
  * Semitones above the chord root for a 1-based degree of the chord's own scale (Dorian for m7,
- * Mixolydian for 7, ...), so degree 3 is always the chord's third and one bass pattern follows
- * the changes. Degrees past 7 go up an octave; go lower with the note's octave, not degree 0.
+ * Mixolydian for 7, ...), so degree 3 is always the chord's third (or what stands there) and one
+ * bass pattern follows the changes. Degrees past 7 go up an octave; go lower with the note's
+ * octave, not degree 0.
  */
 export function degreeSemitones(quality: string, degree: number): number {
-  const scale = CHORD_SCALE[quality]
-  if (!scale) throw new Error(`No chord scale for "${quality}"`)
   if (!Number.isInteger(degree) || degree < 1) throw new Error(`Bad scale degree ${degree}`)
-  const steps = semis(Scale.get(scale).intervals)
+  const steps = stepsOf(quality)
   const i = degree - 1
   return 12 * Math.floor(i / steps.length) + steps[i % steps.length]!
 }
@@ -176,20 +187,18 @@ export function degreeSemitones(quality: string, degree: number): number {
  * natural minor) under a chord whose notes are all in it, so a major ii–V–I reads as dorian,
  * mixolydian and major and a minor key's iiø7 as locrian; else the quality's (lydian over
  * maj7♯11, phrygian dominant over 7♭9, altered over 7alt, mixolydian over a secondary dominant),
- * and phrygian dominant over a minor key's plain V or V7. A quality with no scale (sus, aug) keeps the key's.
+ * and phrygian dominant over a minor key's plain V or V7. A sus chord's leaves out the 3rd.
  * shortcut: only a minor key's V7 resolves to minor here; a secondary dominant into a minor chord
  * (VI7 to ii) keeps mixolydian, so give it phrygian dominant if a chart's highlighting reads wrong.
  */
 export function chordScale(chord: Chord, key: Key): number[] {
-  const on = (name: string, root: number) =>
-    semis(Scale.get(name).intervals).map((s) => pc(root + s))
-  const own = on(key.mode === 'major' ? 'major' : 'aeolian', key.tonic)
-  const inKey = [...chord.tones, chord.bass ?? chord.root].every((t) => own.includes(t))
-  const scale =
+  const own = semis(Scale.get(key.mode === 'major' ? 'major' : 'aeolian').intervals).map((s) =>
+    pc(key.tonic + s),
+  )
+  if ([...chord.tones, chord.bass ?? chord.root].every((t) => own.includes(t))) return own
+  const minorV =
     key.mode === 'minor' && ['M', '7'].includes(chord.quality) && pc(chord.root - key.tonic) === 7
-      ? 'phrygian dominant'
-      : CHORD_SCALE[chord.quality]
-  return inKey || !scale ? own : on(scale, chord.root)
+  return [...new Set(stepsOf(minorV ? '7b9' : chord.quality).map((s) => pc(chord.root + s)))]
 }
 
 /** The key's chords while a 7th is shown (P3-T9), natural minor like the triads. */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { Note, Scale } from 'tonal'
+import { Interval, Note, Scale } from 'tonal'
 import { chordOf, chordScale, degreeSemitones, heardTones, pc, scalePcs } from './harmony.ts'
 
 describe('pc', () => {
@@ -99,10 +99,14 @@ describe('chordScale (P10-T6)', () => {
     expect(at('III7', 0, 'major')).toEqual(on('mixolydian', 4)) // E7 in C, a secondary dominant
   })
 
-  it('takes phrygian dominant over a minor key’s plain V7, and the key’s scale under a quality it has none for', () => {
+  it('takes phrygian dominant over a minor key’s plain V7', () => {
     expect(at('V7', 0, 'minor')).toEqual([0, 2, 3, 5, 7, 8, 11])
     expect(at('V', 0, 'minor')).toEqual([0, 2, 3, 5, 7, 8, 11]) // a plain G triad too
-    expect(at('bVI+', 0, 'major')).toEqual(on('major', 0)) // A♭+ has no chord scale
+  })
+
+  it('follows a sus or augmented chord off the key', () => {
+    expect(at('I7sus4', 0, 'major')).toEqual([0, 2, 5, 7, 9, 10]) // mixolydian without the 3rd
+    expect(at('bVI+', 0, 'major')).toEqual([0, 1, 4, 5, 7, 8, 10]) // A♭+: its E♮, not E♭
   })
 })
 
@@ -133,11 +137,35 @@ describe('degreeSemitones', () => {
     expect(degreeSemitones('m7', 15)).toBe(24)
   })
 
-  it('throws for a degree below 1 or a chord quality with no chord scale', () => {
+  it('gives the qualities a chart takes the scale a player would', () => {
+    for (const [scale, ...qualities] of [
+      ['major', 'M', '6', '6/9', 'maj7', 'maj9', 'Madd9', 'maj13'],
+      ['mixolydian', '7', '9', '13', '7#9'],
+      ['dorian', 'm', 'm6', 'm7', 'm9', 'm11', 'm13', 'madd9'],
+      ['lydian', 'maj7#11', 'maj9#11'],
+      ['melodic minor', 'mMaj7', 'mM9'],
+      ['lydian dominant', '7#11', '13#11'],
+      ['phrygian dominant', '7b9'],
+      ['locrian', 'm7b5', 'dim'],
+    ] as const)
+      for (const q of qualities)
+        expect(
+          [1, 2, 3, 4, 5, 6, 7].map((d) => degreeSemitones(q, d)),
+          q,
+        ).toEqual(Scale.get(`C ${scale}`).intervals.map((i) => Interval.semitones(i)))
+  })
+
+  it('keeps degrees 3 and 5 on the chord: a sus chord’s 4th or 2nd, a raised or lowered 5th', () => {
+    const three = { sus4: 5, '7sus4': 5, '9sus4': 5, sus2: 2, '5': 7, '11': 5, aug: 4, mMaj7: 3 }
+    for (const [q, s] of Object.entries(three)) expect(degreeSemitones(q, 3), q).toBe(s)
+    const five = { sus4: 7, aug: 8, '7#5': 8, '7b5': 6, m9b5: 6, '7#11': 7, '7no5': 7 }
+    for (const [q, s] of Object.entries(five)) expect(degreeSemitones(q, 5), q).toBe(s)
+  })
+
+  it('throws for a degree below 1 or a chord quality that isn’t one', () => {
     expect(() => degreeSemitones('m7', 0)).toThrow(/0/)
     expect(() => degreeSemitones('m7', 1.5)).toThrow()
-    expect(() => degreeSemitones('aug', 3)).toThrow(/aug/)
-    expect(() => degreeSemitones('sus4', 3)).toThrow(/sus4/)
+    expect(() => degreeSemitones('nope', 3)).toThrow(/nope/)
   })
 })
 

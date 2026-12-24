@@ -58,15 +58,10 @@ const segmentStarts = (g: LineGroove, beat: number) =>
 function chordAtBeat(g: LineGroove, beat: number) {
   const h = harmonyAt(g, beat * PPQ)
   const tones = h.chordBass === undefined ? h.chordTones : [...h.chordTones, h.chordBass]
-  let scale = tones
-  try {
-    scale = [
-      ...tones,
-      ...[1, 2, 3, 4, 5, 6, 7].map((d) => pc(h.chordRoot + degreeSemitones(h.chordQuality, d))),
-    ]
-  } catch {
-    // a quality with no chord scale walks on its chord tones and chromatic approaches alone
-  }
+  const scale = [
+    ...tones,
+    ...[1, 2, 3, 4, 5, 6, 7].map((d) => pc(h.chordRoot + degreeSemitones(h.chordQuality, d))),
+  ]
   // the 5th by interval, so a ♭5 or ♯5 counts; a plain 5th when the chord has none
   const fifth =
     h.chordTones.find((t) => pc(t - h.chordRoot) === 7) ??
@@ -163,7 +158,7 @@ export function lineNotes(g: LineGroove, bar: number): LineNote[] {
         const ways = [above(onScale), below(onScale), above(onChord), below(onChord)].filter(
           (w) => w.length === middle,
         )
-        // a chord too thin to walk on (a power chord with no scale) walks up chromatically
+        // where no way fits the range, up chromatically
         if (ways.length === 0) ways.push(above(range))
         const far = (w: number[]) => {
           const d = Math.abs(w.at(-1)! - next)

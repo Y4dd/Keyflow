@@ -1,4 +1,9 @@
 import { describe, expect, it } from 'vitest'
+import { ChordType } from 'tonal'
+import { chordOf, chordScale } from '../music/harmony.ts'
+import { PROGRESSIONS, progItemsOf } from '../music/progressions.ts'
+import { runGroove, runVoicings } from '../practice/comprun.ts'
+import { chartGroove, chartOf } from './chart.ts'
 import { PPQ, stepIndexAt, stepTick, type Groove } from './groove.ts'
 import { GROOVES } from './library.ts'
 import {
@@ -540,5 +545,62 @@ describe('barEvents: the jazz comp (P10-T4)', () => {
       bars: 4,
     }
     for (let bar = 0; bar < 8; bar++) expect(hitsOf(g, bar).length).toBeGreaterThan(0)
+  })
+})
+
+// a bar whose events threw was silent, its last notes left hanging: C7sus4, Cmaj9 or C+ over funk
+describe('every chord the app takes, over every groove', () => {
+  const C = { tonic: 0, mode: 'major' } as const
+  /** Each quality a chart reads, as its numeral on C: tonal's whole list. */
+  const rns = [
+    ...new Set(
+      ChordType.all()
+        .flatMap((t) => t.aliases)
+        .flatMap((a) => chartOf([`C${a}`], C).chart?.progression[0]!.rn ?? []),
+    ),
+  ]
+  /** The parts that play somewhere in the groove's bars from `from`, `bars` of them. */
+  const partsIn = (g: Groove, from: number, bars: number) => {
+    const events = Array.from({ length: bars }, (_, i) => barEvents(g, from + i)).flat()
+    expect(events.every((e) => !('note' in e) || Number.isInteger(e.note))).toBe(true)
+    return new Set(
+      events.flatMap((e) => (e.kind === 'on' ? e.part : e.kind === 'drum' ? 'drum' : [])),
+    )
+  }
+  const ALL = new Set(['bass', 'chords', 'drum'])
+
+  it('plays each quality a chart reads', () => {
+    expect(rns.length).toBeGreaterThan(100)
+    for (const g of GROOVES)
+      for (const rn of rns) {
+        const { chart } = chartOf([rn], C)
+        const own = chartGroove(chart!, g, {
+          style: g.chords.style ?? 'stabs',
+          backing: true,
+          bpm: 100,
+        })
+        expect(partsIn(own, 0, g.bars), `${rn} over ${g.id}`).toEqual(ALL)
+      }
+  })
+
+  it('has a scale for each that holds the chord’s own notes', () => {
+    for (const rn of rns) {
+      const chord = chordOf(rn, 0)
+      const scale = chordScale(chord, C)
+      expect(new Set(scale).size, rn).toBe(scale.length)
+      // a ♯9 is a blue note over mixolydian, and one step can't be both 9ths
+      if (!['7#9', '7b9#9'].includes(chord.quality))
+        expect(scale, rn).toEqual(expect.arrayContaining(chord.tones))
+    }
+  })
+
+  it('plays each of Comp’s progressions in each key', () => {
+    for (const g of GROOVES)
+      for (const p of PROGRESSIONS)
+        for (const item of progItemsOf(p)) {
+          const run = runGroove(g, item)
+          expect(partsIn(run, 0, run.bars), `${item} over ${g.id}`).toEqual(ALL)
+          expect(runVoicings(run, 48).every((v) => v.length > 0)).toBe(true)
+        }
   })
 })
