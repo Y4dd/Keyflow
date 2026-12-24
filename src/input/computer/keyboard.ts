@@ -144,6 +144,16 @@ export function isTextEntry(target: EventTarget | null): boolean {
   return tag === 'TEXTAREA' || tag === 'SELECT'
 }
 
+/**
+ * Enter alone, with nothing focused that uses it: Jam's Play (P2-T29) and Song's (P14-T8). A
+ * focused link, button or disclosure keeps its own (a focused Play presses itself), as a field does.
+ */
+export const isFreeEnter = (e: KeyboardEvent): boolean =>
+  e.key === 'Enter' &&
+  !(e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) &&
+  !isTextEntry(e.target) &&
+  !(e.target as Element).closest?.('a, button, summary')
+
 /** Listens on the window. Returns a detach function. */
 export function attachComputerKeyboard(
   keyboard: ComputerKeyboard,

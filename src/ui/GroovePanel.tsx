@@ -20,7 +20,7 @@ import {
   stepIndexAt,
   type KitId,
 } from '../grooves/groove.ts'
-import { isTextEntry } from '../input/computer/keyboard.ts'
+import { isFreeEnter } from '../input/computer/keyboard.ts'
 import { PROGRESSIONS } from '../music/progressions.ts'
 import { chordSymbol, keyName, noteNames, numeralText } from '../music/spelling.ts'
 import { CHART_ID } from '../grooves/chart.ts'
@@ -462,11 +462,9 @@ export function Transport() {
     const onDown = (e: PointerEvent) => {
       if (!d.contains(e.target as Node)) close()
     }
-    // Enter plays and stops (P2-T29), so the hands stay on the keys. A focused link, button or
-    // disclosure keeps its own Enter (a focused Play presses itself), and so does a field.
+    // Enter plays and stops (P2-T29), so the hands stay on the keys
     const onEnter = (e: KeyboardEvent) => {
-      if (e.key !== 'Enter' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return
-      if (isTextEntry(e.target) || (e.target as Element).closest?.('a, button, summary')) return
+      if (!isFreeEnter(e)) return
       // With sound off, the press only starts it (attachAudioUnlock): Play comes next. One more
       // while it starts is Play's, and what that is (nextStep) is known only once sound runs.
       const { status } = useAudioStore.getState()

@@ -8,7 +8,14 @@
 
 import { Chord, Note, RomanNumeral } from 'tonal'
 import { chordOf, pc, qualityOf, raisedDim, type Key, type ScaleId } from '../music/harmony.ts'
-import { BEATS_PER_BAR, type Groove, type ProgressionStep } from './groove.ts'
+import {
+  BEATS_PER_BAR,
+  nextChangeAt,
+  PPQ,
+  stepIndexAt,
+  type Groove,
+  type ProgressionStep,
+} from './groove.ts'
 import type { ChordStyleId } from './styles.ts'
 
 /** What harmonyAt reads from a groove: a chart is a groove without its backing. */
@@ -118,11 +125,14 @@ export const barsOf = (text: string): string[] => {
  * The chart's timeline from each bar as typed, in `key`: a bar's chords (space-separated, up to
  * MAX_PER_BAR) share it evenly, "%" repeats the chord before, and an empty bar holds it. Each bar
  * gets its problem, or null; the chart is null until every bar reads. Neighbouring steps of the
- * same chord join, so `nextChangeAt` finds a real change.
+ * same chord join, so `nextChangeAt` finds a real change. A song's chart (`song`, P14-T8) may open
+ * with empty bars, held as no chord (''), so only the part looped needs writing; a song with only its
+ * key is one empty bar. Jam's own chart may not: its band needs a chord to play.
  */
 export function chartOf(
   bars: readonly string[],
   key: Key,
+  song = false,
 ): { chart: Chart | null; problems: (string | null)[] } {
   const progression: ProgressionStep[] = []
   const problems = bars.map((bar): string | null => {
@@ -131,7 +141,9 @@ export function chartOf(
     const rns: string[] = []
     for (const token of tokens.length ? tokens : ['%']) {
       const rn =
-        token === '%' ? (rns.at(-1) ?? progression.at(-1)?.rn ?? null) : readChord(token, key)
+        token === '%'
+          ? (rns.at(-1) ?? progression.at(-1)?.rn ?? (song ? '' : null))
+          : readChord(token, key)
       if (rn === null)
         return token === '%'
           ? 'Start with a chord: an empty first bar has none to hold.'
@@ -157,6 +169,33 @@ export function chartOf(
         }
       : null,
     problems,
+  }
+}
+
+/**
+ * The part of a song's chart a loop plays (P14-T8): `ticks` of it (whole bars) from tick `from`,
+ * over and over, so a tick any number of rounds on finds the chord the loop had there. Before the
+ * chart's bar 1 there's no chord.
+ */
+export function loopedChart(chart: Chart, from: number, ticks: number): Chart {
+  const cut = (a: number, b: number): ProgressionStep[] => {
+    const steps: ProgressionStep[] = []
+    for (let t = a; t < b;) {
+      // whole ticks, and one at least, so a rounding error can't hold it here
+      const end = Math.min(b, t < 0 ? 0 : Math.max(t + 1, Math.round(nextChangeAt(chart, t))))
+      const rn = t < 0 ? '' : chart.progression[stepIndexAt(chart, t)]!.rn
+      steps.push({ rn, beats: (end - t) / PPQ })
+      t = end
+    }
+    return steps
+  }
+  const start = Math.round(from)
+  // tick 0 is part way round, unless the loop starts a whole number of rounds in
+  const seam = start + ticks - (((start % ticks) + ticks) % ticks)
+  return {
+    ...chart,
+    bars: ticks / PPQ / BEATS_PER_BAR,
+    progression: [...cut(seam, start + ticks), ...cut(start, seam)],
   }
 }
 

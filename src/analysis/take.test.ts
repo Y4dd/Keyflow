@@ -15,10 +15,12 @@ import {
   timelineOf,
   type SongRef,
   type Take,
+  type TakeEvent,
 } from './take.ts'
 import { noteMarks } from './stats.ts'
 import { beatAt } from './tempo.ts'
 import { harmonyAt, PPQ } from '../grooves/groove.ts'
+import { BAR_TICKS } from '../grooves/schedule.ts'
 
 const ORIGIN = 123_456.789 // a performance-time origin with a fraction, as real ones have
 
@@ -342,6 +344,10 @@ describe('a song take (P5-T6)', () => {
 
   it('keeps its song through storage and refuses a song it can’t read', () => {
     expect(parseTake(song)).toEqual(song)
+    const looped = { ...song, song: { ...ref, loop: { start: 12.3, end: 20.3 } } }
+    expect(parseTake(looped)).toEqual(looped)
+    expect(parseTake({ ...song, song: { ...ref, loop: { start: 5, end: 5 } } })).toBeNull()
+    expect(parseTake({ ...song, song: { ...ref, loop: null } })).toBeNull()
     expect(parseTake({ ...song, song: { ...ref, rate: 0 } })).toBeNull()
     expect(parseTake({ ...song, song: { ...ref, mode: 'dorian' } })).toBeNull()
     expect(parseTake({ ...song, song: 'mine.mp3' })).toBeNull()
@@ -374,5 +380,124 @@ describe('a take over Jam’s chart (P7-T10)', () => {
     expect(parseTake({ ...charted, chart: { text: 3, mode: 'major' } })).toBeNull()
     expect(parseTake({ ...charted, chart: { text: '', mode: 'lydian' } })).toBeNull()
     expect(parseTake(take([]))).not.toHaveProperty('chart')
+  })
+})
+
+// A take round the song's loop (P14-T8): the player loses time at each wrap, the take doesn't.
+describe('a take round a loop', () => {
+  const grid = { bpm: 120, offset: 0.5 } // a bar is 2 s
+  const bar = (n: number) => 0.5 + (n - 1) * 2
+  /** Two bars of silence, then a chord a bar; the loop plays bars `from` to `to` at full speed. */
+  const looped = (from: number, to: number, events: TakeEvent[] = [], beats = 0): Take =>
+    take(events, {
+      grooveId: SONG_TAKE,
+      bpm: grid.bpm,
+      tonic: 0,
+      countIn: false,
+      lengthMs: 60_000,
+      song: {
+        name: 'mine.mp3',
+        duration: 200,
+        at: bar(from),
+        rate: 1,
+        startTick: beatAt(grid, bar(from)) * PPQ,
+        chart: '| | | C | F | G | Am |',
+        mode: 'major',
+        loop: { start: bar(from), end: bar(to + 1) + beats * 0.5 },
+      },
+    })
+  const rootAt = (t: Take, ms: number) => {
+    const h = harmonyAt(timelineOf(t)!, tickAt(t, ms))
+    return h.rn && h.chordRoot
+  }
+
+  it('drops each wrap’s gap from its clock, and keeps notes held or played across it', () => {
+    const r = createTakeRecorder(1000)
+    r.add(on(60, 1500))
+    r.add(on(62, 4900)) // held over the wrap
+    r.add(on(64, 5010)) // past the loop's 4 s, before it's heard again
+    r.add(off(62, 5090))
+    r.wrap(5080 - 4000, 4000) // heard again at 5080, 80 ms late, told at 5100
+    r.add(off(60, 5079)) // stamped before the wrap, delivered after it
+    r.add(on(65, 5580))
+    r.wrap(9130 - 8000, 8000) // and 50 ms later still
+    r.add(off(65, 9630))
+    const { events } = r.finish(10_130)
+    expect(events.map((e) => [e.kind, 'note' in e && e.note, e.at])).toEqual(
+      [
+        ['noteOn', 60, 500],
+        ['noteOn', 62, 3900],
+        ['noteOn', 64, 4000],
+        ['noteOff', 62, 4010],
+        ['noteOff', 60, 4000],
+        ['noteOn', 65, 4500],
+        ['noteOff', 65, 8500],
+        ['noteOff', 64, 9000],
+      ].sort((a, b) => (a[2] as number) - (b[2] as number)),
+    )
+  })
+
+  it('finds the loop’s chords in every round, and none before the first', () => {
+    const t = looped(2, 4) // bar 2 has no chord, then C and F: 6 s a round
+    for (const round of [0, 1, 7]) {
+      const ms = (b: number) => round * 6000 + (b - 2) * 2000 + 900
+      expect([2, 3, 4].map((b) => rootAt(t, ms(b)))).toEqual(['', 0, 5])
+    }
+    // a loop from before the first bar line, and one past the chart's end, from its top again
+    expect(
+      rootAt(
+        {
+          ...t,
+          song: {
+            ...t.song!,
+            chart: '| C | F |',
+            loop: { start: 0, end: 4.5 },
+            at: 0,
+            startTick: -PPQ,
+          },
+        },
+        4600,
+      ),
+    ).toBe('')
+    expect(rootAt(looped(9, 10), 4000 + 100)).toBe(0)
+  })
+
+  it('keeps the bar lines on the song’s in every round, whatever the loop’s length', () => {
+    for (const beats of [0, 1, -0.37]) {
+      const t = looped(3, 4, [], beats) // two bars, a beat more, or a bit less
+      const round = 4000 + beats * 500
+      for (const n of [0, 1, 2, 5]) {
+        expect(tickAt(t, n * round) % BAR_TICKS).toBeCloseTo(0, 5)
+        expect(rootAt(t, n * round + 1)).toBe(0)
+        expect(rootAt(t, n * round + 2001)).toBe(5)
+      }
+      let last = -Infinity
+      for (let ms = 0; ms < 5 * round; ms += 61) {
+        const tick = tickAt(t, ms)
+        expect(tick).toBeGreaterThan(last)
+        expect(msAt(t, tick)).toBeCloseTo(ms, 5)
+        last = tick
+      }
+    }
+  })
+
+  it('marks a downbeat of round two against the loop’s first chord', () => {
+    const at = 4000
+    const press = (note: number, ms: number): TakeEvent => ({
+      kind: 'noteOn',
+      note,
+      velocity: 0.5,
+      at: ms,
+    })
+    // C E on round two's downbeat, a hair early and on it; over bar 2, no chord, nothing is strong
+    const marks = (t: Take) => noteMarks(t, timelineOf(t)).map((m) => [m.strong, m.chordTone])
+    expect(marks(looped(3, 4, [press(60, at - 20), press(65, at)]))).toEqual([
+      [true, true],
+      [true, false],
+    ])
+    expect(marks(looped(2, 2, [press(60, 0), press(60, 2000)]))).toEqual([
+      [false, false],
+      [false, false],
+    ])
   })
 })

@@ -26,6 +26,8 @@ export interface ReadChart {
   bars: number
   /** The timeline, once the key is confirmed and every bar reads; it repeats past its last bar. */
   chart: Chart | null
+  /** The key alone (P14-T8): its home chord and pentatonic, shown where the chart has no say. */
+  home: Chart | null
   /** Each bar's problem, or null; all null until there's a key. */
   problems: (string | null)[]
 }
@@ -39,13 +41,18 @@ export const songChart = {
     const { text } = useSongChartStore.getState()
     const key = useSongKeyStore.getState().confirmed
     if (read?.text !== text || read.key !== key) {
-      const bars = barsOf(text)
+      const typed = barsOf(text)
+      const bars = typed.some((b) => /[^\s%]/.test(b)) ? typed : [] // no chord yet is no chart
       read = {
         text,
         key,
         result: key
-          ? { bars: bars.length, ...chartOf(bars, key) }
-          : { bars: bars.length, chart: null, problems: bars.map(() => null) },
+          ? {
+              bars: bars.length,
+              ...chartOf(bars, key, true),
+              home: chartOf([''], key, true).chart,
+            }
+          : { bars: bars.length, chart: null, home: null, problems: bars.map(() => null) },
       }
     }
     return read.result
@@ -60,14 +67,15 @@ export const chartLens: { current: { strip: Loop; bar: Loop } | null } = { curre
 export const chartTick = (grid: BeatGrid, time: number): number => beatAt(grid, time) * PPQ
 
 /**
- * Where the song is in its chart now (P5-T6): the chart and its tick, or null before the grid's
- * first downbeat, or without a grid or a chart that reads. The Song view's keys and Record read it.
+ * What the Song view's keys show now: the song's chart and its tick there (P5-T6), else the key
+ * alone (P14-T8), before the grid's first downbeat or without a grid or a chart that reads; null
+ * until the key is confirmed. The same objects while nothing changes, as the canvas compares them.
  */
 export function songAt(): { chart: Chart; tick: number } | null {
-  const { chart } = songChart.read()
+  const { chart, home } = songChart.read()
   const { grid } = useSongTempoStore.getState()
   const tick = chart && grid ? chartTick(grid, song.time()) : -1
-  return chart && tick >= 0 ? { chart, tick } : null
+  return chart && tick >= 0 ? { chart, tick } : home && { chart: home, tick: 0 }
 }
 
 /** The harmony the Song view's keys show now, over the key's pentatonic, or null (as songAt). */

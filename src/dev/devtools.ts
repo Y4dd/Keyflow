@@ -186,8 +186,8 @@ function pianoKey(note: number) {
   const at = (x: number, y: number) =>
     canvas.getContext('2d')!.getImageData(Math.floor(x * dpr), Math.floor(y * dpr), 1, 1).data
   const pixel = at(p.x, p.y)
-  // As the canvas: the groove's highlighting shows only in Jam (P2-T16), the song chart's in Song
-  // from its first downbeat (P5-T6)
+  // As the canvas: the groove's highlighting shows only in Jam (P2-T16), the song's in Song (P5-T6),
+  // from its key on (P14-T8)
   const over = /^#\/?song$/.test(location.hash) ? songHarmony() : null
   const jam = /^#\/?jam$/.test(location.hash) || over !== null
   const wheels = jam ? shownWheels() : 0

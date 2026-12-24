@@ -21,14 +21,19 @@
 // own bars, through the same simulated source as a replay: no take, nothing checked or logged. It is
 // Enter's step (`takes.step`) until the exercise has been rated or an example heard this visit.
 //
-// Over a song (P5-T6), Record plays the Song view's song one pass (song.ts's `playPass`: no loop
-// wrap, and a seek, speed or loop change pauses it) and the take runs on the song's own clock:
-// `bpm` is the grid's at the speed played, `song` holds where it started, so its stats read the
-// chart typed then. Replay plays the same song (by name and length) from there through the same
-// simulated source. A song take ends when the song pauses, a groove's take when the groove stops.
-// shortcut: the song's clock is the media element's currentTime, read once as the take starts,
-// which can be some tens of ms off what is heard (its jitter, and an output latency the app
-// doesn't measure for it); the manual check listens for it. Upgrade by playing the song through
+// Over a song (P5-T6), Record plays the Song view's song (song.ts's `playPass`: a seek, speed or
+// loop change pauses it), round the loop from its start when one is set (P14-T8), and the take runs
+// on the song's own clock: `bpm` is the grid's at the speed played, `song` holds where it started
+// and the loop, so its stats read the chart typed then. Replay plays the same song (by name and
+// length) from there through the same simulated source. A song take ends when the song pauses, a
+// groove's take when the groove stops.
+// The player loses 60 to 110 ms at each wrap (measured in Chromium and Firefox): the take's clock
+// leaves that out, and a replay times each round's notes from its own start, so neither drifts
+// however long it runs.
+// shortcut: the song's clock is the media element's currentTime, read once as each round starts,
+// which can be some tens of ms off what is heard (its jitter, an output latency the app doesn't
+// measure for it, and in Chromium about 40 ms ahead as it starts, the same recording and
+// replaying); the manual check listens for it. Upgrade by playing the song through
 // the audio context if notes sit off the beat.
 // shortcut: replay events fire on window timers, so they can land a few ms off the groove's
 // audio-clock schedule (a manual check listens for it); schedule them on the audio clock if it's
@@ -168,7 +173,10 @@ let recording: {
 } | null = null
 /** A song take is starting: its pass has been asked for and isn't playing yet. */
 let starting = false
-/** A song take's chart tick 0 (the grid's first downbeat), performance ms, while one records. */
+/**
+ * A song take's chart tick 0 (the grid's first downbeat) as this round of the loop runs,
+ * performance ms, while one records.
+ */
 let songZero: number | null = null
 /** What the replay plays over: the groove, or the song (P5-T6). */
 let replayOver: 'groove' | 'song' = 'groove'
@@ -389,15 +397,26 @@ async function replaySong(take: Take, id: number, ref: SongRef) {
   replayOver = 'song'
   set({ selected: id })
   song.setRate(ref.rate)
+  const { loop = null } = ref
+  const ms = (at: number) => ((at - ref.at) / ref.rate) * 1000
+  let next = 0
+  // the notes up to where the loop ends next, all of them without one, timed from where the song
+  // is now, so a late start or wrap doesn't shift them off it
+  const playRound = (start: number, now: number) => {
+    const from = next
+    // on the events' grid: one on the line itself is the next round's
+    const end = loop ? ms(start + loop.end - loop.start) - 0.001 : Infinity
+    while (next < take.events.length && take.events[next]!.at < end) next++
+    void replayer.play(take.events.slice(from, next), performance.now() - ms(now))
+  }
   starting = true
-  const ok = await song.playPass(ref.at, ref.at + (take.lengthMs / 1000) * ref.rate)
+  const end = ref.at + (take.lengthMs / 1000) * ref.rate
+  const ok = await song.playPass(ref.at, end, loop, playRound)
   starting = false
   // replaying is set once playing, so a pause left from before can't end this replay
   if (!ok || recording) return
   set({ replaying: id })
-  // from where the song is as it starts, so a late start doesn't shift the notes off it
-  const origin = performance.now() - ((song.time() - ref.at) / ref.rate) * 1000
-  void replayer.play(take.events, origin)
+  playRound(loop?.start ?? ref.at, song.time())
 }
 
 function endReplay() {
@@ -591,14 +610,17 @@ export const takes = {
   unhear: () => void (get().hearing && groove.stop()),
 
   /**
-   * Plays the Song view's song one pass from where Play would and records until it pauses
-   * (P5-T6): needs its key confirmed and a beat grid. Needs sound running, as Record does.
+   * Plays the Song view's song from where it is, or round its loop from the start (P14-T8), and
+   * records until it pauses (P5-T6): needs its key confirmed and a beat grid. Needs sound running,
+   * as Record does.
    */
   async recordSong() {
     if (recording || starting || get().replaying !== null) return
     if (!useSongKeyStore.getState().confirmed || !useSongTempoStore.getState().grid) return
+    const { loop } = useSongStore.getState()
+    let round = (_start: number, _now: number) => {} // the recorder's, once there is one
     starting = true
-    const ok = await song.playPass(null, null)
+    const ok = await song.playPass(loop?.start ?? null, Infinity, loop, (s, n) => round(s, n))
     starting = false
     const origin = performance.now()
     const at = song.time()
@@ -610,7 +632,24 @@ export const takes = {
     const c = useCalibrationStore.getState()
     const recorder = createTakeRecorder(origin)
     const startTick = chartTick(grid, at)
-    songZero = origin - (startTick / PPQ / (grid.bpm * rate)) * 60_000
+    const zero = () =>
+      performance.now() - (chartTick(grid, song.time()) / PPQ / (grid.bpm * rate)) * 60_000
+    songZero = zero()
+    const ref: SongRef = {
+      name,
+      duration,
+      at,
+      rate,
+      startTick,
+      chart: chart ? useSongChartStore.getState().text : '',
+      mode: key.mode,
+    }
+    round = (start, now) => {
+      const ms = (t: number) => ((t - at) / rate) * 1000
+      recorder.wrap(performance.now() - ms(now), ms(start))
+      ref.loop = loop!
+      songZero = zero()
+    }
     recording = {
       recorder,
       header: {
@@ -624,15 +663,7 @@ export const takes = {
         offsetLeadMs: c.outputTimestampLeadMs,
         leadMs: null,
         exercise: null,
-        song: {
-          name,
-          duration,
-          at,
-          rate,
-          startTick,
-          chart: chart ? useSongChartStore.getState().text : '',
-          mode: key.mode,
-        },
+        song: ref,
       },
       unsubscribe: inputBus.subscribe(recorder.add),
       run: null,

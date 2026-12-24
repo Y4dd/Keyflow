@@ -202,7 +202,7 @@ test('the key finder offers likely keys, and the user confirms one or picks anot
   await expect(key.locator('.chip').first()).toHaveText('A minor')
   await key.locator('.chip').first().click()
   await expect(chips.first()).toBeChecked()
-  await expect(key).toContainText('Playing in A minor.')
+  await expect(key).toContainText('Solo in A minor pentatonic.')
   // a key outside the guesses gets a chip of its own
   await key.getByLabel('Another key').selectOption({ label: 'E♭ major' })
   await expect(key.getByRole('radio', { name: 'E♭ major' })).toBeChecked()
@@ -517,12 +517,12 @@ test('the keys follow the song’s chart, and a take over it records, reads the 
   await expectViewFitsEverywhere(page, 'with the chord panel and its help')
   await chart.getByRole('textbox', { name: 'Chords' }).press('Escape')
 
-  // before the first downbeat nothing is marked; at 5 s (beat 7.7, bar 2) F's tones over C major
-  // pentatonic: F a chord tone, E a scale tone, B neither
+  // before the first downbeat the key's own scale (P14-T8), F outside it; at 5 s (beat 7.7, bar 2)
+  // F's tones over C major pentatonic: F a chord tone, E a scale tone, B neither
   const wave = page.getByTestId('song-wave')
   await wave.focus()
   await page.keyboard.press('Home')
-  await expect.poll(() => tierOf(page, 65)).toBeNull()
+  await expect.poll(() => tierOf(page, 65)).toBe('other')
   await page.keyboard.press('ArrowRight')
   for (const [note, tier] of [
     [65, 'chord'],
@@ -637,6 +637,260 @@ test('the keys follow the song’s chart, and a take over it records, reads the 
   // the song ended about where the take did: bar 3's C was played, then Save take
   expect((await info(page))!.time).toBeGreaterThan(5.2)
   expect(await page.evaluate(() => (window as JamWindow).__keyflow!.audio.heldCount())).toBe(0)
+})
+
+/** Drags a loop across the waveform, from `a` to `b` s in a song `seconds` long. */
+async function dragLoop(page: Page, a: number, b: number, seconds: number) {
+  const box = (await page.getByTestId('song-wave').boundingBox())!
+  const y = box.y + box.height / 2
+  await page.mouse.move(box.x + (box.width * a) / seconds, y)
+  await page.mouse.down()
+  await page.mouse.move(box.x + (box.width * b) / seconds, y, { steps: 5 })
+  await page.mouse.up()
+}
+
+// P14-T8: a key is enough to play over the song. The keys show its pentatonic as its home chord
+// would, a chart may start later than bar 1, and Enter plays and pauses wherever a click left the
+// focus, except in a field.
+test('a key lights the keys, a chart may open empty, and Enter plays the song', async ({
+  page,
+}) => {
+  await open(page)
+  await page.getByTestId('song-file').setInputFiles({
+    name: 'clicks.wav',
+    mimeType: 'audio/wav',
+    buffer: clicksWav(100, 0.4, 12),
+  })
+  const tempo = page.getByTestId('song-tempo').getByRole('spinbutton')
+  await expect(tempo).toHaveValue('100.0')
+  await page.getByRole('button', { name: 'Start audio' }).click()
+  await expect(page.getByTestId('audio-status')).toHaveAttribute('data-status', 'running')
+  const paused = async () => (await info(page))!.paused
+  const key = page.getByTestId('song-key')
+  await expect(key).toHaveAttribute('data-status', /done|error/)
+  await expect.poll(() => tierOf(page, 60)).toBeNull() // no key yet
+
+  // from the menu, which lets go of the focus as it changes, then again by its chip: C E G the home
+  // chord, D and A the scale, F and B neither
+  const menu = key.getByLabel('Another key')
+  await menu.focus()
+  await menu.selectOption({ label: 'C major' })
+  await page.keyboard.press('Enter')
+  await expect.poll(paused).toBe(false)
+  await page.keyboard.press('Enter')
+  await expect.poll(paused).toBe(true)
+  await key.locator('.chip', { hasText: 'C major' }).click()
+  await expect(key).toContainText('Solo in C major pentatonic.')
+  const tiers = (notes: number[]) => Promise.all(notes.map((n) => tierOf(page, n)))
+  const home = ['chord', 'scale', 'chord', 'other', 'chord', 'scale', 'other']
+  await expect.poll(() => tiers([60, 62, 64, 65, 67, 69, 71])).toEqual(home)
+  await expect(page.getByTestId('song-chart-now')).toHaveText('') // no chord is claimed
+
+  // Enter with the chip focused, twice; then after a loop drag, a speed, and a button clicked
+  await page.keyboard.press('Enter')
+  await expect.poll(paused).toBe(false)
+  await expect(page.getByRole('button', { name: 'Pause' })).toBeVisible()
+  await expect.poll(() => tiers([60, 65])).toEqual(['chord', 'other'])
+  await page.keyboard.press('Enter')
+  await expect.poll(paused).toBe(true)
+  await dragLoop(page, 2.8, 5.2, 12)
+  await expect(page.getByTestId('song-loop')).toContainText('Loop')
+  await page.keyboard.press('Enter')
+  await expect.poll(paused).toBe(false)
+  // inside it (Chromium cuts a seek's time to the µs)
+  expect((await info(page))!.time).toBeGreaterThan((await info(page))!.loop!.start - 0.001)
+  await page.getByRole('radiogroup', { name: 'Speed' }).locator('.chip').nth(2).click()
+  await page.keyboard.press('Enter')
+  await expect.poll(paused).toBe(true)
+  await page.getByRole('button', { name: 'Tap', exact: true }).click()
+  await page.keyboard.press('Enter')
+  await expect.poll(paused).toBe(false)
+  await page.getByRole('button', { name: 'Pause' }).click()
+  await expect.poll(paused).toBe(true)
+  // reached by Tab, a button keeps its own Enter, and so does the Tempo field
+  await page.getByRole('button', { name: 'Clear loop' }).focus()
+  await page.keyboard.press('Enter')
+  expect((await info(page))!.loop).toBeNull()
+  await tempo.click()
+  await page.keyboard.press('Enter')
+  expect(await paused()).toBe(true)
+
+  // a chart from bar 3 (5.2 s): the key's scale before it, then its chord, then its top again
+  const chart = page.getByTestId('song-chart')
+  const field = chart.getByRole('textbox', { name: 'Chords' })
+  const now = page.getByTestId('song-chart-now')
+  await chart.locator('summary').click()
+  await field.fill('| | | F |')
+  await expect(chart).toContainText('3 bars from the grid’s first bar line')
+  await expectViewFitsEverywhere(page, 'with a chart that opens empty')
+  // Enter in the bar's field writes a bar; from the panel's button it plays; Escape closes it
+  await field.press('Enter')
+  expect(await paused()).toBe(true)
+  await page.locator('.song-time').click({ position: { x: 1, y: 1 } })
+  await expect(field).toBeHidden()
+  const wave = page.getByTestId('song-wave')
+  await wave.focus()
+  await page.keyboard.press('Home')
+  await seekedTo(page).toBe(0)
+  await page.keyboard.press('ArrowRight') // 5 s, bar 2
+  await seekedTo(page).toBe(5)
+  await expect(now).toHaveText('Bar 2 → F IV')
+  await expect.poll(() => tiers([60, 65])).toEqual(['chord', 'other'])
+  await page.keyboard.press('Enter') // across the bar line
+  await expect(now).toHaveText('Bar 3 · F IV')
+  await expect.poll(() => tiers([65, 64])).toEqual(['chord', 'scale'])
+  await page.keyboard.press('Enter')
+  await expect.poll(paused).toBe(true)
+})
+
+// P14-T8: Record goes round the loop until Save take. A note on beat 3 of every round is stored
+// there whatever the player loses at each wrap, is read against the loop's chord, and on Replay
+// lands there again in every round, though its wraps are never the recording's.
+test('a take goes round the loop, and replays in time in every round', async ({ page }) => {
+  await open(page)
+  await page.getByTestId('song-file').setInputFiles({
+    name: 'clicks.wav',
+    mimeType: 'audio/wav',
+    buffer: clicksWav(100, 0.4, 8),
+  })
+  await expect(page.getByTestId('song-tempo').getByRole('spinbutton')).toHaveValue('100.0')
+  await page.getByRole('button', { name: 'Start audio' }).click()
+  await expect(page.getByTestId('audio-status')).toHaveAttribute('data-status', 'running')
+  await page.getByRole('combobox', { name: 'Another key' }).selectOption({ label: 'C major' })
+  const chart = page.getByTestId('song-chart')
+  await chart.locator('summary').click()
+  await chart.getByRole('textbox', { name: 'Chords' }).fill('| | F | G |')
+  await page.keyboard.press('Escape')
+  await dragLoop(page, 2.8, 5.2, 8) // bar 2
+  const { loop, grid } = (await info(page))!
+  expect(loop!.end - loop!.start).toBeCloseTo(2.4, 1)
+  const three = grid!.offset + 6 * 0.6 // beat 3 of bar 2, song s
+
+  // from the loop's start, wherever the playhead was
+  await page.keyboard.press('Enter')
+  await expect.poll(async () => (await info(page))!.time).toBeGreaterThan(loop!.start + 0.4)
+  const record = page.getByTestId('song-record')
+  await record.click()
+  await expect(record).toHaveText('Save take')
+  await page.evaluate(async (beatThree) => {
+    const api = (window as JamWindow & DevWindow).__keyflow!
+    let last = -Infinity
+    for (let round = 0; round < 3; round++) {
+      // the round is heard once its first downbeat has moved on with it
+      while ((api.groove.runOrigin() ?? -Infinity) < last + 1000)
+        await new Promise((r) => setTimeout(r, 5))
+      last = api.groove.runOrigin()!
+      const at = (beatThree - api.song()!.grid!.offset) * 1000
+      await api.inject(
+        [
+          { kind: 'noteOn', note: 65, velocity: 0.8, at },
+          // the first held over the loop's seam, 1.2 s after it
+          { kind: 'noteOff', note: 65, at: at + (round === 0 ? 1500 : 200) },
+        ],
+        last,
+      )
+    }
+  }, three)
+  await expect(record).toHaveText('Save take') // still going
+  await record.click()
+  await expect(record).toHaveText('Record')
+
+  // stored: its loop, and a note on beat 3 of three rounds of exactly the loop's length
+  const stored = await page.evaluate(
+    () =>
+      new Promise<{ events: { kind: string; at: number }[]; song: Record<string, unknown> }>(
+        (resolve, reject) => {
+          const req = indexedDB.open('keyflow')
+          req.onerror = () => reject(req.error)
+          req.onsuccess = () => {
+            const all = req.result.transaction('takes').objectStore('takes').getAll()
+            all.onsuccess = () => {
+              req.result.close()
+              resolve(all.result.at(-1))
+            }
+            all.onerror = () => reject(all.error)
+          }
+        },
+      ),
+  )
+  expect(stored.song.loop).toEqual(loop)
+  const length = (loop!.end - loop!.start) * 1000
+  const first = (three - (stored.song.at as number)) * 1000
+  const presses = stored.events.filter((e) => e.kind === 'noteOn').map((e) => e.at)
+  expect(presses).toHaveLength(3)
+  presses.forEach((at, n) => expect(Math.abs(at - (first + n * length))).toBeLessThan(10))
+
+  await page.getByTestId('song-note').getByRole('link', { name: 'Jam’s Takes' }).click()
+  const roll = page.locator('.roll-canvas')
+  await expect(roll).toHaveAttribute('data-strong', '3')
+  await expect(roll).toHaveAttribute('data-chord-tones', '3') // F over F in every round
+
+  // replayed: where the song is when each note is due, by the song's own clock
+  await page.evaluate(() => {
+    const w = window as JamWindow & DevWindow & { __at?: number[]; __held?: number[] }
+    w.__at = []
+    w.__held = []
+    let on = 0
+    w.__keyflow!.subscribe((e) => {
+      if (e.kind === 'noteOn') on = e.time
+      if (e.kind === 'noteOff') w.__held!.push(e.time - on)
+      if (e.kind === 'noteOn')
+        w.__at!.push(w.__keyflow!.song()!.time - (performance.now() - e.time) / 1000)
+    })
+  })
+  await page.getByTestId('takes').getByRole('button', { name: 'Replay', exact: true }).click()
+  await expect(page).toHaveURL(/#\/song$/)
+  await expect.poll(async () => (await info(page))!.paused).toBe(false)
+  await expect.poll(async () => (await info(page))!.paused, { timeout: 15_000 }).toBe(true)
+  const at = await page.evaluate(() => (window as Window & { __at?: number[] }).__at!)
+  expect(at).toHaveLength(3)
+  // within the clock's own error as it starts (takes.ts), and not adding up: a wrap loses 60 to
+  // 110 ms, so left in they'd put the third round at least 120 ms off
+  for (const t of at) expect(Math.abs(t - three)).toBeLessThan(0.1)
+  // the first note still held over the seam
+  const [held] = await page.evaluate(() => (window as Window & { __held?: number[] }).__held!)
+  expect(held).toBeGreaterThan(1300)
+  expect(held).toBeLessThan(1800)
+  expect((await info(page))!.loop).toEqual(loop)
+})
+
+// A loop to the song's end stops the element before it goes round: not the take (P14-T8).
+test('a take goes round a loop that ends with the song', async ({ page }) => {
+  await open(page)
+  await page.getByTestId('song-file').setInputFiles({
+    name: 'clicks.wav',
+    mimeType: 'audio/wav',
+    buffer: clicksWav(100, 0.4, 6),
+  })
+  await expect(page.getByTestId('song-tempo').getByRole('spinbutton')).toHaveValue(/\d/)
+  await page.getByRole('combobox', { name: 'Another key' }).selectOption({ label: 'C major' })
+  await page.getByTestId('song-wave').focus()
+  await page.keyboard.press('Home')
+  await page.keyboard.press('ArrowRight') // 5 s
+  await seekedTo(page).toBe(5)
+  await page.keyboard.press('[')
+  expect((await info(page))!.loop).toEqual({ start: 5, end: 6 })
+  const record = page.getByTestId('song-record')
+  await record.click()
+  await expect(record).toHaveText('Save take')
+  const wraps = await page.evaluate(async () => {
+    const api = (window as DevWindow).__keyflow!
+    let last = 0
+    let wraps = 0
+    const end = performance.now() + 4500
+    while (performance.now() < end) {
+      const { time } = api.song()!
+      if (time < last - 0.5) wraps++
+      last = time
+      await new Promise((r) => setTimeout(r, 20))
+    }
+    return wraps
+  })
+  expect(wraps).toBeGreaterThan(1)
+  await expect(record).toHaveText('Save take')
+  await page.keyboard.press('Enter') // pauses, so it's saved: nothing played, so no take
+  await expect(record).toHaveText('Record')
+  expect((await info(page))!.paused).toBe(true)
 })
 
 // Slash chords (P8-T1): a chart's F/G lights its bass G as a chord tone, the readout writes the
@@ -831,7 +1085,7 @@ test('Record turns sound on, the key line says why it waits, and the waveform ke
   const record = page.getByTestId('song-record')
   await expect(record).toBeDisabled()
   await key.getByLabel('Another key').selectOption({ label: 'C major' })
-  await expect(key).toContainText('Playing in C major.')
+  await expect(key).toContainText('Solo in C major pentatonic.')
   const status = page.getByTestId('audio-status')
   await expect(status).not.toHaveAttribute('data-status', 'running')
   await expect(record).toBeEnabled()

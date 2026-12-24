@@ -61,7 +61,7 @@ export function SongKey() {
           </label>
           <p className="muted" aria-live="polite">
             {confirmed
-              ? `Playing in ${label(confirmed)}.`
+              ? `Solo in ${label(confirmed)} pentatonic.`
               : guesses.length > 0
                 ? 'The likeliest first. Pick the one that sounds like home, to record over the song.'
                 : 'Couldn’t hear a key in this one. Choose it yourself, to record over the song.'}

@@ -12,17 +12,19 @@
 //
 // A take over a song (P5-T6) is the same shape on the song's clock: `bpm` is the song's tempo
 // as heard (the beat grid's times the playback rate), and `song` says where in which file it
-// started, so `tickAt` lands on the song's chart (src/grooves/chart.ts). One linear pass: a
-// seek, a loop's wrap or a speed change ends the take (src/state/takes.ts).
+// started, so `tickAt` lands on the song's chart (src/grooves/chart.ts). A seek or a speed change
+// ends the take (src/state/takes.ts); a loop goes round in it (P14-T8), and the time the player
+// loses at each wrap is taken out as it records (`wrap`), so a round is always the loop's length.
 
 import { Midi } from '@tonejs/midi'
 import { PPQ } from '../grooves/groove.ts'
 import { BAR_TICKS } from '../grooves/schedule.ts'
-import { barsOf, chartOf, type Chart } from '../grooves/chart.ts'
+import { barsOf, chartOf, loopedChart, type Chart } from '../grooves/chart.ts'
 import { transpose } from '../grooves/groove.ts'
 import { GROOVES } from '../grooves/library.ts'
 import { SCALE_IDS, type KeyMode, type ScaleId } from '../music/harmony.ts'
 import type { InputEvent } from '../input/types.ts'
+import { LOOP_MIN, type Loop } from './loop.ts'
 
 /** Bumped when the stored shape changes, with a migration (CLAUDE.md: never break user data). */
 export const TAKE_FORMAT = 1
@@ -99,6 +101,8 @@ export interface SongRef {
   /** The chord chart as typed ('' for none) and the key's mode; the tonic is the take's. */
   chart: string
   mode: KeyMode
+  /** The loop it went round (P14-T8), song s; absent if it never did. */
+  loop?: Loop
 }
 
 /** On the 0.001 ms grid, so a replay re-recorded gives back the same numbers. */
@@ -120,7 +124,8 @@ export function createTakeRecorder(origin: number) {
   let pedal = false
   let bend = 0
   let done = false
-  const at = (time: number) => Math.max(0, grid(time - origin))
+  let first = 0 // no event lands before this, ms: the take's start, or its round's
+  const at = (time: number) => Math.max(first, grid(time - origin))
 
   return {
     add(e: InputEvent) {
@@ -152,6 +157,17 @@ export function createTakeRecorder(origin: number) {
           events.push({ kind: 'bend', semitones: e.semitones, at: at(e.time) })
           break
       }
+    },
+    /**
+     * A song's loop has started again (P14-T8): `start` ms into the take, by a count from `next`
+     * (performance ms). It was heard a little late, as the player seeks, so what was played since
+     * moves back onto the new count, and what was played in the gap onto the round's start.
+     */
+    wrap(next: number, start: number) {
+      const late = next - origin
+      for (const e of events) e.at = grid(e.at < start + late ? Math.min(e.at, start) : e.at - late)
+      origin = next
+      first = grid(start)
     },
     /** The take so far, up to `now` (performance ms), with keys still down left unreleased. */
     snapshot(now: number): { events: TakeEvent[]; lengthMs: number } {
@@ -260,6 +276,11 @@ function parseChart(raw: unknown): Take['chart'] | null {
     : null
 }
 
+const isLoop = (raw: unknown): raw is Loop => {
+  const l = raw as Record<string, unknown> | null
+  return isNum(l?.start) && isNum(l.end) && l.start >= 0 && l.end - l.start >= LOOP_MIN
+}
+
 /** A take's song, checked: undefined for a groove take, null if it's there but can't be read. */
 function parseSong(raw: unknown): SongRef | undefined | null {
   if (raw === undefined) return undefined
@@ -273,7 +294,8 @@ function parseSong(raw: unknown): SongRef | undefined | null {
     s.rate > 0 &&
     isNum(s.startTick) &&
     typeof s.chart === 'string' &&
-    (s.mode === 'major' || s.mode === 'minor')
+    (s.mode === 'major' || s.mode === 'minor') &&
+    (s.loop === undefined || isLoop(s.loop))
     ? {
         name: s.name,
         duration: s.duration,
@@ -282,6 +304,7 @@ function parseSong(raw: unknown): SongRef | undefined | null {
         startTick: s.startTick,
         chart: s.chart,
         mode: s.mode,
+        ...(s.loop !== undefined && { loop: { start: s.loop.start, end: s.loop.end } }),
       }
     : null
 }
@@ -323,12 +346,46 @@ const transportTicks = (take: Take, ms: number) => (ms / 60_000) * take.bpm * PP
 /** Ticks before the take's own start: a count-in's bar, or a song take's place in its chart. */
 const shift = (take: Take) => (take.song?.startTick ?? 0) - (take.countIn ? BAR_TICKS : 0)
 
-/** Groove ticks at `ms` into a take: negative in the count-in, as harmonyAt takes them. */
-export const tickAt = (take: Take, ms: number): number => transportTicks(take, ms) + shift(take)
+/** Of a round: a tick this close under its start is in it (event times are on a 0.001 ms grid). */
+const ROUNDING = 1e-5
+const roundOf = (tick: number, start: number, length: number) =>
+  Math.max(0, Math.floor((tick - start) / length + ROUNDING))
 
-/** The ms into a take at groove tick `tick`: tickAt's inverse. */
-export const msAt = (take: Take, tick: number): number =>
-  ((tick - shift(take)) / PPQ / take.bpm) * 60_000
+/**
+ * A looped take's rounds (P14-T8), in ticks: where the loop starts in the chart, how long it is,
+ * and the whole bars a round counts as, so every round's bar lines are the song's own even over a
+ * loop that isn't whole bars. Null for a take that didn't go round.
+ */
+function rounds(take: Take): { start: number; length: number; bars: number } | null {
+  const { song } = take
+  if (!song?.loop) return null
+  const ticks = (s: number) => transportTicks(take, (s / song.rate) * 1000)
+  const length = ticks(song.loop.end - song.loop.start)
+  return {
+    start: song.startTick + ticks(song.loop.start - song.at),
+    length,
+    bars: Math.ceil(length / BAR_TICKS - ROUNDING) * BAR_TICKS,
+  }
+}
+/**
+ * Groove ticks at `ms` into a take: negative in the count-in, as harmonyAt takes them. They run on
+ * from round to round over a loop, as `timelineOf`'s chart does.
+ */
+export function tickAt(take: Take, ms: number): number {
+  const tick = transportTicks(take, ms) + shift(take)
+  const r = rounds(take)
+  return r ? tick + roundOf(tick, r.start, r.length) * (r.bars - r.length) : tick
+}
+
+/** The ms into a take at groove tick `tick`: tickAt's inverse (a tick no round reaches is its end). */
+export function msAt(take: Take, tick: number): number {
+  const r = rounds(take)
+  if (r) {
+    const n = roundOf(tick, r.start, r.bars)
+    tick = Math.min(tick - n * r.bars, r.start + r.length) + n * r.length
+  }
+  return ((tick - shift(take)) / PPQ / take.bpm) * 60_000
+}
 
 /**
  * The chords a take was played over, in its key: its groove's, or its song's chart read again;
@@ -336,10 +393,12 @@ export const msAt = (take: Take, tick: number): number =>
  */
 export function timelineOf(take: Take): Chart | null {
   const { song } = take
-  if (song)
-    return song.chart
-      ? chartOf(barsOf(song.chart), { tonic: take.tonic, mode: song.mode }).chart
-      : null
+  if (song) {
+    if (!song.chart) return null
+    const { chart } = chartOf(barsOf(song.chart), { tonic: take.tonic, mode: song.mode }, true)
+    const r = rounds(take)
+    return chart && r ? loopedChart(chart, r.start, r.bars) : chart
+  }
   if (take.chart)
     return chartOf(barsOf(take.chart.text), { tonic: take.tonic, mode: take.chart.mode }).chart
   const g = GROOVES.find((x) => x.id === take.grooveId)

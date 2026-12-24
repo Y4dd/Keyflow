@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { loopFrom, setEdge, snap, type Loop } from '../analysis/loop.ts'
 import { beatTimes } from '../analysis/tempo.ts'
+import { isFreeEnter } from '../input/computer/keyboard.ts'
 import { audio, useAudioStore } from '../state/audio.ts'
+import { useShellStore } from '../state/route.ts'
 import { SPEEDS, song, songTitle, useSongStore } from '../state/song.ts'
 import { chartLens } from '../state/songChart.ts'
 import { useSongKeyStore } from '../state/songKey.ts'
@@ -27,7 +29,7 @@ const SNAP_PX = 8
 
 /** The waveform's keys, which the screen otherwise shows nowhere (the P5-T7 audit). */
 const WAVE_KEYS =
-  'A click moves the playhead there; with the waveform focused, ← and → step 5 s, Home and End go to the ends, [ and ] set the loop’s ends at the playhead, and Delete clears the loop.'
+  'Enter plays and pauses the song. A click moves the playhead there; with the waveform focused, ← and → step 5 s, Home and End go to the ends, [ and ] set the loop’s ends at the playhead, and Delete clears the loop.'
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
 
@@ -145,8 +147,8 @@ function Waveform() {
 }
 
 /**
- * Record over the song (P5-T6): one pass from where Play would start to the loop's end (or the
- * song's), saved as a take in Jam's Takes; Save take, Pause, a seek or a speed change ends it.
+ * Record over the song (P5-T6), on from where it is, or round the loop from its start (P14-T8),
+ * saved as a take in Jam's Takes; Save take, Pause, a seek or a speed change ends it.
  * With sound off, the press turns it on as it records (any press starts sound, so a dimmed Record
  * was only ever one press short). A key not yet confirmed is said in the key line's words; a ready
  * song always has a grid (the estimate always gives one).
@@ -162,7 +164,7 @@ function SongRecord() {
   const grid = useSongTempoStore((s) => s.grid)
   const why = !key
     ? 'Confirm the key first: the take is read in it.'
-    : 'Plays the song to the loop’s end (or the song’s) and saves what you play as a take in Jam’s Takes.'
+    : 'Plays the song, round the loop if there is one, and records what you play until Save take, as a take in Jam’s Takes.'
   return (
     <button
       type="button"
@@ -236,6 +238,17 @@ export function SongPanel() {
     }
   }, [])
 
+  // Enter plays and pauses, as in Jam (P14-T8), but not while a sound is being tuned in the drawer
+  useEffect(() => {
+    const onEnter = (e: KeyboardEvent) => {
+      if (!isFreeEnter(e) || useShellStore.getState().drawer !== null) return
+      e.preventDefault()
+      song.toggle()
+    }
+    window.addEventListener('keydown', onEnter)
+    return () => window.removeEventListener('keydown', onEnter)
+  }, [])
+
   const choose = (
     <button
       ref={chooseRef}
@@ -254,6 +267,10 @@ export function SongPanel() {
       data-testid="song"
       data-status={status}
       data-over={over || undefined}
+      // a pointer lets go of the button it pressed, so Enter stays Play's (P14-T8)
+      onClickCapture={(e) => {
+        if (e.detail > 0) (e.target as Element).closest<HTMLElement>('button, summary')?.blur()
+      }}
     >
       <h2 className="visually-hidden" id="song-tab">
         Song
@@ -276,8 +293,15 @@ export function SongPanel() {
           <SongKey />
           <SongTempo />
           <div className="song-controls">
-            <button ref={playRef} type="button" className="primary song-play" onClick={song.toggle}>
+            <button
+              ref={playRef}
+              type="button"
+              className="primary song-play"
+              aria-keyshortcuts="Enter"
+              onClick={song.toggle}
+            >
               {playing ? 'Pause' : 'Play'}
+              <kbd aria-hidden="true">Enter</kbd>
             </button>
             <SongRecord />
             <div className="chips" role="radiogroup" aria-labelledby="song-speed-label">
@@ -303,7 +327,7 @@ export function SongPanel() {
                 </span>
                 {/* "Clear" beside the span, so a loop past 10:00 keeps the row one line while
                     recording at 1280 (P5-T8); its name stays whole.
-                    shortcut: about 13px to spare there; a loop past 100:00 wraps it, so measure
+                    shortcut: about 10px to spare there; a loop past 100:00 wraps it, so measure
                     again if a control joins this row */}
                 <button type="button" aria-label="Clear loop" onClick={() => song.setLoop(null)}>
                   Clear

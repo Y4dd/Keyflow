@@ -18,7 +18,7 @@ import { useLibraryStore } from './library.ts'
 import { chosenItem, useLickStore } from './licks.ts'
 import { routeNow, type Route } from './route.ts'
 import { useSongStore } from './song.ts'
-import { songChart } from './songChart.ts'
+import { useSongKeyStore } from './songKey.ts'
 import { useTakesStore } from './takes.ts'
 
 /** The views that play a groove or a song: elsewhere keys answer drills, or Learn plays them. */
@@ -43,9 +43,11 @@ let now: { place: string; start: number | null; rated: boolean; timer: number } 
 
 const songPlays = () => !useGrooveStore.getState().playing && useSongStore.getState().playing
 
-/** Help on the keys shows: never in the lab, and in Song only over a chart. */
+/** Help on the keys shows: never in the lab, and in Song only with its key confirmed (P14-T8). */
 const helped = () =>
-  shownWheels() > 0 && routeNow() !== 'lab' && (!songPlays() || songChart.read().chart !== null)
+  shownWheels() > 0 &&
+  routeNow() !== 'lab' &&
+  (!songPlays() || useSongKeyStore.getState().confirmed !== null)
 
 function begin(place: string, start: number | null, view: Route) {
   const g = useGrooveStore.getState()

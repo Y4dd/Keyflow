@@ -114,7 +114,7 @@ Nothing on screen says when to listen and when to play, and a run with no notes 
 - The reply separates its degrees ("5, then ♭3").
 - **Automated:** the words change on the bar; a silent run's line; no stale advice.
 
-### P14-T8: Pick the key and play over the song
+### P14-T8: Pick the key and play over the song [done 2026-12-23]
 **Depends on:** nothing. **Model:** Opus.
 
 The user will play over their own songs. Once they confirm the key, Song says "Playing in G minor." and the keys stay dark; help needs a chord chart, which takes 60 to 80 presses.
@@ -123,6 +123,8 @@ The user will play over their own songs. Once they confirm the key, Song says "P
 - **Enter plays and pauses the song** wherever the focus is, as in Jam, except in a field that uses it.
 - **Record goes round the loop.** It starts at the loop's start and keeps going until Save take, instead of stopping after one pass.
 - **Automated:** the keys' harmony with a key and no chart, with a chart, and before its first chord; charts saved before this still read the same; e2e: Enter after picking a key and after dragging a loop; a take over two passes of a loop replays in time.
+
+**Built:** "no chord" is a chart step with an empty numeral, not a separate offset, so one rule covers a song with only its key, a chart's empty opening bars and a loop over them: the keys show the home chord's tones over the key's pentatonic, while the readout ("Bar 2 → Cm7"), the roll and the take's stats claim no chord. A chart shorter than the song still starts again from its top, its empty bars included. Jam's own chart still needs a chord in bar 1, because its band has to play one. **Enter** shows on Play, as in Jam (the controls row's gaps went from 16 to 12px for it), and a pointer now lets go of the button it pressed in Song's card, so Enter is the song's after a key chip, a speed or a loop drag; a button reached by Tab keeps its own. Escape closes the Chords panel from anywhere, since a click in it no longer holds the focus. **Record** goes back to the loop's start wherever the playhead was. The player loses 60 to 110 ms at each wrap (measured in both browsers), so the take leaves that out and a replay times every round from its own start: three rounds replayed within 30 ms of each other (71 ms at worst, in Firefox on a busy machine). A loop set by `[` and `]` that isn't whole bars still keeps the song's bar lines, each round counted as whole bars. The loop is stored in the take as an optional field, only once it has gone round, so older takes and one-pass takes are unchanged. Known limit, as before: the song's clock reads up to about 45 ms off as it starts, the same when recording and replaying.
 
 ### P14-T9: Song gets the beat and the chords with fewer presses
 **Depends on:** P14-T8. **Model:** Opus.

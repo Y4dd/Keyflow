@@ -47,7 +47,7 @@ const learnMarks = () => {
  * computer keys, pointer, sim), shows the zones and the split point, highlights the groove's
  * chord and scale tones in Jam and a suggested voicing in Comp (P3-T1; a drill's hint keys or the
  * library's chord instead, P2-T4, P2-T10), Jam's highlighting over the song's chart in Song
- * (P5-T6), and plays on click or touch. It redraws in an
+ * (P5-T6; its key's scale where there's no chord, P14-T8), and plays on click or touch. It redraws in an
  * animation frame after a change, reading state there, never through React (hot-path rule 4).
  * While a groove plays it checks each frame whether the shown chord moved on, and redraws only
  * when it did; in Song it checks every frame, as a paused seek or a chart edit moves the chord too.
@@ -156,7 +156,7 @@ export function OnscreenPiano({
       )
       const { layout } = useAudioStore.getState()
       const mode = modeRef.current
-      // Song shows its chart over the key's pentatonic, from its first downbeat (P5-T6)
+      // Song shows its chart over the key's pentatonic (P5-T6), or its key alone (P14-T8)
       const over = mode === 'song' ? songAt() : null
       const groove = useGrooveStore.getState()
       const wheels = shownWheels(groove) // dark in a Today block (P12-T1)

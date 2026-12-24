@@ -55,6 +55,7 @@ export const kitOf = (g: { kit?: KitId }): KitId => g.kit ?? 'funk'
 
 /** One chord of the progression: a Roman numeral relative to the key, for some beats. */
 export interface ProgressionStep {
+  /** '' where a song's chart has no chord yet (P14-T8): harmonyAt gives the key's home chord there. */
   rn: string
   beats: number
 }
@@ -173,7 +174,7 @@ export function harmonyAt(
 ): HarmonyAt {
   const { tonic, mode } = groove.key
   const step = groove.progression[stepIndexAt(groove, ticks)]!
-  const chord = chordOf(step.rn, tonic)
+  const chord = chordOf(step.rn || (mode === 'major' ? 'I' : 'i'), tonic)
   return {
     keyTonic: tonic,
     keyMode: mode,

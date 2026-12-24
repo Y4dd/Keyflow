@@ -228,6 +228,7 @@ export function drawRoll(ctx: CanvasRenderingContext2D, v: RollView) {
   const chart = v.groove
   if (chart)
     chordSpans(chart, startTick, endTick).forEach((c, i) => {
+      if (!chart.progression[c.step]!.rn) return // a song's opening bars, no chord written (P14-T8)
       const left = xOfTick(c.start)
       const right = xOfTick(c.end)
       ctx.fillStyle = i % 2 ? CARD_RAISED : CARD

@@ -197,6 +197,31 @@ describe('chartOf', () => {
     ])
   })
 
+  it('lets a song’s chart open with empty bars, the key’s home chord until its first (P14-T8)', () => {
+    const G_MINOR: Key = { tonic: 7, mode: 'minor' }
+    const { chart, problems } = chartOf(barsOf('| | | Cm7 | | D7 |'), G_MINOR, true)
+    expect(problems).toEqual([null, null, null, null, null])
+    expect(chart!.progression).toEqual([
+      { rn: '', beats: 8 },
+      { rn: 'iv7', beats: 8 },
+      { rn: 'V7', beats: 4 },
+    ])
+    const pentatonic = [7, 10, 0, 2, 5]
+    const opening = harmonyAt(chart!, 7.9 * PPQ)
+    expect(opening).toMatchObject({ rn: '', chordTones: [7, 10, 2] })
+    expect([...opening.soloScale].sort()).toEqual([...pentatonic].sort())
+    expect(harmonyAt(chart!, 8 * PPQ)).toMatchObject({ rn: 'iv7', chordRoot: 0 })
+    // only a key: the same for the whole song
+    const alone = chartOf([''], G_MINOR, true).chart!
+    for (const beat of [0, 3, 401]) expect(harmonyAt(alone, beat * PPQ)).toEqual(opening)
+    expect(harmonyAt(chartOf([''], C, true).chart!, 0).chordTones).toEqual([0, 4, 7])
+  })
+
+  it('reads a song’s chart that starts with a chord as it always did', () => {
+    for (const text of ['| Fm7 | Bb7 |', '| C Am | % | F G7 C % |', '| I | Hm7 |', '| C/E | |'])
+      expect(chartOf(barsOf(text), C, true)).toEqual(chartOf(barsOf(text), C))
+  })
+
   it('has no timeline for an empty chart', () => {
     expect(chartOf([], C).chart).toBeNull()
   })

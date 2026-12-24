@@ -55,10 +55,26 @@ let media: HTMLAudioElement | null = null
 let url: string | null = null
 let loads = 0
 /**
- * A song take's one linear pass (P5-T6), or null: it pauses at `end` (s) instead of wrapping the
- * loop, and a seek, speed or loop change pauses it, so the take's clock never jumps.
+ * What a song take plays (P5-T6), or null. A seek, speed or loop change pauses it, so the take's
+ * clock never jumps. Its times count on past each wrap of its loop, as if the song ran on.
  */
-let pass: { end: number } | null = null
+interface Pass {
+  /** Where it pauses, s. */
+  end: number
+  /** Its own loop (P14-T8): a replay goes round its take's, whatever is set now. */
+  loop: Loop | null
+  /** Song time in the rounds before this one, s. */
+  past: number
+  /** Sent back to the loop's start, and not heard from there yet. */
+  wrapping: boolean
+  /** The loop is heard again: where its start is, and where the song is now, s. */
+  onRound: (start: number, now: number) => void
+}
+let pass: Pass | null = null
+/** An element this far from where it was put is playing, s: Chromium cuts a seek's time to the µs. */
+const MOVED = 0.001
+/** The loop playing now: a take's own, else the one set. */
+const looping = () => (pass ? pass.loop : useSongStore.getState().loop)
 
 function element(): HTMLAudioElement {
   if (media) return media
@@ -70,12 +86,19 @@ function element(): HTMLAudioElement {
     cancelAnimationFrame(frame)
     frame = requestAnimationFrame(watch)
   }
-  media.onpause = () => set({ playing: false })
-  // a loop running to the song's end: the element stops first, so start it again from the loop
+  // a loop running to the song's end: the element stops first, so start it again from the loop;
+  // the pause it says on the way isn't one, or it would end a take there
+  media.onpause = () => {
+    if (!(media!.ended && goesOn())) set({ playing: false })
+  }
   media.onended = () => {
-    if (useSongStore.getState().loop && !pass) void song.toggle()
-    else set({ playing: false })
-    pass = null
+    if (goesOn()) {
+      wrap(looping()!)
+      run()
+    } else {
+      pass = null
+      set({ playing: false })
+    }
   }
   // Also on timeupdate (a few times a second), expected to keep firing where frames stop, as in a
   // hidden tab (not verified); there the wrap can overshoot by up to its interval.
@@ -83,14 +106,42 @@ function element(): HTMLAudioElement {
   return media
 }
 
-/** Back to the loop's start once playback reaches its end. */
+/** Whether the song, at its own end, has a loop to go round again. */
+const goesOn = () => {
+  const loop = looping()
+  return loop !== null && (!pass || pass.end > pass.past + loop.end)
+}
+
+/** Back to the loop's start. */
+function wrap(loop: Loop) {
+  media!.currentTime = loop.start
+  if (!pass) return
+  pass.past += loop.end - loop.start
+  pass.wrapping = true
+}
+
+/** Back to the loop's start once playback reaches its end; a take's pass ends at its own. */
 function keepInLoop() {
-  if (pass) {
-    if (media && media.currentTime >= pass.end) endPass()
-    return
+  if (!media || media.ended) return // at the song's end `onended` sends it round, once
+  const loop = looping()
+  const at = media.currentTime
+  if (pass?.wrapping && loop) {
+    // its clock is the song's again once the element has sought and moved
+    if (media.seeking || at < loop.start + MOVED) return
+    if (at >= loop.end) return wrap(loop) // a stall hid the whole round
+    pass.wrapping = false
+    pass.onRound(pass.past + loop.start, pass.past + at)
   }
-  const to = media && loopBack(media.currentTime, useSongStore.getState().loop)
-  if (media && to !== null && to !== undefined) media.currentTime = to
+  if (pass && pass.past + at >= pass.end) return endPass()
+  if (loop && loopBack(at, loop) !== null) wrap(loop)
+}
+
+/** Plays from where the element is; one that can't (a format, a blocked autoplay) stays paused. */
+function run() {
+  media!.play().catch(() => {
+    endPass()
+    set({ playing: false })
+  })
 }
 
 /** Ends a pass where it is, at once: the pause event comes later, maybe after a new pass began. */
@@ -158,30 +209,30 @@ export const song = {
     // from the loop's start when outside it (or at the song's end)
     if (loop && (el.ended || el.currentTime < loop.start || el.currentTime >= loop.end))
       el.currentTime = loop.start
-    // a media element that can't play this format (or a blocked autoplay) stays paused
-    el.play().catch(() => {
-      el.pause()
-      set({ playing: false })
-    })
+    run()
   },
   /**
-   * Plays one pass for a song take (P5-T6): from `from` s, or as Play does (from the loop's start
-   * when outside it), on from where it is if already playing; until `end` s, else the loop's end,
-   * else the song's. Resolves true once playing, false if it couldn't start.
+   * Plays for a song take (P5-T6) from `from` s, or on from where it is, to `end` s or the song's
+   * end; round `loop` (P14-T8), `onRound` hears each time it starts again. Resolves true once the
+   * song moves, so its clock can be read, false if it couldn't start.
    */
-  async playPass(from: number | null, end: number | null): Promise<boolean> {
+  async playPass(
+    from: number | null,
+    end: number,
+    loop: Loop | null = null,
+    onRound: Pass['onRound'] = () => {},
+  ): Promise<boolean> {
     const el = media
     if (!el || useSongStore.getState().status !== 'ready') return false
     if (useGrooveStore.getState().playing) groove.stop()
-    const { loop } = useSongStore.getState()
     if (from !== null) el.currentTime = from
-    else if (loop && (el.ended || el.currentTime < loop.start || el.currentTime >= loop.end))
-      el.currentTime = loop.start
-    const inLoop = loop && el.currentTime < loop.end
-    pass = { end: end ?? (inLoop ? loop.end : Infinity) }
+    const was = el.currentTime
+    const started: Pass = { end, loop, past: 0, wrapping: false, onRound }
+    pass = started
     try {
-      const started = pass
       await el.play()
+      while (pass === started && (el.seeking || Math.abs(el.currentTime - was) < MOVED))
+        await new Promise((r) => setTimeout(r, 4))
       return pass === started // a pause before it started ended the pass
     } catch {
       endPass()

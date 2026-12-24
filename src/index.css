@@ -3643,7 +3643,7 @@ button kbd {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 12px 16px; /* 16, not 24: Record (P5-T6) and a loop keep the row to one line at 1280 */
+  gap: 12px; /* 12, not 24: Record (P5-T6), a loop and Play's key keep the row to one line at 1280 */
 }
 
 .song-controls > :last-child {
@@ -3658,9 +3658,14 @@ button kbd {
   font-variant-numeric: tabular-nums;
 }
 
-/* Play and Pause the same width, so the chips don't shift as it plays. */
+/* Play and Pause the same width, so the chips don't shift as it plays; the key close to the label,
+   as on Jam's Play (P14-T8). */
 .song-play {
-  min-width: 7.5em;
+  min-width: 8.6em;
+}
+
+.song-play kbd {
+  margin-left: 4px;
 }
 
 /* P5-T3's key line: the likeliest keys as chips, a menu for any other, and a line of words. */

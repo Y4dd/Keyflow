@@ -66,7 +66,7 @@ export const heard = (take: Pick<Take, 'offsetMs' | 'leadMs' | 'offsetLeadMs'>, 
 export interface NoteMark {
   note: TakeNote
   inScale: boolean
-  /** Starts on beat 1 or 3 (within STRONG_BEAT_WINDOW, as heard), after the count-in. */
+  /** Starts on beat 1 or 3 (within STRONG_BEAT_WINDOW, as heard), after the count-in, over a chord. */
   strong: boolean
   /** A tone of the chord on that beat; false off the strong beats and without the groove. */
   chordTone: boolean
@@ -84,7 +84,8 @@ export function noteMarks(take: Take, groove: Chart | null): NoteMark[] {
       groove !== null &&
       beat >= 0 &&
       beat % 2 === 0 &&
-      Math.abs(tick - beat * PPQ) <= STRONG_BEAT_WINDOW
+      Math.abs(tick - beat * PPQ) <= STRONG_BEAT_WINDOW &&
+      harmonyAt(groove, beat * PPQ).rn !== '' // a song's opening bars have no chord to land on (P14-T8)
     return {
       note,
       inScale: (each ? harmonyAt(each, tick).soloScale : scale).includes(pc(note.note)),

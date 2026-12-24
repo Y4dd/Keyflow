@@ -37,10 +37,11 @@ import { HelpTip } from './HelpTip.tsx'
 // repeats. The cells write the same text the field holds, so the two stay in step.
 
 const ABOUT =
-  'Type the chords bar by bar with a | between bars: | Fm7 | Bb7 | Ebmaj7 |. Up to four chords share a bar, % or an empty bar holds the last chord, and Roman numerals like ii7 V7 count from the confirmed key (a minor key writes ♭III, ♭VI, ♭VII). A slash puts a note in the bass: C/E, or I/3 with the bass as a number counted from the key. Bar 1 is the grid’s first bar line, and a chart shorter than the song plays again from its top. The cells under the waveform write it for you: a dashed cell is a guess at the chord heard there, the line along its foot as long as the guess is sure; Enter or a click writes it, and the bar’s field takes a typed one.'
+  'Type the chords bar by bar with a | between bars: | Fm7 | Bb7 | Ebmaj7 |. Up to four chords share a bar, % or an empty bar holds the last chord (before the first one the keys show the key’s own scale, so you can write only the bars you loop), and Roman numerals like ii7 V7 count from the confirmed key (a minor key writes ♭III, ♭VI, ♭VII). A slash puts a note in the bass: C/E, or I/3 with the bass as a number counted from the key. Bar 1 is the grid’s first bar line, and a chart shorter than the song plays again from its top. The cells under the waveform write it for you: a dashed cell is a guess at the chord heard there, the line along its foot as long as the guess is sure; Enter or a click writes it, and the bar’s field takes a typed one.'
 
 /** "Bar 5 · Fm7 iv7 → B♭7 ♭VII7" at the playhead, each numeral small and muted after its chord
- *  (P8-T5), or nothing before the first bar or without a chart. */
+ *  (P8-T5), or nothing before the first bar or without a chart; "Bar 2 → Fm7 iv7" over opening bars
+ *  left empty (P14-T8). */
 export function SongChartNow() {
   const ref = useRef<HTMLSpanElement>(null)
   useEffect(() => {
@@ -61,8 +62,10 @@ export function SongChartNow() {
         if (harmonyAt(chart, at).rn === now.rn) at = nextChangeAt(chart, at)
         const next = harmonyAt(chart, at)
         const bar = Math.floor(t / (BEATS_PER_BAR * PPQ)) + 1
-        parts = [`Bar ${bar} · `, `${chordSymbol(now, names)} `, numeralText(now.rn)]
-        if (next.rn !== now.rn)
+        parts = now.rn
+          ? [`Bar ${bar} · `, `${chordSymbol(now, names)} `, numeralText(now.rn)]
+          : [`Bar ${bar}`, '', '']
+        if (next.rn && next.rn !== now.rn)
           parts = [...parts, ` → ${chordSymbol(next, names)} `, numeralText(next.rn)]
       }
       const text = parts.join('|')
@@ -80,7 +83,7 @@ export function SongChartNow() {
       const [bar, chord, next] = ref.current!.children
       bar!.textContent = parts[0] ?? ''
       // no empty text node, so :empty keeps the row's height with no chart
-      chord!.replaceChildren(...parts.slice(1, 2), ...rn(parts[2]))
+      chord!.replaceChildren(...parts.slice(1, 2).filter(Boolean), ...rn(parts[2]))
       next!.replaceChildren(...parts.slice(3, 4), ...rn(parts[4]))
     })
     return () => cancelAnimationFrame(frame)
@@ -443,15 +446,25 @@ export function SongChart() {
   const ref = useRef<HTMLDetailsElement>(null)
   const [open, setOpen] = useState(false)
   // like Groove options, the panel closes on a press outside it, uncovering the key line; not on
-  // the waveform (seek to hear a bar) or the controls row (play it)
+  // the waveform (seek to hear a bar) or the controls row (play it). Escape closes it from anywhere,
+  // as a click on its buttons lets go of focus (SongPanel)
   useEffect(() => {
     const d = ref.current!
     const onDown = (e: PointerEvent) => {
       const t = e.target as Element
       if (d.open && !d.contains(t) && !t.closest('.song-wave, .song-controls')) d.open = false
     }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || !d.open) return
+      if (d.contains(document.activeElement)) d.querySelector('summary')!.focus()
+      d.open = false
+    }
     document.addEventListener('pointerdown', onDown)
-    return () => document.removeEventListener('pointerdown', onDown)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('pointerdown', onDown)
+      document.removeEventListener('keydown', onKey)
+    }
   }, [])
   const text = useSongChartStore((s) => s.text)
   const key = useSongKeyStore((s) => s.confirmed)
@@ -496,11 +509,6 @@ export function SongChart() {
       onToggle={(e) => {
         setOpen(e.currentTarget.open)
         if (!e.currentTarget.open) library.stop()
-      }}
-      onKeyDown={(e) => {
-        if (e.key !== 'Escape' || !e.currentTarget.open) return
-        e.currentTarget.open = false
-        e.currentTarget.querySelector('summary')!.focus()
       }}
     >
       <summary>Chords</summary>
