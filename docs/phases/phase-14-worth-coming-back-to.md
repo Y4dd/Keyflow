@@ -85,6 +85,7 @@ A 5-minute day is only drills, and 5 is preselected, so the default day has no p
 - 15 minutes is the default for someone who hasn't chosen. A saved choice stays.
 - A 5-minute day is a few drills, what's due first, then one short solo or comping block on today's groove. Due items left over wait for the next day, and the plan says so only if it matters to the learner.
 - The day and its first block get different names, everywhere they show.
+- A pedal tap also takes the yellow button on the drills’ end screen (P14-T1 left it to Enter), so a day runs from its first drill to its last solo without the laptop. Use `nextStep` in `src/state/step.ts`.
 - **Automated:** the replay test at 5, 15 and 30 minutes: every day has a playing block; at 5 minutes reviews don't pile up without end (say in `Built:` how far they run behind); a saved 5 stays 5.
 
 ### P14-T6: This groove's choices first
