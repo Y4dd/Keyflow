@@ -116,8 +116,19 @@ On two made-up test songs the app got the tempo wrong on one (128 for 96) and co
 - **Automated:** the beat found again on synthesised songs, steady and drifting, from a wrong first tempo; Use all and its undo; what's remembered.
 - **Ask:** "Open one of your own songs: do the lit keys fit it?"
 
-### P14-T10: Design round
-**Depends on:** P14-T1 to T9. **Model:** Opus.
+### P14-T10: The third week keeps one groove at a time
+**Depends on:** P14-T4, P14-T5. **Model:** Opus.
+
+Phase 13 put two groove sets ahead of the 12-key stages. A 90-day run of the real planner for three made-up learners (30-minute days, 2026-12-23) shows what comes after: around day 22 the drills go back to all 12 keys for about six weeks, and the solo block changes key almost every day (34 to 40 changes in 41 blocks, across 11 or 12 keys) while about 75 new scales open. That is the fault Phase 13 fixed for the first three weeks.
+- **More sets, the same shape.** After the soul groove come the Slow jam and Neo-soul drift, each with its own chords and scales, then the learner's first groove again in new keys, one key at a time (start with G minor and A minor, near the one they know). Playing something known in a new key is how it stops being one memorised shape.
+- Each set has its own goals for Today's blocks, as the first has `FIRST_GOALS`, so the solo and comp blocks stay on it until it's learned, with a limit so nobody is stuck on one (`docs/backlog.md`: the soul groove can be skipped today).
+- The 12-key stages stay after the sets, unchanged, for whoever gets there. Nothing the learner has opened or rated is lost or closed: due items keep coming back.
+- Practice shows where they are: the groove they're on and the next one, in the words the screen already uses.
+- **Automated:** the replay test over 90 days at 15 and 30 minutes: how long each set lasts, the key changes only with the set, every set's solo and comp come up, and a learner halfway through the old order carries on without losing a card.
+- **Ask:** nothing.
+
+### P14-T11: Design round
+**Depends on:** P14-T1 to T10. **Model:** Opus.
 
 One Impeccable audit of what this phase changed, with at most three fix tasks. The rest goes to `docs/backlog.md`.
 
