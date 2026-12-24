@@ -369,8 +369,9 @@ test('Three-note solo names the three you chose, grades on them, and asks where 
   expect((await logs(page, 'solo:three'))[0]).toMatchObject({ rating: 1, wrongNotes: 1 })
 })
 
-// P13-T7: the yellow button and Enter start what was chosen, whose goal is on screen before it
-test('a chosen exercise shows its goal and Enter starts it; with none, Enter plays the groove', async ({
+// P13-T7: the yellow button and Enter start what was chosen, whose goal is on screen before it. A
+// new exercise's step is Hear one, then Start (P14-T3)
+test('a chosen exercise shows its goal, and Enter hears one, then starts it; with none, Enter plays the groove', async ({
   page,
 }) => {
   test.setTimeout(90_000)
@@ -388,7 +389,13 @@ test('a chosen exercise shows its goal and Enter starts it; with none, Enter pla
   const names = await picker.locator('option').allTextContents()
   for (const label of names.slice(1)) {
     await picker.selectOption({ label })
-    await expect(yellow).toHaveText(new RegExp(`^Start ${label}`))
+    // Answer the groove plays its calls first already
+    const calls = label === 'Answer the groove'
+    await expect(yellow).toHaveText(calls ? /^Start Answer the groove/ : /^Hear one/)
+    await expect(takes.getByRole('button', { name: `Start ${label}` })).toBeEnabled()
+    await expect(line).toHaveText(
+      new RegExp(`^${calls ? 'Start' : 'Hear one, then start'} ${label}`),
+    )
     for (const size of FIT_SIZES) {
       await page.setViewportSize(size)
       await expectViewFits(page, `with ${label}’s goal`)
@@ -396,6 +403,12 @@ test('a chosen exercise shows its goal and Enter starts it; with none, Enter pla
   }
 
   await picker.selectOption({ label: 'Space' })
+  await expect(ask).toHaveText(/^Leave space: 4 notes a bar at most\. At most 4 notes in any bar/)
+  await page.keyboard.press('Enter')
+  await expect(line).toHaveText('Listen: an example of Space.')
+  await expect(yellow).toHaveCount(0)
+  await page.keyboard.press('Enter') // stopped in the count-in: Start is next, nothing to borrow yet
+  await expect(yellow).toHaveText(/^Start Space/)
   await expect(ask).toHaveText(/^Leave space: 4 notes a bar at most\. At most 4 notes in any bar/)
   await page.keyboard.press('Enter')
   await expect(line).toHaveText(/^Space: 8 bars, then it stops/)
@@ -426,4 +439,74 @@ test('a chosen exercise shows its goal and Enter starts it; with none, Enter pla
   await expect(yellow).toHaveText(/^Play/)
   await page.keyboard.press('Enter')
   await expect(line).toHaveText(/^Electro-funk vamp: solo in/)
+})
+
+// P14-T3: the example plays over the run's own bars on the learner's sound, and it isn't a run
+test('Hear one plays an example to its end, the keys lighting, and logs nothing', async ({
+  page,
+}) => {
+  test.setTimeout(90_000)
+  await open(page)
+  await page.keyboard.press('Enter') // starts sound
+  await expect(page.getByTestId('audio-status')).toHaveAttribute('data-status', 'running')
+  const groove = page.getByTestId('groove')
+  await groove.getByLabel('Tempo').fill(String(BPM))
+  const takes = page.getByTestId('takes')
+  const picker = takes.getByRole('combobox', { name: 'Exercise' })
+  await picker.selectOption({ label: 'Three-note solo' })
+  const hear = takes.getByRole('button', { name: /^Hear one/ })
+  type Heard = Window & {
+    heard: { note: number; at: number }[]
+    __keyflow: {
+      subscribe(f: (e: { kind: string; note: number; time: number }) => void): void
+      pianoKey(note: number): { lit: boolean } | null
+      dump(): Promise<{ takes: unknown[]; plays: unknown[]; reviewLogs: unknown[] }>
+    }
+  }
+  await page.evaluate(() => {
+    const w = window as unknown as Heard
+    w.heard = []
+    w.__keyflow.subscribe((e) => e.kind === 'noteOn' && w.heard.push({ note: e.note, at: e.time }))
+  })
+  await hear.click()
+  await expect(page.getByTestId('jam-line')).toHaveText('Listen: an example of Three-note solo.')
+  await expect(hear).toBeDisabled()
+  for (const name of ['Key', 'Groove'])
+    await expect(groove.getByRole('combobox', { name, exact: true })).toBeDisabled()
+  // D, F and G in the count-in, as the learner chooses theirs, lighting the keys
+  await page.waitForFunction(() => (window as unknown as Heard).__keyflow.pianoKey(62)?.lit)
+  await expect(page.getByTestId('exercise-ask')).toContainText('borrow its rhythm', {
+    timeout: 30_000,
+  })
+  const heard = await page.evaluate(() => (window as unknown as Heard).heard)
+  expect(heard.slice(0, 3).map((n) => n.note)).toEqual([62, 65, 67])
+  expect(new Set(heard.map((n) => n.note % 12)).size).toBe(3)
+  // the whole of it: the count-in's bar, then its last note in the run's last bar
+  expect(heard.at(-1)!.at - heard[0]!.at).toBeGreaterThan(8 * BAR)
+  await expect(takes.getByRole('button', { name: /^Start Three-note solo/ })).toHaveClass(/primary/)
+  await expect(takes.getByTestId('exercise-result')).toHaveCount(0)
+  await expectViewFits(page, 'with the example handed over')
+  // the line is for the next run: stopped with nothing played, the exercise's own is back
+  await page.keyboard.press('Enter')
+  await expect(page.getByTestId('jam-line')).toHaveText(/^Three-note solo: 8 bars, then it stops/)
+  await page.keyboard.press('Enter')
+  await expect(page.getByTestId('exercise-ask')).not.toContainText('borrow its rhythm')
+
+  // the next one is the other example, and leaving the view stops it, its keys let go
+  await hear.click()
+  await expect
+    .poll(() => page.evaluate((n) => (window as unknown as Heard).heard[n]?.note, heard.length))
+    .toBe(69)
+  await page.evaluate(() => (location.hash = '#/practice'))
+  await expect(page.getByRole('button', { name: 'Stop groove' })).toHaveCount(0)
+  const after = await page.evaluate(() => (window as unknown as Heard).heard.length)
+  await page.waitForTimeout(1500)
+  expect(await page.evaluate(() => (window as unknown as Heard).heard.length)).toBe(after)
+
+  expect(
+    await page.evaluate(async () => {
+      const { takes, plays, reviewLogs } = await (window as unknown as Heard).__keyflow.dump()
+      return { takes, plays, reviewLogs }
+    }),
+  ).toEqual({ takes: [], plays: [], reviewLogs: [] })
 })

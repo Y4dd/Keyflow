@@ -1,7 +1,7 @@
 // The one next step in Jam and Comp while nothing plays, decided here for both ways to take it with
 // your hands on the keys, so they can't disagree: Enter (src/ui/GroovePanel.tsx) and a pedal tap
 // (P14-T1). Enter falls back to Play and also stops what plays; the pedal does neither, since a
-// pedal is for playing: it presses Start, Again and Next, and only where one of them shows.
+// pedal is for playing: it presses Start, Hear one, Again and Next, and only where one of them shows.
 
 import { create } from 'zustand'
 import { createHeldNotes } from '../analysis/recognize.ts'

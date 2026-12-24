@@ -17,6 +17,10 @@
 // shortcut: the verdict lives for this visit only; store it in the take too, as an optional field,
 // if reopening a take should show it.
 //
+// Hear one (P14-T3) plays an example of the exercise chosen (src/practice/examples.ts) over the run's
+// own bars, through the same simulated source as a replay: no take, nothing checked or logged. It is
+// Enter's step (`takes.step`) until the exercise has been rated or an example heard this visit.
+//
 // Over a song (P5-T6), Record plays the Song view's song one pass (song.ts's `playPass`: no loop
 // wrap, and a seek, speed or loop change pauses it) and the take runs on the song's own clock:
 // `bpm` is the grid's at the speed played, `song` holds where it started, so its stats read the
@@ -47,7 +51,7 @@ import { BEATS_PER_BAR, PPQ, transpose } from '../grooves/groove.ts'
 import { GROOVES } from '../grooves/library.ts'
 import { inputBus } from '../input/bus.ts'
 import { createSimPlayer } from '../input/sim/player.ts'
-import { deleteTake, loadTakes, saveTake, type StoredTake } from '../storage/db.ts'
+import { deleteTake, loadItems, loadTakes, saveTake, type StoredTake } from '../storage/db.ts'
 import {
   checkExercise,
   exerciseFits,
@@ -60,6 +64,8 @@ import {
   type ExerciseId,
 } from '../practice/exercises.ts'
 import { answerGrade, answerRun, type Answer } from '../practice/answer.ts'
+import { liftOver } from '../practice/drills.ts'
+import { exampleEvents, exampleNotes, examplesOf } from '../practice/examples.ts'
 import { answer } from './answer.ts'
 import { audio, useAudioStore } from './audio.ts'
 import { blockRuns } from './blockRuns.ts'
@@ -69,6 +75,7 @@ import {
   groove,
   grooveOf,
   jamScale,
+  shownGroove,
   shownWheels,
   useGrooveStore,
   type GrooveState,
@@ -96,6 +103,12 @@ export interface TakesState {
   exercise: ExerciseId | null
   /** The exercise was chosen and nothing recorded since: its goal shows in the take's place (P13-T7). */
   asks: boolean
+  /** Items of the exercises ever rated, or heard this visit: Hear one isn't their step (P14-T3). */
+  tried: ReadonlySet<string>
+  /** Hear one is playing its example. */
+  hearing: boolean
+  /** An example just played, and no run since: the panel hands over to the learner. */
+  heard: boolean
   /** An exercise run ended and its take is being saved: its verdict comes next. */
   checking: boolean
   /** The last exercise run's verdict, on the take it made. */
@@ -119,6 +132,9 @@ export const useTakesStore = create<TakesState>(() => ({
   error: null,
   exercise: null,
   asks: false,
+  tried: new Set(),
+  hearing: false,
+  heard: false,
   checking: false,
   result: null,
   saved: 0,
@@ -301,7 +317,11 @@ function rate(
   if ([...landed.values()].reduce((x, y) => x + y, 0) > 1 && !recording)
     ask(landed, take.tonic, end + 60_000 / take.bpm)
   const { rating, attempt, text } = exerciseResult(check, run.hint, repeat)
-  set({ checking: false, result: { take: id, exercise: run.exercise, met: check.met, text } })
+  set((s) => ({
+    checking: false,
+    result: { take: id, exercise: run.exercise, met: check.met, text },
+    tried: new Set([...s.tried, exerciseItem(run.exercise)]),
+  }))
   // on demand: state/items.ts loads the FSRS scheduler, which the app doesn't need at start
   import('./items.ts')
     .then((m) => m.recordRun(exerciseItem(run.exercise), rating, attempt, repeat))
@@ -388,6 +408,29 @@ function endReplay() {
   giveBack()
 }
 
+/** How many examples of each exercise were heard this visit: they're played in turn. */
+const turns = new Map<ExerciseId, number>()
+
+/** When the example playing sounds its first note, on `performance.now()`'s clock. */
+let soundsAt = 0
+
+/** Whether Hear one comes before Start: the exercise chosen has an example, never rated nor heard. */
+export const hearFirst = ({ exercise, tried }: TakesState) =>
+  exercise !== null && examplesOf(exercise).length > 0 && !tried.has(exerciseItem(exercise))
+
+function endHearing() {
+  if (!get().hearing) return
+  // ended by itself, a look-ahead before the last bar is heard, its last note lets go in time
+  if (!groove.endedByItself()) replayer.stop()
+  useGrooveStore.setState({ solo: false })
+  // stopped at once it still counts as tried, so Enter can't go round between the two
+  set((s) => ({
+    hearing: false,
+    heard: performance.now() > soundsAt,
+    tried: new Set([...s.tried, exerciseItem(s.exercise!)]),
+  }))
+}
+
 const DELETE_FAILED = 'That take couldn’t be deleted from the browser, so it’s still here.'
 
 /** The exercise Jam's Record runs: Answer the groove needs 16th swing (P12-T2), else it's a free take. */
@@ -398,8 +441,14 @@ const fitting = () => {
 }
 
 export const takes = {
-  /** Reads every saved take. */
+  /** Reads every saved take, and which exercises were ever rated. */
   async load() {
+    loadItems()
+      .then((items) => {
+        const rated = items.filter((i) => i.id.startsWith('solo:') && i.card.reps > 0)
+        set((s) => ({ tried: new Set([...s.tried, ...rated.map((i) => i.id)]) }))
+      })
+      .catch(() => {}) // storage unavailable: a new learner's, so examples come first
     try {
       const saved = await loadTakes()
       // A take recorded while loading stays at the top.
@@ -417,6 +466,7 @@ export const takes = {
    */
   record(jam = false) {
     if (recording || get().replaying !== null) return
+    takes.unhear() // Record restarts a playing groove with no stop: its notes would be in the take
     const exercise = jam ? fitting() : null
     // its gaps are played with the keys dark, a Today block's dark or its own (P12-T2)
     // and Three-note solo's count-in, where you choose your three by ear (P12-T3)
@@ -507,8 +557,38 @@ export const takes = {
         if (darkened) groove.setDark(false)
       }
     }
-    set({ recording: true, error: null, result: null, chosen: null, land: null })
+    set({ recording: true, error: null, result: null, chosen: null, land: null, heard: false })
   },
+
+  /** Hear one (P14-T3): the chosen exercise's next example, over its run's bars. Needs sound running. */
+  hear() {
+    const exercise = fitting()
+    if (!exercise || recording || get().replaying !== null || get().hearing) return
+    const examples = examplesOf(exercise)
+    const turn = turns.get(exercise) ?? 0
+    const example = examples[turn % examples.length]
+    if (!example) return
+    unask?.() // its notes would answer it
+    // before it plays: nothing counts its notes as the learner's (src/state/plays.ts)
+    set({ hearing: true })
+    useGrooveStore.setState({ solo: true })
+    const started = playFromTop()
+    if (!started) {
+      useGrooveStore.setState({ solo: false })
+      return set({ hearing: false })
+    }
+    turns.set(exercise, turn + 1)
+    const notes = exampleNotes(example, shownGroove(), useGrooveStore.getState().bpm)
+    const { split, splitNote } = useAudioStore.getState().layout
+    const lift = split ? liftOver(Math.min(...notes.map((n) => n.note)), splitNote) : 0
+    // the exercise's goal shows meanwhile, in the last run's place
+    set({ asks: true, result: null, chosen: null, land: null })
+    soundsAt = started.origin + notes[0]!.at
+    void replayer.play(exampleEvents(notes, lift), started.origin)
+  },
+
+  /** Stops an example playing: its panel or view is left, and its notes would play into the next. */
+  unhear: () => void (get().hearing && groove.stop()),
 
   /**
    * Plays the Song view's song one pass from where Play would and records until it pauses
@@ -568,6 +648,7 @@ export const takes = {
     unask?.() // the take's own notes would answer it
     const take = get().takes.find((t) => t.id === id)
     if (!take || !canReplay(take) || recording || starting) return
+    takes.unhear()
     endReplay()
     if (take.song) return void replaySong(take, id, take.song)
     replayOver = 'groove'
@@ -626,7 +707,8 @@ export const takes = {
 
   /**
    * What Enter does for the exercise chosen in Jam's Takes panel (P13-T7), or null while it isn't
-   * the step: starts its run, or skips Three-note solo's question while that's due or waits.
+   * the step: plays an example first (P14-T3, hearFirst), then starts its run, or skips Three-note
+   * solo's question while that's due or waits.
    * Nothing while the last run's take saves, as its verdict comes next.
    */
   step(): (() => void) | null {
@@ -636,14 +718,15 @@ export const takes = {
     if (recording || replaying !== null || useGrooveStore.getState().playing) return null
     if (useAudioStore.getState().status !== 'running' || chartBlocker() !== null) return null
     if (checking) return () => {}
-    return unask ?? (() => takes.record(true))
+    return unask ?? (hearFirst(get()) ? takes.hear : () => takes.record(true))
   },
   /** Chooses the exercise Record runs (null: a free take). Not while recording. */
   setExercise(exercise: ExerciseId | null) {
     if (recording) return
+    takes.unhear()
     audio.drop()
     unask?.()
-    set({ exercise, asks: exercise !== null, result: null, land: null })
+    set({ exercise, asks: exercise !== null, heard: false, result: null, land: null })
     if (exercise === 'answer') answer.prepare()
   },
 
@@ -675,6 +758,7 @@ const songTake = () => recording?.header.song !== undefined
 useGrooveStore.subscribe((s, prev) => {
   if (prev.playing && !s.playing) {
     if (!songTake()) void finishRecording()
+    endHearing()
     if (replayOver === 'groove') endReplay()
   }
 })

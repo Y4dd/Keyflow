@@ -45,7 +45,11 @@ function everyLine(exerciseNames: string[]): string[] {
               bars: BARS,
             }
             for (const exercise of exercises)
-              lines.add(jamLine({ ...base, ...flags, route: 'jam', exercise } as LineState))
+              for (const example of [undefined, 'first', 'playing'])
+                // Hear one (P14-T3)
+                lines.add(
+                  jamLine({ ...base, ...flags, route: 'jam', exercise, example } as LineState),
+                )
             for (const run of runs)
               // Comp's waiting steps (P11-T3) by name, as src/practice/comprun.ts names them
               for (const step of [undefined, 'Roots', 'Shells', 'Full voicing'])

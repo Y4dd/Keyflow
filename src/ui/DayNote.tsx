@@ -27,9 +27,17 @@ export function DayPlace({ route }: { route: 'jam' | 'comp' }) {
  * The two buttons beside a Today block's result (P13-T6): Again, and the day's next block. The
  * step (today.ts) is yellow and Enter's. While anything plays or Three-note solo's question waits
  * they hide but keep their room. `again` names a run that isn't the last one again: Comp's or a
- * lick's next step.
+ * lick's next step. `beside` shares its row (Hear one, P14-T3).
  */
-export function BlockStep({ route, again = 'Again' }: { route: 'jam' | 'comp'; again?: string }) {
+export function BlockStep({
+  route,
+  again = 'Again',
+  beside,
+}: {
+  route: 'jam' | 'comp'
+  again?: string
+  beside?: ReactNode
+}) {
   const step = useTodayStore((s) => (s.open === route ? s.step : null))
   const ready = useReady(route)
   if (step === null) return null
@@ -50,7 +58,10 @@ export function BlockStep({ route, again = 'Again' }: { route: 'jam' | 'comp'; a
   )
   return (
     <div className="block-step" data-testid="block-step" data-held={!ready || undefined}>
-      {button('again', again, today.again)}
+      <div className="block-step-row">
+        {button('again', again, today.again)}
+        {beside}
+      </div>
       {button('next', next ? `Next: ${next.title}` : 'Finish today', today.goOn)}
     </div>
   )

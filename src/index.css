@@ -2250,6 +2250,16 @@ select:disabled,
   visibility: hidden;
 }
 
+/* Again, with Hear one at its right (P14-T3) */
+.block-step-row {
+  display: flex;
+  gap: 8px;
+}
+
+.block-step-row > button:first-child {
+  flex: 1;
+}
+
 .block-step button {
   display: flex;
   align-items: center;

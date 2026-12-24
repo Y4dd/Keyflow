@@ -37,6 +37,9 @@ const line = (page: Page) => page.getByTestId('today-line')
 /** What the canvas keyboard shows on `note` (`lit: false`: drawn as the help level says). */
 const key = (page: Page, note: number) =>
   page.evaluate((n) => (window as DevWindow).__keyflow!.pianoKey(n), note)
+/** Waits for `note` to light as it plays. */
+const lit = (page: Page, note: number) =>
+  page.waitForFunction((n) => (window as DevWindow).__keyflow!.pianoKey(n)?.lit, note)
 const tap = (page: Page, note: number) =>
   page.evaluate(
     (note) =>
@@ -155,9 +158,17 @@ test('a 15-minute day runs Core, then its solo block in Jam, and ends; the minut
   // P12-T1: the block's keys start dark, whatever the saved level (Names, the default)
   await expect.poll(() => key(page, 62)).toMatchObject({ tier: null, lit: false })
   // the yellow button is the exercise's, and Enter presses it; Play is an outlined warm-up (P13-T7)
-  await expect(page.locator('button.primary')).toHaveText(/^Start Three-note solo/)
+  await expect(page.locator('button.primary')).toHaveText(/^Hear one/)
   await expect(groove.getByRole('button', { name: /^Play/ })).toBeEnabled()
   await expectViewFitsEverywhere(page, 'with the exercise’s goal')
+  // a new exercise is heard first; stopped, it hasn't ended the block, and Start is the step (P14-T3)
+  await page.keyboard.press('Enter')
+  await expect(page.getByTestId('jam-line')).toHaveText('Listen: an example of Three-note solo.')
+  await lit(page, 62) // the example's keys show, dark block or not
+  await page.keyboard.press('Enter')
+  await expect(page.getByTestId('exercise-ask')).toContainText('borrow its rhythm')
+  await expect(page.getByTestId('block-step')).toHaveCount(0)
+  await expect(page.locator('button.primary')).toHaveText(/^Start Three-note solo/)
   await page.keyboard.press('Enter')
   await expect(page.getByTestId('jam-line')).toHaveText(/^Three-note solo: 8 bars, then it stops/)
   // Show the keys lights them at the saved level for a bar (1.7 s at 140), then dark again
@@ -261,6 +272,18 @@ test('a missed solo offers Again, a met one Next; later runs are repeats, the ke
   const due = (await item())!.card.dueAt
   await expect.poll(() => key(page, 62)).toMatchObject({ tier: null, lit: false })
 
+  // Hear one beside Again: the example plays in the verdict's place, and both buttons come back
+  await step.getByRole('button', { name: 'Hear one' }).click()
+  await expect(page.getByTestId('jam-line')).toHaveText('Listen: an example of Three-note solo.')
+  await expect(again).toBeHidden()
+  await lit(page, 62)
+  await page.keyboard.press('Enter')
+  await expect(page.getByTestId('exercise-ask')).toContainText('borrow its rhythm')
+  await expect(page.locator('button.primary')).toHaveText(/^Again/)
+  await expect(next).toBeVisible()
+  await expectViewFitsEverywhere(page, 'after an example')
+  expect(await logs()).toHaveLength(1)
+
   // Enter goes again: a run stopped early changes nothing, and both buttons come back
   await page.keyboard.press('Enter')
   await expect(page.getByRole('button', { name: 'Save take' })).toBeVisible()
@@ -325,7 +348,7 @@ test('leaving a block’s run part way stops it, rates nothing and leaves the da
   await openBlock(page, /Three-note solo/)
   await expect(page).toHaveURL(/#\/jam$/)
   await startSound(page)
-  await page.keyboard.press('Enter')
+  await page.getByRole('button', { name: /^Start Three-note solo/ }).click()
   await page.waitForFunction(() => (window as DevWindow).__keyflow!.groove.runOrigin())
   await page.evaluate(() => (location.hash = '#/practice'))
   await expect(page.getByRole('button', { name: 'Stop groove' })).toHaveCount(0)

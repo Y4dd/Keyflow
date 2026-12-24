@@ -39,7 +39,7 @@ import {
 import { lickById, lickStep, stepLabel, useLickStore } from '../state/licks.ts'
 import { useRoute, useShellStore } from '../state/route.ts'
 import { nextStep, playIsStart } from '../state/step.ts'
-import { takes, useTakesStore } from '../state/takes.ts'
+import { hearFirst, takes, useTakesStore } from '../state/takes.ts'
 import { today, useTodayStore } from '../state/today.ts'
 import { useDayStep, useExerciseStep } from './useDayStep.ts'
 import { EXERCISE, EXERCISES, exerciseFits } from '../practice/exercises.ts'
@@ -306,6 +306,7 @@ export function GrooveNote() {
       : undefined,
   )
   const asking = useTakesStore((s) => s.asking)
+  const example = useTakesStore((s) => (s.hearing ? 'playing' : hearFirst(s) ? 'first' : undefined))
   const lick = useLickStore((s) => (lickStep(s) ? stepLabel(s.ladder) : undefined))
   const lickScale = useLickStore((s) => (lickStep(s) ? lickById(s.lick)?.scale : undefined))
   const dayStep = useDayStep(route ?? '')
@@ -323,6 +324,7 @@ export function GrooveNote() {
     step: step === 'time' ? undefined : STEP_NAMES[step],
     hear,
     exercise: exercise?.name,
+    example,
     lick,
     soloRun,
     running,

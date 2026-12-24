@@ -278,7 +278,7 @@ const FIRST_SET: readonly (ExerciseId | typeof PHRASE)[] = ['three', PHRASE, 'mo
  * The scale Target the 3rd opens in (P13-T9): the first of today's, the groove's own and its
  * others that holds every chord's 3rd, or null, where staying in a scale can't meet the goal.
  */
-function thirdsScale(g: Groove, tonic: number, today: ScaleId): ScaleId | null {
+export function thirdsScale(g: Groove, tonic: number, today: ScaleId): ScaleId | null {
   const thirds = g.progression.map(({ rn }) => chordOf(rn, tonic).tones[1]!)
   const holds = (s: ScaleId) => thirds.every((t) => scalePcs(s, tonic).includes(t))
   return [today, g.soloScale, ...g.altScales].find(holds) ?? null

@@ -34,6 +34,7 @@ import {
   type ExerciseId,
 } from '../practice/exercises.ts'
 import { CALL_TRIES, type CallTry } from '../practice/answer.ts'
+import { examplesOf } from '../practice/examples.ts'
 import { answer, useAnswerStore } from '../state/answer.ts'
 import { loadItems, type StoredTake } from '../storage/db.ts'
 import { useAudioStore } from '../state/audio.ts'
@@ -641,7 +642,12 @@ function ExerciseRow({ recording, start }: { recording: boolean; start: boolean 
           </select>
         </label>
       )}
-      {start && <StartExercise />}
+      {start && (
+        <>
+          <StartExercise />
+          <HearOne />
+        </>
+      )}
       <DayPlace route="jam" />
     </div>
   )
@@ -680,7 +686,7 @@ function StartExercise() {
   const busy = useTakesStore((s) => s.recording || s.replaying !== null)
   const running = useAudioStore((s) => s.status === 'running')
   const dayStep = useDayStep('jam') // the day's next block, offered in the top line, comes first
-  const step = useExerciseStep() && !dayStep && !held
+  const step = useExerciseStep() === 'start' && !dayStep && !held
   return (
     exercise && (
       <button
@@ -698,15 +704,48 @@ function StartExercise() {
 }
 
 /**
+ * Plays an example of the exercise chosen (P14-T3): yellow and Enter's before Start until the
+ * exercise was rated or one was heard, then beside it. None for Answer the groove, whose calls play.
+ */
+function HearOne() {
+  const has = useTakesStore((s) => s.exercise !== null && examplesOf(s.exercise).length > 0)
+  const busy = useTakesStore((s) => s.recording || s.replaying !== null || s.hearing || s.checking)
+  const running = useAudioStore((s) => s.status === 'running')
+  const dayStep = useDayStep('jam')
+  const step = useExerciseStep() === 'hear' && !dayStep && !busy
+  return (
+    has && (
+      <button
+        type="button"
+        className={step ? 'primary' : undefined}
+        aria-keyshortcuts={step ? 'Enter' : undefined}
+        disabled={!running || busy || chartBlocker() !== null}
+        onClick={(e) => {
+          e.currentTarget.blur() // Enter then stops it, and starts the learner's own
+          takes.hear()
+        }}
+      >
+        Hear one
+        {step && <StepKeys />}
+      </button>
+    )
+  )
+}
+
+/** After an example (P14-T3): it's to be answered, not copied. */
+const HAND_OVER = 'Now you: borrow its rhythm, choose your own notes.'
+
+/**
  * What to do or how it went, in the take's place and read from the stand, with its buttons beside
- * it: before a run, the exercise's goal and Start (P13-T7); in a Today block after one, the verdict,
- * Again and Next (P13-T6). A block's jam with no exercise says so.
+ * it: before a run, the exercise's goal, Hear one and Start (P13-T7, P14-T3); in a Today block after
+ * one, the verdict, Again and Next (P13-T6). A block's jam with no exercise says so.
  */
 function Ask() {
   const result = useTakesStore((s) => s.result)
   const exercise = useTakesStore((s) => EXERCISES.find((e) => e.id === s.exercise))
   const block = useTodayStore((s) => today.blockIn('jam', s))
   const ran = useTodayStore((s) => today.stepIn('takes', s) !== null)
+  const yours = useTakesStore((s) => s.heard && !s.hearing)
   return (
     <div className="block-result">
       {result ? (
@@ -714,13 +753,14 @@ function Ask() {
       ) : (
         <p className="take-goal take-ask" data-testid="exercise-ask">
           <strong>{exercise ? exercise.goal : block?.title}</strong>{' '}
-          {exercise ? exercise.about : block?.why}
+          {exercise ? (yours ? HAND_OVER : exercise.about) : block?.why}
         </p>
       )}
       {ran ? (
-        <BlockStep route="jam" />
+        <BlockStep route="jam" beside={<HearOne />} />
       ) : (
         <div className="block-step">
+          <HearOne />
           <StartExercise />
         </div>
       )}
@@ -782,7 +822,10 @@ export function TakesPanel() {
     result,
     chosen,
     land,
+    hearing,
+    heard,
   } = useTakesStore()
+  useEffect(() => takes.unhear, []) // its notes would play into the view or panel opened next
   const running = useAudioStore((s) => s.status === 'running')
   const take = list.find((t) => t.id === selected) ?? list[0]
   // a run's goal, read from the stand while it plays, in the take's place (P4-T13); a free take
@@ -805,6 +848,7 @@ export function TakesPanel() {
       {/* never unmounted, so a run's verdict is announced as it lands; the take shows it */}
       <p className="visually-hidden" aria-live="polite">
         {result && `${verdict}: ${result.met ? 'met' : 'not yet'}. ${result.text}`} {land}
+        {ask && !result && heard && !hearing && HAND_OVER}
       </p>
       {goal ? (
         <p className="take-goal" data-testid="exercise-goal">

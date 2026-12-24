@@ -267,7 +267,7 @@ for (const [step, name] of Object.entries(STEPS))
 for (const [what, view, choose] of [
   ['the groove', 'jam', null],
   ['a scored run', 'comp', { name: 'Chords', label: 'Dorian funk vamp' }],
-  ['a solo run', 'jam', { name: 'Exercise', label: 'Space' }],
+  ['an exercise’s example', 'jam', { name: 'Exercise', label: 'Space' }],
   ['Answer the groove', 'jam', { name: 'Exercise', label: 'Answer the groove' }],
 ] as const)
   test(`Enter as sound starts plays once it runs: ${what}`, async ({ page }) => {
@@ -277,7 +277,7 @@ for (const [what, view, choose] of [
         .getByRole('combobox', { name: choose.name, exact: true })
         .selectOption({ label: choose.label })
     // what waits for sound shows it, so no press there is lost
-    for (const name of ['Play', 'Record', /^Start Space/, /^Hear it/])
+    for (const name of ['Play', 'Record', /^Start Space/, /^Hear (it|one)/])
       for (const b of await page.getByRole('button', { name }).all()) await expect(b).toBeDisabled()
     if (what === 'the groove') await page.getByRole('button', { name: 'Start audio' }).click()
     else {

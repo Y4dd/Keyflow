@@ -55,7 +55,7 @@ Every groove's drums are one bar, repeated, with no fill. The Electro-funk vamp 
 - **Automated:** tests on the data for the rules above; the sound audit's targets still hold for each groove (`src/dev/audit.ts`, `soundTarget.ts`).
 - **Ask:** "Play the Electro-funk vamp for a minute: is this good?"
 
-### P14-T3: Hear one before you solo
+### P14-T3: Hear one before you solo [done 2026-12-23]
 **Depends on:** nothing. **Model:** Opus.
 
 The soloing exercises ask for music without playing any. Three-note solo says "make it move with rhythm alone" to someone who never has. Phrases and Answer the groove play first; these don't.
@@ -65,6 +65,15 @@ The soloing exercises ask for music without playing any. Three-note solo says "m
 - **The examples** are original, written as data in tonic-relative semitones like `src/grooves/licks.ts`, so they play in any key. Two each for Three-note solo, Rhythm motif, Target the 3rd and Slide into it, played in turn; one each for Play two, rest two, Space and Blue note. Make them phrases a beginner could aim at: a clear rhythm, real rests, an ending.
 - **Automated:** each example meets its own exercise's goal by the app's own check (`src/practice/exercises.ts`), in every key and over every groove Today offers it on; it stays in the keyboard's range; e2e: a new exercise opens on Hear one, then Start; hearing one logs nothing.
 - **Ask:** "Press Hear one on Three-note solo: does this help you know what to play?"
+
+**Built:** `src/practice/examples.ts` holds eleven original examples and `takes.hear()` plays them.
+- An example lasts the whole run (8 bars, 12 over Medium swing), with the count-in, so the test checks it exactly as the learner's own run is checked. Three-note solo's examples play their three notes in the count-in, as the learner does.
+- Target the 3rd and Slide into it are written as steps of the pentatonic from each bar's chord tone, not from the tonic: the grooves have seven progressions, and no fixed line lands on all their chords. The other lines carry a minor and a major value.
+- Only the sounding keys light. Listen also marks a lick's next key, but this is to be answered, not copied.
+- One stopped part way counts as heard, so Start is next and Enter can't loop. What was heard, and which example comes next, last until a reload: nothing new is stored.
+- A pedal tap (P14-T1) takes it as Enter does, since both go through `takes.step`. A tap can't stop the example; Enter can.
+- The hand-over ("Now you: borrow its rhythm, choose your own notes.") takes the place of the exercise's own line and of the last verdict, until the next run starts; an example stopped before its first note doesn't show it. In a Today block Hear one stands beside Again, and Next stays.
+- Known limit: over Medium swing and Minor walk a pentatonic line holds a few notes a half step above a chord tone. They come only after both groove sets.
 
 ### P14-T4: Slides and bends on the first groove
 **Depends on:** P14-T3, P14-T5. **Model:** Opus.

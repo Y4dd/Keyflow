@@ -35,6 +35,15 @@ async function nothing(page: Page) {
   await page.waitForTimeout(150)
   await stopped(page)
 }
+/** A new exercise's first tap plays its example (P14-T3); a second one doesn't stop it, Enter does. */
+async function hearFirst(page: Page) {
+  await tap(page)
+  await expect(page.getByTestId('jam-line')).toHaveText(/^Listen: an example of /)
+  await tap(page)
+  await playing(page)
+  await page.keyboard.press('Enter')
+  await stopped(page)
+}
 const blur = (page: Page) =>
   page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
 
@@ -96,9 +105,9 @@ test('Jam: a tap starts the exercise chosen and starts it again, in any pedal mo
 
   const picker = page.getByRole('combobox', { name: 'Exercise' })
   await picker.selectOption({ label: 'Space' })
-  const start = page.getByRole('button', { name: /^Start Space/ })
-  await expect(start).toHaveClass(/primary/)
-  await expect(start.locator('kbd')).toHaveText(['Enter', 'Pedal'])
+  const hear = page.getByRole('button', { name: /^Hear one/ })
+  await expect(hear).toHaveClass(/primary/)
+  await expect(hear.locator('kbd')).toHaveText(['Enter', 'Pedal'])
 
   // its own drawer open, to try the pedal in: nothing. Bend mode taps the same
   const modes = (await pedalDrawer(page)).getByRole('radiogroup', { name: 'Pedal', exact: true })
@@ -118,6 +127,11 @@ test('Jam: a tap starts the exercise chosen and starts it again, in any pedal mo
   await inject(page, [pedal(true), pedal(false, 700)])
   await nothing(page)
 
+  // new, so an example comes first (P14-T3), and a tap doesn't stop it
+  await hearFirst(page)
+  const start = page.getByRole('button', { name: /^Start Space/ })
+  await expect(start).toHaveClass(/primary/)
+  await expect(start.locator('kbd')).toHaveText(['Enter', 'Pedal'])
   await tap(page)
   await playing(page)
   await expect(page.getByTestId('jam-line')).toHaveText(/^Space: 8 bars, then it stops/)
@@ -274,6 +288,7 @@ test('Today’s solo block: a tap starts it, goes again and goes on', async ({ p
   await openBlock(page, /Three-note solo/, 6)
   await page.getByTestId('groove').getByLabel('Tempo').fill(String(BPM))
   await blur(page)
+  await hearFirst(page)
   await tap(page)
   await playing(page)
   await playBars(page, eight([62, 65, 67], [69, 72])) // five notes, not three: missed

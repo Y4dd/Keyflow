@@ -16,6 +16,13 @@ const base: LineState = {
 }
 
 describe('jamLine', () => {
+  it('names Hear one while it’s an exercise’s step, and as it plays', () => {
+    const s = { ...base, exercise: 'Space', example: 'first' } as const
+    expect(jamLine({ ...s, playing: false })).toBe('Hear one, then start Space.')
+    expect(jamLine({ ...s, example: 'playing' })).toBe('Listen: an example of Space.')
+    expect(jamLine(s)).toBe('Soul groove: solo in F♯ minor pentatonic.') // a warm-up
+  })
+
   it('names the key once while playing: in the scale, the run, or after the groove', () => {
     expect(jamLine(base)).toBe('Soul groove: solo in F♯ minor pentatonic.')
     expect(jamLine({ ...base, route: 'comp' })).toBe('Soul groove in F♯ minor: comp the chords.')

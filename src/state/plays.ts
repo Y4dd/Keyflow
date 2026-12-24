@@ -3,7 +3,7 @@
 // the audio engine (main.tsx), and it writes on a play's end and every 21 s, never per note.
 //
 // Not counted: a run played to its rated end (its own log has it), what the app plays through the
-// input bus (a take's replay, a lick's Listen, the chart editor's Hear it), and a groove left on
+// input bus (a take's replay, a lick's Listen, an exercise's Hear one, the chart editor's Hear it), and a groove left on
 // under a view that uses the keys for something else (VIEWS).
 // shortcut: keys played with no groove or song running aren't counted; time them by the gaps
 // between notes if practice days show much of it.
@@ -87,7 +87,8 @@ function sync() {
   const start = g.playing ? groove.startedAt() : null
   const view = routeNow()
   // the app plays through the input bus: a replay is known only once its groove or song plays
-  const demo = useTakesStore.getState().replaying !== null || useLibraryStore.getState().hearing
+  const { replaying, hearing } = useTakesStore.getState()
+  const demo = replaying !== null || hearing || useLibraryStore.getState().hearing
   const place = over && view && VIEWS.includes(view) && !demo ? `${view} ${over}` : null
   // a run's rating comes at its end, whatever view it ends in: it stays one play
   const same = now?.place === place || (now?.rated && g.playing && !demo)

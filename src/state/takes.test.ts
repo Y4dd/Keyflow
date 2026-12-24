@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { SONG_TAKE, TAKE_FORMAT, type Take } from '../analysis/take.ts'
 
 // A replay gives Jam back what it put the take's own over (P13-T11), however it ends, less what
@@ -22,12 +22,16 @@ vi.mock('./audio.ts', () => ({
   },
 }))
 let stored: (Take & { id: number })[] = []
+let items: { id: string; card: { reps: number } }[] = []
 vi.mock('../storage/db.ts', () => ({
   loadTakes: async () => stored,
   deleteTake: async () => {},
-  loadItems: async () => [],
+  loadItems: async () => items,
 }))
-vi.mock('./route.ts', () => ({ routeNow: () => 'jam', useShellStore: { getState: () => ({}) } }))
+vi.mock('./route.ts', () => ({
+  routeNow: () => 'jam',
+  useShellStore: { getState: () => ({ panel: 'takes' }) },
+}))
 vi.mock('./answer.ts', () => ({ answer: {} }))
 const SONG = { name: 'clicks.wav', duration: 8 }
 vi.mock('./song.ts', () => ({
@@ -46,8 +50,9 @@ vi.mock('./songKey.ts', () => ({ useSongKeyStore: {} }))
 vi.mock('./songTempo.ts', () => ({ useSongTempoStore: { subscribe: () => {} } }))
 vi.stubGlobal('window', { setTimeout: () => 0, clearTimeout: () => {} })
 const { groove, useGrooveStore } = await import('./groove.ts')
-const { ownChart, takes, useTakesStore } = await import('./takes.ts')
+const { hearFirst, ownChart, takes, useTakesStore } = await import('./takes.ts')
 const { CHART_ID } = await import('../grooves/chart.ts')
+const { inputBus } = await import('../input/bus.ts')
 
 const VAMP = 'electro-funk-vamp' // D minor, 108 BPM
 const SOUL = 'neo-soul-drift'
@@ -240,4 +245,76 @@ it('drops a press waiting for sound as another exercise is chosen, or a groove s
     expect(drops).toBeGreaterThan(0)
   }
   takes.setExercise(null)
+})
+
+describe('Hear one', () => {
+  const state = useTakesStore.getState
+  beforeEach(() => {
+    items = []
+    useTakesStore.setState({ tried: new Set() })
+    groove.setGroove(VAMP)
+  })
+  afterEach(() => {
+    groove.stop()
+    takes.setExercise(null)
+  })
+
+  it('is the step until an example is heard, however it stopped, then Start is', () => {
+    const now = vi.spyOn(performance, 'now').mockReturnValue(0)
+    takes.setExercise('space')
+    takes.step()!()
+    expect(state()).toMatchObject({ hearing: true, recording: false, heard: false })
+    expect(useGrooveStore.getState()).toMatchObject({ playing: true, solo: true })
+    expect(takes.step()).toBeNull() // Enter stops it
+    groove.stop() // before its first note: nothing to hand over
+    expect(state()).toMatchObject({ hearing: false, heard: false })
+    expect(useGrooveStore.getState().solo).toBe(false)
+    expect(hearFirst(state())).toBe(false)
+    takes.hear()
+    now.mockReturnValue(10_000)
+    groove.stop()
+    expect(state()).toMatchObject({ hearing: false, heard: true })
+    takes.step()!()
+    expect(state()).toMatchObject({ hearing: false, recording: true, heard: false })
+    now.mockRestore()
+  })
+
+  it('is never the step of an exercise rated before, nor of Answer the groove', async () => {
+    items = [
+      { id: 'solo:space', card: { reps: 1 } },
+      { id: 'solo:blue', card: { reps: 0 } },
+    ]
+    await takes.load()
+    expect(hearFirst({ ...state(), exercise: 'space' })).toBe(false)
+    expect(hearFirst({ ...state(), exercise: 'blue' })).toBe(true)
+    expect(hearFirst({ ...state(), exercise: 'answer' })).toBe(false)
+  })
+
+  it('stops for a run, another exercise or a view left, letting go of its keys', () => {
+    const now = vi.spyOn(performance, 'now').mockReturnValue(0) // the start: its first key is down
+    for (const leave of [() => takes.record(true), () => takes.setExercise('rest'), takes.unhear]) {
+      takes.setExercise('three')
+      const held = new Set<number>()
+      const off = inputBus.subscribe((e) => {
+        if (e.kind === 'noteOn') held.add(e.note)
+        else if (e.kind === 'noteOff') held.delete(e.note)
+      })
+      takes.hear()
+      expect(held.size).toBe(1)
+      leave()
+      expect(state().hearing).toBe(false)
+      expect(held.size).toBe(0)
+      off()
+      groove.stop()
+    }
+    now.mockRestore()
+  })
+
+  it('changes nothing when it can’t start', () => {
+    takes.setExercise('space')
+    starts = false
+    takes.hear()
+    expect(state()).toMatchObject({ hearing: false, heard: false })
+    expect(useGrooveStore.getState().solo).toBe(false)
+  })
 })
