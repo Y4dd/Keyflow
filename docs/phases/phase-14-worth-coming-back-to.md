@@ -115,13 +115,21 @@ A 5-minute day is only drills, and 5 is preselected, so the default day has no p
 - **The pedal:** the end screen's step moved into `nextStep`, with Enter's one-second grace, so the tap that ends the last drill doesn't also leave the screen. The button names both keys. The day's first Start still needs Enter or a click, because browsers don't start sound from a pedal.
 - With two blocks on every day, the start screen's grid is as small at 5 minutes as it was at 15 (17 px cells for the tallest track, 16 is the floor).
 
-### P14-T6: This groove's choices first
+### P14-T6: This groove's choices first [done 2026-12-23]
 **Depends on:** P14-T1, P14-T3. **Model:** Opus.
 
 Comp's Chords menu offers 17 progressions and six rhythms to someone learning one, and Jam's Exercise menu nine exercises in one flat list.
 - Comp's Chords and Rhythm, and Jam's Exercise, group what suits the groove playing first and the rest after. Nothing is removed, and every choice stays reachable.
 - The dock's "Playing" and "Held notes" show only when they say something, without the row jumping.
 - **Automated:** each menu's first group for each groove; every option still there.
+
+**Built:** the three menus have two groups, "For this groove" and "More", under the default choice ("The groove's own", "On the changes", "Free play"). The rules read the groove's own data (`src/practice/suits.ts`), so Jam's chart gets groups too.
+- **Chords:** progressions made only of chords the groove already plays, the longest first: one on the vamp ("Dorian funk vamp"), two on the soul groove, four at most. Matching only major or minor would have put 10 of 16 first on the soul groove. Jazz shapes come first only on the jazz grooves, since picking one over any other groove switches to a jazz one.
+- **Rhythm:** each groove says which style suits its drums (`rhythmStyle`): Funk on the vamp, Soul on the other three. A chart takes its drums' style, and with none its rhythms are one plain list. Over the swing grooves only Soul hold, the one pattern with no hit between the swung 8ths. The Soul and Funk headings are gone, as each name says its style.
+- **Exercise:** the ones about something the groove has: Target the 3rd (a scale that holds every chord's 3rd, Today's rule), Blue note (a blues scale), Answer the groove (16th swing). The other five work over any groove, so they are under "More", easiest first as before. On the vamp both menus open on its first goals, Target the 3rd and the Dorian funk vamp.
+- **What was already left out stays out:** Answer the groove isn't listed over the swing grooves, where it can't run, unless it's the one chosen.
+- **The groups follow the groove, not a run:** a progression picked in another key leaves the menus as they were.
+- **The dock:** "Playing" and "Held notes" each show only while they have something to say, and keep their room. A chord held by the pedal shows "Playing" alone.
 
 ### P14-T7: Answer the groove says whose turn it is [done 2026-12-23]
 **Depends on:** P14-T1, P14-T3. **Model:** Sonnet.

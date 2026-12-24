@@ -100,7 +100,12 @@ test('settings survive a reload and reach the sound', async ({ page }) => {
   await expect(status(page)).toContainText('Your sound settings are back')
   await expect(page.getByLabel('Computer-key letters without a keyboard')).not.toBeChecked()
   await expect(page.getByLabel(/Name the chord/)).not.toBeChecked()
+  await page.evaluate(() => (window as DevWindow).__keyflow!.inject([{ kind: 'noteOn', note: 62 }]))
+  await expect(page.getByTestId('held-notes')).toBeVisible()
   await expect(page.getByTestId('chord-name')).toBeHidden()
+  await page.evaluate(() =>
+    (window as DevWindow).__keyflow!.inject([{ kind: 'noteOff', note: 62 }]),
+  )
 
   // The engine built after the reload uses the restored split (C3): B2 is the left sound's.
   await page.getByRole('button', { name: 'Start audio' }).click()

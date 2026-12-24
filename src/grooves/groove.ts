@@ -104,6 +104,8 @@ export interface Groove {
    * isn't cut into a lick (fitsAt, cantCut); give them the unit when licks in the style come.
    */
   swingUnit?: 8 | 16
+  /** The style of Comp's rhythms that suits its drums (P14-T6); unset where none is claimed. */
+  rhythmStyle?: 'Soul' | 'Funk'
   /** A comping run's jazz shape (P10-T5): every chord scored, and ghosted, as a shell or rootless. */
   shape?: VoicingShape
   key: Key

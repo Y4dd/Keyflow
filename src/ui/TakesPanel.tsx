@@ -33,6 +33,7 @@ import {
   exerciseItem,
   type ExerciseId,
 } from '../practice/exercises.ts'
+import { exercisesFor } from '../practice/suits.ts'
 import { CALL_TRIES, type CallTry } from '../practice/answer.ts'
 import { examplesOf } from '../practice/examples.ts'
 import { answer, useAnswerStore } from '../state/answer.ts'
@@ -45,6 +46,7 @@ import { today, useTodayStore } from '../state/today.ts'
 import { cantCut, lastBar, pickBar, type Cut } from '../analysis/phrase.ts'
 import { barAtX, drawRoll, noteLabel, type RollFocus } from './canvas/roll.ts'
 import { LickCut } from './LickCut.tsx'
+import { GroupedOptions } from './GroupedOptions.tsx'
 import { HelpTip } from './HelpTip.tsx'
 import { TrashIcon } from './icons.tsx'
 import { useDayStep, useExerciseStep } from './useDayStep.ts'
@@ -575,8 +577,7 @@ function ExerciseRow({ recording, start }: { recording: boolean; start: boolean 
   const exercise = useTakesStore((s) => s.exercise)
   const saved = useTakesStore((s) => s.saved)
   const chosen = EXERCISES.find((e) => e.id === exercise)
-  // Answer the groove runs over 16th swing only (P12-T2)
-  const g = grooveOf(useGrooveStore((s) => s.grooveId))
+  const g = useGrooveStore((s) => grooveOf(s.grooveId))
   const callTry = useAnswerStore((s) => s.callTry)
   const [due, setDue] = useState(new Set<string>())
   useEffect(() => {
@@ -607,12 +608,15 @@ function ExerciseRow({ recording, start }: { recording: boolean; start: boolean 
               }}
             >
               <option value="">Free play</option>
-              {EXERCISES.filter((x) => exerciseFits(x.id, g) || x.id === exercise).map((x) => (
-                <option key={x.id} value={x.id}>
-                  {x.name}
-                  {due.has(exerciseItem(x.id)) ? ' (due)' : ''}
-                </option>
-              ))}
+              <GroupedOptions
+                choices={exercisesFor(g, exercise)}
+                option={(x) => (
+                  <option key={x.id} value={x.id}>
+                    {x.name}
+                    {due.has(exerciseItem(x.id)) ? ' (due)' : ''}
+                  </option>
+                )}
+              />
             </select>
           </label>
           <HelpTip

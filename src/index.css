@@ -753,6 +753,12 @@ strong {
   margin-right: 12px;
 }
 
+/* An item with nothing to say leaves only its room (P14-T6). */
+.readout .live dd:not([data-on]),
+.readout .live dt:has(+ dd:not([data-on])) {
+  visibility: hidden;
+}
+
 .readout .live .held {
   flex: 0 1 auto;
   min-width: 0; /* gives way to a second chord name (P8-T2) as an ellipsis, not cut at the row's end */

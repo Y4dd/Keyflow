@@ -414,6 +414,40 @@ test('Three-note solo names the three you chose, grades on them, and asks where 
   expect((await logs(page, 'solo:three'))[0]).toMatchObject({ rating: 1, wrongNotes: 1 })
 })
 
+// P14-T6: suits.test.ts has each groove's groups; here, the menu follows the groove.
+test('the Exercise menu lists what suits the groove first, and keeps the one chosen', async ({
+  page,
+}) => {
+  await open(page)
+  const picker = page.getByTestId('takes').getByRole('combobox', { name: 'Exercise' })
+  const group = (label: string) => picker.locator(`optgroup[label="${label}"] option`)
+  const groove = page.getByRole('combobox', { name: 'Groove' })
+  await expect(picker.locator('> option')).toHaveText(['Free play'])
+  await expect(group('For this groove')).toHaveText([
+    'Target the 3rd',
+    'Blue note',
+    'Answer the groove',
+  ])
+  await expect(group('More')).toHaveText([
+    'Three-note solo',
+    'Play two, rest two',
+    'Rhythm motif',
+    'Slide into it',
+    'Space',
+  ])
+
+  await picker.selectOption({ label: 'Blue note' })
+  await groove.selectOption({ label: 'Soul groove' }) // it has no blues scale
+  await expect(group('For this groove')).toHaveText(['Target the 3rd', 'Answer the groove'])
+  await expect(group('More')).toContainText(['Blue note'])
+  await expect(picker).toHaveValue('blue')
+
+  await picker.selectOption({ label: 'Answer the groove' })
+  await groove.selectOption({ label: 'Medium swing' }) // its calls can't run there
+  await expect(group('For this groove')).toHaveText(['Target the 3rd'])
+  await expect(picker).toHaveValue('answer')
+})
+
 // P13-T7: the yellow button and Enter start what was chosen, whose goal is on screen before it. A
 // new exercise's step is Hear one, then Start (P14-T3)
 test('a chosen exercise shows its goal, and Enter hears one, then starts it; with none, Enter plays the groove', async ({

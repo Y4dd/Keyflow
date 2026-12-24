@@ -255,6 +255,7 @@ export function chartGroove(
     progression: chart.progression,
     soloScale: chart.soloScale,
     altScales: ALT_SCALES[chart.key.mode],
+    rhythmStyle: opts.backing ? pattern.rhythmStyle : undefined, // no drums, no style
     drums: opts.backing ? pattern.drums : {},
     bass: opts.backing ? pattern.bass : { ...pattern.bass, notes: [] },
     chords: { ...pattern.chords, style: opts.style },

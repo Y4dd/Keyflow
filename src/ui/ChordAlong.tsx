@@ -7,6 +7,7 @@ import { RHYTHMS, rhythmOf } from '../grooves/rhythms.ts'
 import { nextProgKey, PROGRESSIONS, progOf } from '../music/progressions.ts'
 import { chordSymbol, keyName, noteNames, numeralText } from '../music/spelling.ts'
 import { RUN, STEP_NAMES, stepsFor } from '../practice/comprun.ts'
+import { progressionsFor, rhythmsFor } from '../practice/suits.ts'
 import { useAudioStore } from '../state/audio.ts'
 import { useTodayStore } from '../state/today.ts'
 import { compRun, useCompRunStore, type CompRunState } from '../state/comprun.ts'
@@ -22,6 +23,7 @@ import {
   useGrooveStore,
 } from '../state/groove.ts'
 import { loadItems } from '../storage/db.ts'
+import { GroupedOptions } from './GroupedOptions.tsx'
 import { HelpTip } from './HelpTip.tsx'
 
 /** The lane's reach: beats shown before the playhead and in all. */
@@ -467,6 +469,7 @@ const useInBlock = () => {
  * slow and speeds up each passing one.
  */
 function RunRow() {
+  const g = useGrooveStore((s) => grooveOf(s.grooveId)) // its own chords, not a run's
   const prog = useGrooveStore((s) => s.prog)
   const rhythm = useGrooveStore((s) => s.rhythm)
   const ramp = useGrooveStore((s) => s.ramp)
@@ -530,14 +533,17 @@ function RunRow() {
             }}
           >
             <option value="">The groove’s own</option>
-            {PROGRESSIONS.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.title}
-                {due.has(p.id)
-                  ? ` (due in ${keyName({ tonic: due.get(p.id)!, mode: p.mode })})`
-                  : ''}
-              </option>
-            ))}
+            <GroupedOptions
+              choices={progressionsFor(g)}
+              option={(p) => (
+                <option key={p.id} value={p.id}>
+                  {p.title}
+                  {due.has(p.id)
+                    ? ` (due in ${keyName({ tonic: due.get(p.id)!, mode: p.mode })})`
+                    : ''}
+                </option>
+              )}
+            />
           </select>
         </label>
         <HelpTip about="Chords" text={why(stop, ABOUT.chords)} />
@@ -554,15 +560,14 @@ function RunRow() {
             }}
           >
             <option value="">On the changes</option>
-            {(['Soul', 'Funk'] as const).map((style) => (
-              <optgroup key={style} label={style}>
-                {RHYTHMS.filter((r) => r.style === style).map((r) => (
-                  <option key={r.id} value={r.id}>
-                    {r.name}
-                  </option>
-                ))}
-              </optgroup>
-            ))}
+            <GroupedOptions
+              choices={rhythmsFor(g)}
+              option={(r) => (
+                <option key={r.id} value={r.id}>
+                  {r.name}
+                </option>
+              )}
+            />
           </select>
         </label>
         {/* a native option can't carry a tip, so this one says the rhythm chosen */}

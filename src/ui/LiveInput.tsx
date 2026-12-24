@@ -20,7 +20,8 @@ const TWO_NAMES = 'These keys spell two chords, each counted from a different ro
 // The pedal is the Pedal pill (P2-T38): its dot is dashed before first use, a ring when up and
 // filled when down, written as `data-pedal` on the dock so the pedal drawer's dot follows too.
 // Updated by writing to the DOM once per animation frame after an input event, not through React
-// state (hot-path rule 4).
+// state (hot-path rule 4). Playing and Held notes show only while they have something to say
+// (`data-on`, P14-T6), and keep their room, so nothing beside them moves.
 // shortcut: the chord name follows a key, groove, scale, pedal-mode or drill open/close change at
 // the next input event, not at once; subscribe to those stores if a stale name ever shows.
 // Spelled as the screen spells (P2-T28): by an open drill's own names, by Learn's key while Learn
@@ -100,6 +101,7 @@ export function LiveInput() {
               : []),
           )
           alsoRef.current!.hidden = !also
+          chordRef.current.parentElement!.toggleAttribute('data-on', label !== '–')
         }
       }
       if (notesRef.current) {
@@ -108,6 +110,7 @@ export function LiveInput() {
         const byInterval = heldNames(sounding.notes(), spelled)
         notesRef.current.textContent =
           notes.length === 0 ? 'none' : notes.map((n) => spellNote(n, byInterval)).join(' ')
+        notesRef.current.toggleAttribute('data-on', notes.length > 0)
       }
       if (pedalRef.current) {
         pedalRef.current.textContent = pedal === null ? 'not used yet' : pedal ? 'down' : 'up'

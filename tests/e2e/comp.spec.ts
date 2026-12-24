@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import { GROOVES } from '../../src/grooves/library.ts'
 import { rhythmOf, rhythmPattern } from '../../src/grooves/rhythms.ts'
 import { expectViewFitsEverywhere, FIT_SIZES } from './fit.ts'
@@ -565,6 +565,42 @@ test('a "?" beside each run row option says what it is, and why one is off', asy
   await expect(about('Two hands')).not.toBeFocused()
   await expect(shown).toHaveText(/^Your left hand plays each chord’s root/)
   await expectViewFitsEverywhere(page, 'in Comp with a tip open')
+})
+
+// P14-T6: suits.test.ts has each groove's groups; here, the menus follow the groove, not a run.
+test('Chords and Rhythm list what suits the groove first, and offer the rest', async ({ page }) => {
+  await open(page)
+  const chords = page.getByRole('combobox', { name: 'Chords' })
+  const rhythm = page.getByRole('combobox', { name: 'Rhythm' })
+  const group = (menu: Locator, label: string) => menu.locator(`optgroup[label="${label}"] option`)
+  const FIRST = 'For this groove'
+  await expect(chords.locator('> option')).toHaveText(['The groove’s own'])
+  await expect(rhythm.locator('> option')).toHaveText(['On the changes'])
+  await expect(group(chords, FIRST)).toHaveText(['Dorian funk vamp'])
+  await expect(group(rhythm, FIRST)).toHaveText(['Funk stabs', 'Funk ghosts', 'Funk pushes'])
+
+  // a run in another key and mode leaves the groove's choices where they were
+  await chords.selectOption({ label: 'Neo-soul descent' })
+  await rhythm.selectOption({ label: 'Soul hold' })
+  await expect(page.getByTestId('along-now')).toHaveText('Gmaj7')
+  await expect(group(chords, FIRST)).toHaveText(['Dorian funk vamp'])
+  await expect(group(chords, 'More')).toHaveCount(15)
+  await expect(group(rhythm, 'More')).toHaveText(['Soul hold', 'Soul pushes'])
+
+  await chords.selectOption({ label: 'Dorian funk vamp' })
+  const groove = page.getByRole('combobox', { name: 'Groove' })
+  await groove.selectOption({ label: 'Soul groove' })
+  await expect(group(chords, FIRST)).toHaveText(['I–vi–ii–V turnaround', 'ii–V–I'])
+  await expect(chords).toHaveValue('dorian-vamp') // still the one chosen, now under More
+  await expect(group(rhythm, FIRST)).toHaveText(['Soul hold', 'Soul pushes'])
+  await expect(rhythm).toHaveValue('soul-hold') // still the one chosen, in its new group
+
+  // Jam's chart (Dm7 G7 Cmaj7 A7), then in minor, whose progressions its chords don't play
+  await groove.selectOption({ label: 'Your chart' })
+  await expect(group(chords, FIRST)).toHaveText(['I–VI7–ii–V', 'ii–V–I'])
+  await page.getByRole('combobox', { name: 'Key' }).selectOption({ label: 'C minor' })
+  await expect(chords.locator('optgroup')).toHaveCount(0)
+  await expect(chords.locator('option')).toHaveCount(17)
 })
 
 // The lane's key (the P3-T10 audit): one line under the lane says what its marks and the rhythm

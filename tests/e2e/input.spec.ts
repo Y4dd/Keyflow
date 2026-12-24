@@ -202,9 +202,64 @@ test('a chord with a second name shows both, and the tip says why', async ({ pag
 
 test('one setting hides the chord name', async ({ page }) => {
   await open(page)
+  await page.evaluate(() => (window as DevWindow).__keyflow!.inject([{ kind: 'noteOn', note: 62 }]))
   await expect(page.getByTestId('chord-name')).toBeVisible()
   await page.getByLabel(/Name the chord/).uncheck()
   await expect(page.getByTestId('chord-name')).toBeHidden()
+  await expect(page.getByTestId('held-notes')).toBeVisible()
+})
+
+// P14-T6: Playing and Held notes show only when they have something to say, in room kept for them.
+test('the readout’s items come and go without moving anything', async ({ page }) => {
+  await page.goto('/#/jam')
+  await page.waitForFunction(() => (window as DevWindow).__keyflow !== undefined)
+  await page.locator('.view').click({ position: { x: 5, y: 5 } }) // starts sound: the readout shows
+  await expect(page.getByTestId('audio-status')).toHaveAttribute('data-status', 'running')
+  const inject = (events: unknown[]) =>
+    page.evaluate((e) => (window as DevWindow).__keyflow!.inject(e), events)
+  const live = page.locator('.readout .live')
+  const playing = live.getByText('Playing', { exact: true })
+  const heldLabel = live.getByText('Held notes', { exact: true })
+  const held = page.getByTestId('held-notes')
+  const places = () =>
+    page
+      .locator('.dock, .live > *, .groove-chord, .pedal-button, .zone-button')
+      .evaluateAll((els) =>
+        els.map((e) => {
+          const r = e.getBoundingClientRect()
+          return [Math.round(r.left), Math.round(r.top), Math.round(r.height)]
+        }),
+      )
+
+  for (const size of FIT_SIZES) {
+    await page.setViewportSize(size)
+    await expect(playing).toBeHidden()
+    await expect(heldLabel).toBeHidden()
+    await expect(held).toBeHidden()
+    const idle = await places()
+
+    await inject([{ kind: 'noteOn', note: 62 }])
+    await expect(playing).toBeVisible()
+    await expect(page.getByTestId('chord-name')).toHaveText('D')
+    await expect(heldLabel).toBeVisible()
+    await expect(held).toHaveText('D4')
+    expect(await places(), `with a note held at ${size.width}`).toEqual(idle)
+
+    // let go under the pedal, the chord still sounds with no key held
+    await inject([
+      { kind: 'pedal', down: true },
+      ...[65, 69].map((note) => ({ kind: 'noteOn', note })),
+      ...[62, 65, 69].map((note) => ({ kind: 'noteOff', note })),
+    ])
+    await expect(page.getByTestId('chord-name')).toHaveText('Dm · i')
+    await expect(playing).toBeVisible()
+    await expect(heldLabel).toBeHidden()
+    expect(await places(), `with the pedal down at ${size.width}`).toEqual(idle)
+
+    await inject([{ kind: 'pedal', down: false }])
+    await expect(playing).toBeHidden()
+    expect(await places(), `all let go at ${size.width}`).toEqual(idle)
+  }
 })
 
 // P2-T16: the readout is always one line, so the keys never move while you play.
