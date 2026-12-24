@@ -23,7 +23,7 @@ The user wants to be in the loop as little as possible. Work through tasks in or
   1. a task should change what it delivers (rule 4 above);
   2. an action is destructive: force-push, rewriting history, deleting user data, or a Dexie change without a migration;
   3. a task appears in a waiting check's **blocks** list: only that task waits.
-- **Manual checks never stop other work.** Building may run at most one phase ahead of the oldest waiting must-pass check (taste and deferred checks don't count): while a Phase 4 must-pass waits, Phase 5 builds but Phase 6 doesn't start. At that cap, workers take check-free work (the backlog, test fixes, pure logic, docs) instead of idling.
+- **Manual checks never stop other work.** There is no cap on building ahead of them (the user lifted it, 2026-12-23). A waiting check stays listed as unchecked until the user does it, and is never reported as passed.
 
 ## Design
 - **Design with the `impeccable` skill** whenever a task designs a component or screen, following the app's theme, mood board and design system so every screen stays consistent. A change to the theme itself is the user's call. The hard rules still win: no notation, out-of-scale notes dimmed never red, canvas reads state each frame, no per-note React re-renders.
@@ -33,9 +33,11 @@ The user wants to be in the loop as little as possible. Work through tasks in or
 - **Taste in one round.** When a result is a matter of taste (a sound, a look, a groove, a feel), build 3–4 distinct candidates up front, each selectable in the app (a temporary menu or chips), and queue one audition step so the user picks once. The pick becomes the default and the rest are removed in the same task.
 
 ## Real use
-The app logs every attempt (rating, response time, hint level, wrong notes). At each phase end the Main Agent asks the user once for a fresh backup export (Setup → Your data) saved under `local/`, which is gitignored: the file is never committed and never leaves the machine. It runs `npm run usage [file]` (newest export in `local/`, then Downloads) and reads that screen and the logs for what is actually hard or broken (items most often Again or slowest, hints that never fade, features never used) and proposes at most three tasks from them before the next phase starts. After Phase 13, no new phase is planned until an export shows ten practice days; until then only bugs met while practising get built.
+The app logs every attempt (rating, response time, hint level, wrong notes). At each phase end the Main Agent asks the user once for a fresh backup export (Setup → Your data) saved under `local/`, which is gitignored: the file is never committed and never leaves the machine. It runs `npm run usage [file]` (newest export in `local/`, then Downloads) and reads that screen and the logs for what is actually hard or broken (items most often Again or slowest, hints that never fade, features never used) and proposes at most three tasks from them before the next phase starts. New phases don't wait for an export (the user lifted that rule, 2026-12-23).
 
 ## Manual checks
+**The user wants little testing for now (2026-12-23).** New tasks add no script here unless a hardware fault can be found no other way. Taste reaches the user as a simple yes or no question ("Is this good?"), after the Main Agent has answered it itself; Phase 14 has the pattern.
+
 Batching means later tasks get built on checks you haven't done yet. These rules keep that safe.
 - **Only hands, ears or the real keyboard.** Anything the simulated MIDI source, an offline render or Playwright can check is automated, never a manual check.
 - **Scripts live in [`docs/manual-tests/`](docs/manual-tests/README.md)**, one file per waiting task (`P1-T1.md`); the folder holds only waiting checks. Under its title each file has a **Queue** line that `npm run status` prints: `**Queue:** must-pass 1, 2, 3 · taste 4 · blocks none · Chrome · 6 min`. **Blocks** lists only task IDs whose code would change with a must-pass result, or "none" (the Main Agent removes a block that isn't real); give both browsers only when audio or MIDI timing changed.

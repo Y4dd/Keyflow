@@ -1,0 +1,103 @@
+# Phase 14: Worth Coming Back To
+
+**Status:** see `PLAN.md`. Approved by the user 2026-12-23, with [critique round 5](../design/critique-2026-12-23-round-5.md)'s six changes. **Depends on:** Phase 4 (soloing exercises), Phase 6 (licks), Phase 12 (Answer the groove), Phase 13 (Today on one groove). **Read first:** `CLAUDE.md`, [`../architecture.md`](../architecture.md), [`../learning-design.md`](../learning-design.md) (its Instructional-design checklist applies to every line below).
+
+## Goal
+
+The practice day works, but the music around the learner is thin: they are asked to solo without hearing a solo, over a band that never changes, without the slides and bends they came for, reaching for the laptop after every try. This phase makes the first groove sound and feel like playing.
+
+Every change answers to the user's three questions (2026-12-23):
+1. Is this going to be useful?
+2. Does it benefit the learner and help what they learn stick?
+3. Is it easy to use?
+
+## How this phase runs
+- **Little testing by the user.** No task adds a file to `docs/manual-tests/`. A task whose result is a matter of taste ends with at most one yes or no question under **Ask**, answerable by opening the app and listening once. The builder answers it first and says why. The Main Agent asks it.
+- **One good version, not an audition.** Build the version you'd ship. No candidate menus.
+- **A critique after each wave,** by someone who didn't build it, against the three questions. What it finds becomes the next tasks here, or goes to `docs/backlog.md`.
+
+## Out of scope
+- New grooves, sounds, screens or song features; a change to the theme.
+- Removing Song: the user will play over their own songs (2026-12-23).
+
+## Tasks
+
+### P14-T1: The pedal goes again
+**Depends on:** nothing. **Model:** Opus.
+
+A pedal tap moves a drill on, but at Start, Again and Next in a solo, lick or comping block only Enter or a click works. A run lasts about 20 seconds, so a 14-minute block means reaching for the laptop dozens of times.
+- While nothing plays, a pedal tap does what Enter does (the yellow button) in a Today block and for a chosen exercise: Jam's exercises, the lick ladder, Comp's ladder.
+- The tap is the drills' own rule (`TAP_MS`, `src/state/drills.ts`): lifted within the time, no key down at the lift, no note under it. Share that code, don't copy it. It works in every pedal mode.
+- **Never by accident.** A tap counts only if the foot goes down after the verdict or the Start button shows, so lifting off the last chord doesn't start a run. Nothing while a groove, count-in or replay plays, and nothing in free Jam or Comp with no exercise or run chosen: there the pedal is only a pedal.
+- Once a pedal has been seen, the yellow button says so beside Enter.
+- Hook in where Enter is decided (`src/ui/GroovePanel.tsx`'s key handler, `today.enter`, `takes.step`, `licks`), so the two can't disagree. P14-T3 is changing `src/ui/TakesPanel.tsx` at the same time: stay out of it if you can.
+- **Automated:** e2e through the simulated source: a tap starts a run, starts another at Again and goes on at Next, in Jam, Licks and Comp; a pedal held across a run's end does nothing at the lift; a tap with a key down, in free Jam, and during a run does nothing.
+
+### P14-T2: The band plays an arrangement
+**Depends on:** nothing. **Model:** Opus.
+
+Every groove's drums are one bar, repeated, with no fill. The Electro-funk vamp repeats exactly every 8.9 seconds, and it is the learner's only groove for the first weeks.
+- The four funk and soul grooves (`src/grooves/library.ts`) play an 8-bar form: today's pattern, then a slightly fuller second half, and a short fill in bar 8 that leads back to the one. The bass and the chord stabs each get one small variation too. The vamp comes first and gets the most care.
+- **As data.** Each pattern already loops on its own length (`Groove.drums`, `bass.steps`, `chords.steps`), so a longer pattern needs no new engine code.
+- **The learner still finds the one.** The backbeat stays on 2 and 4 outside the fill, the bass plays the root on each chord change, and the fill is quieter than a solo over it. An 8-bar run starts at bar 1, so the fill closes it.
+- **Nothing that reads the groove breaks:** Answer the groove's calls and gaps, Comp's timing and Roots step, licks' `fitsAt`, Learn, the chart editor, and replays of takes already saved.
+- The jazz grooves stay as they are: their bass already varies.
+- **Automated:** tests on the data for the rules above; the sound audit's targets still hold for each groove (`src/dev/audit.ts`, `soundTarget.ts`).
+- **Ask:** "Play the Electro-funk vamp for a minute: is this good?"
+
+### P14-T3: Hear one before you solo
+**Depends on:** nothing. **Model:** Opus.
+
+The soloing exercises ask for music without playing any. Three-note solo says "make it move with rhythm alone" to someone who never has. Phrases and Answer the groove play first; these don't.
+- **Hear one** plays a short example solo over the groove, on the learner's sound, the keys lighting as Listen does for a lick. It isn't a run: nothing is recorded, rated or logged, and it doesn't end a Today block.
+- While an exercise has never been rated, Hear one is the yellow step, then Start is. After that Start is the step and Hear one stands beside it.
+- After it, one line hands over: borrow its rhythm, choose your own notes. The learner should answer it, not copy it.
+- **The examples** are original, written as data in tonic-relative semitones like `src/grooves/licks.ts`, so they play in any key. Two each for Three-note solo, Rhythm motif, Target the 3rd and Slide into it, played in turn; one each for Play two, rest two, Space and Blue note. Make them phrases a beginner could aim at: a clear rhythm, real rests, an ending.
+- **Automated:** each example meets its own exercise's goal by the app's own check (`src/practice/exercises.ts`), in every key and over every groove Today offers it on; it stays in the keyboard's range; e2e: a new exercise opens on Hear one, then Start; hearing one logs nothing.
+- **Ask:** "Press Hear one on Three-note solo: does this help you know what to play?"
+
+### P14-T4: Slides and bends on the first groove
+**Depends on:** P14-T3, P14-T5. **Model:** Opus.
+
+Smooth, pitch-bent synth leads are what the learner came for (`PLAN.md`). Slide into it waits until after the first groove, and no exercise asks for a bend.
+- **Slide into it** joins the first groove's solo steps (`FIRST_SET`, `src/practice/today.ts`), early: within the first four practice days in the replay test. The steps already there still all come within ten, or say in `Built:` what gave way and why.
+- **A new exercise, "Bend into it":** bend up into a note of the scale with the pedal, in at least two phrases. The keyboard has no bend wheel, so the exercise puts the pedal in Bend mode for its runs and gives back the learner's own mode after, however the run ends. Takes already store bends, and `src/analysis/solo.ts` already counts them.
+- Today offers it only once a pedal has been seen; Jam's menu always has it, and there the laptop's bend works too.
+- It comes with two Hear one examples (P14-T3) and one line that says what the foot does, before the run.
+- `FIRST_GOALS` stays, so nobody's progress moves back.
+- **Automated:** the check, met and missed; the pedal's mode is given back after a finished, stopped and left run; the replay test's days.
+- **Ask:** "Try Bend into it: does it feel like the sound you want?"
+
+### P14-T5: Every day has music in it
+**Depends on:** nothing. **Model:** Opus.
+
+A 5-minute day is only drills, and 5 is preselected, so the default day has no playing in it. "Today's session" names both the whole day and its first few minutes.
+- 15 minutes is the default for someone who hasn't chosen. A saved choice stays.
+- A 5-minute day is a few drills, what's due first, then one short solo or comping block on today's groove. Due items left over wait for the next day, and the plan says so only if it matters to the learner.
+- The day and its first block get different names, everywhere they show.
+- **Automated:** the replay test at 5, 15 and 30 minutes: every day has a playing block; at 5 minutes reviews don't pile up without end (say in `Built:` how far they run behind); a saved 5 stays 5.
+
+### P14-T6: This groove's choices first
+**Depends on:** P14-T1, P14-T3. **Model:** Opus.
+
+Comp's Chords menu offers 17 progressions and six rhythms to someone learning one, and Jam's Exercise menu nine exercises in one flat list.
+- Comp's Chords and Rhythm, and Jam's Exercise, group what suits the groove playing first and the rest after. Nothing is removed, and every choice stays reachable.
+- The dock's "Playing" and "Held notes" show only when they say something, without the row jumping.
+- **Automated:** each menu's first group for each groove; every option still there.
+
+### P14-T7: Answer the groove says whose turn it is
+**Depends on:** P14-T1, P14-T3. **Model:** Sonnet.
+
+Nothing on screen says when to listen and when to play, and a run with no notes ends with the last take's advice back (`docs/backlog.md`, critique round 1).
+- "Listen" while the call plays and "Your turn" in the gap, readable from the stand and on time with the groove. Drawn as the other live lines are, with no React render per note.
+- A run with nothing played says so, in one line that says what to do next.
+- The reply separates its degrees ("5, then ♭3").
+- **Automated:** the words change on the bar; a silent run's line; no stale advice.
+
+### P14-T8: Design round
+**Depends on:** P14-T1 to T7. **Model:** Opus.
+
+One Impeccable audit of what this phase changed, with at most three fix tasks. The rest goes to `docs/backlog.md`.
+
+## Done when
+A critique round by a fresh critic, walking the live app as the learner from the first visit through a week of days, answers yes to all three questions for every screen, and nothing it finds would change an answer. The Main Agent then has the user's own answers to the **Ask** lines, and what they say no to is fixed.

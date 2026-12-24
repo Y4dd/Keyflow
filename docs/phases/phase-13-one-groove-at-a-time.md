@@ -296,4 +296,4 @@ The path is ready as of 2026-12-23 (180f3e0, P13-T10’s follow-up): the days st
 
 Record a one-minute take on the first day and another on the tenth, and compare them by ear.
 
-**No Phase 14 is planned before then.** Until the export is read, only bugs met while practising get built. If the ten days happen and a line above isn't met, the next plan works on that line only. If they don't happen, the next plan is about why, not about features.
+**The user lifted this pause and the freeze on the daily path on 2026-12-23** ([Phase 14](phase-14-worth-coming-back-to.md)); the three lines above still say whether the path works. As first agreed: **No Phase 14 is planned before then.** Until the export is read, only bugs met while practising get built. If the ten days happen and a line above isn't met, the next plan works on that line only. If they don't happen, the next plan is about why, not about features.
