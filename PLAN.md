@@ -94,6 +94,7 @@ Phase 2's entries up to its close are in [`docs/decisions/phase-2.md`](docs/deci
 - 2026-12-23: **A press made while sound is starting waits for it.** In Jam and Comp the Enter that starts sound still does only that; one more Enter while sound is starting is Play's, and plays once sound runs. Any new control that plays something and works with sound off asks `audio.hold` first (`docs/architecture.md`).
 - 2026-12-23: **The critique loop pauses after round 4** (a27072e). What it could check without the learner is checked, in both browsers. It resumes on a bug met while practising, or on the export after the ten days.
 - 2026-12-23: **The user wants unsupervised building and little testing for now.** Taste questions reach them as simple yes or no ones, after the Main Agent has answered them itself. [Round 5](docs/design/critique-2026-12-23-round-5.md) waits for their next loop, which decides whether the ten-day freeze stays.
+- 2026-12-23: **Song stays in the top bar.** The user expects to play over their own songs in the next month. Hiding the Sound lab and the swing grooves is still open (`docs/backlog.md`).
 
 ---
 
