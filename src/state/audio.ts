@@ -255,11 +255,21 @@ export const audio = {
     engine?.setKnob(presetId, id, value)
   },
 
+  /** The learner's choice, so it stays after what's lent. */
   setExpression(patch: Partial<ExpressionSettings>) {
-    const expression = { ...get().expression, ...patch }
-    set({ expression })
-    engine?.setExpression(expression)
+    if (own) own = { ...own, ...patch }
+    applyExpression({ ...get().expression, ...patch })
   },
+
+  /** Sets the pedal and bends for a run or an example (P14-T4), or gives back the learner's own (null). */
+  lendExpression(patch: Partial<ExpressionSettings> | null) {
+    const mine = own ?? get().expression
+    own = patch && mine
+    applyExpression({ ...mine, ...patch })
+  },
+
+  /** The learner's own pedal and bends, which is what's saved. */
+  ownExpression: () => own ?? get().expression,
 
   setChannel(channel: Channel, patch: Partial<ChannelLevel>) {
     const { mixer } = get()
@@ -277,6 +287,7 @@ export const audio = {
 
   /** Applies saved settings, to the engine too if sound already started. */
   restore(saved: RestoredSound) {
+    own = null
     set(saved)
     if (!engine) return
     engine.setLayout(saved.layout)
@@ -292,6 +303,14 @@ export const audio = {
 
   /** Dev tools only. */
   engine: () => engine,
+}
+
+/** The learner's own pedal and bends while others are lent; null: none are. */
+let own: ExpressionSettings | null = null
+
+function applyExpression(expression: ExpressionSettings) {
+  set({ expression })
+  engine?.setExpression(expression)
 }
 
 function setMixer(mixer: MixerSettings) {

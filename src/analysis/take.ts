@@ -115,13 +115,16 @@ const grid = (ms: number) => Math.round(ms * 1000) / 1000
  * on two MIDI channels, or from MIDI and the computer keys) counts presses like the zone router:
  * one note-on at the first press, one note-off at the last release, so a replay can't strand it.
  * `finish` releases whatever is still down.
+ * `pedalBend`: how far the pedal bends as it goes down, or null while it does something else. Its
+ * bend is stored as one (P14-T4), so it's read as a bend, and replays as one in any pedal mode.
  * shortcut: bends from different sources (bend key, wheel) are stored as one value each and
  * replay as one source, so two at once replay as the later; store the source if that matters.
  */
-export function createTakeRecorder(origin: number) {
+export function createTakeRecorder(origin: number, pedalBend: () => number | null = () => null) {
   const events: TakeEvent[] = []
   const held = new Map<number, number>() // note → presses not yet released
   let pedal = false
+  let pedalBends = false // the pedal went down as a bend, so its release ends one
   let bend = 0
   let done = false
   let first = 0 // no event lands before this, ms: the take's start, or its round's
@@ -148,10 +151,18 @@ export function createTakeRecorder(origin: number) {
           }
           break
         }
-        case 'pedal':
-          pedal = e.down
-          events.push({ kind: 'pedal', down: e.down, at: at(e.time) })
+        case 'pedal': {
+          const to = e.down ? pedalBend() : pedalBends ? 0 : null
+          pedalBends = e.down && to !== null
+          if (to === null) {
+            pedal = e.down
+            events.push({ kind: 'pedal', down: e.down, at: at(e.time) })
+          } else {
+            bend = to
+            events.push({ kind: 'bend', semitones: to, at: at(e.time) })
+          }
           break
+        }
         case 'bend':
           bend = e.semitones
           events.push({ kind: 'bend', semitones: e.semitones, at: at(e.time) })

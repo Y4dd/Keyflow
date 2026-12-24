@@ -34,6 +34,7 @@ export const SOLO_NAMES: Record<string, string> = {
   motif: 'Rhythm motif',
   third: 'Target the 3rd',
   slide: 'Slide into it',
+  bend: 'Bend into it',
   space: 'Space',
   blue: 'Blue note',
   answer: 'Answer the groove',

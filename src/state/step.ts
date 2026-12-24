@@ -15,10 +15,12 @@ import { useShellStore } from './route.ts'
 import { session, useSessionStore } from './session.ts'
 import { takes, useTakesStore } from './takes.ts'
 import { idle, today } from './today.ts'
+import { view } from './view.ts'
 
 /**
  * Whether a pedal has been pressed, so the step's button names it.
- * shortcut: for this visit only, so a reload forgets it until the next press; save it if that's missed.
+ * shortcut: for this visit only, so a reload forgets it until the next press; read the view store's
+ * saved pedalSeen if that's missed.
  */
 export const usePedalStore = create<{ seen: boolean }>(() => ({ seen: false }))
 
@@ -70,7 +72,10 @@ const tap = createPedalTap(held)
 export function handlePedal(e: InputEvent) {
   held.apply(e)
   if (e.kind !== 'pedal') return void tap.ends(e)
-  if (e.down) usePedalStore.setState({ seen: true })
+  if (e.down && !usePedalStore.getState().seen) {
+    usePedalStore.setState({ seen: true })
+    view.setPedalSeen(true)
+  }
   const step = pedalStep()
   if (!step || (e.down && held.notes().length)) tap.reset()
   else if (tap.ends(e)) step()

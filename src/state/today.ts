@@ -78,6 +78,7 @@ async function plan(minutes: Minutes): Promise<TodayPlan> {
     blocks: planToday({
       ...{ minutes, core, items, logs, goals, now, grooves: GROOVES, licks: allLicks() },
       lastSolo: useViewStore.getState().lastSolo,
+      pedal: useViewStore.getState().pedalSeen,
     }),
   }
 }

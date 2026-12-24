@@ -20,22 +20,35 @@ const engine = {
   clock: () => ({ contextTime: 1, performanceTime: 0, outputTimestampLeadMs: null }),
 }
 let drops = 0 // presses waiting for sound forgotten (audio.drop)
+let loan: unknown = null // the pedal and bends lent (audio.lendExpression)
+let expression = { pedalMode: 'sustain', bendSemitones: 'scale' }
+let route = 'jam'
+let onHash = () => {}
 vi.mock('./audio.ts', () => ({
-  audio: { engine: () => engine, drop: () => void drops++ },
+  audio: {
+    engine: () => engine,
+    drop: () => void drops++,
+    lendExpression: (patch: object | null) => {
+      loan = patch
+      expression = { pedalMode: 'sustain', bendSemitones: 'scale', ...patch }
+    },
+  },
   useAudioStore: {
-    getState: () => ({ layout: { split: false }, status: 'running' }),
+    getState: () => ({ layout: { split: false }, status: 'running', expression }),
     subscribe: () => () => {},
   },
 }))
 let stored: (Take & { id: number })[] = []
+const saved: Take[] = []
 let items: { id: string; card: { reps: number } }[] = []
 vi.mock('../storage/db.ts', () => ({
   loadTakes: async () => stored,
   deleteTake: async () => {},
+  saveTake: async (t: Take) => (saved.push(t), saved.length + 100),
   loadItems: async () => items,
 }))
 vi.mock('./route.ts', () => ({
-  routeNow: () => 'jam',
+  routeNow: () => route,
   useShellStore: { getState: () => ({ panel: 'takes' }) },
 }))
 vi.mock('./answer.ts', () => ({ answer: {} }))
@@ -54,7 +67,11 @@ vi.mock('./song.ts', () => ({
 vi.mock('./songChart.ts', () => ({ chartTick: () => 0, songChart: {}, useSongChartStore: {} }))
 vi.mock('./songKey.ts', () => ({ useSongKeyStore: {} }))
 vi.mock('./songTempo.ts', () => ({ useSongTempoStore: { subscribe: () => {} } }))
-vi.stubGlobal('window', { setTimeout: () => 0, clearTimeout: () => {} })
+vi.stubGlobal('window', {
+  setTimeout: () => 0,
+  clearTimeout: () => {},
+  addEventListener: (_: string, f: () => void) => void (onHash = f),
+})
 const { groove, useGrooveStore } = await import('./groove.ts')
 const { hearFirst, ownChart, takes, useTakesStore } = await import('./takes.ts')
 const { CHART_ID } = await import('../grooves/chart.ts')
@@ -354,5 +371,76 @@ describe('an exercise run with nothing played', () => {
     takes.record(true)
     groove.stop()
     expect(state()).toMatchObject({ silent: false, asks: true })
+  })
+})
+
+describe('Bend into it’s pedal (P14-T4)', () => {
+  const state = useTakesStore.getState
+  const RUN = { pedalMode: 'bend', bendSemitones: 'scale' }
+  beforeEach(() => {
+    route = 'jam'
+    groove.setGroove(VAMP)
+    takes.setExercise('bend')
+  })
+  afterEach(() => {
+    groove.stop()
+    takes.setExercise(null)
+  })
+
+  it('bends in its run, and is the learner’s again once that finishes, stops or is left', () => {
+    for (const over of [
+      () => end(),
+      () => groove.stop(),
+      () => useGrooveStore.setState({ playing: false, hear: false }), // sound stopped under it
+      () => ((route = 'practice'), onHash()),
+    ]) {
+      route = 'jam'
+      takes.record(true)
+      expect(loan).toEqual(RUN)
+      over()
+      expect(state().recording).toBe(false)
+      expect(loan).toBeNull()
+    }
+  })
+
+  it('is lent no pedal by Hear one, only how far its bends go, and Enter then starts the run', () => {
+    takes.hear()
+    expect(loan).toEqual({ bendSemitones: 'scale' })
+    takes.record(true)
+    expect(loan).toEqual(RUN)
+    groove.stop()
+    expect(loan).toBeNull()
+  })
+
+  it('stays the learner’s in another exercise, a free take, or a run that can’t start', () => {
+    takes.record(false)
+    expect(loan).toBeNull()
+    groove.stop()
+    starts = false
+    takes.record(true)
+    expect(loan).toBeNull()
+    starts = true
+    takes.setExercise('slide')
+    takes.record(true)
+    expect(loan).toBeNull()
+    route = 'practice'
+    onHash()
+    expect(state().recording).toBe(true) // the others play on under another view
+  })
+
+  it('is kept in the take as the bend it was, and its replay bends as far', async () => {
+    saved.length = 0
+    takes.record(true)
+    const at = performance.now()
+    inputBus.emit({ kind: 'noteOn', note: 65, velocity: 0.5, time: at, source: 'sim' })
+    inputBus.emit({ kind: 'pedal', down: true, time: at + 1, source: 'sim' })
+    inputBus.emit({ kind: 'pedal', down: false, time: at + 2, source: 'sim' })
+    groove.stop()
+    await vi.waitFor(() => expect(state().selected).toBe(101))
+    expect(saved[0]!.events.map((e) => e.kind)).toEqual(['noteOn', 'bend', 'bend', 'noteOff'])
+    takes.replay(101)
+    expect(loan).toEqual({ bendSemitones: 'scale' })
+    takes.stopReplay()
+    expect(loan).toBeNull()
   })
 })

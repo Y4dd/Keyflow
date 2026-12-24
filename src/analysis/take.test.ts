@@ -126,6 +126,28 @@ describe('createTakeRecorder', () => {
     ])
   })
 
+  it('stores the pedal’s bend as a bend, ended by its release whatever the pedal does by then', () => {
+    let by: number | null = 1
+    const r = createTakeRecorder(ORIGIN, () => by)
+    const pedal = (down: boolean, at: number) =>
+      r.add({ kind: 'pedal', down, time: ORIGIN + at, source: 'sim' })
+    pedal(true, 100)
+    by = null // back to sustain with the foot still down
+    pedal(false, 200)
+    pedal(true, 300)
+    by = 2
+    pedal(false, 400)
+    pedal(true, 500)
+    expect(r.finish(ORIGIN + 600).events).toEqual([
+      { kind: 'bend', semitones: 1, at: 100 },
+      { kind: 'bend', semitones: 0, at: 200 },
+      { kind: 'pedal', down: true, at: 300 },
+      { kind: 'pedal', down: false, at: 400 },
+      { kind: 'bend', semitones: 2, at: 500 },
+      { kind: 'bend', semitones: 0, at: 600 },
+    ])
+  })
+
   it('ignores events after finish', () => {
     const r = createTakeRecorder(ORIGIN)
     r.finish(ORIGIN + 1)

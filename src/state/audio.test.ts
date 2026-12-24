@@ -203,6 +203,27 @@ describe('audio controller', () => {
     })
   })
 
+  it('lends a run its pedal and bends, and gives back the learner’s own, kept for saving', async () => {
+    const { audio, useAudioStore } = await load()
+    await audio.start()
+    const now = () => useAudioStore.getState().expression
+    audio.setExpression({ pedalMode: 'glideHold', bendSemitones: 2, bendTimeMs: 50 })
+    const own = now()
+    audio.lendExpression({ pedalMode: 'bend', bendSemitones: 'scale' })
+    expect(now()).toEqual({ pedalMode: 'bend', bendSemitones: 'scale', bendTimeMs: 50 })
+    expect(fake.expressions.at(-1)).toEqual(now())
+    expect(audio.ownExpression()).toEqual(own)
+    // one loan replaces another, and a choice made meanwhile is the learner's: at once and after
+    audio.lendExpression({ bendSemitones: 'scale' })
+    expect(now()).toEqual({ ...own, bendSemitones: 'scale' })
+    audio.setExpression({ bendSemitones: 1 })
+    expect(now().bendSemitones).toBe(1)
+    audio.lendExpression(null)
+    expect(now()).toEqual({ ...own, bendSemitones: 1 })
+    expect(fake.expressions.at(-1)).toEqual(now())
+    expect(audio.ownExpression()).toEqual(now())
+  })
+
   it('clamps octaves and split points', async () => {
     const { audio, useAudioStore } = await load()
     audio.setZoneOctave('main', 7)

@@ -58,6 +58,7 @@ const input = (over: Partial<TodayInput> = {}): TodayInput => ({
   grooves: GROOVES,
   licks: LICKS,
   lastSolo: null,
+  pedal: false,
   goals: met,
   ...over,
 })
@@ -400,15 +401,17 @@ describe('a groove set', () => {
   })
 
   // P13-T9
-  it('offers a phrase, a rhythm and the 3rds after three notes in the first set, all in the second', () => {
+  it('offers a slide, a phrase, a rhythm and the 3rds after three notes in the first set, all in the second', () => {
     const later = (id: string) => tried(id, 5)
     const space = tried('solo:space', -9) // however due, it waits for the second set
     const at = (...items: Item[]) => solo({ items: [...names, space, ...items] })
-    const three = later('solo:three')
+    const first = later('solo:three')
     const phrase = later('lick:pocket-pickup:D')
     const motif = later('solo:motif')
     expect(at().opens).toMatchObject({ exercise: 'three' })
-    expect(at(three)).toEqual({
+    expect(at(first).opens).toMatchObject({ exercise: 'slide', scale: 'minor pentatonic' })
+    const three = [first, later('solo:slide')]
+    expect(at(...three)).toEqual({
       ...{ kind: 'apply', pillar: 'solo', minutes: expect.any(Number) },
       title: 'Pocket pickup in D',
       why: 'Not yet played from memory, a phrase on three notes.',
@@ -418,22 +421,37 @@ describe('a groove set', () => {
       },
     })
     // rated in another key only, it's still new in the groove's
-    expect(at(three, later('lick:pocket-pickup:E')).opens).toMatchObject({ lick: 'pocket-pickup' })
-    expect(at(three, phrase).opens).toMatchObject({ exercise: 'motif', lick: null })
-    expect(at(three, phrase, motif)).toMatchObject({
+    expect(at(...three, later('lick:pocket-pickup:E')).opens).toMatchObject({
+      lick: 'pocket-pickup',
+    })
+    expect(at(...three, phrase).opens).toMatchObject({ exercise: 'motif', lick: null })
+    expect(at(...three, phrase, motif)).toMatchObject({
       title: 'Target the 3rd: D dorian', // neither D minor pentatonic nor blues has G7's B
       why: 'New to you, in a scale with every chord’s 3rd.',
       opens: { exercise: 'third', scale: 'dorian' },
     })
-    expect(at(three, tried('lick:pocket-pickup:D', -1), motif)).toMatchObject({
+    expect(at(...three, tried('lick:pocket-pickup:D', -1), motif)).toMatchObject({
       ...{ title: 'Pocket pickup in D', why: 'Due again, a phrase on three notes.' },
     })
-    expect(at(three, phrase, motif, tried('solo:third', -1)).opens).toMatchObject({
+    expect(at(...three, phrase, motif, tried('solo:third', -1)).opens).toMatchObject({
       exercise: 'third',
     })
-    expect(at(...set1, three, tried('solo:third', -1)).opens).toMatchObject({
+    expect(at(...set1, ...three, tried('solo:third', -1)).opens).toMatchObject({
       ...{ grooveId: 'soul-groove', tonic: 3, exercise: 'space' },
     })
+  })
+
+  it('offers Bend into it last, once a pedal has been seen (P14-T4)', () => {
+    const set = ['solo:three', 'solo:slide', 'lick:pocket-pickup:D', 'solo:motif', 'solo:third']
+    const items = [...names, ...set.map((id) => tried(id, 5))]
+    expect(solo({ items, pedal: true })).toMatchObject({
+      title: 'Bend into it: D minor pentatonic',
+      opens: { grooveId: 'electro-funk-vamp', tonic: 2, exercise: 'bend' },
+    })
+    // not without one, not even when it's due from a bend key's runs in Jam
+    const bent = [...items, tried('solo:bend', -1)]
+    expect(solo({ items: bent }).opens).not.toMatchObject({ exercise: 'bend' })
+    expect(solo({ items: bent, pedal: true }).opens).toMatchObject({ exercise: 'bend' })
   })
 
   describe('taking turns', () => {
@@ -443,7 +461,7 @@ describe('a groove set', () => {
     const after = (id: string, d: number, items: Item[], rated = true) => {
       const item = id === 'pocket-pickup' ? 'lick:pocket-pickup:D' : `solo:${id}`
       const b = solo({
-        items: [...names, ...items],
+        items: [...names, tried('solo:slide', 9), ...items], // the slide's behind them
         logs: rated ? [log(item, 1, d)] : [],
         lastSolo: { id, at: daysAgo(d).getTime() },
       })

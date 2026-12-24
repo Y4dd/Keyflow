@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { rightHand } from '../analysis/comping.ts'
 import { analyzeSolo } from '../analysis/solo.ts'
 import { TAKE_FORMAT, type Take, type TakeEvent } from '../analysis/take.ts'
 import { ELECTRO_FUNK_VAMP } from '../grooves/library.ts'
@@ -329,6 +330,60 @@ describe('slide into it', () => {
     )
     expect(r.met).toBe(false)
     expect(r.text).toMatch(/rest/)
+  })
+})
+
+describe('bend into it (P14-T4)', () => {
+  const bend = (semitones: number, at: number): TakeEvent => ({ kind: 'bend', semitones, at })
+  /** A phrase at `bar`: D4, then F4 held a beat, bent `to` from `from` ms after it starts for `held`. */
+  const phrase = (bar: number, { to = 1, from = 100, held = 400 } = {}) => [
+    ...press(D4, bar * BAR, 200),
+    ...press(F4, bar * BAR + 250, BEAT),
+    bend(to, bar * BAR + 250 + from),
+    bend(0, bar * BAR + 250 + from + held),
+    ...press(D4, bar * BAR + 850, 100),
+  ]
+  const plain = (bar: number) => phrase(bar, { to: 0 })
+
+  it('meets when a note is bent up in two phrases or more', () => {
+    const r = check('bend', [...phrase(0), ...plain(2), ...phrase(4)])
+    expect(r).toMatchObject({ met: true, misses: 0 })
+    expect(r.text).toMatch(/^2 phrases/)
+  })
+
+  it('takes the foot and the key going down together, whichever is first', () => {
+    const r = check('bend', [...phrase(0, { from: -30 }), ...plain(2), ...phrase(4, { from: 0 })])
+    expect(r.met).toBe(true)
+  })
+
+  it('asks for a second phrase after one, and for a first with none', () => {
+    const one = check('bend', [...phrase(0), ...plain(2), ...plain(4)])
+    expect(one).toMatchObject({ met: false, misses: 1 })
+    expect(one.text).toMatch(/^One phrase had a bend/)
+    const none = check('bend', [...plain(0), ...plain(2), ...plain(4)])
+    expect(none).toMatchObject({ met: false, misses: 2 })
+    expect(none.text).toMatch(/hold a note, press the pedal/)
+  })
+
+  it.each([
+    ['too short to arrive', { held: 60 }],
+    ['too late in the note', { from: 450 }],
+    ['only part of the way', { to: 0.5 }],
+    ['down', { to: -1 }],
+    ['already up as the note starts', { from: -100, held: 500 }],
+  ])('leaves out a bend %s', (_, how) => {
+    const r = check('bend', [...phrase(0, how), ...phrase(2, how), ...phrase(4, how)])
+    expect(r).toMatchObject({ met: false, misses: 2 })
+  })
+
+  it('counts the right hand’s with the split on', () => {
+    const left = bars(() => [40, 45])
+    const played = rightHand(take([...left, ...phrase(0), ...phrase(2), ...phrase(4)]), 55)
+    const r = checkExercise('bend', analyzeSolo(played, VAMP), {
+      groove: VAMP,
+      scale: 'minor blues',
+    })
+    expect(r.met).toBe(true)
   })
 })
 

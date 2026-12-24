@@ -3,6 +3,7 @@ import { analyzeSolo } from '../analysis/solo.ts'
 import { TAKE_FORMAT, type Take, type TakeEvent } from '../analysis/take.ts'
 import { BEATS_PER_BAR, transpose, type Groove } from '../grooves/groove.ts'
 import { GROOVES } from '../grooves/library.ts'
+import { scaleBend } from '../music/bend.ts'
 import { pc, scalePcs, type ScaleId } from '../music/harmony.ts'
 import { HIGH_NOTE, LOW_NOTE } from '../ui/canvas/keys.ts'
 import { exampleEvents, exampleNotes, examplesOf, type Example } from './examples.ts'
@@ -43,13 +44,14 @@ function asRun(id: ExerciseId, ex: Example, g: Groove, scale: ScaleId) {
 }
 
 describe('the examples Hear one plays', () => {
-  it('has two for the first four, one for the rest, none for Answer the groove', () => {
+  it('has two for the first groove’s, one for the rest, none for Answer the groove', () => {
     expect(EXERCISES.map((e) => [e.id, examplesOf(e.id).length])).toEqual([
       ['three', 2],
       ['rest', 1],
       ['motif', 2],
       ['third', 2],
       ['slide', 2],
+      ['bend', 2],
       ['space', 1],
       ['blue', 1],
       ['answer', 0],
@@ -79,6 +81,18 @@ describe('the examples Hear one plays', () => {
     // the ♭5, and the 4th beside it in a major pentatonic, are what Blue note asks for
     const blue = [5, 6].map((s) => pc(g.key.tonic + s))
     expect(out.filter((n) => id !== 'blue' || !blue.includes(pc(n.note.note)))).toEqual([])
+  })
+
+  it('bends only up a whole tone to a note of the scale, whichever of the groove’s is on', () => {
+    const bending = CASES.filter((c) => c.id === 'bend')
+    expect(bending.length).toBe(2 * GROOVES.length)
+    for (const { ex, own } of bending) {
+      const bent = exampleNotes(ex, exerciseGroove(own), own.tempo).filter((n) => n.bend)
+      expect(bent.length).toBeGreaterThan(1)
+      for (const n of bent)
+        for (const s of [own.soloScale, ...own.altScales])
+          expect(scaleBend(n.note, n.bend, scalePcs(s, own.key.tonic)), `${own.name}, ${s}`).toBe(2)
+    }
   })
 
   it.each(CASES)('$what rests a beat or more, and ends before the run does', (c) => {

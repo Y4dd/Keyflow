@@ -108,6 +108,8 @@ export interface TodayInput {
   /** Every lick, shipped and personal (src/state/mylicks.ts's allLicks). */
   licks: readonly Lick[]
   lastSolo: LastSolo | null
+  /** A pedal has been pressed, on any visit: Bend into it asks for one (P14-T4). */
+  pedal: boolean
   /** Every log of FIRST_GOALS, however old, a block's repeats included. */
   goals: readonly ReviewLog[]
 }
@@ -278,9 +280,17 @@ interface Candidate {
 // the soloing exercises the Solo block offers: Answer the groove is the fill slot's (P12-T2)
 const SOLO_EXERCISES = EXERCISES.filter((e) => e.id !== 'answer').map((e) => e.id)
 // P13-T9: over the first groove set, a few notes in time, one syncopated phrase from memory, a
-// rhythm of your own, then chord tones; the rest wait for the next set
+// rhythm of your own, then chord tones; P14-T4: a slide early, as smooth leads are what the learner
+// came for, and a bend once those are met, so it holds none of them up; the rest wait for the next set
 const PHRASE = 'pocket-pickup'
-const FIRST_SET: readonly (ExerciseId | typeof PHRASE)[] = ['three', PHRASE, 'motif', 'third']
+const FIRST_SET: readonly (ExerciseId | typeof PHRASE)[] = [
+  'three',
+  'slide',
+  PHRASE,
+  'motif',
+  'third',
+  'bend',
+]
 
 /**
  * The scale Target the 3rd opens in (P13-T9): the first of today's, the groove's own and its
@@ -314,7 +324,9 @@ function soloOffers(input: TodayInput): (Pick<Candidate, 'title' | 'why' | 'open
         ? 'in a scale you’ve opened'
         : 'in a scale from today’s drills'
   const phrase = input.licks.find((l) => l.id === PHRASE)
-  return (blockSet(input) === ELECTRO_FUNK_VAMP.id ? FIRST_SET : SOLO_EXERCISES).flatMap((id) => {
+  const ids = blockSet(input) === ELECTRO_FUNK_VAMP.id ? FIRST_SET : SOLO_EXERCISES
+  return ids.flatMap((id) => {
+    if (id === 'bend' && !input.pedal) return []
     if (id === PHRASE)
       return phrase
         ? {

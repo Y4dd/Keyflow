@@ -37,10 +37,12 @@ export const EXERCISE = {
   thirdShare: 0.75,
   /** Slide into it: phrases of two notes or more, each sliding into a chord tone. */
   slidePhrases: 2,
+  /** Bend into it: phrases with a note bent up. */
+  bendPhrases: 2,
 }
 
 export type ExerciseId =
-  'three' | 'rest' | 'motif' | 'third' | 'slide' | 'space' | 'blue' | 'answer'
+  'three' | 'rest' | 'motif' | 'third' | 'slide' | 'bend' | 'space' | 'blue' | 'answer'
 
 export interface Exercise {
   id: ExerciseId
@@ -85,6 +87,13 @@ export const EXERCISES: readonly Exercise[] = [
     goal: 'Slide in every phrase.',
     about:
       'In every phrase, hold a note and press a chord tone before you let go, so the lead slides into it.',
+  },
+  // P14-T4: its runs put the pedal in Bend, to the next scale tone (src/state/takes.ts)
+  {
+    id: 'bend',
+    name: 'Bend into it',
+    goal: 'Bend held notes up with the pedal.',
+    about: `In at least ${EXERCISE.bendPhrases} phrases, hold a note, then press the pedal: in this run it bends the note up to the scale’s next one. The bend key does too.`,
   },
   {
     id: 'space',
@@ -323,6 +332,30 @@ export function checkExercise(
           text: `${slid} of ${phrases.length} phrases slid into a chord tone. Hold a note and press a chord tone before you let go, so the lead slides into it.`,
         }
       return { met: true, misses, text: 'Every phrase slid into a chord tone.' }
+    }
+
+    case 'bend': {
+      const bent = a.phrases.filter(
+        (p) => run(a.notes[p.first]!) && a.notes.slice(p.first, p.last + 1).some((n) => n.bent),
+      ).length
+      const misses = Math.max(0, EXERCISE.bendPhrases - bent)
+      if (bent === 0)
+        return {
+          met: false,
+          misses,
+          text: 'No bend got there yet: hold a note, press the pedal, and keep both down until it arrives.',
+        }
+      if (misses > 0)
+        return {
+          met: false,
+          misses,
+          text: 'One phrase had a bend: rest a beat, then bend a note in the next one too.',
+        }
+      return {
+        met: true,
+        misses,
+        text: `${bent} phrases had a note bent up: that’s a synth lead’s voice.`,
+      }
     }
 
     case 'space': {

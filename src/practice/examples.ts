@@ -22,8 +22,11 @@ import { heardTones, pc, scalePcs } from '../music/harmony.ts'
 import type { ExerciseId } from './exercises.ts'
 import { listenEvents, type PassNote } from './licks.ts'
 
-/** Step, length (16ths), then the key in a minor groove and, where it differs, in a major one. */
-type Note = readonly [step: number, length: number, minor: number, major?: number]
+/**
+ * Step, length (16ths), then the key in a minor groove and, where it differs, in a major one; then
+ * whether it's bent up to the scale's next note.
+ */
+type Note = readonly [step: number, length: number, minor: number, major?: number, bend?: true]
 
 export interface Example {
   cells: Readonly<Record<string, readonly Note[]>>
@@ -282,6 +285,54 @@ const EXAMPLES: Partial<Record<ExerciseId, readonly Example[]>> = {
       form: 'abab-bab',
     },
   ],
+  // bent only from ♭3 and ♭7, or 2 and 5 in major: the next note up is the same in all their scales
+  bend: [
+    {
+      // a short note, then a long one bent up; the answer steps back down
+      cells: {
+        a: [
+          [0, 2, 0],
+          [2, 7, 3, 2, true],
+        ],
+        b: [
+          [0, 2, 7],
+          [2, 2, 5, 4],
+          [4, 6, 0],
+        ],
+        c: [
+          [0, 2, 7],
+          [2, 7, 10, 7, true],
+        ],
+        d: [
+          [0, 2, 12],
+          [2, 2, 7],
+          [4, 8, 0],
+        ],
+      },
+      form: 'abcbabcd',
+    },
+    {
+      // off the beat: up into the bend, then the note it left
+      cells: {
+        a: [
+          [2, 1, 0],
+          [3, 5, 3, 2, true],
+          [10, 2, 0],
+        ],
+        b: [
+          [2, 1, 7, 4],
+          [3, 5, 10, 7, true],
+          [10, 2, 7, 4],
+        ],
+        c: [
+          [2, 1, 5, 4],
+          [3, 2, 3, 2],
+          [6, 7, 0],
+        ],
+      },
+      form: 'abab-bac',
+    },
+  ],
   space: [
     {
       // two notes, then a bar and a half of nothing
@@ -368,23 +419,28 @@ export function exampleNotes(ex: Example, run: Groove, bpm: number): PassNote[] 
     return nearest(base + (ex.near?.[bar % ex.near.length] ?? 6), pcs)
   }
   // `step` from the count-in's start, so a pickup's is never negative
-  const note = (step: number, length: number, key: number, glide = false): PassNote => {
+  const note = (
+    step: number,
+    length: number,
+    key: number,
+    { glide = false, bend = 0 } = {},
+  ): PassNote => {
     const ms = (s: number) => (stepTick(s, run.swing, run.swingUnit) * 60_000) / (bpm * PPQ)
-    return { note: key, at: ms(step), end: ms(step + length), glide, bend: 0 }
+    return { note: key, at: ms(step), end: ms(step + length), glide, bend }
   }
   const picks = (ex.picks ?? []).map((p, i) => note(i * STEPS_PER_BEAT, 2, inMode(...p)))
   const bars = Array.from({ length: run.bars }, (_, bar) => {
     const start = (bar + 1) * BEATS_PER_BAR * STEPS_PER_BEAT
     return (ex.cells[ex.form.at((bar - run.bars) % ex.form.length)!] ?? []).map(
-      ([step, length, key, major], i) =>
+      ([step, length, key, major, bend], i) =>
         ex.from
           ? note(
               start + step,
               length,
               stepAlong(landing(bar), key, pentatonic),
-              ex.from === 'chord' && key === 0 && i > 0, // slid into from the key before
+              { glide: ex.from === 'chord' && key === 0 && i > 0 }, // slid into from the key before
             )
-          : note(start + step, length, inMode(key, major)),
+          : note(start + step, length, inMode(key, major), { bend: bend ? 1 : 0 }),
     )
   })
   return [...picks, ...bars.flat()]

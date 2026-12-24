@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { expectTextFont, expectViewFits, FIT_SIZES } from './fit.ts'
+import { pedalDrawer } from './sound.ts'
 
 // Soloing exercises (P4-T2): Jam's Exercise picker makes Record a run of the groove's chords to 8
 // bars after a count-in; a run that plays to its end is checked, its verdict shown as the take's
@@ -554,4 +555,106 @@ test('Hear one plays an example to its end, the keys lighting, and logs nothing'
       return { takes, plays, reviewLogs }
     }),
   ).toEqual({ takes: [], plays: [], reviewLogs: [] })
+})
+
+// P14-T4: the run borrows the pedal, and the learner's own mode is back however it ends
+test('Bend into it: the pedal bends in its run only, and a bend in two phrases meets it', async ({
+  page,
+}) => {
+  test.setTimeout(120_000)
+  type Bends = Window & {
+    __keyflow: {
+      audio: { expression(): { sustain: boolean; bend: number } | null }
+      flushSettings(): Promise<void>
+      dump(): Promise<{ settings: Record<string, unknown> }>
+    }
+  }
+  const targets = () =>
+    page.evaluate(() => (window as unknown as Bends).__keyflow.audio.expression())
+  const saved = (key: string) =>
+    page.evaluate(
+      async (key) => (await (window as unknown as Bends).__keyflow.dump()).settings[key],
+      key,
+    )
+  const pedal = (down: boolean) =>
+    page.evaluate(
+      (down) => (window as DevWindow).__keyflow!.inject([{ kind: 'pedal', down }]),
+      down,
+    )
+  await open(page)
+  await page.keyboard.press('Enter') // starts sound
+  await expect(page.getByTestId('audio-status')).toHaveAttribute('data-status', 'running')
+  const pill = page.locator('.pedal-button')
+  // the learner's own: Sustain, and bends of 2 semitones
+  await (
+    await pedalDrawer(page)
+  )
+    .getByRole('radiogroup', { name: 'Bend amount', exact: true })
+    .getByLabel('2 semitones')
+    .check()
+  await pill.click()
+  const own = { bendSemitones: 2 }
+  await expect.poll(() => saved('expression')).toEqual(own)
+
+  const groove = page.getByTestId('groove')
+  await groove.getByLabel('Tempo').fill(String(BPM))
+  const takes = page.getByTestId('takes')
+  await takes.getByRole('combobox', { name: 'Exercise' }).selectOption({ label: 'Bend into it' })
+  // what the foot does, before the run
+  await expect(takes.getByTestId('exercise-ask')).toHaveText(
+    /^Bend held notes up with the pedal\. .*hold a note, then press the pedal/,
+  )
+  const start = takes.getByRole('button', { name: /^Start Bend into it/ })
+  const line = page.getByTestId('jam-line')
+
+  // stopped: the pedal bends one step of the scale while it runs, then sustains again
+  await start.click()
+  await expect(line).toHaveText(/^Bend into it: 8 bars/)
+  await expect(pill).toContainText('Bend')
+  await pedal(true)
+  expect(await targets()).toMatchObject({ sustain: false, bend: 1 })
+  await pedal(false)
+  await page.evaluate(() => (window as unknown as Bends).__keyflow.flushSettings())
+  expect(await saved('expression')).toEqual(own)
+  await page.keyboard.press('Enter')
+  await expect(pill).toContainText('Sustain')
+  await pedal(true)
+  expect(await targets()).toMatchObject({ sustain: true, bend: 0 })
+  await pedal(false)
+  await expect.poll(() => saved('pedalSeen')).toBe(true) // Today may offer it now
+
+  // left: it stops, so the pedal doesn't bend in the view opened next
+  await start.click()
+  await expect(pill).toContainText('Bend')
+  await page.evaluate(() => (location.hash = '#/practice'))
+  await expect(pill).toContainText('Sustain')
+  await expect(page.getByRole('button', { name: 'Stop groove' })).toHaveCount(0)
+  await page.evaluate(() => (location.hash = '#/jam'))
+
+  // finished: a phrase every other bar, its long note bent up by the pedal
+  await start.click()
+  const origin = await page
+    .waitForFunction(() => (window as DevWindow).__keyflow!.groove.runOrigin())
+    .then((h) => h.jsonValue())
+  const events = [0, 2, 4, 6].flatMap((bar) => {
+    const at = (bar + 1) * BAR + 20
+    return [
+      { kind: 'noteOn', note: 62, velocity: 0.6, at },
+      { kind: 'noteOff', note: 62, at: at + 150 },
+      { kind: 'noteOn', note: 65, velocity: 0.6, at: at + 200 },
+      { kind: 'pedal', down: true, at: at + 350 },
+      { kind: 'pedal', down: false, at: at + 800 },
+      { kind: 'noteOff', note: 65, at: at + 850 },
+    ]
+  })
+  await page.evaluate(
+    ([events, origin]) => void (window as DevWindow).__keyflow!.inject(events, origin),
+    [events, origin!] as const,
+  )
+  const result = takes.getByTestId('exercise-result')
+  await expect(result).toHaveAttribute('data-met', 'true', { timeout: 30_000 })
+  await expect(result).toHaveText(/^Bend into it: met\. 4 phrases had a note bent up/)
+  await expect(pill).toContainText('Sustain')
+  await expect.poll(() => logs(page, 'solo:bend').then((l) => l.length)).toBe(1)
+  expect(await saved('expression')).toEqual(own)
 })

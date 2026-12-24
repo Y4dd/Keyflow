@@ -5,7 +5,7 @@
 // Time is groove ticks as heard (calibration applied, the count-in's negative ticks kept), the
 // same clock `noteMarks` uses, so "on beat 1" means the same here as on the roll.
 //
-// shortcut: the take stores neither the pedal mode nor which keys were the split's left hand, so a
+// shortcut: the take stores neither the pedal's glide nor which keys were the split's left hand, so a
 // Glide-hold pedal glide isn't seen (only legato key overlap is) and every note counts, left hand
 // included; store both in the take if the numbers read wrong for split playing.
 
@@ -25,6 +25,11 @@ export const SOLO = {
    * later than this to glide: ms.
    */
   chordMs: 40,
+  /**
+   * A bend up counts for a note that sounds this long under it, so it got there: ms.
+   * shortcut: the default bend time; read the learner's own if one set slower counts too soon.
+   */
+  bendMs: 100,
   /** A change's landing note starts from STRONG_BEAT_WINDOW before it to this many beats after. */
   landBeats: 1,
   /** A bar needs this many different 16th slots played to carry a rhythm. */
@@ -46,6 +51,8 @@ export interface SoloNote extends NoteMark {
   phrase: number
   /** Pressed while any earlier key (a drone too) was still down: a legato glide on the mono sound. */
   glide: boolean
+  /** Bent all the way up (a semitone or a scale step) while it sounded, and held there. */
+  bent: boolean
   /**
    * The blue note (the tonic's flat fifth): a landing when on beat 1 or 3, the last note of its
    * phrase, or held for a beat or more; otherwise a passing tone. null for every other pitch.
@@ -165,6 +172,17 @@ export function analyzeSolo(take: Take, groove: Chart | null): SoloAnalysis {
     lastUp = Math.max(lastUp, at(m.note.end))
   })
 
+  // full bends up: each from reaching the bend amount until it's let back
+  const ups: { start: number; end: number }[] = []
+  let up = false
+  for (const e of take.events) {
+    if (e.kind !== 'bend') continue
+    const full = e.semitones >= 1
+    if (full && !up) ups.push({ start: e.at, end: take.lengthMs })
+    if (!full && up) ups.at(-1)!.end = e.at
+    up = full
+  }
+
   const notes: SoloNote[] = marks.map((m, i) => {
     const tick = at(m.note.start)
     const prev = i > 0 ? marks[i - 1]!.note : null
@@ -184,6 +202,12 @@ export function analyzeSolo(take: Take, groove: Chart | null): SoloAnalysis {
         prev !== null &&
         m.note.start - prev.start >= SOLO.chordMs &&
         marks.slice(0, i).some((p) => p.note.end > m.note.start),
+      // begun with the note or after it: one already up is where the note starts, not a bend into it
+      bent: ups.some(
+        (b) =>
+          b.start > m.note.start - SOLO.chordMs &&
+          Math.min(b.end, m.note.end) - Math.max(b.start, m.note.start) >= SOLO.bendMs,
+      ),
       blue: blue ? (landing ? 'landing' : 'passing') : null,
     }
   })

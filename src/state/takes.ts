@@ -50,6 +50,7 @@ import {
   type SongRef,
   type Take,
 } from '../analysis/take.ts'
+import { bendRange } from '../audio/expression.ts'
 import { contextToPerfMs } from '../audio/latency.ts'
 import { CHART_ID, pentatonicOf } from '../grooves/chart.ts'
 import { BEATS_PER_BAR, PPQ, transpose } from '../grooves/groove.ts'
@@ -271,6 +272,36 @@ async function finishRecording() {
   }))
   if (run) rate(take, id, run, end, repeat)
 }
+
+/** How far the pedal bends now, or null while it does something else: a take stores it as a bend. */
+const pedalBend = () => {
+  const { expression } = useAudioStore.getState()
+  return expression.pedalMode === 'bend' ? bendRange(expression) : null
+}
+
+// Bend into it (P14-T4) lends its pedal and bends, read off the store so that however a run, an
+// example or a replay ends, the learner's own come back: the pedal bends in a run only, and a bend
+// reaches the scale's next note in all three, as its example and its take are written.
+const lends = ({ hearing, exercise, replaying, takes }: TakesState) =>
+  recording?.run?.exercise === 'bend'
+    ? 'run'
+    : (hearing && exercise === 'bend') ||
+        (replaying !== null && takes.find((t) => t.id === replaying)?.exercise === 'bend')
+      ? 'bends'
+      : null
+let lent: ReturnType<typeof lends> = null
+useTakesStore.subscribe((s) => {
+  const now = lends(s)
+  if (now === lent) return
+  lent = now
+  audio.lendExpression(
+    now && { bendSemitones: 'scale', ...(now === 'run' && { pedalMode: 'bend' }) },
+  )
+})
+// Other runs play on under another view; this one would leave the pedal bending there.
+window.addEventListener('hashchange', () => {
+  if (lent === 'run' && routeNow() !== 'jam') groove.stop() // after route.ts's own, imported above
+})
 
 /** Three-note solo's question (P12-T3), asked once the run is checked. */
 const LAND_QUESTION = 'Which did you land on most? Play it.'
@@ -511,7 +542,7 @@ export const takes = {
     const g = useGrooveStore.getState()
     const { split, splitNote } = useAudioStore.getState().layout
     const c = useCalibrationStore.getState()
-    const recorder = createTakeRecorder(started.origin)
+    const recorder = createTakeRecorder(started.origin, pedalBend)
     recording = {
       recorder,
       header: {
@@ -646,7 +677,7 @@ export const takes = {
     if (!ok || !key || !grid || !name) return
     const { chart } = songChart.read()
     const c = useCalibrationStore.getState()
-    const recorder = createTakeRecorder(origin)
+    const recorder = createTakeRecorder(origin, pedalBend)
     const startTick = chartTick(grid, at)
     const zero = () =>
       performance.now() - (chartTick(grid, song.time()) / PPQ / (grid.bpm * rate)) * 60_000

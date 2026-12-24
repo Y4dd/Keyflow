@@ -42,7 +42,7 @@ function collect(): Settings {
   return {
     layout: lent ?? a.layout,
     knobs: a.knobs,
-    expression: a.expression,
+    expression: audio.ownExpression(),
     mixer: a.mixer,
     invertPedal: m.invertPedal,
     bendKey: laptopBend.getKey(),
@@ -57,6 +57,7 @@ function collect(): Settings {
     chordName: useViewStore.getState().chordName,
     todayMinutes: useViewStore.getState().todayMinutes,
     lastSolo: useViewStore.getState().lastSolo,
+    pedalSeen: useViewStore.getState().pedalSeen,
     audioStarted: a.startedBefore || a.status === 'running',
     jamChart: ownChart(),
     ramps: useGrooveStore.getState().ramps,
@@ -81,6 +82,7 @@ function apply(s: Settings) {
   view.setChordName(s.chordName)
   view.setTodayMinutes(s.todayMinutes)
   view.setLastSolo(s.lastSolo)
+  view.setPedalSeen(s.pedalSeen)
   groove.setChart(s.jamChart)
   groove.setRamps(s.ramps)
 }

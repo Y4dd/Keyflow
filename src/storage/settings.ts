@@ -50,6 +50,8 @@ export interface Settings {
   todayMinutes: Minutes
   /** The solo block Today last opened or skipped (P13-T9). */
   lastSolo: LastSolo | null
+  /** A pedal has been pressed here (P14-T4). */
+  pedalSeen: boolean
   /** Sound was started on an earlier visit, so the page can say a click brings it back. */
   audioStarted: boolean
   /** Jam's own chart (P7-T10): its text, key, tempo, style and backing. */
@@ -78,6 +80,7 @@ export const DEFAULT_SETTINGS: Settings = {
   chordName: true,
   todayMinutes: 15,
   lastSolo: null,
+  pedalSeen: false,
   audioStarted: false,
   jamChart: DEFAULT_JAM_CHART,
   ramps: {},
@@ -258,6 +261,7 @@ export function parseSettings(raw: unknown): Settings {
     chordName: bool(v.chordName, d.chordName),
     todayMinutes: MINUTES.find((m) => m === v.todayMinutes) ?? d.todayMinutes,
     lastSolo: lastSolo(v.lastSolo),
+    pedalSeen: bool(v.pedalSeen, d.pedalSeen),
     audioStarted: bool(v.audioStarted, d.audioStarted),
     jamChart: jamChart(v.jamChart),
     ramps: ramps(v.ramps),

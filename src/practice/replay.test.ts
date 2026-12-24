@@ -47,6 +47,8 @@ interface PracticeDay {
   /** Reviews due that its drills left for another day, and how late the latest due one was, days. */
   waiting: number
   late: number
+  /** How late the latest due soloing exercise was as the day began, days. */
+  soloLate: number
 }
 
 interface Learner {
@@ -57,6 +59,8 @@ interface Learner {
   minutes?: 5 | 15 | 30
   /** Practice days replayed. */
   days?: number
+  /** A pedal is plugged in and has been pressed (P14-T4). */
+  pedal?: boolean
   /** A lick of their own choosing, rated from memory on the last three days. */
   lick?: string
 }
@@ -69,7 +73,7 @@ function replay(
   seed: number,
   every: number,
   black: number,
-  { stuck = false, never = [], minutes = 30, days = 30, lick }: Learner = {},
+  { stuck = false, never = [], minutes = 30, days = 30, pedal = false, lick }: Learner = {},
 ): PracticeDay[] {
   const rate = rater(mix, seed)
   const items = new Map<string, Item>()
@@ -102,14 +106,17 @@ function replay(
     const core = planSession(before, ratings.slice(-SESSION.window), now, null, [], false, places)
     const blocks = planToday({
       ...{ minutes, core, items: before, logs: recent, now, goals: logs },
-      ...{ grooves: GROOVES, licks: LICKS, lastSolo },
+      ...{ grooves: GROOVES, licks: LICKS, lastSolo, pedal },
     })
     const good = (id: string) => logs.some((l) => l.item === id && l.rating >= RATING.good)
     const met = FIRST_GOALS.every(good)
     const opened = core.drills.map((x) => x.item).filter((id) => !items.get(id)?.unlocked)
     const due = before.filter((i) => /^(geo|chord|scale|rn|ear):/.test(i.id) && i.card.dueAt <= now)
     const waiting = due.filter((i) => !core.drills.some((x) => x.item === i.id)).length
-    const late = Math.max(0, ...due.map((i) => (now.getTime() - i.card.dueAt.getTime()) / DAY))
+    const lateness = (i: Item) => (now.getTime() - i.card.dueAt.getTime()) / DAY
+    const late = Math.max(0, ...due.map(lateness))
+    const solos = before.filter((i) => i.id.startsWith('solo:') && i.id !== 'solo:answer')
+    const soloLate = Math.max(0, ...solos.map(lateness))
     for (const x of core.drills) play(x.item, now)
     for (const { opens: o, pillar, kind } of blocks) {
       if (kind === 'apply' && pillar === 'solo' && o.route === 'jam')
@@ -119,7 +126,7 @@ function replay(
       if (o.route === 'jam' && o.lick && !stuck) play(lickItem(o.lick, o.tonic), now)
       if (o.route === 'comp' && o.prog) play(progItem(o.prog, o.tonic), now) // its In time run
     }
-    return { items: before, opened, blocks, met, waiting, late }
+    return { items: before, opened, blocks, met, waiting, late, soloLate }
   })
 }
 
@@ -134,6 +141,8 @@ const soloOf = (d: PracticeDay) => {
   const o = d.blocks.find((b) => b.pillar === 'solo')?.opens
   return o?.route === 'jam' ? (o.exercise ?? o.lick) : null
 }
+/** The first groove's solo steps, in order (P13-T9, P14-T4). */
+const FIRST = ['three', 'slide', 'pocket-pickup', 'motif', 'third']
 const answers = (d: PracticeDay) =>
   d.blocks.some((b) => b.opens.route === 'jam' && b.opens.exercise === 'answer')
 
@@ -158,6 +167,9 @@ describe.each([
   ]
   const licks = replays({ lick: 'lick:stab-and-answer:D' }, [8, 9])
   const short = [...replays({ minutes: 15 }, [1]), ...replays({ minutes: 15, never: [third] }, [1])]
+
+  // P14-T4: with a pedal, Bend into it joins the first groove's
+  const footed = [...replays({ pedal: true }, [1]), ...replays({ pedal: true, stuck: true }, [1])]
 
   // P14-T5: 60 days, long enough for a pile to show
   const five = replays({ minutes: 5, days: 60 }, [1, 2])
@@ -227,12 +239,12 @@ describe.each([
   })
 
   it('still brings every exercise of the first set to a learner stuck on one of its goals', () => {
-    const first = ['three', 'pocket-pickup', 'motif', 'third']
     for (const days of never) {
       const solos = days.map(soloOf).filter(Boolean)
       expect(solos.filter((id, i) => id === solos[i - 1])).toEqual([])
-      // each comes back, a well-known one seldom
-      for (const id of first) expect(solos.filter((x) => x === id).length, id!).toBeGreaterThan(1)
+      expect(solos).toEqual(expect.arrayContaining(FIRST))
+      // and each again once it's due, though a goal never met is due every day
+      for (const { soloLate } of days) expect(soloLate).toBeLessThan(15)
     }
   })
 
@@ -256,16 +268,35 @@ describe.each([
 
   // P13-T9: a phrase and a rhythm in the first groove, however often a run is missed, and for a
   // learner whose phrase never gets to its rated pass
-  it('asks for a phrase and a rhythm in the first set, and the 3rds too within ten days', () => {
-    const first = ['three', 'pocket-pickup', 'motif', 'third']
-    for (const days of [...runs, ...stuck]) {
+  it('asks for a slide, a phrase and a rhythm in the first set, and the 3rds too within ten days', () => {
+    for (const days of [...runs, ...stuck, ...footed]) {
       const vamp = days.findIndex((d) => passed('electro-funk-vamp', d.items))
       const solos = days.map(soloOf)
       for (const [i, id] of solos.entries())
-        if (i < vamp || !days[i]!.met) expect(first).toContain(id)
-      expect(solos.slice(0, vamp)).toEqual(expect.arrayContaining(first.slice(0, 3)))
-      expect(solos.slice(0, 10)).toEqual(expect.arrayContaining(first))
+        if (i < vamp || !days[i]!.met) expect([...FIRST, 'bend']).toContain(id)
+      expect(solos.slice(0, vamp)).toEqual(expect.arrayContaining(FIRST.slice(0, 3)))
+      expect(solos.slice(0, 10)).toEqual(expect.arrayContaining(FIRST))
     }
+  })
+
+  // P14-T4
+  it('brings a slide in the first four days, however short they are', () => {
+    for (const days of [...runs, ...stuck, ...footed, ...short, ...five])
+      expect(days.slice(0, 4).map(soloOf)).toContain('slide')
+    // a day with one block gives solo every second one, so the 3rds come later there
+    for (const days of [...short, ...five])
+      expect(days.slice(0, 15).map(soloOf)).toEqual(expect.arrayContaining(FIRST))
+  })
+
+  it('asks for a bend after the 3rds, and only once a pedal has been seen', () => {
+    for (const days of footed) {
+      const solos = days.map(soloOf)
+      const at = solos.indexOf('bend')
+      expect(at).toBeGreaterThan(solos.indexOf('third'))
+      expect(at).toBeLessThan(14)
+    }
+    for (const days of [...runs, ...stuck, ...never, ...short, ...five])
+      expect(days.map(soloOf)).not.toContain('bend')
   })
 
   // P13-T3

@@ -83,7 +83,7 @@ The soloing exercises ask for music without playing any. Three-note solo says "m
 - The hand-over ("Now you: borrow its rhythm, choose your own notes.") takes the place of the exercise's own line and of the last verdict, until the next run starts; an example stopped before its first note doesn't show it. In a Today block Hear one stands beside Again, and Next stays.
 - Known limit: over Medium swing and Minor walk a pentatonic line holds a few notes a half step above a chord tone. They come only after both groove sets.
 
-### P14-T4: Slides and bends on the first groove
+### P14-T4: Slides and bends on the first groove [done 2026-12-23]
 **Depends on:** P14-T3, P14-T5. **Model:** Opus.
 
 Smooth, pitch-bent synth leads are what the learner came for (`PLAN.md`). Slide into it waits until after the first groove, and no exercise asks for a bend.
@@ -94,6 +94,18 @@ Smooth, pitch-bent synth leads are what the learner came for (`PLAN.md`). Slide 
 - `FIRST_GOALS` stays, so nobody's progress moves back.
 - **Automated:** the check, met and missed; the pedal's mode is given back after a finished, stopped and left run; the replay test's days.
 - **Ask:** "Try Bend into it: does it feel like the sound you want?"
+
+**Built:** `FIRST_SET` is now Three-note solo, Slide into it, Pocket pickup, Rhythm motif, Target the 3rd, then Bend into it; `src/practice/exercises.ts` checks the bend and `src/state/takes.ts` borrows the pedal for its runs.
+- **Days, in the replay test:** Slide into it comes on practice day 2 at 30 minutes a day, day 3 at 15 or 5. The steps already there still all come within ten at 30 minutes. What gave way is the short days, where solo gets every second block: Target the 3rd comes by day 15 there, not 11. It is one more step ahead of it, and moving the 3rds up instead put Rhythm motif as late as day 25. The first groove's two goals follow the 3rds, so they are met a few practice days later too.
+- **Bend into it is last,** after the 3rds (day 9 to 12 at 30 minutes, with a pedal), so it holds none of the first groove's goals up. From the second groove on it follows Slide into it.
+- **What counts:** a bend up that begins with the note or after it, goes all the way, and is held 100 ms (the default bend time) before the key lets go, in two phrases or more. A foot already down as the note starts isn't a bend into it.
+- **The run borrows two settings:** the pedal bends, and a bend goes to the next scale tone, so a full bend is always in the scale. A mode or amount picked during the run is the learner's and stays. Only the learner's own is ever saved, so a reload mid-run loses nothing.
+- **Leaving Jam stops the run,** unlike the other exercises, which play on under another view: the pedal would bend there.
+- **Takes didn't store a pedal's bend:** they stored the press, and not what it did, so nothing counted it and a replay in Sustain sustained. A pedal bend is now stored as a bend, in every take over a groove or a song. No format change; older takes stay as they are.
+- **The foot's line is the goal itself** ("Bend held notes up with the pedal."), as Hear one's hand-over takes the other line's place just before Start.
+- **The pedal is remembered** (`pedalSeen`, a new setting, no migration), as the visit's own flag forgets it on a reload and Today plans before the first press.
+- The two examples bend only from ♭3 and ♭7, or 2 and 5 over a major groove: the next note up is a whole tone away in every scale those grooves offer.
+- Known limit: with a bend time set slower than 100 ms, a bend can count a moment before it has arrived.
 
 ### P14-T5: Every day has music in it [done 2026-12-23]
 **Depends on:** nothing. **Model:** Opus.
