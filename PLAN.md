@@ -93,6 +93,7 @@ Phase 2's entries up to its close are in [`docs/decisions/phase-2.md`](docs/deci
 - 2026-12-23: **Critique round 4, Firefox.** The first groove after each load was scored 46 to 91 ms early there; fixed and re-checked on 7123a8f (P13-T13), so the ten days can run in either browser. [The critique](docs/design/critique-2026-12-23-round-4.md).
 - 2026-12-23: **A press made while sound is starting waits for it.** In Jam and Comp the Enter that starts sound still does only that; one more Enter while sound is starting is Play's, and plays once sound runs. Any new control that plays something and works with sound off asks `audio.hold` first (`docs/architecture.md`).
 - 2026-12-23: **The critique loop pauses after round 4** (a27072e). What it could check without the learner is checked, in both browsers. It resumes on a bug met while practising, or on the export after the ten days.
+- 2026-12-23: **The user wants unsupervised building and little testing for now.** Taste questions reach them as simple yes or no ones, after the Main Agent has answered them itself. [Round 5](docs/design/critique-2026-12-23-round-5.md) waits for their next loop, which decides whether the ten-day freeze stays.
 
 ---
 
