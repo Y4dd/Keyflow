@@ -36,14 +36,16 @@ import {
   tempoRange,
   useGrooveStore,
 } from '../state/groove.ts'
-import { lickById, licks, lickStep, stepLabel, useLickStore } from '../state/licks.ts'
+import { lickById, lickStep, stepLabel, useLickStore } from '../state/licks.ts'
 import { useRoute, useShellStore } from '../state/route.ts'
+import { nextStep, playIsStart } from '../state/step.ts'
 import { takes, useTakesStore } from '../state/takes.ts'
 import { today, useTodayStore } from '../state/today.ts'
 import { useDayStep, useExerciseStep } from './useDayStep.ts'
 import { EXERCISE, EXERCISES, exerciseFits } from '../practice/exercises.ts'
 import { STEP_NAMES, stepShape, type CompStep } from '../practice/comprun.ts'
 import { HelpTip } from './HelpTip.tsx'
+import { StepKeys } from './StepKeys.tsx'
 import { useLocked } from './useLocked.ts'
 import { jamLine } from './jamLine.ts'
 import { useViewStore, view } from '../state/view.ts'
@@ -432,6 +434,7 @@ export function Transport() {
     if (taken && f instanceof HTMLElement && f.matches('.transport-play, .transport-record'))
       f.blur()
   }, [taken])
+  const start = playIsStart(route ?? '') // the pedal's too (P14-T1)
   const lickPass = useLickStore((s) => s.passing)
   const locked = useLocked()
   const mode = shownGroove().key.mode
@@ -463,7 +466,7 @@ export function Transport() {
       if (e.key !== 'Enter' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return
       if (isTextEntry(e.target) || (e.target as Element).closest?.('a, button, summary')) return
       // With sound off, the press only starts it (attachAudioUnlock): Play comes next. One more
-      // while it starts is Play's, and what that is (takes.step) is known only once sound runs.
+      // while it starts is Play's, and what that is (nextStep) is known only once sound runs.
       const { status } = useAudioStore.getState()
       if (status !== 'running' && (status !== 'starting' || audio.woke(e))) return
       e.preventDefault()
@@ -471,11 +474,8 @@ export function Transport() {
     }
     const enter = () => {
       if (useShellStore.getState().drawer !== null) return // as in Practice: tuning a sound
-      const dayStep = today.enter(location.hash.slice(2)) // P7-T12, P13-T6
       if (useGrooveStore.getState().playing) groove.stop()
-      else if (dayStep) dayStep()
-      else if (lickStep()) licks.play()
-      else (takes.step() ?? groove.play)()
+      else (nextStep(location.hash.slice(2)) ?? groove.play)()
     }
     window.addEventListener('keydown', onKey)
     window.addEventListener('keydown', onEnter)
@@ -501,6 +501,7 @@ export function Transport() {
           running && !playing && !unread && !taken ? 'transport-play primary' : 'transport-play'
         }
         data-on={playing}
+        data-start={start || undefined}
         aria-keyshortcuts={taken ? undefined : 'Enter'}
         disabled={!running || (unread && !playing)}
         title={blocked ?? undefined}
@@ -508,7 +509,7 @@ export function Transport() {
       >
         <TransportIcon playing={playing} />
         {playing ? 'Stop' : 'Play'}
-        {!taken && <kbd aria-hidden="true">Enter</kbd>}
+        {!taken && (start && !playing ? <StepKeys /> : <kbd aria-hidden="true">Enter</kbd>)}
       </button>
       <button
         type="button"

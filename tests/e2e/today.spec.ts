@@ -942,7 +942,14 @@ test('an unscored block offers the next one in its mode, and the day can end the
   await expect(page.getByTestId('chord-along').getByTestId('day-block')).toHaveText(
     'Today, block 3 of 4',
   )
-  await play.click()
+  const pedalTap = () =>
+    page.evaluate(() =>
+      (window as DevWindow).__keyflow!.inject([
+        { kind: 'pedal', down: true },
+        { kind: 'pedal', down: false, at: 120 },
+      ]),
+    )
+  await pedalTap() // Play is the block's Start, so the pedal's too (P14-T1)
   await expect(play).toHaveAttribute('data-on', 'true')
   await expect(note).toHaveCount(0) // playing: what plays
   await play.click()
@@ -954,6 +961,12 @@ test('an unscored block offers the next one in its mode, and the day can end the
   await expect(next).toHaveClass(/primary/)
   await expect(play).not.toHaveClass(/primary/)
   await expect(page.locator('button.primary')).toHaveCount(1)
+  // playing freely there now, so the pedal is only a pedal: Next is Enter's alone (P14-T1)
+  await expect(next.locator('kbd')).toHaveText(['Enter'])
+  await pedalTap()
+  await page.waitForTimeout(150)
+  await expect(page).toHaveURL(/#\/comp$/)
+  await expect(play).toHaveAttribute('data-on', 'false')
   // the longest title a next block can have still leaves the place readable, in one line
   const fits = await page.evaluate(() => {
     const line = document.querySelector('.topbar-line')!

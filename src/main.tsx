@@ -11,6 +11,7 @@ import { computerKeyboard, laptopBend } from './state/input.ts'
 import { midi } from './state/midi.ts'
 import { startRoute } from './state/route.ts'
 import { startSettings } from './state/settings.ts'
+import { handlePedal } from './state/step.ts'
 import { compRun } from './state/comprun.ts'
 import { plays } from './state/plays.ts'
 import { takes } from './state/takes.ts'
@@ -25,6 +26,7 @@ inputBus.subscribe(audio.handle)
 inputBus.subscribe(drills.handle)
 inputBus.subscribe(compRun.handle)
 inputBus.subscribe(plays.handle)
+inputBus.subscribe(handlePedal)
 attachAudioUnlock(window)
 void startSettings().then(startRoute) // an empty hash waits for the saved settings
 void takes.load()

@@ -9,6 +9,7 @@
 import type { Grade } from 'ts-fsrs'
 import { create } from 'zustand'
 import { createHeldNotes } from '../analysis/recognize.ts'
+import { createPedalTap } from '../input/tap.ts'
 import type { InputEvent } from '../input/types.ts'
 import {
   createAttempt,
@@ -72,13 +73,6 @@ const BEAT_MS = 1000
  */
 const WHY_MS = 8000
 
-/**
- * A pedal pressed after the answer and lifted within this long, with every key up by the lift,
- * means Next. Judged at the lift, since a foot often lands before the last finger lifts (P2-T33).
- * shortcut: 600 ms is a guess (no real taps recorded); tune it from a dev-inspector fixture.
- */
-const TAP_MS = 600
-
 const CLOSED = {
   drill: null,
   done: false,
@@ -134,7 +128,7 @@ let sayNames = false
 // whether a try rated so brings the item back in its session (P11-T6); none outside a session
 let comesBack: ((rating: Grade) => boolean) | undefined
 let advance = 0 // the beat's timer
-let tapAt: number | null = null // when the pedal went down, once the answer was right
+const tap = createPedalTap(held) // fed only once the answer is right, so an earlier press is no tap
 // while Practice is hidden: the store as it was, and since when
 let paused: DrillState | null = null
 let pausedAt = 0
@@ -219,7 +213,7 @@ function end() {
   ear.stop()
   run++
   paused = null
-  tapAt = null
+  tap.reset()
 }
 
 export const drills = {
@@ -230,13 +224,7 @@ export const drills = {
     const s = useDrillStore.getState()
     if (s.done) {
       // input after the answer changes nothing, but a quick pedal tap moves on
-      if (e.kind === 'noteOn') tapAt = null // a note played under the pedal isn't a tap
-      if (e.kind === 'pedal') {
-        // after the lift, held notes are only keys down: the pedal no longer sustains any
-        if (e.down) tapAt = e.time
-        else if (tapAt !== null && e.time - tapAt <= TAP_MS && !held.notes().length)
-          return drills.next()
-      }
+      if (tap.ends(e)) return drills.next()
       sound()
       return arm() // a key down holds the beat; all up starts it again
     }
@@ -407,7 +395,7 @@ export const drills = {
   resume(): boolean {
     if (!paused) return false
     attempt!.pauseFor(performance.now() - pausedAt)
-    tapAt = null
+    tap.reset()
     if (paused.drill?.kind === 'ear' && !paused.done) prompt(paused.drill, 'resume')
     // a why left mid-chord (or before its chords) comes back on the asked chord's keys
     useDrillStore.setState(paused.why ? { ...paused, whyKeys: cueKeys?.[1] ?? null } : paused)

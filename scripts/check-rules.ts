@@ -25,6 +25,7 @@ export const PURE_PATHS = [
   'src/practice/',
   'src/input/midi/parse.ts',
   'src/input/sim/script.ts',
+  'src/input/tap.ts',
   'src/audio/voices.ts',
   'src/audio/zones.ts',
   'src/audio/curves.ts',

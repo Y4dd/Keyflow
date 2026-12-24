@@ -125,7 +125,7 @@ function onEnd(b: Block, end: ApplyEnd) {
 }
 
 /** Sound is on and nothing plays, records or replays. */
-const idle = () => {
+export const idle = () => {
   const t = useTakesStore.getState()
   return (
     !useGrooveStore.getState().playing &&

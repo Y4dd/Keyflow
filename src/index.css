@@ -1854,6 +1854,11 @@ kbd {
   margin: 0 0 0 -2px;
 }
 
+/* a Start names the pedal too (P14-T1): the room for it always, so the row holds still as it plays */
+.transport-play[data-start] {
+  min-width: 12.5em;
+}
+
 .transport-play[data-on='true'] {
   border-color: var(--bone);
   background: var(--bone);
@@ -2238,7 +2243,7 @@ select:disabled,
   display: flex;
   flex-direction: column;
   gap: 8px;
-  width: 400px; /* the longest titles the day gives, with Enter's key */
+  width: 456px; /* most titles the day gives whole, with Enter's key and the pedal's (P14-T1) */
 }
 
 .block-step[data-held] {

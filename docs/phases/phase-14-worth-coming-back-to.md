@@ -22,7 +22,7 @@ Every change answers to the user's three questions (2026-12-23):
 
 ## Tasks
 
-### P14-T1: The pedal goes again
+### P14-T1: The pedal goes again [done 2026-12-23]
 **Depends on:** nothing. **Model:** Opus.
 
 A pedal tap moves a drill on, but at Start, Again and Next in a solo, lick or comping block only Enter or a click works. A run lasts about 20 seconds, so a 14-minute block means reaching for the laptop dozens of times.
@@ -32,6 +32,16 @@ A pedal tap moves a drill on, but at Start, Again and Next in a solo, lick or co
 - Once a pedal has been seen, the yellow button says so beside Enter.
 - Hook in where Enter is decided (`src/ui/GroovePanel.tsx`'s key handler, `today.enter`, `takes.step`, `licks`), so the two can't disagree. P14-T3 is changing `src/ui/TakesPanel.tsx` at the same time: stay out of it if you can.
 - **Automated:** e2e through the simulated source: a tap starts a run, starts another at Again and goes on at Next, in Jam, Licks and Comp; a pedal held across a run's end does nothing at the lift; a tap with a key down, in free Jam, and during a run does nothing.
+
+**Built:** `src/state/step.ts` decides the step once: `nextStep`, which Enter's handler now calls, and `handlePedal`, which runs the same step on a tap. The tap rule moved out of `drills.ts` into `src/input/tap.ts` (pure, unit-tested in all three pedal modes), and the drills use it from there.
+- **What counts as showing:** the step must be there when the foot goes down and again at the lift. A take still saving and a lick pass still being graded (0.3 s) have none, and neither has an open sound or pedal drawer, where the pedal gets tried out.
+- **Stricter than a drill's tap in one way:** no key may be down when the foot goes down, either. A short bent or pedalled note between runs often ends key first, and would have started a run or left the block.
+- **An unscored practice block** (a jam on a swing-8 groove, or Comp on a groove's own chords): a tap presses its Play, which is its Start. The day's closing Free play jam is free Jam, so there it doesn't. Once it has counted, its Next in the top line is Enter's alone, because you're playing freely there and a dab of the pedal shouldn't change the screen. That button names no pedal.
+- **Three-note solo's question:** a tap skips it, as Enter does. Otherwise going again would mean 12 seconds' wait or the laptop.
+- **The pedal never stops anything,** and it can't start sound (browsers want a click or a key), so the button names it only while sound is on.
+- **The label:** `Pedal` beside `Enter`, from the first press of the visit. Again and Next went from 400 to 456px, so the pedal's key cuts no title that fitted before, and Comp's Play keeps the room for both keys.
+- **`TakesPanel.tsx`:** one line and its import, for Start's label.
+- **Left out:** the next block's button on Practice's end screen, once a day, is still Enter or a click.
 
 ### P14-T2: The band plays an arrangement
 **Depends on:** nothing. **Model:** Opus.

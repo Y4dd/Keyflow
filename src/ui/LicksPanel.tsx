@@ -20,6 +20,7 @@ import { useAudioStore } from '../state/audio.ts'
 import { RATING } from '../practice/grading.ts'
 import { BlockStep, DayPlace } from './DayNote.tsx'
 import { HelpTip } from './HelpTip.tsx'
+import { StepKeys } from './StepKeys.tsx'
 import { useDayStep } from './useDayStep.ts'
 import { BendIcon, SlideIcon, TrashIcon } from './icons.tsx'
 
@@ -329,7 +330,7 @@ export function LicksPanel() {
               }}
             >
               {stepLabel(ladder)}
-              {isStep && <kbd aria-hidden="true">Enter</kbd>}
+              {isStep && <StepKeys />}
             </button>
           )}
           {stage === 'memory' && (

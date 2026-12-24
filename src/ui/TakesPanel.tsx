@@ -1,4 +1,5 @@
 import { BlockStep, DayPlace } from './DayNote.tsx'
+import { StepKeys } from './StepKeys.tsx'
 import {
   useEffect,
   useId,
@@ -690,7 +691,7 @@ function StartExercise() {
         onClick={() => takes.record(true)}
       >
         Start {exercise.name}
-        {step && <kbd aria-hidden="true">Enter</kbd>}
+        {step && <StepKeys />}
       </button>
     )
   )

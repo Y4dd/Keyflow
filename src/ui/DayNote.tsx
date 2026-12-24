@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { today, useTodayStore } from '../state/today.ts'
+import { StepKeys } from './StepKeys.tsx'
 import { useReady, useSays } from './useDayStep.ts'
 
 /**
@@ -44,7 +45,7 @@ export function BlockStep({ route, again = 'Again' }: { route: 'jam' | 'comp'; a
       }}
     >
       <span className="day-note-next">{label}</span>
-      {step === is && <kbd aria-hidden="true">Enter</kbd>}
+      {step === is && <StepKeys />}
     </button>
   )
   return (
