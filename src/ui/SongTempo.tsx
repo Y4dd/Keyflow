@@ -1,8 +1,8 @@
 import { useRef, useState } from 'react'
 import { BPM_RANGE, songTempo, useSongTempoStore } from '../state/songTempo.ts'
 
-// The Song view's tempo line (P5-T4): the tempo heard in the song, which the user can type or tap,
-// and the grid lined up with the music: moved 10 ms at a time, and beat 1 moved a beat at a time.
+// The Song view's tempo line (P5-T4): the tempo heard in the song, offered as a guess to check
+// (P14-T9), which the user can type or tap, and the grid lined up with the music: moved 10 ms at a time, and beat 1 moved a beat at a time.
 // The waveform draws the grid and the loop snaps to it. The grid comes back with the same file
 // (songMemory.ts).
 
@@ -61,8 +61,8 @@ export function SongTempo() {
           {/* timed on the press, where the beat is; a key's click (detail 0) counts as one */}
           <button
             type="button"
-            onPointerDown={() => songTempo.tap()}
-            onClick={(e) => e.detail === 0 && songTempo.tap()}
+            onPointerDown={(e) => songTempo.tap(e.timeStamp)}
+            onClick={(e) => e.detail === 0 && songTempo.tap(e.timeStamp)}
           >
             Tap
           </button>
@@ -130,7 +130,11 @@ export function SongTempo() {
         </button>
       )}
       <p className="muted" aria-live="polite">
-        {taps.length > 0 && taps.length < 4 ? `Keep tapping: ${4 - taps.length} more.` : ''}
+        {taps.length > 0 && taps.length < 4
+          ? `Keep tapping: ${4 - taps.length} more.`
+          : grid === guess && !aligning
+            ? 'A guess: play the song and tap along to check it.'
+            : ''}
       </p>
     </div>
   )

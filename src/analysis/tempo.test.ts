@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { beatAt, beatTimes, estimateTempo, onsetEnvelope, tapTempo } from './tempo.ts'
+import {
+  beatAt,
+  beatTimes,
+  estimateTempo,
+  findBeat,
+  NEAR,
+  onsetEnvelope,
+  tapPlace,
+  tapTempo,
+} from './tempo.ts'
 
 const RATE = 44100
 
@@ -102,6 +111,107 @@ describe('estimateTempo', () => {
       expect(g.bpm).toBeLessThanOrEqual(180)
       expect(Number.isFinite(g.offset)).toBe(true)
     }
+  })
+})
+
+// P14-T9: the beat found again at a tempo the user gives, on songs whose first tempo is wrong
+describe('findBeat', () => {
+  type Hit = [step: number, level: number, wave: 'low' | 'noise' | 'mid']
+  /** A dotted-eighth riff over a backbeat: every third 16th, so 96 BPM reads as 128. */
+  const RIFF: Hit[] = [
+    ...[0, 3, 6].map((s): Hit => [s, 0.8, 'low']),
+    [10, 0.6, 'low'],
+    ...[4, 12].map((s): Hit => [s, 0.4, 'noise']),
+    ...[0, 3, 6, 9, 12].map((s): Hit => [s, 0.4, 'mid']),
+  ]
+  /** Chords stabbed between the beats, louder than the drums on them. */
+  const OFFBEATS: Hit[] = [
+    ...[0, 8].map((s): Hit => [s, 0.5, 'low']),
+    ...[4, 12].map((s): Hit => [s, 0.35, 'noise']),
+    ...[2, 6, 10, 14].map((s): Hit => [s, 0.5, 'mid']),
+    ...[2, 6, 10, 14].map((s): Hit => [s, 0.2, 'noise']),
+  ]
+  const RATE = 22050
+  const SECONDS = 90
+  /** A song of a one-bar pattern (16ths) from 0.37 s, its tempo wandering by `drift`; and its beats. */
+  function song(pattern: Hit[], bpm: number, drift = 0) {
+    const beats: number[] = []
+    for (let t = 0.37; t < SECONDS;) {
+      beats.push(t)
+      t += 60 / (bpm * (1 + drift * Math.sin((2 * Math.PI * t) / 40)))
+    }
+    const out = new Float32Array(SECONDS * RATE)
+    let seed = 7
+    const noise = () => ((seed = (seed * 16807) % 2147483647) / 2147483647 - 0.5) * 2
+    beats.forEach((beat, b) => {
+      const length = (beats[b + 1] ?? beat + 60 / bpm) - beat
+      for (const [step, level, wave] of pattern) {
+        if (Math.floor(step / 4) !== b % 4) continue
+        const start = Math.round((beat + ((step % 4) / 4) * length) * RATE)
+        for (let i = 0; i < 0.12 * RATE && start + i < out.length; i++)
+          out[start + i]! +=
+            level *
+            Math.exp(-i / (0.03 * RATE)) *
+            (wave === 'noise'
+              ? noise()
+              : Math.sin((2 * Math.PI * (wave === 'low' ? 60 : 330) * i) / RATE))
+      }
+    })
+    return { env: onsetEnvelope([out], RATE), beats }
+  }
+  /** The furthest any beat is from the grid's nearest, s. */
+  const worst = (g: { bpm: number; offset: number }, beats: number[]) =>
+    Math.max(...beats.map((t) => Math.abs(beatAt(g, t) - Math.round(beatAt(g, t))) * (60 / g.bpm)))
+
+  it('puts every beat right at the tempo typed or tapped, from a wrong first tempo', () => {
+    for (const [bpm, drift, within] of [
+      [96, 0, 0.015],
+      [104, 0.003, 0.05], // a player's drift: a beat slides 20 ms either way
+    ] as const) {
+      const { env, beats } = song(RIFF, bpm, drift)
+      const guess = estimateTempo(env, RATE)
+      expect(Math.abs(guess.bpm - bpm), `${bpm} BPM first read as ${guess.bpm}`).toBeGreaterThan(20)
+      const typed = findBeat(env, RATE, bpm)
+      expect(typed.bpm).toBe(bpm) // kept as typed
+      expect(worst(typed, beats), `${bpm} typed`).toBeLessThan(within)
+      // tapped a percent or two out, for a beat heard in the middle of the song, 40 ms late
+      const tap = { at: beats[70]! + 0.04, beat: 60 / bpm }
+      for (const off of [0.985, 1.01, 1.02]) {
+        const tapped = findBeat(env, RATE, bpm * off, NEAR, tap)
+        expect(worst(tapped, beats), `${bpm} tapped at ${off}`).toBeLessThan(within)
+      }
+    }
+  })
+
+  it('finds the beat the taps were on where the off-beats are louder', () => {
+    const { env, beats } = song(OFFBEATS, 96)
+    expect(worst(findBeat(env, RATE, 96, NEAR), beats)).toBeGreaterThan(0.25)
+    for (const late of [-0.05, 0, 0.12])
+      expect(
+        worst(findBeat(env, RATE, 96.5, NEAR, { at: beats[40]! + late, beat: 60 / 96 }), beats),
+      ).toBeLessThan(0.015)
+  })
+
+  it('leaves the song to pick between the taps’ beats at half their tempo', () => {
+    // eighths tapped on a 96 BPM song, the last of them between two beats
+    const { env, beats } = song(RIFF, 96)
+    const eighth = 30 / 96
+    for (const at of [beats[40]!, beats[40]! + eighth])
+      expect(worst(findBeat(env, RATE, 96, 0, { at, beat: eighth }), beats)).toBeLessThan(0.015)
+  })
+
+  it('keeps the tempo given where nothing sounds', () => {
+    expect(findBeat(new Float32Array(1000), RATE, 100, NEAR, { at: 2, beat: 0.6 })).toEqual({
+      bpm: 100,
+      offset: 0,
+    })
+  })
+})
+
+describe('tapPlace', () => {
+  it('is where the taps together put the last one, so one slip hardly moves it', () => {
+    expect(tapPlace([0, 500, 1000, 1500], 120)).toBeCloseTo(0, 9)
+    expect(tapPlace([0, 500, 1000, 1580], 120)).toBeCloseTo(-60, 9) // the last one 80 ms late
   })
 })
 

@@ -358,7 +358,7 @@ export function SongPanel() {
           <p className="muted" aria-live="polite">
             {status === 'error'
               ? `${name} couldn’t be read as audio. Try an MP3 or WAV file.`
-              : 'An MP3, WAV, M4A or OGG file. It stays on this computer: nothing is uploaded or saved.'}
+              : 'An MP3, WAV, M4A or OGG file. It stays on this computer. Open the same file again and its key, tempo, loop and chords come back.'}
           </p>
           {choose}
         </div>

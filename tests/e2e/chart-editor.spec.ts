@@ -120,7 +120,7 @@ test('the cells write the chart: accept, replace, split and apply to similar bar
   await expect(field).toHaveValue('')
   // the empty chart's one line names the quicker path, the guesses
   await expect(chart.locator('#song-chart-line')).toHaveText(
-    'Click a dashed guess to write it, or type the bar’s chord to replace it.',
+    'Sharper guesses first, then Use all, or click a guess to write it.',
   )
   expect((await page.locator('.chart-text').boundingBox())!.height).toBeLessThan(44)
 
@@ -209,6 +209,43 @@ test('the cells write the chart: accept, replace, split and apply to similar bar
   await expect(chart).toContainText(
     '2 bars from the grid’s first bar line, then again from the top.',
   )
+})
+
+// P14-T9: every guess at once, in one press, and back in one
+test('Use all writes every guess around the bars you wrote, and Undo takes them back', async ({
+  page,
+}) => {
+  const chart = await openChart(page)
+  const field = chart.getByRole('textbox', { name: 'Chords' })
+  const bar = chart.getByRole('textbox', { name: /^Bar \d+$/ })
+  const all = chart.locator('.chart-all')
+  // the steps in order: sharper guesses with their size, then Use all, then the bars
+  expect(
+    await page
+      .locator('.chart-cells > button')
+      .evaluateAll((b) => b.slice(0, 2).map((x) => x.textContent)),
+  ).toEqual(['Sharper guesses (18 MB)', 'Use all'])
+  const left = () => cell(page, 1).evaluate((c) => c.getBoundingClientRect().left)
+  const before = await left()
+
+  await field.fill('| | Dm7 |')
+  await all.click()
+  await expect(field).toHaveValue('| C | Dm7 | F | G | C | Am | F | G |')
+  await expect(page.locator('.chart-cell[data-written="true"]')).toHaveCount(8)
+  await expect(chart).toContainText('8 bars from the grid’s first bar line')
+  await expect(all).toHaveText('Undo')
+  expect(await left()).toBe(before) // nothing moves
+  await all.click()
+  await expect(field).toHaveValue('| | Dm7 |')
+  await expect(all).toHaveText('Use all')
+
+  // an edit after it is the learner's: no Undo to lose it with, and nothing left to use
+  await all.click()
+  await bar.fill('Cmaj7')
+  await bar.press('Enter')
+  await expect(field).toHaveValue('| Cmaj7 | Dm7 | F | G | C | Am | F | G |')
+  await expect(all).toHaveText('Use all')
+  await expect(all).toBeDisabled()
 })
 
 test('the editor sits between the waveform and the controls, and keeps the waveform', async ({

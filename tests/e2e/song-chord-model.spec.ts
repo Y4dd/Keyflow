@@ -70,9 +70,11 @@ test('the editor asks for the chord model, loaded then from our own site, and sh
   )
 
   // the ask, in the Chords editor
+  await page.getByRole('combobox', { name: 'Another key' }).selectOption({ label: 'A minor' })
   await page.getByTestId('song-chart').locator('summary').click()
   const ask = page.getByRole('button', { name: 'Sharper guesses' })
   // its cost as Pages sends it, gzipped (P9-T9)
+  await expect(ask).toHaveText('Sharper guesses (18 MB)')
   await expect(ask).toHaveAttribute('title', /an 18 MB download the first time/)
   // the cells keep their width through every state of the ask
   const width = () =>
@@ -81,6 +83,13 @@ test('the editor asks for the chord model, loaded then from our own site, and sh
       .first()
       .evaluate((c) => c.getBoundingClientRect().width)
   const wide = await width()
+  // Use all before the model has answered, around a bar the user wrote (P14-T9)
+  const field = page.getByRole('textbox', { name: 'Chords' })
+  const all = page.locator('.chart-all')
+  await field.fill('| | G7 |')
+  await all.click()
+  const used = await field.inputValue()
+  await expect(all).toHaveText('Undo')
   await ask.click()
   await expect(page.getByRole('button', { name: 'Listening…' })).toBeDisabled()
   expect(await width()).toBe(wide)
@@ -93,10 +102,17 @@ test('the editor asks for the chord model, loaded then from our own site, and sh
   expect((await page.locator('.chart-text').boundingBox())!.height).toBeLessThan(44)
   await expect.poll(() => dev(page), { timeout: 90_000 }).toBe('done')
   await expect(ask).toBeHidden()
-  await expect(line).toHaveText('The chord model’s guesses are in the cells.')
+  await expect(line).toHaveText(
+    'The chord model’s guesses are in. Use all keeps the bars you wrote.',
+  )
+  // its guesses take the place of the ones Use all wrote, not of the user's bar; and back
+  await all.click()
+  await expect(field).not.toHaveValue(used)
+  await expect(field).toHaveValue(/^\| [^|]+ \| G7 \| [^|]+ \|/)
+  await all.click()
+  await expect(field).toHaveValue('| | G7 |')
   await expect(page.locator('.chart-model')).toHaveText('The model’s guesses')
   expect(await width()).toBe(wide)
-  const field = page.getByRole('textbox', { name: 'Chords' })
   await field.fill('| Am |')
   await expect(line).not.toContainText('chord model')
   await field.fill('')
@@ -127,6 +143,42 @@ test('the editor asks for the chord model, loaded then from our own site, and sh
   )
 })
 
+// P14-T9: bar 3 is an E to both, so its sharper guess changes nothing
+test('with nothing for the sharper guesses to change, Use all still undoes and isn’t offered', async ({
+  page,
+}) => {
+  test.setTimeout(120_000)
+  await loadSong(page)
+  await page.getByRole('combobox', { name: 'Another key' }).selectOption({ label: 'A minor' })
+  await page.getByTestId('song-chart').locator('summary').click()
+  const field = page.getByRole('textbox', { name: 'Chords' })
+  const all = page.locator('.chart-all')
+  const line = page.locator('#song-chart-line')
+  const mine = '| Am | G7 |  | C | C | C | C | C | C |'
+  await field.fill(mine)
+  await all.click()
+  await page.getByRole('button', { name: 'Sharper guesses' }).click()
+  await expect.poll(() => dev(page), { timeout: 90_000 }).toBe('done')
+  await expect(field).toHaveValue(mine.replace('|  |', '| E |'))
+  await expect(all).toHaveText('Undo')
+  await all.click()
+  await expect(field).toHaveValue(mine)
+
+  // every bar written by hand: the line doesn't send the learner to a button that's off
+  await page.getByTestId('song-chart').locator('summary').click()
+  await page
+    .getByTestId('song-file')
+    .setInputFiles({ name: 'again.wav', mimeType: 'audio/wav', buffer: synthetic() })
+  await page.waitForFunction(() => (window as DevWindow).__keyflow!.chords() !== null)
+  await page.getByRole('combobox', { name: 'Another key' }).selectOption({ label: 'A minor' })
+  await page.getByTestId('song-chart').locator('summary').click()
+  await field.fill(mine.replace('|  |', '| C |'))
+  await page.getByRole('button', { name: 'Sharper guesses' }).click()
+  await expect.poll(() => dev(page), { timeout: 90_000 }).toBe('done')
+  await expect(line).toHaveText('The chord model’s guesses are in.')
+  await expect(all).toBeDisabled()
+})
+
 test('without the model, the in-house suggestions stand', async ({ page }) => {
   test.setTimeout(60_000)
   await page.route(MODEL, (r) => r.abort())
@@ -143,7 +195,7 @@ test('without the model, the in-house suggestions stand', async ({ page }) => {
   const wide = await width()
   await page.getByRole('button', { name: 'Sharper guesses' }).click()
   await expect.poll(() => dev(page), { timeout: 30_000 }).toBe('error')
-  await expect(page.getByRole('button', { name: 'Sharper guesses: try again' })).toBeEnabled()
+  await expect(page.getByRole('button', { name: 'Sharper guesses again' })).toBeEnabled()
   expect(await width()).toBe(wide) // the longest label fits the ask's width
   await expect(page.locator('#song-chart-line')).toHaveText(
     'The chord model couldn’t run, so these guesses stay; Sharper guesses tries again.',

@@ -61,6 +61,12 @@ export function writeBar(text: string, i: number, bar: string): string {
   return `| ${bars.join(' | ')} |`
 }
 
+/** The chart text with each guess (a bar's text) in its bar, where nothing is written yet: Use all (P14-T9). */
+export function fillBars(text: string, guesses: readonly (string | null)[]): string {
+  const written = writtenBars(text)
+  return guesses.reduce<string>((t, g, i) => (g && !written[i] ? writeBar(t, i, g) : t), text)
+}
+
 /** The bars the suggester heard as repeats of `bar` (the same `repeatOf`) that aren't written yet. */
 export const similarBars = (
   repeatOf: readonly number[],

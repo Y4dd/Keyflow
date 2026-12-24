@@ -3,6 +3,7 @@ import { barsOf, chartOf, pentatonicOf } from '../grooves/chart.ts'
 import {
   barHear,
   barText,
+  fillBars,
   similarBars,
   symbolOf,
   writeBar,
@@ -125,7 +126,18 @@ const barList = (bars: number[]) => {
 const NUMERAL = /^[b#]*[IViv]/
 
 /** The bar cells and the selected bar's edits (P9-T2), over the waveform while the panel is open. */
-function ChartCells({ open }: { open: boolean }) {
+/** What Use all wrote (P14-T9), and whether from the chord model's guesses. */
+type Used = { before: string; after: string; sharp: boolean } | null
+
+function ChartCells({
+  open,
+  used,
+  setUsed,
+}: {
+  open: boolean
+  used: Used
+  setUsed: (u: Used) => void
+}) {
   const text = useSongChartStore((s) => s.text)
   const key = useSongKeyStore((s) => s.confirmed)
   const grid = useSongTempoStore((s) => s.grid)
@@ -144,6 +156,11 @@ function ChartCells({ open }: { open: boolean }) {
     text: string
     after: string
   } | null>(null)
+  const sharp = model === 'done'
+  // one press takes it back while the text is as it left it; sharper guesses that come after it
+  // are used in place of the ones it wrote
+  const last = used?.after === text ? used : null
+  const base = last?.before ?? text
   const input = useRef<HTMLInputElement>(null)
 
   const suggestions = chordSuggestions()
@@ -207,6 +224,19 @@ function ChartCells({ open }: { open: boolean }) {
       : []
     setOffer(to.length ? { bar: b, to, text: bar, after: next } : null)
   }
+  const all = Array.from({ length: count }, (_, b) => {
+    const g = guess(b)
+    return g && barText(g.segments)
+  })
+  const filled = fillBars(base, all)
+  // sharper guesses that are all the same leave nothing to replace, only to take back
+  const undo = last !== null && (last.sharp === sharp || filled === text)
+  const fillOrUndo = () => {
+    const after = undo ? base : filled
+    setUsed(undo ? null : { before: base, after, sharp })
+    songChart.set(after)
+    setTyped('')
+  }
   const go = (b: number) => {
     select(Math.min(Math.max(b, 0), Math.max(0, count - 1)))
     setTyped('')
@@ -263,6 +293,46 @@ function ChartCells({ open }: { open: boolean }) {
   return (
     <>
       <div className="chart-cells" data-testid="chart-cells" data-status={status}>
+        {/* in the order to take them (P14-T9): the chord model (P9-T4), asked for with its size, never
+            loaded unasked; Use all; then bar by bar. Once the model has answered, its slot says
+            whose the guesses are, so the cells keep their width */}
+        {suggestions && model !== 'done' ? (
+          <button
+            type="button"
+            className="chart-model"
+            disabled={model === 'loading'}
+            aria-busy={model === 'loading'}
+            title={
+              model === 'error'
+                ? 'The chord model couldn’t run, so these guesses stay. Press to try again.'
+                : 'Listens to the whole song with a chord model: an 18 MB download the first time, then about 10 seconds a song. Its guesses replace these.'
+            }
+            onClick={songChordModel.request}
+          >
+            {model === 'loading'
+              ? 'Listening…'
+              : model === 'error'
+                ? 'Sharper guesses again'
+                : 'Sharper guesses (18 MB)'}
+          </button>
+        ) : (
+          model === 'done' && <span className="chart-model muted">The model’s guesses</span>
+        )}
+        {suggestions && (
+          <button
+            type="button"
+            className="chart-all"
+            disabled={!undo && filled === text}
+            title={
+              undo
+                ? 'Takes back every guess Use all wrote.'
+                : 'Writes every guess into the chart. The bars you wrote stay.'
+            }
+            onClick={fillOrUndo}
+          >
+            {undo ? 'Undo' : 'Use all'}
+          </button>
+        )}
         <button
           type="button"
           className="chart-page"
@@ -321,30 +391,6 @@ function ChartCells({ open }: { open: boolean }) {
         >
           ›
         </button>
-        {/* the chord model (P9-T4): asked for, never loaded unasked; once it has answered, its slot
-            says whose the guesses are, so the cells keep their width */}
-        {suggestions && model !== 'done' ? (
-          <button
-            type="button"
-            className="chart-model"
-            disabled={model === 'loading'}
-            aria-busy={model === 'loading'}
-            title={
-              model === 'error'
-                ? 'The chord model couldn’t run, so these guesses stay. Press to try again.'
-                : 'Listens to the whole song with a chord model: an 18 MB download the first time, then about 10 seconds a song. Its guesses replace these.'
-            }
-            onClick={songChordModel.request}
-          >
-            {model === 'loading'
-              ? 'Listening…'
-              : model === 'error'
-                ? 'Sharper guesses: try again'
-                : 'Sharper guesses'}
-          </button>
-        ) : (
-          model === 'done' && <span className="chart-model muted">The model’s guesses</span>
-        )}
       </div>
       <div className="chart-edit">
         <label htmlFor="chart-bar-input">Bar {bar + 1}</label>
@@ -438,7 +484,7 @@ function ChartCells({ open }: { open: boolean }) {
  *  sends them, gzipped. */
 const MODEL_LINE = {
   loading: 'The chord model is listening, about 10 s (an 18 MB download the first time).',
-  done: 'The chord model’s guesses are in the cells.',
+  done: 'The chord model’s guesses are in.',
   error: 'The chord model couldn’t run, so these guesses stay; Sharper guesses tries again.',
 }
 
@@ -480,9 +526,16 @@ export function SongChart() {
     seen.current = model
     setModelAt(useSongChartStore.getState().text)
   }, [model])
-  const news = model !== 'idle' && modelAt === text ? MODEL_LINE[model] : null
   useSongChordsStore((s) => s.frames) // the empty chart's line names the guesses once they're in
-  const guessed = chordSuggestions() !== null
+  const guesses = chordSuggestions()
+  const guessed = guesses !== null
+  const [used, setUsed] = useState<Used>(null)
+  const written = writtenBars(text)
+  const left = used?.after === text || guesses?.some((_, b) => !written[b])
+  const news =
+    model !== 'idle' && modelAt === text
+      ? MODEL_LINE[model] + (model === 'done' && left ? ' Use all keeps the bars you wrote.' : '')
+      : null
   const { bars, problems } = songChart.read()
   const bad = problems.findIndex((p) => p !== null)
   const songBars = grid ? Math.ceil(((duration - grid.offset) * grid.bpm) / 60 / BEATS_PER_BAR) : 0
@@ -491,7 +544,9 @@ export function SongChart() {
     bars === 0
       ? (news ??
         (guessed
-          ? 'Click a dashed guess to write it, or type the bar’s chord to replace it.'
+          ? model === 'idle'
+            ? 'Sharper guesses first, then Use all, or click a guess to write it.'
+            : 'Use all writes every guess, or click one to write it.'
           : 'Type the chords bar by bar, a | between bars.'))
       : !key
         ? 'Close this and confirm the key first: the chords are read in it.'
@@ -513,7 +568,7 @@ export function SongChart() {
     >
       <summary>Chords</summary>
       <div className="song-chart-body">
-        <ChartCells open={open} />
+        <ChartCells open={open} used={used} setUsed={setUsed} />
         <div className="chart-text">
           {/* the Chords pill under it names it */}
           <label className="visually-hidden" htmlFor="song-chart-text">

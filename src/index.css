@@ -3782,16 +3782,21 @@ button kbd {
   margin-left: auto;
 }
 
-/* the chord model's ask ends the cells' row, whose cells give it the room; one line always, and
-   as wide in every state (its longest label, "Sharper guesses: try again"), so the cells never
-   move when it changes or answers */
-.chart-model {
+/* the chord model's ask and Use all lead the cells' row (P14-T9), whose cells give them the room;
+   one line always, and as wide in every state (the longest label, "Sharper guesses (18 MB)", and
+   Undo as wide as Use all), so the cells never move when they change */
+.chart-model,
+.chart-all {
   flex: none;
   box-sizing: border-box;
-  min-width: 15em;
+  min-width: 14em;
   align-self: center;
   white-space: nowrap;
   text-align: center;
+}
+
+.chart-all {
+  min-width: 6em;
 }
 
 .song-chart textarea {

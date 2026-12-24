@@ -7,6 +7,7 @@ import {
   addBar,
   barHear,
   barText,
+  fillBars,
   JAZZ_CHORDS,
   similarBars,
   symbolOf,
@@ -84,6 +85,17 @@ describe('writeBar', () => {
 
   it('reads a chart over several lines as one', () =>
     expect(writeBar('| C | F |\n| G | C |', 2, 'Am')).toBe('| C | F | Am | C |'))
+})
+
+describe('fillBars', () => {
+  it('writes each guess where nothing is written, and keeps the bars that are (P14-T9)', () => {
+    const guesses = ['Fm7', 'Bb7', null, 'Cm7 F7']
+    expect(fillBars('', guesses)).toBe('| Fm7 | Bb7 |  | Cm7 F7 |')
+    expect(fillBars('| C |  | % |', guesses)).toBe('| C | Bb7 | % | Cm7 F7 |')
+    // longer than the song, or nothing left to guess: as it was, spacing and all
+    expect(fillBars('|C|F|G|C|Am|', guesses)).toBe('|C|F|G|C|Am|')
+    expect(fillBars('|C|', [])).toBe('|C|')
+  })
 })
 
 describe('similarBars', () => {

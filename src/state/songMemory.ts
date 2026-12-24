@@ -61,7 +61,7 @@ function save() {
   pending = {
     id: current.id,
     key: useSongKeyStore.getState().confirmed,
-    // the app's own grid isn't kept: the song is read again on opening, and Half places bar 1 again
+    // the app's own grid isn't kept: the song is read again on opening
     grid: songTempo.own() ? null : useSongTempoStore.getState().grid,
     loop: useSongStore.getState().loop,
     chart: useSongChartStore.getState().text,

@@ -87,6 +87,9 @@ test('a song plays, slows without changing pitch, seeks, and stops when you leav
 }) => {
   await open(page)
   await expect(page.getByTestId('song')).toContainText('Drop a song you own here')
+  await expect(page.getByTestId('song')).toContainText(
+    'Open the same file again and its key, tempo, loop and chords come back.',
+  )
   await load(page, 'tone.mp3')
   await expect(page.getByTestId('song')).toHaveAttribute('data-status', 'ready')
   await expect(page.locator('.song-name')).toHaveText('tone') // shown without its extension
@@ -357,10 +360,21 @@ test('the tempo is heard, typed or tapped, the grid lined up, and a loop snaps t
     expect(Math.abs(beats - Math.round(beats)), `${t} s is on a beat`).toBeLessThan(1e-6)
   }
 
-  // typed: the downbeat stays; the nudges move the grid 10 ms and beat 1 a beat
+  // the first line about it offers it as a guess, until it's changed (P14-T9)
+  const ask = 'A guess: play the song and tap along to check it.'
+  await expect(tempo).toContainText(ask)
+  await expectViewFitsEverywhere(page, 'with the tempo as a guess')
+  // typed: the beat found again there, so back at the song's own tempo it's on the clicks; the
+  // nudges move the grid 10 ms and beat 1 a beat
+  await field.fill('100')
+  const again = (await info(page))!.grid!
+  expect(again.bpm).toBe(100)
+  expect(Math.abs(again.offset - 0.4)).toBeLessThan(0.0125)
   await field.fill('96')
   await field.press('Enter')
-  expect((await info(page))!.grid).toEqual({ bpm: 96, offset: heard.offset })
+  await expect(tempo).not.toContainText(ask)
+  const typed = (await info(page))!.grid!
+  expect(typed.bpm).toBe(96)
   // the fine corrections stay folded until asked for (the P5-T7 audit)
   const align = tempo.getByRole('button', { name: 'Line up the grid' })
   await expect(align).toHaveAttribute('aria-expanded', 'false')
@@ -373,9 +387,14 @@ test('the tempo is heard, typed or tapped, the grid lined up, and a loop snaps t
   await page.keyboard.press('Tab')
   await expect(tempo.getByRole('button', { name: 'Grid 10 ms earlier' })).toBeFocused()
   await tempo.getByRole('button', { name: 'Grid 10 ms earlier' }).click()
-  expect((await info(page))!.grid!.offset).toBeCloseTo(heard.offset - 0.01, 6)
+  // within its bar of 2.5 s
+  const inBar = (t: number) => ((t % 2.5) + 2.5) % 2.5
+  expect(inBar((await info(page))!.grid!.offset)).toBeCloseTo(inBar(typed.offset - 0.01), 6)
   await tempo.getByRole('button', { name: 'Beat 1 a beat later' }).click()
-  expect((await info(page))!.grid!.offset).toBeCloseTo(heard.offset - 0.01 + 60 / 96, 6)
+  expect(inBar((await info(page))!.grid!.offset)).toBeCloseTo(
+    inBar(typed.offset - 0.01 + 60 / 96),
+    6,
+  )
   await tempo.getByRole('button', { name: 'Back to 100.0' }).click()
   expect((await info(page))!.grid).toEqual(heard)
   await expect(tempo.getByRole('button', { name: /^Back to/ })).toHaveCount(0)
@@ -412,12 +431,70 @@ test('the tempo is heard, typed or tapped, the grid lined up, and a loop snaps t
   const gaps = taps.slice(1).map((t, i) => t - taps[i]!)
   const median = [...gaps].sort((a, b) => a - b)[1]!
   expect(Math.min(...gaps)).toBeGreaterThanOrEqual(490)
+  // near the hand's tempo, where the song fits best
   const tapped = (await info(page))!.grid!.bpm
-  expect(Math.abs(tapped - 60000 / median)).toBeLessThan(0.5)
+  expect(Math.abs(tapped - 60000 / median)).toBeLessThan((0.035 * 60000) / median)
   await expect(field).toHaveValue(tapped.toFixed(1)) // the field shows it (P5-T4's step 2)
   await expectViewFitsEverywhere(page, 'with the tempo line')
   await align.click()
   await expectViewFitsEverywhere(page, 'with the grid’s fixes and Back to')
+})
+
+// P14-T9: a riff of dotted eighths at 96 BPM reads as 128, its beats out of place. Tapping along
+// puts the tempo and every beat right, and the same file opens on that grid again.
+test('a tempo heard wrong is put right by tapping along, and remembered', async ({ page }) => {
+  const [bpm, first, seconds, rate] = [96, 0.37, 40, 22050]
+  const samples = new Float32Array(seconds * rate)
+  const hit = (sixteenth: number, level: number, hz: number) => {
+    const start = Math.round((first + (sixteenth * 15) / bpm) * rate)
+    for (let i = 0; i < 0.12 * rate && start + i < samples.length; i++)
+      samples[start + i]! +=
+        level * Math.exp(-i / (0.03 * rate)) * Math.sin((2 * Math.PI * hz * i) / rate)
+  }
+  for (let bar = 0; first + (bar * 240) / bpm < seconds; bar++) {
+    for (const s of [0, 3, 6]) hit(bar * 16 + s, 0.5, 60)
+    hit(bar * 16 + 10, 0.35, 60)
+    for (const s of [0, 3, 6, 9, 12]) hit(bar * 16 + s, 0.25, 330)
+    for (const s of [4, 12]) hit(bar * 16 + s, 0.25, 1500)
+  }
+  const file = { name: 'riff.wav', mimeType: 'audio/wav', buffer: wavOf(samples, rate) }
+  await open(page)
+  await page.getByTestId('song-file').setInputFiles(file)
+  const tempo = page.getByTestId('song-tempo')
+  await expect(tempo).toContainText('A guess: play the song and tap along to check it.')
+  expect(Math.abs((await info(page))!.grid!.bpm - bpm)).toBeGreaterThan(20)
+
+  await page.getByRole('button', { name: 'Play' }).click()
+  await expect.poll(async () => (await info(page))!.time).toBeGreaterThan(0.2)
+  // eight taps on the beat, by the song's own clock
+  await page.evaluate(
+    async ([beat, start]) => {
+      const tap = [...document.querySelectorAll('.song-tempo button')].find(
+        (b) => b.textContent === 'Tap',
+      )!
+      const time = () => (window as DevWindow).__keyflow!.song()!.time
+      let next = Math.ceil((time() - start!) / beat!) + 1
+      for (let i = 0; i < 8; i++, next++) {
+        while (time() < start! + next * beat!) await new Promise((r) => setTimeout(r, 2))
+        tap.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
+      }
+    },
+    [60 / bpm, first],
+  )
+  await page.getByRole('button', { name: 'Pause' }).click()
+  const grid = (await info(page))!.grid!
+  expect(Math.abs(grid.bpm - bpm)).toBeLessThan(0.1)
+  for (const beat of [0, 30, 60]) {
+    const at = ((first + (beat * 60) / bpm - grid.offset) * grid.bpm) / 60
+    expect(Math.abs(at - Math.round(at)) * (60 / bpm), `beat ${beat}`).toBeLessThan(0.02)
+  }
+  await expect(tempo).not.toContainText('A guess')
+  await expect.poll(async () => (await storedSongs(page))[0]?.grid).toEqual(grid)
+
+  await page.reload()
+  await open(page)
+  await page.getByTestId('song-file').setInputFiles(file)
+  await expect.poll(async () => (await info(page))?.grid).toEqual(grid)
 })
 
 // The chord chart (P5-T5): typed bar by bar, read in the confirmed key from the grid's first bar

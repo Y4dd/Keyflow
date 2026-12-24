@@ -86,29 +86,53 @@ export function estimateTempo(env: Float32Array, rate: number): BeatGrid {
   const half = Math.round(lag / 2)
   if (half >= minLag && Math.max(acf[half - 1]!, acf[half]!, acf[half + 1]!) > HALF * acf[lag]!)
     lag = lag / 2
-  // the exact tempo and phase: fold the envelope at each tempo near the lag's (it is a whole
-  // number of hops, so up to 3% off) and keep the sharpest beat; then again in steps small
-  // enough that the last beat of the song drifts under a hop
-  let grid: BeatGrid = { bpm: Math.min(MAX_BPM, Math.max(MIN_BPM, 60 / (lag * hopS))), offset: 0 }
-  best = -Infinity
+  // the lag is a whole number of hops, so up to 3% off
+  return findBeat(env, rate, Math.min(MAX_BPM, Math.max(MIN_BPM, 60 / (lag * hopS))), NEAR)
+}
+
+/** How far a tempo read off the lag, or tapped, can be from the song's, as a share of it. */
+export const NEAR = 0.03
+
+/**
+ * Where the beats fall at a tempo (P14-T9), and with `spread` the exact tempo within that share of
+ * it: the envelope folded at each tempo, keeping the sharpest beat, then again in steps small
+ * enough that the last beat of the song drifts under a hop. `tap` is where the user heard a beat
+ * (song s) and how far apart theirs were: the one found is within a quarter beat of one of theirs,
+ * so loud off-beats can't pass for the beat, and at half their tempo the song picks between them.
+ */
+export function findBeat(
+  env: Float32Array,
+  rate: number,
+  bpm: number,
+  spread = 0,
+  tap: { at: number; beat: number } | null = null,
+): BeatGrid {
+  const hopS = hopOf(rate) / rate
+  const n = env.length
+  let grid: BeatGrid = { bpm, offset: 0 }
+  let best = 0 // silence keeps the tempo given
   const search = (lo: number, hi: number, step: number) => {
     for (let bpm = lo; bpm <= hi; bpm += step) {
       const period = 60 / bpm
       const bins = Math.max(1, Math.round(period / hopS))
       const sum = new Float64Array(bins)
       const count = new Float64Array(bins)
+      const theirs = tap && period / Math.max(1, Math.round(period / tap.beat))
       for (let i = 0; i < n; i++) {
         const b = Math.round(((i * hopS) % period) / hopS) % bins
         sum[b]! += env[i]!
         count[b]!++
       }
       for (let b = 0; b < bins; b++) {
+        const beats = tap && theirs ? (tap.at - b * hopS) / theirs : 0
+        if (Math.abs(beats - Math.round(beats)) > 1 / 4) continue
         const score = count[b] ? sum[b]! / count[b]! : 0
         if (score > best) [best, grid] = [score, { bpm, offset: b * hopS }]
       }
     }
   }
-  search(grid.bpm * 0.97, grid.bpm * 1.03, 0.05)
+  search(bpm * (1 - spread), bpm * (1 + spread), 0.05)
+  if (!spread) return grid
   const fine = Math.max(0.001, (grid.bpm * grid.bpm * hopS) / (60 * Math.max(1, n * hopS)))
   search(grid.bpm - 0.05, grid.bpm + 0.05, fine)
   return grid
@@ -127,6 +151,13 @@ export function tapTempo(taps: readonly number[]): number | null {
   const mid = gaps.length / 2
   const median = gaps.length % 2 ? gaps[Math.floor(mid)]! : (gaps[mid - 1]! + gaps[mid]!) / 2
   return Math.round(600000 / median) / 10
+}
+
+/** How far (ms) from the last tap the taps together put its beat, at the tempo they give. */
+export function tapPlace(taps: readonly number[], bpm: number): number {
+  const last = taps.length - 1
+  const at = taps.map((t, i) => t + ((last - i) * 60_000) / bpm - taps[last]!)
+  return at.reduce((a, b) => a + b, 0) / taps.length
 }
 
 /** Beats from the downbeat at `t` s: 0 on it, negative before it. */
