@@ -17,7 +17,7 @@ Every change answers to the user's three questions (2026-12-23):
 - **A critique after each wave,** by someone who didn't build it, against the three questions. What it finds becomes the next tasks here, or goes to `docs/backlog.md`.
 
 ## Out of scope
-- New grooves, sounds, screens or song features; a change to the theme.
+- New grooves, sounds or screens; a change to the theme. (Song’s two tasks were added 2026-12-23, from [its critique](../design/critique-2026-12-23-song.md).)
 - Removing Song: the user will play over their own songs (2026-12-23).
 
 ## Tasks
@@ -94,8 +94,30 @@ Nothing on screen says when to listen and when to play, and a run with no notes 
 - The reply separates its degrees ("5, then ♭3").
 - **Automated:** the words change on the bar; a silent run's line; no stale advice.
 
-### P14-T8: Design round
-**Depends on:** P14-T1 to T7. **Model:** Opus.
+### P14-T8: Pick the key and play over the song
+**Depends on:** nothing. **Model:** Opus.
+
+The user will play over their own songs. Once they confirm the key, Song says "Playing in G minor." and the keys stay dark; help needs a chord chart, which takes 60 to 80 presses.
+- **A key is enough.** With a key confirmed and no chart, the keys show that key's pentatonic for the whole song, with the help the learner chose for the keys, as if the chart were its home chord. The line names the scale ("Solo in G minor pentatonic."). A chart still takes over where it has a chord.
+- **Opening bars can be empty.** A chart that starts at bar 5 is fine: before its first chord the keys show the key's scale. This lets the learner write only the section they loop.
+- **Enter plays and pauses the song** wherever the focus is, as in Jam, except in a field that uses it.
+- **Record goes round the loop.** It starts at the loop's start and keeps going until Save take, instead of stopping after one pass.
+- **Automated:** the keys' harmony with a key and no chart, with a chart, and before its first chord; charts saved before this still read the same; e2e: Enter after picking a key and after dragging a loop; a take over two passes of a loop replays in time.
+
+### P14-T9: Song gets the beat and the chords with fewer presses
+**Depends on:** P14-T8. **Model:** Opus.
+
+On two made-up test songs the app got the tempo wrong on one (128 for 96) and could not be put right without about 17 presses: eight good taps gave 96.0 but left every beat 158 ms off. The better chord guesses sit behind a button most people won't press, and each bar is accepted one Enter at a time.
+- **After a tapped or typed tempo, find the beat again** at that tempo, instead of keeping the wrong guess's place. Nudging stays for the rest.
+- **Offer the tempo as a guess:** the first line about it asks the learner to check it against the song, with the ways to fix it beside it.
+- **Use all** writes every guess at once and can be undone in one press. Bars the learner wrote stay.
+- **Sharper guesses first.** Where the guesses are offered, Sharper guesses is the first step, with its download size. The model still loads only when asked (the decision of 2026-12-08 stands).
+- The empty Song tab says the app remembers a song's key, tempo, loop and chart when the same file is opened again, which it does today.
+- **Automated:** the beat found again on synthesised songs, steady and drifting, from a wrong first tempo; Use all and its undo; what's remembered.
+- **Ask:** "Open one of your own songs: do the lit keys fit it?"
+
+### P14-T10: Design round
+**Depends on:** P14-T1 to T9. **Model:** Opus.
 
 One Impeccable audit of what this phase changed, with at most three fix tasks. The rest goes to `docs/backlog.md`.
 
