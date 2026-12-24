@@ -66,6 +66,10 @@ export function answerCalls(o: {
   }))
 }
 
+/** Whether `beat` (from the run's first bar) is in a call's gap: your turn, not the groove's (P14-T7). */
+export const inGap = (calls: readonly Pick<Call, 'gap'>[], beat: number): boolean =>
+  calls.some(({ gap: [from, to] }) => beat >= from && beat < to)
+
 export interface Answer {
   right: boolean
   /** Misses before it came right, or before the gap ended. */
@@ -104,9 +108,9 @@ export function answerOf(
 export const answerGrade = (a: Answer): Grade =>
   !a.right ? RATING.again : a.slips ? RATING.hard : RATING.good
 
-/** The line after an answer: the call's degrees, and the first wrong note as a degree. */
+/** The line after an answer: the call's degrees in order, and the first wrong note as a degree. */
 export function answerLine(a: Answer): string {
-  const call = a.degrees.join(' ')
+  const call = a.degrees.join(', ').replace(/, ([^,]+)$/, ', then $1')
   if (a.right) return a.slips ? `Right after a slip: ${call}.` : `Right: ${call}.`
   return `It was ${call}.${a.wrong === null ? '' : ` You played ${a.wrong}.`}`
 }

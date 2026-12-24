@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import { pc } from '../music/harmony.ts'
 import { MINOR_PENTATONIC, phraseOf } from './ear/phrase.ts'
-import { answerCalls, answerGrade, answerLine, answerOf, answerRun, callShape } from './answer.ts'
+import {
+  answerCalls,
+  answerGrade,
+  answerLine,
+  answerOf,
+  answerRun,
+  callShape,
+  inGap,
+} from './answer.ts'
 
 describe('the minor pentatonic pool', () => {
   it('walks only 1 ♭3 4 5 ♭7, starting and ending on 1, ♭3 or 5, at every length', () => {
@@ -42,6 +50,22 @@ describe('the calls', () => {
   })
 })
 
+describe('whose turn it is (P14-T7)', () => {
+  it('changes on the bar: yours from a gap’s first beat to its end, else the groove’s', () => {
+    const calls = answerCalls({ runBars: 8, callBars: 1, n: 3, tonic: 2, mode: 'minor' })
+    const yours = (beat: number) => inGap(calls, beat)
+    expect([-4, 0, 3.99, 4, 7.99, 8, 12].map(yours)).toEqual([
+      false,
+      false,
+      false,
+      true,
+      true,
+      false,
+      true,
+    ])
+  })
+})
+
 describe('an answer', () => {
   const notes = [62, 65, 69] // D F A in D minor: 1 ♭3 5
   const names = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B']
@@ -58,14 +82,17 @@ describe('an answer', () => {
   })
 
   it('names the call’s degrees after it, and the first wrong note', () => {
-    expect(answerLine(answerOf(notes, [62, 65, 69], 2, names))).toBe('Right: 1 ♭3 5.')
-    expect(answerLine(answerOf(notes, [62, 67, 69], 2, names))).toBe('It was 1 ♭3 5. You played 4.')
-    expect(answerLine(answerOf(notes, [], 2, names))).toBe('It was 1 ♭3 5.')
+    expect(answerLine(answerOf(notes, [62, 65, 69], 2, names))).toBe('Right: 1, ♭3, then 5.')
+    expect(answerLine(answerOf(notes, [62, 67, 69], 2, names))).toBe(
+      'It was 1, ♭3, then 5. You played 4.',
+    )
+    expect(answerLine(answerOf([69, 65], [], 2, names))).toBe('It was 5, then ♭3.')
+    expect(answerLine(answerOf([62], [], 2, names))).toBe('It was 1.')
     // true of the attempt: right after a slip says so; the right note an octave out isn't wrong
     expect(answerLine(answerOf(notes, [67, 62, 65, 69], 2, names))).toBe(
-      'Right after a slip: 1 ♭3 5.',
+      'Right after a slip: 1, ♭3, then 5.',
     )
-    expect(answerLine(answerOf(notes, [62, 77], 2, names))).toBe('It was 1 ♭3 5.')
+    expect(answerLine(answerOf(notes, [62, 77], 2, names))).toBe('It was 1, ♭3, then 5.')
   })
 })
 

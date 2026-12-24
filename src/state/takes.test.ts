@@ -5,7 +5,13 @@ import { SONG_TAKE, TAKE_FORMAT, type Take } from '../analysis/take.ts'
 // was set meanwhile. Today's blocks set their groove just after stopping one, so the order counts.
 const tempos: number[] = []
 let starts = true // whether the player has sound to start
-const player = { play: () => 1, stop: () => {}, update: () => {}, ticks: () => 0 }
+let end = () => {} // the last play's end, by itself
+const player = {
+  play: (_: unknown, onEnd: (time: number) => void) => ((end = () => onEnd(0)), 1),
+  stop: () => {},
+  update: () => {},
+  ticks: () => 0,
+}
 const engine = {
   state: () => (starts ? 'running' : 'suspended'),
   groove: () => player,
@@ -316,5 +322,37 @@ describe('Hear one', () => {
     takes.hear()
     expect(state()).toMatchObject({ hearing: false, heard: false })
     expect(useGrooveStore.getState().solo).toBe(false)
+  })
+})
+
+describe('an exercise run with nothing played', () => {
+  const state = useTakesStore.getState
+  beforeEach(() => {
+    groove.setGroove(VAMP)
+    takes.setExercise('space')
+    useTakesStore.setState({ asks: false }) // a run before it was checked, so its take shows
+  })
+  afterEach(() => {
+    groove.stop()
+    takes.setExercise(null)
+  })
+
+  it('says so and asks again, saving and checking nothing', () => {
+    const before = state().takes
+    takes.record(true)
+    // a foot on the pedal is no playing
+    inputBus.emit({ kind: 'pedal', down: true, time: 5, source: 'sim' })
+    inputBus.emit({ kind: 'pedal', down: false, time: 9, source: 'sim' })
+    end()
+    expect(state()).toMatchObject({ silent: true, asks: true, checking: false, result: null })
+    expect(state().takes).toBe(before)
+    takes.record(true)
+    expect(state().silent).toBe(false)
+  })
+
+  it('only asks again when you stopped it', () => {
+    takes.record(true)
+    groove.stop()
+    expect(state()).toMatchObject({ silent: false, asks: true })
   })
 })

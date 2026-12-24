@@ -114,6 +114,8 @@ export interface TakesState {
   hearing: boolean
   /** An example just played, and no run since: the panel hands over to the learner. */
   heard: boolean
+  /** The last exercise run played to its end with no note from you (P14-T7), and no run since. */
+  silent: boolean
   /** An exercise run ended and its take is being saved: its verdict comes next. */
   checking: boolean
   /** The last exercise run's verdict, on the take it made. */
@@ -140,6 +142,7 @@ export const useTakesStore = create<TakesState>(() => ({
   tried: new Set(),
   hearing: false,
   heard: false,
+  silent: false,
   checking: false,
   result: null,
   saved: 0,
@@ -238,9 +241,14 @@ async function finishRecording() {
   const endMs = run ? ((run.bars + 1) * BEATS_PER_BAR * 60_000) / r.header.bpm : 0
   const end = Math.max(performance.now(), (run?.origin ?? 0) + endMs)
   const { events, lengthMs } = r.recorder.finish(end)
-  const checking = run !== null && events.length > 0
+  const played = events.some((e) => e.kind === 'noteOn') // a pedal or a bend alone is nothing played
+  const checking = run !== null && played
   set({ recording: false, checking })
-  if (events.length === 0) return // nothing played: no take
+  if (!played) {
+    // no take, and an exercise asks again: the last take would show its own old advice
+    if (r.run) set({ asks: true, silent: run !== null })
+    return
+  }
   // asked now, as a Today block can close while the take saves
   const repeat = checking && blockRuns.repeats(exerciseItem(run.exercise))
   const take: Take = { ...r.header, createdAt: Date.now(), lengthMs, events }
@@ -576,7 +584,15 @@ export const takes = {
         if (darkened) groove.setDark(false)
       }
     }
-    set({ recording: true, error: null, result: null, chosen: null, land: null, heard: false })
+    set({
+      recording: true,
+      error: null,
+      result: null,
+      chosen: null,
+      land: null,
+      heard: false,
+      silent: false,
+    })
   },
 
   /** Hear one (P14-T3): the chosen exercise's next example, over its run's bars. Needs sound running. */
@@ -601,7 +617,7 @@ export const takes = {
     const { split, splitNote } = useAudioStore.getState().layout
     const lift = split ? liftOver(Math.min(...notes.map((n) => n.note)), splitNote) : 0
     // the exercise's goal shows meanwhile, in the last run's place
-    set({ asks: true, result: null, chosen: null, land: null })
+    set({ asks: true, result: null, chosen: null, land: null, silent: false })
     soundsAt = started.origin + notes[0]!.at
     void replayer.play(exampleEvents(notes, lift), started.origin)
   },
@@ -757,7 +773,14 @@ export const takes = {
     takes.unhear()
     audio.drop()
     unask?.()
-    set({ exercise, asks: exercise !== null, heard: false, result: null, land: null })
+    set({
+      exercise,
+      asks: exercise !== null,
+      heard: false,
+      silent: false,
+      result: null,
+      land: null,
+    })
     if (exercise === 'answer') answer.prepare()
   },
 

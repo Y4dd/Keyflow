@@ -123,7 +123,7 @@ Comp's Chords menu offers 17 progressions and six rhythms to someone learning on
 - The dock's "Playing" and "Held notes" show only when they say something, without the row jumping.
 - **Automated:** each menu's first group for each groove; every option still there.
 
-### P14-T7: Answer the groove says whose turn it is
+### P14-T7: Answer the groove says whose turn it is [done 2026-12-23]
 **Depends on:** P14-T1, P14-T3. **Model:** Sonnet.
 
 Nothing on screen says when to listen and when to play, and a run with no notes ends with the last take's advice back (`docs/backlog.md`, critique round 1).
@@ -131,6 +131,13 @@ Nothing on screen says when to listen and when to play, and a run with no notes 
 - A run with nothing played says so, in one line that says what to do next.
 - The reply separates its degrees ("5, then ♭3").
 - **Automated:** the words change on the bar; a silent run's line; no stale advice.
+
+**Built:** while the run plays, "Listen" or "Your turn" stands at prompt size where the goal stood, and changes on the bar by the groove's own clock.
+- **The look:** "Listen" is muted and "Your turn" full bone. Neither is yellow, which is the next step's. "Listen" shows from the count-in.
+- **The reply goes for your turn:** it shows from half a beat into the next call until your turn, about 3½ beats, because under "Your turn" it read as the notes to play now.
+- **The reply:** "Right: 1, ♭3, then 5."
+- **The long how-to** no longer shows during the run, only before it: its three lines moved the cue when a one-line reply replaced them.
+- **A run with nothing played,** in any exercise: "No notes came in. Next time, play when it says Your turn." (the others: "… play over the groove."), with Start beside it in place of the last take. It names no button, since the yellow one can be Start, Hear one, Again or Next. A press of the pedal alone counts as nothing played, and saves no take. A silent run you stop yourself only asks again.
 
 ### P14-T8: Pick the key and play over the song [done 2026-12-23]
 **Depends on:** nothing. **Model:** Opus.

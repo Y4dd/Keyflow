@@ -2225,6 +2225,17 @@ select:disabled,
   text-wrap: balance;
 }
 
+/* Answer the groove's cue (P14-T7): muted while you listen, full strength for your turn. The line
+   under it is empty in the gap; its room stays, so the cue holds still. */
+.take-turn:not([data-yours]) {
+  color: var(--bone-muted);
+}
+
+.take-turn + span {
+  display: block;
+  min-height: 1.25em;
+}
+
 /* a take's time as it records: its digits hold still */
 .take-ask > [role='timer'] {
   font-variant-numeric: tabular-nums;

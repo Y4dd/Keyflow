@@ -249,6 +249,21 @@ test('Answer the groove: calls play, answers are graded and named, the run is ra
   await takes
     .getByRole('combobox', { name: 'Exercise' })
     .selectOption({ label: 'Answer the groove' })
+  // the cue's words, on performance.now()'s clock, and the lines under it, as they show (P14-T7)
+  await page.evaluate(() => {
+    const turns: [string, number][] = []
+    const lines: string[] = []
+    const tops = new Set<number>() // where the cue stood
+    Object.assign(window, { turns, lines, tops })
+    new MutationObserver(() => {
+      const text = (id: string) => document.querySelector(`[data-testid=${id}]`)?.textContent
+      const cue = document.querySelector('[data-testid=answer-turn]')
+      if (cue) tops.add(cue.getBoundingClientRect().top)
+      const [turn, line] = [text('answer-turn'), text('answer-line')]
+      if (turn && turn !== turns.at(-1)?.[0]) turns.push([turn, performance.now()])
+      if (line !== undefined && line !== lines.at(-1)) lines.push(line!)
+    }).observe(document.body, { childList: true, subtree: true, characterData: true })
+  })
   await groove.getByRole('button', { name: 'Record', exact: true }).click()
 
   type Call = { notes: number[]; at: number[]; gap: [number, number] }
@@ -291,7 +306,7 @@ test('Answer the groove: calls play, answers are graded and named, the run is ra
     [events, origin] as const,
   )
   const line = takes.getByTestId('answer-line')
-  await expect(line).toHaveText(/^Right: [^.]+\.$/, { timeout: 15_000 })
+  await expect(line).toHaveText(/^Right: \S+, then \S+\.$/, { timeout: 15_000 })
   await expect(line).toHaveText(/^It was [^.]+\. You played \S+\.$/, { timeout: 15_000 })
 
   const result = takes.getByTestId('exercise-result')
@@ -302,6 +317,36 @@ test('Answer the groove: calls play, answers are graded and named, the run is ra
   await expect.poll(() => logs(page, 'solo:answer').then((l) => l.length)).toBe(5)
   const logged = await logs(page, 'solo:answer')
   expect(logged.map((l) => l.rating)).toEqual([2, 3, 1, 3, 3])
+  // each reply goes for your turn, where it would read as the notes to play, and never comes back
+  const { turns, lines, tops } = await page.evaluate(() => {
+    const seen = window as unknown as {
+      turns: [string, number][]
+      lines: string[]
+      tops: Set<number>
+    }
+    return { turns: seen.turns, lines: seen.lines, tops: [...seen.tops] }
+  })
+  expect(tops, 'the cue holds still').toHaveLength(1)
+  expect(lines.map((l) => l.split(/[ .]/)[0])).toEqual(
+    ['Play', '', 'Right:', '', 'It', '', 'Right:', ''], // the last reply is the result's
+  )
+  // the words change on the bar: "Listen" from the count-in, then each gap and the next call
+  // (within 50 ms run alone; a frame came 219 ms late beside nine other tests)
+  expect(turns.map(([text]) => text)).toEqual(calls.flatMap(() => ['Listen', 'Your turn']))
+  const bars = calls.flatMap((c) => c.gap).slice(0, -1) // the last gap's end is the run's
+  const off = bars.map((beats, i) => Math.abs(turns[i + 1]![1] - (origin + BAR + beats * beat)))
+  expect(Math.max(...off)).toBeLessThan(beat)
+  expect(off.sort((a, b) => a - b)[3]).toBeLessThan(150) // most of them: not half a beat early
+
+  // a run with nothing played says so, and shows no take's old advice in its place (P14-T7)
+  await groove.getByRole('button', { name: 'Record', exact: true }).click()
+  await expect(takes.getByTestId('answer-turn')).toHaveText('Listen')
+  await expect(takes.getByTestId('exercise-ask')).toHaveText(
+    'Play each call back. No notes came in. Next time, play when it says Your turn.',
+    { timeout: 30_000 },
+  )
+  await expect(takes.locator('.take-tip')).toHaveCount(0)
+  expect(await logs(page, 'solo:answer')).toHaveLength(5)
 })
 
 // P12-T3: Three-note solo's count-in, keys dark, is where you choose your three: they're named as

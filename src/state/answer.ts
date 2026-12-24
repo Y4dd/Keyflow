@@ -7,7 +7,7 @@
 import { create } from 'zustand'
 import { heard } from '../analysis/stats.ts'
 import type { Take } from '../analysis/take.ts'
-import { BEATS_PER_BAR } from '../grooves/groove.ts'
+import { BEATS_PER_BAR, PPQ } from '../grooves/groove.ts'
 import { inputBus } from '../input/bus.ts'
 import { noteNames } from '../music/spelling.ts'
 import { phraseLength, type Tried } from '../practice/ear/phrase.ts'
@@ -18,16 +18,18 @@ import {
   answerOf,
   CALL_TRIES,
   callShape,
+  inGap,
   type Answer,
   type Call,
   type CallTry,
 } from '../practice/answer.ts'
 import { loadReviewLogs } from '../storage/db.ts'
 import { audio } from './audio.ts'
-import { shownGroove } from './groove.ts'
+import { playTick, shownGroove } from './groove.ts'
 
 interface AnswerState {
-  /** The line after the run's last answer, naming its call; null until one is in. */
+  /** The line after the last answer, naming its call: null before the first gap, '' from each gap's
+   *  start until its answer is graded, since it would read as the notes to play now (P14-T7). */
   line: string | null
   /** shortcut: P12-T2's audition of the call's sound and length (CALL_TRIES). */
   callTry: CallTry['id']
@@ -123,12 +125,16 @@ export const answer = {
       beat,
       tonic: g.key.tonic,
       names: noteNames(g.key, 'major'),
-      timers: calls.map((c, k) =>
+      timers: calls.flatMap((c, k) => [
+        window.setTimeout(
+          () => set({ line: '' }),
+          origin + start + c.gap[0] * beat - performance.now(),
+        ),
         window.setTimeout(
           () => grade(k),
           origin + start + (c.gap[1] + 0.5) * beat - performance.now(),
         ),
-      ),
+      ]),
       stopCue: engine.playCue(notes, t.sound),
       unsubscribe: inputBus.subscribe((e) => {
         if (e.kind === 'noteOn') presses.push({ note: e.note, at: heard(header, e.time - origin) })
@@ -155,6 +161,9 @@ export const answer = {
     run = null
     return r.answers.filter(Boolean)
   },
+
+  /** Whether it's your turn now, by the groove's own clock: read each frame (P14-T7). */
+  yours: () => run !== null && inGap(run.calls, (playTick() ?? -1) / PPQ),
 
   /** Dev tools: the run's calls, and its first bar in performance ms; null with none. */
   calls: (): Call[] | null => run?.calls ?? null,

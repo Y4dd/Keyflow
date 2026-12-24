@@ -735,6 +735,35 @@ function HearOne() {
 /** After an example (P14-T3): it's to be answered, not copied. */
 const HAND_OVER = 'Now you: borrow its rhythm, choose your own notes.'
 
+/** After a run with nothing played (P14-T7): that, and what to do next. */
+const silentLine = (exercise: ExerciseId | null) =>
+  exercise === 'answer'
+    ? 'No notes came in. Next time, play when it says Your turn.'
+    : 'No notes came in. Next time, play over the groove.'
+
+/**
+ * Answer the groove's cue (P14-T7): "Listen" while the call plays, "Your turn" in its gap, by the
+ * groove's clock. Looked up each frame and written only as it changes, never through React.
+ */
+function Turn() {
+  const ref = useRef<HTMLElement>(null)
+  useEffect(() => {
+    let frame = 0
+    let shown: boolean | null = null
+    const follow = () => {
+      frame = requestAnimationFrame(follow)
+      const yours = answer.yours()
+      if (yours === shown) return
+      shown = yours
+      ref.current!.textContent = yours ? 'Your turn' : 'Listen'
+      ref.current!.toggleAttribute('data-yours', yours)
+    }
+    follow()
+    return () => cancelAnimationFrame(frame)
+  }, [])
+  return <strong ref={ref} className="take-turn" data-testid="answer-turn" />
+}
+
 /**
  * What to do or how it went, in the take's place and read from the stand, with its buttons beside
  * it: before a run, the exercise's goal, Hear one and Start (P13-T7, P14-T3); in a Today block after
@@ -746,6 +775,7 @@ function Ask() {
   const block = useTodayStore((s) => today.blockIn('jam', s))
   const ran = useTodayStore((s) => today.stepIn('takes', s) !== null)
   const yours = useTakesStore((s) => s.heard && !s.hearing)
+  const silent = useTakesStore((s) => s.silent)
   return (
     <div className="block-result">
       {result ? (
@@ -753,7 +783,13 @@ function Ask() {
       ) : (
         <p className="take-goal take-ask" data-testid="exercise-ask">
           <strong>{exercise ? exercise.goal : block?.title}</strong>{' '}
-          {exercise ? (yours ? HAND_OVER : exercise.about) : block?.why}
+          {!exercise
+            ? block?.why
+            : yours
+              ? HAND_OVER
+              : silent
+                ? silentLine(exercise.id)
+                : exercise.about}
         </p>
       )}
       {ran ? (
@@ -824,6 +860,7 @@ export function TakesPanel() {
     land,
     hearing,
     heard,
+    silent,
   } = useTakesStore()
   useEffect(() => takes.unhear, []) // its notes would play into the view or panel opened next
   const running = useAudioStore((s) => s.status === 'running')
@@ -849,13 +886,19 @@ export function TakesPanel() {
       <p className="visually-hidden" aria-live="polite">
         {result && `${verdict}: ${result.met ? 'met' : 'not yet'}. ${result.text}`} {land}
         {ask && !result && heard && !hearing && HAND_OVER}
+        {ask && silent && silentLine(exercise)}
       </p>
-      {goal ? (
+      {goal?.id === 'answer' ? (
+        // where its goal stood, one line each, so the cue holds still
+        <div className="block-result">
+          <p className="take-goal take-ask" data-testid="exercise-goal">
+            <Turn /> <span data-testid="answer-line">{answerLine ?? goal.goal}</span>
+          </p>
+        </div>
+      ) : goal ? (
         <p className="take-goal" data-testid="exercise-goal">
           <strong>{goal.name}.</strong>{' '}
-          {goal.id === 'answer' ? (
-            <span data-testid="answer-line">{answerLine ?? goal.about}</span>
-          ) : chosen ? (
+          {chosen ? (
             // your three, named as you chose them (P12-T3)
             <span data-testid="three-chosen">
               {chosen} Solo on them; then it stops and checks the take.
