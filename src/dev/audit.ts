@@ -16,7 +16,7 @@ import { createDrumKit, KIT_SPECS } from '../audio/tone/drums.ts'
 import { createMaster, LIMITER } from '../audio/tone/master.ts'
 import { BAND_MIX, GROOVE_LEVEL_DB } from '../audio/tone/mixer.ts'
 import { dbToGain } from '../audio/curves.ts'
-import { KITS, type DrumVoice, type KitId } from '../grooves/groove.ts'
+import { formBars, KITS, type DrumVoice, type KitId } from '../grooves/groove.ts'
 import { GROOVES } from '../grooves/library.ts'
 import { grooveSamples, presetSamples, type RenderNote } from './render.ts'
 import { loudnessLufs, noteShape, spectrum, windowStats } from './signal.ts'
@@ -165,59 +165,67 @@ export async function soundAudit(
     for (const voice of KIT) audit.kit.push(await kitVoice(bandMix, id, voice))
   for (const groove of GROOVES) {
     const bars = groove.bars
-    const render = (keep: Channel | 'all') =>
-      grooveSamples({
-        groove: groove.id,
-        bars,
-        mixer: muteAllBut(keep),
-        noLimiter: true,
-        channels: 2,
-        bandMix,
-      })
-    const mix = await render('all')
-    const end = mix.bar * bars
-    const bass = (await render('bass')).channels
-    const stems = {
-      drums: measure((await render('drums')).channels, mix.rate, 0, end),
-      bass: measure(bass, mix.rate, 0, end),
-      chords: measure((await render('chords')).channels, mix.rate, 0, end),
-    }
-    const mixMeasure = measure(mix.channels, mix.rate, 0, end)
-    audit.grooves.push({
-      id: groove.id,
-      stems,
-      mix: mixMeasure,
-      lufs: loudnessLufs(mix.channels, mix.rate, 0, end),
-    })
-    // Your bass plays with the groove's bass off ("you play bass"). Before the limiter the stems
-    // add linearly, and the bass is the same in every render, so taking it away is exact.
-    const noBass = add(mix.channels, bass, -1)
-    const under = { lead: mix.channels, keys: mix.channels, bass: noBass }
-    const underMeasure = {
-      lead: mixMeasure,
-      keys: mixMeasure,
-      bass: measure(noBass, mix.rate, 0, end),
-    }
     const minor = groove.key.mode === 'minor'
+    const yours = []
     for (const { id, role } of presets) {
-      const you = await presetIn(id, role, groove.key.tonic, minor, groove.tempo)
-      const yours = measure(you.channels, you.rate, 0, PHRASE_S)
-      // Before the limiter it's all linear gain, so the two add sample by sample; the phrase loops.
-      const grooveMeasure = underMeasure[role]
-      let peak = 0
-      for (const side of add(under[role], you.channels))
-        for (const x of side) peak = Math.max(peak, Math.abs(x))
-      audit.over.push({
-        preset: id,
-        groove: groove.id,
-        aboveDb: yours.rmsDb - grooveMeasure.rmsDb,
-        buried: yours.bandsDb.flatMap((d, band) =>
-          d >= Math.max(...yours.bandsDb) - OWN_BAND_DB && grooveMeasure.bandsDb[band]! - d >= 6
-            ? [band]
-            : [],
-        ),
-        overLimiterDb: 20 * Math.log10(Math.max(peak, 1e-9)) - LIMITER.threshold,
+      const { channels, rate } = await presetIn(id, role, groove.key.tonic, minor, groove.tempo)
+      yours.push({ id, role, channels, ...measure(channels, rate, 0, PHRASE_S) })
+    }
+    // Each pass through the chords on its own (P14-T2), so an arrangement's fuller half meets the
+    // target by itself, not averaged with its plainer one.
+    for (let from = 0; from < formBars(groove); from += bars) {
+      const render = (keep: Channel | 'all') =>
+        grooveSamples({
+          groove: groove.id,
+          bars,
+          from,
+          mixer: muteAllBut(keep),
+          noLimiter: true,
+          channels: 2,
+          bandMix,
+        })
+      const mix = await render('all')
+      const end = mix.bar * bars
+      const bass = (await render('bass')).channels
+      const stems = {
+        drums: measure((await render('drums')).channels, mix.rate, 0, end),
+        bass: measure(bass, mix.rate, 0, end),
+        chords: measure((await render('chords')).channels, mix.rate, 0, end),
+      }
+      const mixMeasure = measure(mix.channels, mix.rate, 0, end)
+      audit.grooves.push({
+        id: groove.id,
+        stems,
+        mix: mixMeasure,
+        lufs: loudnessLufs(mix.channels, mix.rate, 0, end),
       })
+      // Your bass plays with the groove's bass off ("you play bass"). Before the limiter the stems
+      // add linearly, and the bass is the same in every render, so taking it away is exact.
+      const noBass = add(mix.channels, bass, -1)
+      const under = { lead: mix.channels, keys: mix.channels, bass: noBass }
+      const underMeasure = {
+        lead: mixMeasure,
+        keys: mixMeasure,
+        bass: measure(noBass, mix.rate, 0, end),
+      }
+      for (const you of yours) {
+        // Before the limiter it's all linear gain, so the two add sample by sample; the phrase loops.
+        const grooveMeasure = underMeasure[you.role]
+        let peak = 0
+        for (const side of add(under[you.role], you.channels))
+          for (const x of side) peak = Math.max(peak, Math.abs(x))
+        audit.over.push({
+          preset: you.id,
+          groove: groove.id,
+          aboveDb: you.rmsDb - grooveMeasure.rmsDb,
+          buried: you.bandsDb.flatMap((d, band) =>
+            d >= Math.max(...you.bandsDb) - OWN_BAND_DB && grooveMeasure.bandsDb[band]! - d >= 6
+              ? [band]
+              : [],
+          ),
+          overLimiterDb: 20 * Math.log10(Math.max(peak, 1e-9)) - LIMITER.threshold,
+        })
+      }
     }
   }
   return audit

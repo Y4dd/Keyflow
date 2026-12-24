@@ -2,8 +2,9 @@
 // always knows the chord. Pure: no Tone, no DOM. The groove player (P1-T2) schedules from it.
 //
 // Time is a 16th-note step grid inside a pattern, and transport ticks (PPQ per beat) outside.
-// shortcut: 4/4 and a 16ths grid only (swung 8ths move it, P10-T2), no A/B sections; add a meter or
-// a steps-per-beat field when a groove needs written triplets or another time signature.
+// shortcut: 4/4 and a 16ths grid only (swung 8ths move it, P10-T2); add a meter or a steps-per-beat
+// field when a groove needs written triplets or another time signature. An arrangement (P14-T2) is
+// one long pattern, so it keeps its own eight bars under a chart or a run of another length.
 
 import {
   chordOf,
@@ -52,6 +53,18 @@ export const GROOVE_PARTS = {
 
 /** A groove's own kit. */
 export const kitOf = (g: { kit?: KitId }): KitId => g.kit ?? 'funk'
+
+/**
+ * The bars until a groove and all its patterns come round together: its arrangement (P14-T2),
+ * which can be longer than its chords' loop. Each length divides the longest (library.test.ts).
+ */
+export const formBars = (g: Pick<Groove, 'bars' | 'drums' | 'bass' | 'chords'>): number =>
+  Math.max(
+    g.bars,
+    ...[...Object.values(g.drums).map((p) => p.length), g.bass.steps, g.chords.steps].map(
+      (steps) => steps / (BEATS_PER_BAR * STEPS_PER_BEAT),
+    ),
+  )
 
 /** One chord of the progression: a Roman numeral relative to the key, for some beats. */
 export interface ProgressionStep {

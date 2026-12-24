@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { expectTextFont, expectViewFits, FIT_SIZES } from './fit.ts'
+import { formBars } from '../../src/grooves/groove.ts'
+import { GROOVES } from '../../src/grooves/library.ts'
 
 // The groove player (P1-T2). Its event list is unit-tested as data (src/grooves/schedule.test.ts);
 // here: the transport runs and counts in, the controls reach it while it plays, and no groove
@@ -11,6 +13,7 @@ interface DevApi {
   renderGroove(spec: {
     groove: string
     bars: number
+    from?: number
     kit?: string
     with?: Record<string, unknown>
     onsetWindows?: [number, number][]
@@ -316,33 +319,26 @@ test('every groove in the menu plays at its own key and tempo', async ({ page })
 })
 
 // P1-T3b: every groove with its Round Bass stays in the master's linear range (the safety clip bends
-// above 0.9), so nothing in it is heard through clipping. Offline renders of all four bars.
+// above 0.9), so nothing in it is heard through clipping. Offline renders of each arrangement's halves.
 // And no dropouts: Firefox's limiter kept cutting 6 ms of silence into every groove (heard as
 // ticks in time) until its input channel count was fixed (src/audio/tone/master.ts). Both sides,
 // in the default band mix (P12-T6: its spread makes them differ).
-test('every groove renders clear of the safety clip, with no dropouts', async ({ page }) => {
-  // the machine kit's FM hats (P7-T5) about double a groove's render: ~20 s alone, more under load
-  test.setTimeout(120_000)
-  await open(page)
-  for (const groove of [
-    'electro-funk-vamp',
-    'soul-groove',
-    'slow-jam',
-    'neo-soul-drift',
-    'brushes-ballad',
-    'medium-swing',
-    'minor-walk',
-  ]) {
-    const { peak, dropouts } = await page.evaluate(
-      (spec) => (window as DevWindow).__keyflow!.renderGroove(spec),
-      { groove, bars: 4, channels: 2 },
-    )
-    test.info().annotations.push({ type: `${groove} peak`, description: peak.toFixed(3) })
-    expect(peak, groove).toBeGreaterThan(0.1)
-    expect(peak, groove).toBeLessThan(0.9)
-    expect(dropouts, groove).toBe(0)
-  }
-})
+for (const g of GROOVES)
+  test(`${g.name} renders clear of the safety clip, with no dropouts`, async ({ page }) => {
+    test.setTimeout(120_000) // the machine kit's FM hats (P7-T5) about double a groove's render
+    await open(page)
+    for (let from = 0; from < formBars(g); from += g.bars) {
+      const { peak, dropouts } = await page.evaluate(
+        (spec) => (window as DevWindow).__keyflow!.renderGroove(spec),
+        { groove: g.id, bars: g.bars, from, channels: 2 },
+      )
+      const bars = `bars ${from + 1} to ${from + g.bars}`
+      test.info().annotations.push({ type: `${bars} peak`, description: peak.toFixed(3) })
+      expect(peak, bars).toBeGreaterThan(0.1)
+      expect(peak, bars).toBeLessThan(0.9)
+      expect(dropouts, bars).toBe(0)
+    }
+  })
 
 // P10-T2: with swung 8ths the "and" of each beat lands on the beat's last triplet, two thirds of the
 // way through it, where swung 16ths leave it halfway. A rim alone at 120 BPM, offline: one render

@@ -137,7 +137,7 @@ function useHelp() {
 // Loop and Count-in's "?" (side job, the jargon backlog entry): what each does, and while a run
 // holds them, why first.
 const ABOUT = {
-  loop: 'On, the groove repeats until you stop it; off, it plays through once.',
+  loop: 'On, the groove repeats until you stop it; off, it plays its chords once.',
   countIn: 'A bar of four clicks before the groove starts.',
   // P10-T10: what "Each chord’s scale" does, on a groove that offers it
   eachChord:

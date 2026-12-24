@@ -54,6 +54,7 @@ export interface KitVoiceAudit extends Measure {
   onsetPeak: number
 }
 
+/** One pass through a groove's chords: an arrangement longer than that has one of these a pass. */
 export interface GrooveAudit {
   id: string
   stems: Record<Exclude<Channel, 'you'>, Measure>

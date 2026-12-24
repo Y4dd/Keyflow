@@ -11,7 +11,13 @@ import { createMixBuses, GROOVE_PART_DB, type GroovePartPreset } from '../audio/
 import { createGroovePlayer, GROOVE_PARTS, type GroovePart } from '../audio/tone/groove.ts'
 import type { Instrument } from '../audio/tone/instrument.ts'
 import { createInstrument } from '../audio/tone/instrument.ts'
-import { BEATS_PER_BAR, type Groove, type KitId } from '../grooves/groove.ts'
+import {
+  BEATS_PER_BAR,
+  STEPS_PER_BEAT,
+  type Groove,
+  type Hit,
+  type KitId,
+} from '../grooves/groove.ts'
 import { GROOVES } from '../grooves/library.ts'
 import { CHART_ID } from '../grooves/chart.ts'
 import { grooveOf } from '../state/groove.ts'
@@ -147,6 +153,11 @@ export interface GrooveRenderSpec {
   groove: string
   /** One window per bar, in order. */
   bars: number
+  /**
+   * The bar of its arrangement it starts from (P14-T2), a whole number of passes through its chords;
+   * default 0. The vamp took 3.9 s for 4 bars and 16.5 s for 8, so render long forms in parts.
+   */
+  from?: number
   /** The mixer, with the split on (so "you play bass" applies); all channels flat when unset. */
   mixer?: MixerSettings
   /** Starts with the count-in bar (window 0) when true. */
@@ -171,6 +182,24 @@ export interface GrooveRenderSpec {
   onsetWindows?: [number, number][]
 }
 
+/** The groove with its patterns turned to start at bar `from`; its chords stay. */
+function startingAt(g: Groove, from: number): Groove {
+  const at = from * BEATS_PER_BAR * STEPS_PER_BEAT
+  const turn = <H extends Hit>(hits: H[], steps: number) =>
+    hits.map((h) => ({ ...h, step: (h.step - (at % steps) + steps) % steps }))
+  return {
+    ...g,
+    drums: Object.fromEntries(
+      Object.entries(g.drums).map(([voice, p]) => {
+        const k = at % p.length
+        return [voice, [...p.slice(k), ...p.slice(0, k)]]
+      }),
+    ),
+    bass: { ...g.bass, notes: turn(g.bass.notes, g.bass.steps) },
+    chords: { ...g.chords, hits: turn(g.chords.hits, g.chords.steps) },
+  }
+}
+
 /** A groove render's samples (the first channel), rate and bar length, s. */
 export async function grooveSamples(
   spec: GrooveRenderSpec,
@@ -179,7 +208,7 @@ export async function grooveSamples(
   const base =
     spec.groove === CHART_ID ? grooveOf(CHART_ID) : GROOVES.find((g) => g.id === spec.groove)
   if (!base) throw new Error(`Unknown groove ${spec.groove}`)
-  const groove = { ...base, ...spec.with }
+  const groove = startingAt({ ...base, ...spec.with }, spec.from ?? 0)
   const bar = (BEATS_PER_BAR * 60) / groove.tempo
   let missed = false
   const buffer = await Tone.Offline(

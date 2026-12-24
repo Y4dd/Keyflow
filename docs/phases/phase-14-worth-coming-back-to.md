@@ -43,7 +43,7 @@ A pedal tap moves a drill on, but at Start, Again and Next in a solo, lick or co
 - **`TakesPanel.tsx`:** one line and its import, for Start's label.
 - **Left out:** the next block's button on Practice's end screen, once a day, is still Enter or a click.
 
-### P14-T2: The band plays an arrangement
+### P14-T2: The band plays an arrangement [done 2026-12-23]
 **Depends on:** nothing. **Model:** Opus.
 
 Every groove's drums are one bar, repeated, with no fill. The Electro-funk vamp repeats exactly every 8.9 seconds, and it is the learner's only groove for the first weeks.
@@ -54,6 +54,14 @@ Every groove's drums are one bar, repeated, with no fill. The Electro-funk vamp 
 - The jazz grooves stay as they are: their bass already varies.
 - **Automated:** tests on the data for the rules above; the sound audit's targets still hold for each groove (`src/dev/audit.ts`, `soundTarget.ts`).
 - **Ask:** "Play the Electro-funk vamp for a minute: is this good?"
+
+**Built:** the four grooves in `src/grooves/library.ts` are longer patterns over the same loop: id, key, tempo, `bars` (4) and progression are unchanged, and bars 1 to 4 are note for note the old bar.
+- **The form:** bars 5 to 7 add to the drums and take nothing away; in bar 6 one chord moves, none is added; bar 8 fills. The vamp gets a clap on 2 and 4, a kick under the bass's octave and a ghost snare; in bar 6 the kick, bass and stab land together on the "and" of 4, into the IV; in bar 8 the hats stop on beat 4, the snare climbs, the last stab rests and the bass goes G, B, C up into D. The others: running 16th hats (Soul groove), ghost snares and an open hat (Slow jam, Neo-soul drift), each with its own fill and bass lead-in.
+- **The one:** the bass plays the root on the first beat of all eight bars, so it holds under a run or a chart with a chord a bar. New bass notes are chord tones plus the vamp's 4th, which its old bar played too: over a major 7th (Major I–IV run on the vamp) it is outside the key for one 16th, as before. Slow jam's backbeat is on 3 (half-time), so the test holds it there, not on 2 and 4.
+- **The fill** is at most the last beat and a quarter of bar 8, softer than the backbeat, and always in a gap of Answer the groove, never under a call.
+- **Sound audit:** it now measures each four-bar half by itself (`from` in `GrooveRenderSpec`: the vamp renders in 3.9 s for 4 bars and 16.5 s for 8). Every target holds unmoved: the drums gain 0.7 dB in the vamp's second half and 0.2 to 0.3 in the others, no mix moves more than 0.2 dB, and the vamp's fill bar measured 3.5 dB under a lead's level (the others 5 dB or more). No standing check for that: a lead is so far over the drums that none could fail; the data test holds the fill under the backbeat instead.
+- **Known limits:** the form counts from the groove's start. With Loop off a groove still ends after its chords' 4 bars, before the fill (its help line now says so); a 9-bar Comp run has its fill in bar 8; a chart gets one every 8 bars whatever its length.
+- **Not judged by ear:** whether the fuller half feels like a lift, and whether the fills feel good.
 
 ### P14-T3: Hear one before you solo [done 2026-12-23]
 **Depends on:** nothing. **Model:** Opus.

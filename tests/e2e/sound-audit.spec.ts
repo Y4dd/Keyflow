@@ -13,6 +13,9 @@ interface DevWindow {
   }
 }
 
+/** Two passes of each arrangement (P14-T2): one audit took 9.5 min beside other sessions' renders. */
+const LIMIT = 900_000
+
 test('the sounds measure up to their target, but for the known misses', async ({
   page,
   browserName,
@@ -20,7 +23,7 @@ test('the sounds measure up to their target, but for the known misses', async ({
   // shortcut: Chromium only, as the match renders: one engine's numbers are the record; add
   // Firefox if a target ever depends on the engine
   test.skip(browserName !== 'chromium', 'renders once')
-  test.setTimeout(600_000)
+  test.setTimeout(LIMIT)
   await page.goto('/')
   await page.waitForFunction(() => (window as DevWindow).__keyflow !== undefined)
   const audit = await page.evaluate(() => (window as DevWindow).__keyflow!.soundAudit())
@@ -58,7 +61,7 @@ function expectTarget(audit: SoundAudit) {
 for (const { id } of BAND_MIXES.filter((m) => m.id !== DEFAULT_BAND_MIX && m.id !== 'today'))
   test(`the ${id} band mix measures up to the target`, async ({ page, browserName }) => {
     test.skip(browserName !== 'chromium', 'renders once')
-    test.setTimeout(600_000)
+    test.setTimeout(LIMIT)
     await page.goto('/')
     await page.waitForFunction(() => (window as DevWindow).__keyflow !== undefined)
     const audit = await page.evaluate(
