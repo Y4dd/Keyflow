@@ -2565,7 +2565,7 @@ button kbd {
 }
 
 /* One top row (P2-T36, D3): on the left where you are and the move on (the session's dots and
-   count, then Skip this one or Next), on the right the one exit (End session, or Back to Learn),
+   count, then Skip this one or Next), on the right the one exit (End drills, or Back to Learn),
    so the prompt, the result and the hint stack straight down to the keys. */
 .stage-bar {
   display: flex;

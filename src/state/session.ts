@@ -58,7 +58,7 @@ export type StartPlan = Plan & {
 }
 
 /** What Start would play now (the start row reads it), with the builder loaded on demand. */
-async function plan(previous: string | null, more = false): Promise<StartPlan> {
+async function plan(previous: string | null, more?: boolean, places?: number): Promise<StartPlan> {
   const { planSession, jamOf, freshOf, dueWhen, SESSION } = await import('../practice/session.ts')
   const [items, ratings, phrases] = await Promise.all([
     loadItems().catch(() => []), // database unavailable: a new learner's session
@@ -66,7 +66,7 @@ async function plan(previous: string | null, more = false): Promise<StartPlan> {
     loadReviewLogsFrom(PHRASE).catch(() => []), // a phrase then starts at its shortest
   ])
   const now = new Date()
-  const p = planSession(items, ratings, now, previous, phrases, more)
+  const p = planSession(items, ratings, now, previous, phrases, more, places)
   return {
     ...p,
     jam: jamOf(p.drills, GROOVES),
@@ -89,10 +89,10 @@ let endedAt = 0 // when the last drill was moved on from
 export const session = {
   /** When the session's end showed (performance time), so a late Enter isn't read as Jam. */
   endedAt: () => endedAt,
-  /** What Start would play now: today's session, or Practice more once that is empty. */
-  plan: () => plan(null),
-  /** Builds today's session (or Practice more, always when `more`) and shows its first drill. */
-  async start(more = false) {
+  /** What Start would play now in `places` drills' time, or Practice more once that is empty. */
+  plan: (places?: number) => plan(null, false, places),
+  /** Builds that session (always Practice more when `more`) and shows its first drill. */
+  async start(more = false, places?: number) {
     const r = ++run
     useSessionStore.setState({
       status: 'building',
@@ -107,7 +107,7 @@ export const session = {
     tries = new Map()
     log = []
     try {
-      const p = await plan(useDrillStore.getState().drill?.item ?? null, more)
+      const p = await plan(useDrillStore.getState().drill?.item ?? null, more, places)
       const builder = await import('../practice/session.ts')
       back = builder.comeBack
       comes = builder.comesBack

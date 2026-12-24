@@ -37,9 +37,17 @@ export type Minutes = (typeof MINUTES)[number]
 export const TODAY = {
   /** A drill, with its feedback, in seconds. */
   drillS: 15,
+  /**
+   * The drills Core has time for, by the day's minutes (planSession's `places`): 2 minutes of a short
+   * day, else 10, so there's always time left to play (P14-T5).
+   */
+  core: { 5: 8, 15: 40, 30: 40, 60: 40 } as Record<Minutes, number>,
   /** Apply blocks a day holds, by its minutes; Answer the groove's turn adds one (P13-T2). */
-  applies: { 5: 0, 15: 1, 30: 2, 60: 2 } as Record<Minutes, number>,
-  /** An Apply block's length: shorter than `min` isn't worth opening a mode for. */
+  applies: { 5: 1, 15: 1, 30: 2, 60: 2 } as Record<Minutes, number>,
+  /**
+   * An Apply block's length: a second one shorter than `min` isn't worth opening a mode for. A
+   * 5-minute day's one block is shorter, about 3 minutes.
+   */
   apply: { min: 5, max: 15 },
   /** Free play, on a 60-minute day only, at least this long. */
   free: 10,
@@ -60,8 +68,8 @@ type ApplyPillar = (typeof APPLY_ORDER)[number]
 
 /** Where a block goes and what it sets there: plain data, round-tripping through JSON. */
 export type Opens =
-  /** Practice's Start: today's session (planSession, planned again at Start), or Practice more. */
-  | { route: 'practice' }
+  /** Practice's drills (planSession, planned again at Start, in the time of `places` drills). */
+  | { route: 'practice'; places: number }
   /** Jam on a groove in a key and scale, with a soloing exercise, a lick, or neither (free). */
   | {
       route: 'jam'
@@ -90,7 +98,7 @@ export interface Block {
 
 export interface TodayInput {
   minutes: Minutes
-  /** planSession's plan, as Practice's Start plays it. */
+  /** planSession's plan in TODAY.core's places, as Practice's Start plays it. */
   core: Plan
   items: readonly Item[]
   /** Recent attempts, any order; older than TODAY.days are ignored. */
@@ -150,7 +158,7 @@ const scaleJam = (id: string, grooves: readonly Groove[]) => {
 }
 
 /**
- * Where today's Apply sits (P11-T1: only in what's open): the last scale today's session drills
+ * Where today's Apply sits (P11-T1: only in what's open): the last scale today's drills hold
  * that a groove solos in, else an open scale a groove solos in (due first, then the least
  * settled), else a groove playing the last chord the session drills, or null. `open` marks the
  * open scale, for the why.
@@ -301,10 +309,10 @@ function soloOffers(input: TodayInput): (Pick<Candidate, 'title' | 'why' | 'open
   const where = !jam
     ? `over ${groove.name}, in its own scale`
     : jam.chord
-      ? `over a groove that plays ${jam.chord}, from today’s session`
+      ? `over a groove that plays ${jam.chord}, from today’s drills`
       : jam.open
         ? 'in a scale you’ve opened'
-        : 'in a scale from today’s session'
+        : 'in a scale from today’s drills'
   const phrase = input.licks.find((l) => l.id === PHRASE)
   return (blockSet(input) === ELECTRO_FUNK_VAMP.id ? FIRST_SET : SOLO_EXERCISES).flatMap((id) => {
     if (id === PHRASE)
@@ -388,7 +396,8 @@ const NEW_RUN = 'New to you: it starts at Roots, the backing waiting on each cho
  * A progression's run, in this order (P13-T3): the one today's groove plays while it's never been
  * rated, then a due one, then today's groove's again, then one in the session's key. With none, a
  * groove whose chords are all open: its progression, or its own chords, unscored. While the blocks
- * stay on the first groove (P13-T10), only that groove's, or none until its chords are open.
+ * stay on the first groove (P13-T10), only that groove's, or none until its chords are open. A
+ * 5-minute day has the one block, so it stays on today's groove too (P14-T5).
  */
 function comping(input: TodayInput): Candidate | null {
   const { core, items, now, grooves } = input
@@ -431,13 +440,15 @@ function comping(input: TodayInput): Candidate | null {
     progs.filter((i) => isDue(i, now)),
     now,
   )
-  if (own && (!rated(own) || !due))
+  const short = input.minutes === 5
+  if (own && (short || !rated(own) || !due))
     return run(own, today.groove, today.tonic, `Over the ${today.groove.name}, today’s groove.`)
+  if (short) return null
   const known = due ?? pick(inKey, now)
   if (known) {
     const p = progOf(known.id)
     const groove = grooveFor(p.progression, undefined, grooves)
-    const why = due ? 'Due again.' : 'In the key of today’s session.'
+    const why = due ? 'Due again.' : 'In the key of today’s drills.'
     return run(p.progression, groove, p.tonic, why)
   }
   if (first) return null
@@ -457,7 +468,7 @@ function comping(input: TodayInput): Candidate | null {
   const groove = chord ? grooveOf(chord.grooveId) : other!.g
   const tonic = chord?.tonic ?? other!.tonic
   const why = chord
-    ? `${chord.chord} is in today’s session, and this groove plays it.`
+    ? `${chord.chord} is in today’s drills, and this groove plays it.`
     : 'Its chords are all ones you’ve opened: one voicing on each change.'
   const p = runOf(groove, tonic)
   if (p) return run(p, groove, tonic, why)
@@ -574,10 +585,12 @@ function answersTurn(logs: readonly ReviewLog[], now: Date): boolean {
 
 // ---- The day ----
 
-function coreBlock(core: Plan, items: readonly Item[]): Block {
+function coreBlock({ core, items, minutes }: TodayInput): Block {
   const known = new Set(items.filter((i) => i.unlocked).map((i) => i.id))
   const fresh = core.drills.filter((d) => !known.has(d.item)).length
   const due = core.drills.length - fresh
+  // a short day's leftovers wait their turn: said only when the next one couldn't take them all
+  const behind = minutes === 5 && core.due - due > TODAY.core[5]
   const things = (n: number) => `${n} new thing${n === 1 ? '' : 's'}`
   return {
     kind: 'core',
@@ -587,28 +600,30 @@ function coreBlock(core: Plan, items: readonly Item[]): Block {
       1,
       Math.ceil(((core.drills.length + fresh * SESSION.newRepeats) * TODAY.drillS) / 60),
     ),
-    title: core.kind === 'core' ? 'Today’s session' : 'Practice more',
+    title: 'Drills', // the day is "today’s practice" (P14-T5)
     why:
       core.kind === 'more'
         ? 'Nothing is due: the ones you know least, early.'
-        : due && fresh
-          ? `${due} due, then ${things(fresh)}.`
-          : due
-            ? `${due} due.`
-            : `${things(fresh)}, nothing due.`,
-    opens: { route: 'practice' },
+        : behind
+          ? `${due} of the ${core.due} due, oldest first. A 15-minute day gets through more.`
+          : due && fresh
+            ? `${due} due, then ${things(fresh)}.`
+            : due
+              ? `${due} due.`
+              : `${things(fresh)}, nothing due.`,
+    opens: { route: 'practice', places: TODAY.core[minutes] },
   }
 }
 
 /**
- * Today's blocks in order: Core (planSession's plan, never trimmed: at 5 minutes it's the whole
- * day), then up to TODAY.applies Apply blocks (one more on Answer the groove's turn), no pillar
- * twice in a row, then on a 60-minute day one Free play suggestion. Apply blocks share what Core
- * leaves, each TODAY.apply.min to max minutes; one that wouldn't get its minimum is left out.
+ * Today's blocks in order: Core (planSession's plan), then TODAY.applies Apply blocks (one more on
+ * Answer the groove's turn), no pillar twice in a row, then on a 60-minute day one Free play
+ * suggestion. Apply blocks share what Core leaves, each TODAY.apply.min to max minutes; one that
+ * wouldn't get its minimum is left out, but never the last: every day has playing in it (P14-T5).
  */
 export function planToday(input: TodayInput): Block[] {
-  const { minutes, core, items, logs, now, lastSolo } = input
-  const blocks: Block[] = core.drills.length ? [coreBlock(core, items)] : []
+  const { minutes, core, logs, now, lastSolo } = input
+  const blocks: Block[] = core.drills.length ? [coreBlock(input)] : []
   const used = blocks.reduce((s, b) => s + b.minutes, 0)
   const free = minutes === 60 ? TODAY.free : 0
 
@@ -622,13 +637,14 @@ export function planToday(input: TodayInput): Block[] {
   const applies = TODAY.applies[minutes]
   const hardest = rankPillars(logs, now).filter((p) => all[p])
   // on the first groove (P13-T10) a hard pillar can't keep solo or comp out, or its goal would never
-  // be met: a lick comes after both, and with one slot they take turns
+  // be met: a lick comes after both, and with one slot they take turns, on a 5-minute day always
   const turn = lastSolo && !lastSolo.comped && all.comping ? 'comping' : 'solo'
-  const ranked: ApplyPillar[] = !onFirst(input)
-    ? hardest
-    : applies === 1
-      ? [turn]
-      : [...hardest].sort((a, b) => Number(a === 'leads') - Number(b === 'leads'))
+  const ranked: ApplyPillar[] =
+    !onFirst(input) && minutes > 5
+      ? hardest
+      : applies === 1
+        ? [turn]
+        : [...hardest].sort((a, b) => Number(a === 'leads') - Number(b === 'leads'))
   // a slot no pillar fills is Answer the groove, or an ungraded jam, in today's key (P11-T1,
   // fill): solo always qualifies, so it's a day's second slot, when nothing but solo is open.
   // Once pillars fill the day, Answer the groove gets a slot of its own on its turn (P13-T2), so
@@ -640,7 +656,7 @@ export function planToday(input: TodayInput): Block[] {
   ]
   let count = slots.length
   const each = () => Math.min(TODAY.apply.max, Math.floor((minutes - used - free) / count))
-  while (count && each() < TODAY.apply.min) count--
+  while (count > 1 && each() < TODAY.apply.min) count--
   slots.slice(0, count).forEach((p, i) => {
     const c = all[p]!
     // cite the logs only when they put this pillar first, ahead of one the priorities put

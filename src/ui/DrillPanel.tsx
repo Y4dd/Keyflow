@@ -7,11 +7,13 @@ import { drills, useDrillStore } from '../state/drills.ts'
 import { useEarStore } from '../state/ear.ts'
 import { useShellStore } from '../state/route.ts'
 import { session, useDrillStage, useSessionStore } from '../state/session.ts'
+import { nextStep } from '../state/step.ts'
 import { today, useTodayStore, type TodayPlan, type TodayState } from '../state/today.ts'
 import { useViewStore, view } from '../state/view.ts'
 import type { Minutes } from '../practice/today.ts'
 import { MINUTES } from '../storage/settings.ts'
 import { BackIcon, CloseIcon, NextIcon } from './icons.tsx'
+import { StepKeys } from './StepKeys.tsx'
 
 const check = (
   <svg viewBox="0 0 16 16" aria-hidden="true">
@@ -56,15 +58,12 @@ const leave = () =>
     ? drills.next()
     : close()
 
-/** Enter on the session's end within this long of it is the last drill's late Enter, not Jam. */
-const END_GRACE_MS = 1000
-
 /**
  * Practice's keys (P2-T19), so both hands stay on the keyboard. In a drill, Enter is Next once
  * the answer is right and nothing before (it sits beside the ' note key), overriding the stage's
  * focused buttons, so a fat finger never skips; links and the rest of the page keep their own
  * Enter. With nothing focused, Enter elsewhere takes the one yellow step. Escape is the stage's
- * one exit: End session, or Back to Learn. The sound drawer's Escape comes first.
+ * one exit: End drills, or Back to Learn. The sound drawer's Escape comes first.
  */
 function onKey(e: KeyboardEvent) {
   if (e.key !== 'Enter' && e.key !== 'Escape') return
@@ -81,15 +80,7 @@ function onKey(e: KeyboardEvent) {
     e.preventDefault()
     act = d.done ? drills.next : null
   } else if (!unfocused) return
-  else if (s.status === 'done')
-    act =
-      performance.now() - session.endedAt() < END_GRACE_MS
-        ? null
-        : today.next()
-          ? today.run
-          : s.jam
-            ? session.jam
-            : session.leave
+  else if (s.status === 'done') act = nextStep('practice')
   else if (s.status === 'off') {
     const t = useTodayStore.getState().status
     // a finished day has no step for Enter to take (its Practice more is a choice, not the next step)
@@ -157,7 +148,7 @@ function Blocks({ day }: { day: Pick<TodayState, 'blocks' | 'ends'> }) {
 }
 
 /**
- * Drills: today's session (P2-T6), or one item from the library's Drill this (P2-T10). With nothing open, a row with the one Start; with a
+ * Drills: the day's (P2-T6), or one item from the library's Drill this (P2-T10). With nothing open, a row with the one Start; with a
  * drill open, the stage: its top row pinned to the view's top (polish D3), the drill centred in
  * the room between it and the pinned keys (P2-T13, P2-T33). Answer the
  * prompt on the keys. A stalled answer gets hints in steps (the keys they mark are on the canvas
@@ -175,7 +166,6 @@ export function DrillPanel() {
   const minutes = useViewStore((s) => s.todayMinutes)
   const plan = usePlan(!stage && status === 'off', minutes)
   const next = day.status === 'on' ? (day.blocks[day.ends.length] ?? null) : null
-  const more = plan?.blocks.length === 1 && plan.blocks[0]!.title === 'Practice more'
   const inSession = status === 'on'
 
   useEffect(() => {
@@ -223,8 +213,7 @@ export function DrillPanel() {
               aria-keyshortcuts={status === 'failed' ? undefined : 'Enter'}
               onClick={() => void today.start()}
             >
-              {more ? 'Practice more' : 'Start today’s session'}{' '}
-              {status !== 'failed' && <Key k="Enter" />}
+              Start today’s practice {status !== 'failed' && <Key k="Enter" />}
             </button>
           )}
           <p className="drills-what" data-testid="today-line" aria-live="polite">
@@ -268,7 +257,7 @@ export function DrillPanel() {
         />
         {status === 'failed' && (
           <div className="drills-failed" role="alert" data-testid="session-failed">
-            <p>Today’s session didn’t load. Reload the page, then start again.</p>
+            <p>Today’s drills didn’t load. Reload the page, then start again.</p>
             <button
               type="button"
               className="primary"
@@ -305,7 +294,7 @@ export function DrillPanel() {
                 ))}
               </ol>
               <span className="drill-step" data-testid="session-count">
-                Session: {at} of {total}
+                Drill {at} of {total}
               </span>
               <button
                 type="button"
@@ -329,7 +318,7 @@ export function DrillPanel() {
           {inSession ? (
             <button type="button" className="leave" aria-keyshortcuts="Escape" onClick={close}>
               <CloseIcon />
-              End session <Key k="Esc" />
+              End drills <Key k="Esc" />
             </button>
           ) : (
             <button
@@ -351,7 +340,7 @@ export function DrillPanel() {
               ? 'Nothing is due right now.'
               : extra
                 ? 'That’s the extra round.'
-                : 'That’s today’s session.'}
+                : 'Drills done.'}
           </p>
           <p className="drill-detail" data-testid="session-summary">
             {total === 0 ? 'New items come as the ones you have settle in.' : summary}
@@ -371,7 +360,7 @@ export function DrillPanel() {
                 aria-keyshortcuts="Enter"
                 onClick={today.run}
               >
-                Next: {next.title} <Key k="Enter" />
+                Next: {next.title} <StepKeys />
               </button>
             )}
             {jam && (!next || learned.length > 0) && (
@@ -383,7 +372,7 @@ export function DrillPanel() {
               >
                 Jam: {jam.chord ? `play ${jam.chord}` : `${pretty(jam.root)} ${jam.scale}`} over the{' '}
                 {GROOVES.find((g) => g.id === jam.grooveId)?.name.toLowerCase()}{' '}
-                {!next && <Key k="Enter" />}
+                {!next && <StepKeys />}
               </button>
             )}
             <button
@@ -392,7 +381,7 @@ export function DrillPanel() {
               aria-keyshortcuts={jam || next ? undefined : 'Enter'}
               onClick={session.leave}
             >
-              Back to progress {!jam && !next && <Key k="Enter" />}
+              Back to progress {!jam && !next && <StepKeys />}
             </button>
           </div>
         </div>

@@ -76,7 +76,7 @@ export const DEFAULT_SETTINGS: Settings = {
   look: 'tags',
   wheels: 3,
   chordName: true,
-  todayMinutes: 5,
+  todayMinutes: 15,
   lastSolo: null,
   audioStarted: false,
   jamChart: DEFAULT_JAM_CHART,

@@ -88,11 +88,15 @@ async function playBars(page: Page, bpm: number, bars: number[][]) {
 }
 const eight = (...bars: number[][]) => Array.from({ length: 8 }, (_, b) => bars[b % bars.length]!)
 
-/** Starts the day and opens its block titled `title`, skipping what comes before it. */
-async function openBlock(page: Page, title: RegExp) {
-  // the saved minutes are in: until then it's the default 5, whose day is Core alone
+/**
+ * Starts the day and opens its block titled `title`, skipping what comes before it. After a reload,
+ * `min` waits for the saved minutes: until they're read it's the default 15.
+ */
+async function openBlock(page: Page, title: RegExp, min?: number) {
+  if (min)
+    await expect(card(page).getByRole('radio', { name: `${min} min`, exact: true })).toBeChecked()
   await expect(blocks(page).nth(1)).toBeVisible()
-  await card(page).getByRole('button', { name: 'Start today’s session' }).click()
+  await card(page).getByRole('button', { name: 'Start today’s practice' }).click()
   await expect(page.getByTestId('drill-prompt')).toBeVisible()
   await page.keyboard.press('Escape')
   const next = card(page).getByRole('button', { name: /^Next: / })
@@ -120,16 +124,20 @@ test('a 15-minute day runs Core, then its solo block in Jam, and ends; the minut
   page,
 }) => {
   test.setTimeout(120_000)
-  await expect(card(page).getByRole('radio', { name: '5 min', exact: true })).toBeChecked() // the default
-  await expect(blocks(page)).toHaveCount(1) // 5 minutes: Core is the whole day
-  await minutes(page, 15)
-  await expect(blocks(page)).toHaveCount(2)
-  await expect(blocks(page).nth(1)).toContainText('Three-note solo')
+  const chosen = (m: number) => card(page).getByRole('radio', { name: `${m} min`, exact: true })
+  await expect(chosen(15)).toBeChecked() // the default (P14-T5)
+  // 5 minutes has a solo in it too, a short one, and a saved 5 stays 5
+  await minutes(page, 5)
   await page.evaluate(() => (window as DevWindow).__keyflow!.flushSettings())
   await page.reload()
-  await expect(card(page).getByRole('radio', { name: '15 min' })).toBeChecked()
+  await expect(chosen(5)).toBeChecked()
+  await expect(blocks(page)).toHaveCount(2)
+  await expect(blocks(page).nth(1)).toContainText(/Three-note solo.*3 min/)
+  await minutes(page, 15)
+  await expect(blocks(page)).toHaveCount(2)
+  await expect(blocks(page).nth(1)).toContainText(/Three-note solo.*1\d min/)
 
-  await card(page).getByRole('button', { name: 'Start today’s session' }).click()
+  await card(page).getByRole('button', { name: 'Start today’s practice' }).click()
   await playCore(page)
   // the session's end offers the day's next block as its one step, in place of the jam
   const next = page.getByRole('button', { name: /^Next: Three-note solo/ })
@@ -369,8 +377,8 @@ test('ending Core early leaves it next; a skip moves on, and Enter takes the ste
   await page.evaluate(() => (document.activeElement as HTMLElement).blur()) // Enter is the step's with nothing focused
   await page.keyboard.press('Enter')
   await expect(page.getByTestId('drill-prompt')).toBeVisible()
-  await page.keyboard.press('Escape') // End session
-  await expect(card(page).getByRole('button', { name: 'Next: Today’s session' })).toBeVisible()
+  await page.keyboard.press('Escape') // End drills
+  await expect(card(page).getByRole('button', { name: 'Next: Drills' })).toBeVisible()
   await expect(card(page).getByRole('radio')).toHaveCount(0) // the day is set: no minutes
   await card(page).getByRole('button', { name: 'Skip it' }).click()
   await expect(blocks(page).first()).toHaveAttribute('data-state', 'skipped')
@@ -403,7 +411,7 @@ test('a block replaced by another opening stops being named, and the day waits a
   page,
 }) => {
   await minutes(page, 15)
-  await card(page).getByRole('button', { name: 'Start today’s session' }).click()
+  await card(page).getByRole('button', { name: 'Start today’s practice' }).click()
   await expect(page.getByTestId('drill-prompt')).toBeVisible()
   await page.keyboard.press('Escape')
   await card(page).getByRole('button', { name: 'Skip it' }).click() // Core
@@ -447,7 +455,7 @@ test('the Today screen fits with a full hour, at both sizes', async ({ page }) =
   await expect(blocks(page)).toHaveCount(5)
   await expectViewFitsEverywhere(page, 'with an hour planned')
   // between blocks, with a result line in the step's row
-  await card(page).getByRole('button', { name: 'Start today’s session' }).click()
+  await card(page).getByRole('button', { name: 'Start today’s practice' }).click()
   await expect(page.getByTestId('drill-prompt')).toBeVisible()
   await page.keyboard.press('Escape')
   await card(page).getByRole('button', { name: 'Skip it' }).click()
@@ -551,7 +559,7 @@ test('an In time Comp block opens at the last day’s tempo, and one good run ea
   const day = async () => {
     await page.reload()
     await page.waitForFunction(() => (window as DevWindow).__keyflow !== undefined)
-    await openBlock(page, /Comp the Dorian funk vamp in D/)
+    await openBlock(page, /Comp the Dorian funk vamp in D/, 30)
     await expect(page).toHaveURL(/#\/comp$/)
     await expect(page.getByRole('radio', { name: 'In time', exact: true })).toBeChecked()
   }
@@ -672,7 +680,7 @@ test('a replay leaves Comp’s kept tempo and Free play’s groove as the day se
   const next = card(page).getByRole('button', { name: /^Next: / })
 
   // the day waits at Comp while a take replays in Jam, and Next opens it over the replay
-  await openBlock(page, /Comp the Dorian funk vamp in D/)
+  await openBlock(page, /Comp the Dorian funk vamp in D/, 30)
   await startSound(page)
   await expect(tempo).toHaveText('76 BPM')
   await page.evaluate(() => (location.hash = '#/jam'))
@@ -742,7 +750,7 @@ for (const late of [false, true])
       )
     await page.reload()
     await page.waitForFunction(() => (window as DevWindow).__keyflow !== undefined)
-    await openBlock(page, /Pocket pickup in D/)
+    await openBlock(page, /Pocket pickup in D/, 30)
     await startSound(page)
     const panel = page.getByTestId('licks')
     await panel.getByRole('radio', { name: 'Slowly' }).check()
@@ -873,7 +881,7 @@ for (const late of [false, true])
     await nextDay('Rhythm motif: D minor pentatonic')
     await expect(blocks(page).filter({ hasText: 'Pocket pickup' })).toHaveCount(0)
     if (late) return
-    await openBlock(page, /Answer the groove/)
+    await openBlock(page, /Answer the groove/, 60)
     await nextDay('Pocket pickup in D')
   })
 
@@ -947,7 +955,7 @@ test('an unscored block offers the next one in its mode, and the day can end the
   await page.waitForFunction(() => (window as DevWindow).__keyflow !== undefined)
   await minutes(page, 60) // an hour: Core, Three-note solo, Comp on its own chords, a jam
   await expect(blocks(page).nth(2)).toContainText('Comp the Neo-soul drift in F minor')
-  await card(page).getByRole('button', { name: 'Start today’s session' }).click()
+  await card(page).getByRole('button', { name: 'Start today’s practice' }).click()
   await expect(page.getByTestId('drill-prompt')).toBeVisible()
   await page.keyboard.press('Escape')
   await card(page).getByRole('button', { name: 'Skip it' }).click() // Core

@@ -30,9 +30,7 @@ async function open(page: Page) {
   await page.waitForFunction(() => (window as DevWindow).__keyflow !== undefined)
 }
 const canvas = (page: Page) => page.locator('canvas.piano-canvas')
-const start = (page: Page) => page.getByRole('button', { name: 'Start today’s session' })
-/** A finished day's step: more of what you know, outlined (P7-T8's backlog). */
-const more = (page: Page) => page.getByRole('button', { name: 'Practice more' })
+const start = (page: Page) => page.getByRole('button', { name: 'Start today’s practice' })
 /** The canvas keyboard's pixels as a hash, to see the hint's marks drawn (as in highlight.spec). */
 const canvasHash = (page: Page) =>
   page.evaluate(() => {
@@ -54,7 +52,7 @@ test('a session runs on the stage over the keys, then offers the start screen ag
 
   await start(page).click()
   for (const [i, note] of [60, 62, 64].entries()) {
-    await expect(page.getByTestId('session-count')).toHaveText(`Session: ${i + 1} of 3`)
+    await expect(page.getByTestId('session-count')).toHaveText(`Drill ${i + 1} of 3`)
     await expect(page.locator('.session-dots li[data-at="now"]')).toHaveCount(1)
     await expect(start(page)).toHaveCount(0) // one yellow action at a time
     await expect(page.getByTestId('progress')).toHaveCount(0)
@@ -80,7 +78,7 @@ test('a session runs on the stage over the keys, then offers the start screen ag
   await expect(page.getByTestId('session-summary')).toHaveText('3 drills: 3 right on your own.')
   await expect(start(page)).toHaveCount(0)
   await page.getByRole('button', { name: 'Back to progress' }).click()
-  await expect(more(page)).toBeVisible() // the day (5 minutes: Core alone) is done
+  await expect(page.getByRole('button', { name: /^Next: Three-note solo/ })).toBeVisible()
   await expect(page.getByTestId('progress-empty')).toBeVisible() // geography isn't in the grid
   await expect(page.getByTestId('progress-days')).toHaveText('Practised on 1 of the last 14 days.')
 })
@@ -272,45 +270,38 @@ test('Enter and a pedal tap move on only after a right answer, and the beat move
 
   await expect(start(page)).toBeEnabled() // Enter works once the start screen listens
   await page.keyboard.press('Enter') // the start screen's one yellow step
-  await expect(count).toHaveText('Session: 1 of 3')
+  await expect(count).toHaveText('Drill 1 of 3')
   await page.keyboard.press('Enter') // not yet answered: Enter is no Skip
   await pedalTap()
-  await expect(count).toHaveText('Session: 1 of 3')
+  await expect(count).toHaveText('Drill 1 of 3')
   await tap(60)
   await expect(result).toContainText('Right')
   await expect(page.getByRole('button', { name: 'Next' })).toHaveClass(/\bprimary\b/)
   await page.keyboard.press('Enter')
-  await expect(count).toHaveText('Session: 2 of 3')
+  await expect(count).toHaveText('Drill 2 of 3')
 
   await tap(62)
   await expect(result).toContainText('Right')
   await pedalTap()
-  await expect(count).toHaveText('Session: 3 of 3')
+  await expect(count).toHaveText('Drill 3 of 3')
 
   // held, the answer stays; let go, the next one comes a beat later
   await send([{ kind: 'noteOn', note: 64, velocity: 0.8 }])
   await expect(result).toContainText('Right')
   await page.clock.runFor(2000)
-  await expect(count).toHaveText('Session: 3 of 3')
+  await expect(count).toHaveText('Drill 3 of 3')
   await send([{ kind: 'noteOff', note: 64 }])
   await page.clock.runFor(900)
   await expect(page.getByTestId('session-done')).toHaveCount(0)
   await page.clock.runFor(200)
   await expect(page.getByTestId('session-summary')).toHaveText('3 drills: 3 right on your own.')
-  await page.keyboard.press('Enter') // a late Enter for the last drill doesn't take the end's step
+  // a late Enter or tap for the last drill doesn't take the end's step
+  await page.keyboard.press('Enter')
+  await pedalTap()
   await expect(page.getByTestId('session-done')).toBeVisible()
   await page.clock.runFor(1000)
-  await page.keyboard.press('Enter') // Back to progress, the end's yellow step
-  await expect(more(page)).toBeVisible()
-
-  // the day is done: Enter has no step to take, and Practice more is pressed, not keyed
-  await page.keyboard.press('Enter')
-  await expect(page.getByTestId('drill-prompt')).toHaveCount(0)
-  await more(page).click()
-  await expect(count).toHaveText(/^Session: 1 of/)
-  await page.keyboard.press('Escape')
-  await expect(page.getByTestId('drill-prompt')).toHaveCount(0)
-  await expect(more(page)).toBeVisible()
+  await page.keyboard.press('Enter') // the day's next block, the end's yellow step
+  await expect(page).toHaveURL(/#\/jam$/)
 })
 
 test('a chord’s hint marks sit above the split, so one sound plays the whole chord', async ({
@@ -348,7 +339,7 @@ test('a guide-tone drill takes the 3rd and 7th, with the root added', async ({ p
 })
 
 /** A day's blocks once comping is open, on Answer the groove's turn (P13-T2). */
-const BLOCKS: Record<number, number> = { 5: 1, 15: 2, 30: 4, 60: 5 }
+const BLOCKS: Record<number, number> = { 5: 2, 15: 2, 30: 4, 60: 5 }
 
 /**
  * The start fits (P2-T26) at both sizes: the view doesn't scroll, and no table spills out of the
@@ -450,12 +441,12 @@ test('the whole Practice start fits: 16 items, every triad and scale, every type
   await expect(page.getByTestId('progress-more')).toHaveText('29 more types open as you go.')
   await expectStartFits(page, 'with every triad and scale open', [60, 30, 15, 5])
   // past two short tracks, one shows at a time (the P3-T10 audit's full grid): the newest open
-  // here, since note names are what's next, its ten rows over two tables at nearly full size
+  // here, since note names are what's next, its ten rows over two tables, under a day of two blocks
   const tracks = page.getByRole('radiogroup', { name: 'Track' })
   await expect(tracks.getByRole('radio', { name: 'Triads' })).toBeChecked()
   await expect(page.locator('table.heatmap')).toHaveCount(2)
   await expect(page.locator('td[data-item="scale:C:major:asc1"]')).toHaveCount(0)
-  expect(await cell()).toBeGreaterThanOrEqual(24)
+  expect(await cell()).toBeGreaterThanOrEqual(22)
   await tracks.getByText('Scales').click()
   await expect(page.locator('td[data-item="scale:C:major:asc1"]')).toHaveCount(1)
   await expect(page.locator('table.heatmap')).toHaveCount(2)
@@ -487,17 +478,17 @@ test('the whole Practice start fits: 16 items, every triad and scale, every type
   await expect(row('chord:C:7sus4:any')).toBeVisible()
   await expect(tracks.getByRole('radio')).toHaveCount(5)
   await expect(page.getByRole('table', { name: /^Voicings/ })).toHaveCount(2)
-  expect(await cell()).toBeGreaterThanOrEqual(24)
+  expect(await cell()).toBeGreaterThanOrEqual(20) // every day has two blocks or more (P14-T5)
   await expectStartFits(page, 'showing the voicings')
   await tracks.getByText('Jazz shapes').click()
   await expect(row('chord:C:7b9:rootB')).toBeVisible()
   await expect(page.getByRole('table', { name: /^Jazz shapes/ })).toHaveCount(2)
   // its 14 rows, the tallest track: eight then six, so Dominant 9th's rootless A and B share a
-  // table (P10-T7 audit), and the cells give way a little
+  // table (P10-T7 audit), and the cells give way, still over their 16px floor
   const first = page.getByRole('table', { name: 'Jazz shapes', exact: true })
   await expect(first.locator('td[data-item="chord:C:9:rootA"]')).toHaveCount(1)
   await expect(first.locator('td[data-item="chord:C:9:rootB"]')).toHaveCount(1)
-  expect(await cell()).toBeGreaterThanOrEqual(21)
+  expect(await cell()).toBeGreaterThanOrEqual(17)
   await page.screenshot({ path: test.info().outputPath('practice-full-grid.png') })
   await expect(page.getByTestId('progress-more')).toHaveCount(0) // nothing left to open
   await expectStartFits(page, 'with every type open', [60, 30, 15, 5])

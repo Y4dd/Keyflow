@@ -2,8 +2,8 @@ import { expect, test, type Page } from '@playwright/test'
 import { FIT_SIZES } from './fit.ts'
 import { pedalDrawer } from './sound.ts'
 
-// A pedal tap takes the yellow step in Jam and Comp (P14-T1): Start, Again and Next, never by
-// accident. The tap itself is unit-tested (src/input/tap.test.ts), and a drill's in
+// A pedal tap takes the yellow step in Jam and Comp (P14-T1) and after the drills (P14-T5): Start,
+// Again and Next, never by accident. The tap itself is unit-tested (src/input/tap.test.ts), and a drill's in
 // drill-pedal.spec.ts. Each "nothing happens" is followed by a tap that works. Browsers are muted.
 
 type SimEvent = Record<string, unknown> & { kind: string; at?: number }
@@ -247,7 +247,7 @@ async function openBlock(page: Page, title: RegExp, min: number) {
     const now = performance.now.bind(performance)
     performance.now = () => now() - (location.hash === '#/practice' ? ms : 0)
   }, min * 60_000)
-  await card(page).getByRole('button', { name: 'Start today’s session' }).click()
+  await card(page).getByRole('button', { name: 'Start today’s practice' }).click()
   await expect(page.getByTestId('drill-prompt')).toBeVisible()
   await page.keyboard.press('Escape')
   const next = card(page).getByRole('button', { name: /^Next: / })
@@ -306,6 +306,58 @@ test('Today’s solo block: a tap starts it, goes again and goes on', async ({ p
   await step(page, /^Next: /)
   await tap(page)
   await expect(page.getByTestId('day-block')).toHaveText(/^Today, block 3 of /)
+})
+
+// P14-T5
+test('a 5-minute day runs from its first answer to its end by the pedal alone', async ({
+  page,
+}) => {
+  test.setTimeout(90_000)
+  await practice(page, [])
+  await card(page).getByText('5 min', { exact: true }).click()
+  await expect(page.getByTestId('today-blocks').locator('li').nth(1)).toContainText('3 min')
+  // its solo opens as if two minutes ago, so one met goal is enough
+  await page.evaluate(() => {
+    const now = performance.now.bind(performance)
+    performance.now = () => now() - (location.hash === '#/practice' ? 120_000 : 0)
+  })
+  await blur(page)
+  await page.keyboard.press('Enter') // starts sound too: browsers want a key or a click for that
+  const count = page.getByTestId('session-count')
+  for (const [i, note] of [60, 62, 64].entries()) {
+    await expect(count).toHaveText(`Drill ${i + 1} of 3`)
+    await inject(page, [
+      { kind: 'noteOn', note, velocity: 0.8 },
+      { kind: 'noteOff', note, at: 50 },
+    ])
+    await expect(page.getByTestId('drill-result')).toContainText('Right')
+    if (i < 2) await tap(page)
+  }
+  // the tap that ends the last drill, and one straight after it, don't take the end's step
+  await inject(page, [pedal(true), pedal(false, 120), pedal(true, 200), pedal(false, 320)])
+  const next = page.getByRole('button', { name: /^Next: Three-note solo/ })
+  await expect(next).toHaveClass(/primary/)
+  await expect(next.locator('kbd')).toHaveText(['Enter', 'Pedal'])
+  await page.waitForTimeout(1000)
+  await expect(page).toHaveURL(/#\/practice$/)
+  await tap(page)
+  await expect(page).toHaveURL(/#\/jam$/)
+
+  await tap(page)
+  await expect(page.getByTestId('jam-line')).toHaveText(/^Listen: an example of /)
+  await expect(transport(page)).toHaveAttribute('data-on', 'false', { timeout: 30_000 })
+  await tap(page)
+  await playing(page)
+  await playBars(page, eight([62, 65, 67]), 108)
+  const land = page.getByTestId('exercise-land')
+  await expect(land).toHaveText('Which did you land on most? Play it.', { timeout: 30_000 })
+  await tap(page) // skips the question
+  await step(page, /^Finish today/)
+  await tap(page)
+  await expect(page).toHaveURL(/#\/practice$/)
+  await expect(page.getByTestId('today-line')).toContainText('That’s today.')
+  await tap(page) // the day is over: only a pedal
+  await expect(page.getByTestId('today-line')).toContainText('That’s today.')
 })
 
 test('Today’s lick block: a tap goes on to the next block', async ({ page }) => {

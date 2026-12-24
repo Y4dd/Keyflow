@@ -1,15 +1,18 @@
-// The one next step in Jam and Comp while nothing plays, decided here for both ways to take it with
-// your hands on the keys, so they can't disagree: Enter (src/ui/GroovePanel.tsx) and a pedal tap
-// (P14-T1). Enter falls back to Play and also stops what plays; the pedal does neither, since a
-// pedal is for playing: it presses Start, Hear one, Again and Next, and only where one of them shows.
+// The one next step in Jam and Comp while nothing plays, and on the drills' end screen, decided here
+// for both ways to take it with your hands on the keys, so they can't disagree: Enter
+// (src/ui/GroovePanel.tsx, DrillPanel.tsx) and a pedal tap (P14-T1, P14-T5). In Jam and Comp, Enter
+// falls back to Play and also stops what plays; the pedal does neither, since a pedal is for playing:
+// it presses Start, Hear one, Again and Next, and only where one of them shows.
 
 import { create } from 'zustand'
 import { createHeldNotes } from '../analysis/recognize.ts'
 import { createPedalTap } from '../input/tap.ts'
 import type { InputEvent } from '../input/types.ts'
+import { useDrillStore } from './drills.ts'
 import { chartBlocker, groove, useGrooveStore } from './groove.ts'
 import { licks, lickStep } from './licks.ts'
 import { useShellStore } from './route.ts'
+import { session, useSessionStore } from './session.ts'
 import { takes, useTakesStore } from './takes.ts'
 import { idle, today } from './today.ts'
 
@@ -19,9 +22,22 @@ import { idle, today } from './today.ts'
  */
 export const usePedalStore = create<{ seen: boolean }>(() => ({ seen: false }))
 
+/** An Enter or a tap this soon after the drills' end was the last drill's, which moves on by itself. */
+const END_GRACE_MS = 1000
+
+/** The drills' end screen's yellow button: the day's next block, else the jam it offers, else back. */
+function afterDrills(): (() => void) | null {
+  const { status, jam } = useSessionStore.getState()
+  if (status !== 'done' || useDrillStore.getState().drill) return null
+  if (performance.now() - session.endedAt() < END_GRACE_MS) return null
+  return today.next() ? today.run : jam ? session.jam : session.leave
+}
+
 /** The day's step (P7-T12, P13-T6), else the lick's, else the exercise's; null: Enter is Play's. */
 export const nextStep = (route: string): (() => void) | null =>
-  today.enter(route) ?? (lickStep() ? licks.play : takes.step())
+  route === 'practice'
+    ? afterDrills()
+    : (today.enter(route) ?? (lickStep() ? licks.play : takes.step()))
 
 /** Play is a Start, so the pedal's too: Comp's run, or a Today practice block with nothing to check. */
 export function playIsStart(route: string): boolean {
@@ -33,7 +49,8 @@ export function playIsStart(route: string): boolean {
 /** What a pedal tap does now, or null while the pedal is only a pedal. */
 function pedalStep(): (() => void) | null {
   const route = location.hash.slice(2)
-  if (route !== 'jam' && route !== 'comp') return null // a drill has its own tap (drills.ts)
+  // a drill has its own tap (drills.ts); once they're done, its end screen's step is here
+  if (route !== 'jam' && route !== 'comp' && route !== 'practice') return null
   // a run's verdict is still to come, or the pedal's own drawer is open to try it in
   if (!idle() || useTakesStore.getState().checking || useShellStore.getState().drawer) return null
   // an unscored block has counted: you're playing freely there, and its Next is Enter's alone

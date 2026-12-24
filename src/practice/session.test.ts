@@ -203,7 +203,7 @@ describe('planSession', () => {
   const good = (id: string, rating: Grade) =>
     review(due(id, 3), rating, { ms: 900, hintLevel: 0, wrongNotes: 0 }, NOW).item
 
-  it('plays today’s session while it has drills', () => {
+  it('plays the day’s drills while there are any', () => {
     const plan = planSession([...white.slice(1), due('geo:C')], [], NOW)
     expect(plan.kind).toBe('core')
     expect(plan.drills.map((d) => d.item)).toEqual(['geo:C'])
@@ -237,11 +237,51 @@ describe('planSession', () => {
     expect(plan.nextDue!.getTime()).toBeGreaterThan(NOW.getTime())
   })
 
+  // P14-T5
+  it('keeps a short day to its places: the most overdue first, new items in the time left', () => {
+    const roots = ['D', 'Eb', 'Db', 'F', 'A', 'E', 'G', 'C', 'Bb', 'Ab']
+    const plan = (items: Item[], places?: number) =>
+      planSession(items, [], NOW, null, [], false, places)
+    const ids = (p: ReturnType<typeof plan>) => p.drills.map((d) => d.item)
+    const late = roots.map((r, i) => due(`chord:${r}:min:root`, 20 - i))
+    // ear items count too, by how late they are: one due today takes no older chord's place
+    const ears = [due('ear:degree:1', 30), due('ear:degree:5', 1)]
+    const full = plan([...late, ...ears], 8)
+    expect(ids(full).sort()).toEqual(['ear:degree:1', ...late.slice(0, 7).map((i) => i.id)].sort())
+    expect(full.due).toBe(12)
+    // no more than a third are ear items, however late, and other reviews take the places over
+    const lateEars = ['1', '3', '4', '5', '6'].map((n, i) => due(`ear:degree:${n}`, 40 - i))
+    const mixed = ids(plan([...lateEars, ...late.slice(0, 7)], 8))
+    expect(mixed).toHaveLength(8)
+    expect(mixed.filter((id) => id.startsWith('ear:')).sort()).toEqual([
+      'ear:degree:1',
+      'ear:degree:3',
+      'ear:degree:4',
+    ])
+    expect(mixed.filter((id) => id.startsWith('chord:'))).toHaveLength(5)
+    // a new item takes two places, the time of its repeat too
+    for (const [places, news] of [
+      [8, 2],
+      [5, 1],
+      [4, 0],
+    ] as const) {
+      const p = ids(
+        plan(
+          ['C', 'D', 'E'].map((n) => due(`geo:${n}`)),
+          places,
+        ),
+      )
+      expect(p.slice(0, 3).sort()).toEqual(['geo:C', 'geo:D', 'geo:E'])
+      expect(p.length - 3, `${places} places`).toBe(news)
+    }
+    expect(ids(plan(white, 4))).toHaveLength(4) // Practice more keeps to them too
+  })
+
   it('plays Practice more when asked, even with drills due or new items waiting (P7-T8 backlog)', () => {
     const plan = planSession([...white.slice(1), due('geo:C')], [], NOW, null, [], true)
     expect(plan.kind).toBe('more')
     expect(plan.drills.some((d) => d.kind === 'build')).toBe(false) // nothing new
-    // with nothing open, today's session: a new learner has nothing to practise more of
+    // with nothing open, the day's drills: a new learner has nothing to practise more of
     expect(planSession([], [], NOW, null, [], true).kind).toBe('core')
   })
 

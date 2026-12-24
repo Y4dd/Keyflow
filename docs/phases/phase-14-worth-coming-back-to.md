@@ -95,7 +95,7 @@ Smooth, pitch-bent synth leads are what the learner came for (`PLAN.md`). Slide 
 - **Automated:** the check, met and missed; the pedal's mode is given back after a finished, stopped and left run; the replay test's days.
 - **Ask:** "Try Bend into it: does it feel like the sound you want?"
 
-### P14-T5: Every day has music in it
+### P14-T5: Every day has music in it [done 2026-12-23]
 **Depends on:** nothing. **Model:** Opus.
 
 A 5-minute day is only drills, and 5 is preselected, so the default day has no playing in it. "Today's session" names both the whole day and its first few minutes.
@@ -104,6 +104,16 @@ A 5-minute day is only drills, and 5 is preselected, so the default day has no p
 - The day and its first block get different names, everywhere they show.
 - A pedal tap also takes the yellow button on the drills’ end screen (P14-T1 left it to Enter), so a day runs from its first drill to its last solo without the laptop. Use `nextStep` in `src/state/step.ts`.
 - **Automated:** the replay test at 5, 15 and 30 minutes: every day has a playing block; at 5 minutes reviews don't pile up without end (say in `Built:` how far they run behind); a saved 5 stays 5.
+
+**Built:** `TODAY.core` (`src/practice/today.ts`) says how many drills each day has time for, and `planSession` keeps to it (`places`): 8 on a 5-minute day, 40 on the others, so no day's drills can crowd out its playing.
+- **A 5-minute day** is 2 minutes of drills, then 3 of playing. The most overdue come first, about a third of them ear items at most. A new item takes two places, its expected repeat included, so new items come only on days the reviews leave room.
+- **How far reviews run behind** at 5 minutes, over 60 practice days, daily and every second day: a mostly-Good learner leaves at most 5 for another day, none over 3.4 days late. One who misses a quarter leaves at most 7, none over 4.0 days late. The price is the second learner's new items: up to 24 practice days in a row with none, and the second groove's set passed after 13 to 59 of them, against 10 to 13. Six drills were clearly slower.
+- The plan mentions what's left over only when more wait than the next 5-minute day could take: "8 of the 17 due, oldest first. A 15-minute day gets through more."
+- **The one block** alternates solo and Comp (solo until a chord is open), always on today's groove, even after the first groove's goals. Licks, Answer the groove and progressions due over other grooves need 15 minutes.
+- **Names:** the day is "today's practice" and its first block is "Drills" everywhere: the button, the plan, "Drill 3 of 9", "End drills", "Drills done." Practice more is now only the button after a finished day.
+- **The default:** only settings that differ from the defaults are saved, so a 5 picked while 5 was the default left no trace. Everyone on 5 moves to 15 once; a 5 picked from now on stays.
+- **The pedal:** the end screen's step moved into `nextStep`, with Enter's one-second grace, so the tap that ends the last drill doesn't also leave the screen. The button names both keys. The day's first Start still needs Enter or a click, because browsers don't start sound from a pedal.
+- With two blocks on every day, the start screen's grid is as small at 5 minutes as it was at 15 (17 px cells for the tallest track, 16 is the floor).
 
 ### P14-T6: This groove's choices first
 **Depends on:** P14-T1, P14-T3. **Model:** Opus.

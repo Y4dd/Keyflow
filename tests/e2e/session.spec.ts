@@ -38,6 +38,12 @@ const tap = (page: Page, note: number) =>
     note,
   )
 
+/** From the drills' end screen: past the day's one block, unplayed. */
+async function endDay(page: Page) {
+  await page.getByRole('button', { name: 'Back to progress' }).click()
+  await card(page).getByRole('button', { name: 'Skip it' }).click()
+}
+
 /** The groove sets' chords (P13-T2): with their scales known too, the 12-key stages come next. */
 const SET_CHORDS = [
   ...['D:min:root', 'G:maj:root', 'D:m7:any', 'G:7:any', 'D:m7:guide', 'G:7:guide'],
@@ -46,7 +52,7 @@ const SET_CHORDS = [
 ].map((c) => `chord:${c}`)
 
 test('a new learner’s first session: the first white keys, then done', async ({ page }) => {
-  await card(page).getByRole('button', { name: 'Start today’s session' }).click()
+  await card(page).getByRole('button', { name: 'Start today’s practice' }).click()
   for (const [i, [id, note]] of (
     [
       ['geo:C', 60],
@@ -54,12 +60,12 @@ test('a new learner’s first session: the first white keys, then done', async (
       ['geo:E', 64],
     ] as const
   ).entries()) {
-    await expect(page.getByTestId('session-count')).toHaveText(`Session: ${i + 1} of 3`)
+    await expect(page.getByTestId('session-count')).toHaveText(`Drill ${i + 1} of 3`)
     await expect(item(page)).toHaveAttribute('data-item', id)
     await tap(page, note)
     await expect(page.getByTestId('drill-result')).toContainText('Right')
   }
-  await expect(page.getByTestId('session-done')).toContainText('That’s today’s session.')
+  await expect(page.getByTestId('session-done')).toContainText('Drills done.')
   await expect(page.getByRole('button', { name: /^Jam/ })).toHaveCount(0) // no scale yet
   await expect
     .poll(
@@ -71,13 +77,13 @@ test('a new learner’s first session: the first white keys, then done', async (
 
 // P4-T19 audit: the end names what was new and answered (checklist rule 12), not what was skipped
 test('the session’s end names the new items answered, not the one given up', async ({ page }) => {
-  await card(page).getByRole('button', { name: 'Start today’s session' }).click()
+  await card(page).getByRole('button', { name: 'Start today’s practice' }).click()
   for (const [i, note] of [60, 62].entries()) {
-    await expect(page.getByTestId('session-count')).toHaveText(`Session: ${i + 1} of 3`)
+    await expect(page.getByTestId('session-count')).toHaveText(`Drill ${i + 1} of 3`)
     await tap(page, note)
     await expect(page.getByTestId('drill-result')).toContainText('Right')
   }
-  await expect(page.getByTestId('session-count')).toHaveText('Session: 3 of 3')
+  await expect(page.getByTestId('session-count')).toHaveText('Drill 3 of 3')
   await card(page).getByRole('button', { name: 'Skip this one' }).click()
   await expect(page.getByTestId('session-new')).toHaveText('New today: the note C and the note D.')
   await expect(page.getByTestId('session-summary')).toHaveText(
@@ -102,7 +108,7 @@ test('with the white keys known, the next session starts the first groove, and a
   expect(stability).toBeGreaterThanOrEqual(7)
   await page.reload()
 
-  await card(page).getByRole('button', { name: 'Start today’s session' }).click()
+  await card(page).getByRole('button', { name: 'Start today’s practice' }).click()
   for (const id of [
     'chord:D:min:root',
     'scale:D:minPent:asc1',
@@ -116,7 +122,7 @@ test('with the white keys known, the next session starts the first groove, and a
   await expect(page.getByTestId('session-done')).toBeVisible()
 })
 
-test('due reviews come first; after the session, jam with its scale', async ({ page }) => {
+test('due reviews come first; after an extra round, jam with its scale', async ({ page }) => {
   const twoDaysAgo = Date.now() - 2 * 86_400_000
   await page.evaluate(async (at) => {
     const api = (window as DevWindow).__keyflow!.items
@@ -125,10 +131,10 @@ test('due reviews come first; after the session, jam with its scale', async ({ p
     await api.record('geo:C', 3, { ms: 800, hintLevel: 0, wrongNotes: 0 }) // Good now: not due
   }, twoDaysAgo)
 
-  await card(page).getByRole('button', { name: 'Start today’s session' }).click()
+  await card(page).getByRole('button', { name: 'Start today’s practice' }).click()
   // then the 3 new white keys, not D straight after the D scale; geo:C isn't due
   for (const [i, id] of ['scale:D:minPent:asc1', 'geo:E', 'geo:D', 'geo:F'].entries()) {
-    await expect(page.getByTestId('session-count')).toHaveText(`Session: ${i + 1} of 4`)
+    await expect(page.getByTestId('session-count')).toHaveText(`Drill ${i + 1} of 4`)
     await expect(item(page)).toHaveAttribute('data-item', id)
     await card(page).getByRole('button', { name: 'Skip this one' }).click()
   }
@@ -136,6 +142,18 @@ test('due reviews come first; after the session, jam with its scale', async ({ p
   // the new white keys were given up on, so the end names nothing as learned
   await expect(page.getByTestId('session-new')).toHaveCount(0)
 
+  // the day's block comes before a jam; with the day over, an extra round offers it
+  await expect(page.getByRole('button', { name: /^Next: Three-note solo/ })).toHaveClass(/primary/)
+  await expect(page.getByRole('button', { name: /^Jam/ })).toHaveCount(0)
+  await endDay(page)
+  await card(page).getByRole('button', { name: 'Practice more' }).click()
+  const skip = card(page).getByRole('button', { name: 'Skip this one' })
+  // the two items known; the white keys given up on are still new
+  for (const i of [1, 2]) {
+    await expect(page.getByTestId('session-count')).toHaveText(`Drill ${i} of 2`)
+    await skip.click()
+  }
+  await expect(page.getByTestId('session-done')).toContainText('That’s the extra round.')
   await page
     .getByRole('button', { name: 'Jam: D minor pentatonic over the electro-funk vamp' })
     .click()
@@ -160,17 +178,17 @@ test('two sessions in a row: once nothing is due, the second is Practice more', 
   }, twoDaysAgo)
   await page.reload() // the start row reads the items on load
 
-  await card(page).getByRole('button', { name: 'Start today’s session' }).click()
-  await expect(page.getByTestId('session-count')).toHaveText('Session: 1 of 1')
+  await card(page).getByRole('button', { name: 'Start today’s practice' }).click()
+  await expect(page.getByTestId('session-count')).toHaveText('Drill 1 of 1')
   await expect(item(page)).toHaveAttribute('data-item', 'geo:B')
   await tap(page, 71)
-  await expect(page.getByTestId('session-done')).toContainText('That’s today’s session.')
-  await page.getByRole('button', { name: 'Back to progress' }).click()
+  await expect(page.getByTestId('session-done')).toContainText('Drills done.')
+  await endDay(page)
 
   // the day (P7-T2) ends on its line, and nothing due makes the next Start Practice more
   await expect(card(page)).toContainText('That’s today. The next review is')
   await card(page).getByRole('button', { name: 'Practice more' }).click()
-  await expect(page.getByTestId('session-count')).toHaveText(/^Session: 1 of [1-9]/)
+  await expect(page.getByTestId('session-count')).toHaveText(/^Drill 1 of [1-9]/)
   await expect(item(page)).toHaveAttribute('data-item', /^geo:/)
 })
 
@@ -194,7 +212,7 @@ test('a new chord missed comes back later in the session until it’s played rig
     for (const id of ids) await api.record(id, 4, { ms: 300, hintLevel: 0, wrongNotes: 0 })
   }, known)
   await page.reload()
-  await card(page).getByRole('button', { name: 'Start today’s session' }).click()
+  await card(page).getByRole('button', { name: 'Start today’s practice' }).click()
 
   const count = page.getByTestId('session-count')
   const skip = () => card(page).getByRole('button', { name: 'Skip this one' }).click()
@@ -204,7 +222,7 @@ test('a new chord missed comes back later in the session until it’s played rig
   const done = page.getByTestId('session-done')
   // the next drill, or the end: a right answer moves on by itself after a beat
   const moved = () =>
-    expect(done.or(count.filter({ hasText: `Session: ${shown.length + 1} of` }))).toBeVisible()
+    expect(done.or(count.filter({ hasText: `Drill ${shown.length + 1} of` }))).toBeVisible()
   for (await moved(); !(await done.isVisible()); await moved()) {
     const id = (await item(page).getAttribute('data-item'))!
     total = Number((await count.textContent())!.split(' of ')[1])
@@ -213,7 +231,7 @@ test('a new chord missed comes back later in the session until it’s played rig
       missed = id
       await tap(page, 61) // a wrong key, then Skip: rated Again
       await skip()
-      await expect(count).toHaveText(`Session: ${shown.length + 1} of ${total + 1}`)
+      await expect(count).toHaveText(`Drill ${shown.length + 1} of ${total + 1}`)
       continue
     } else if (id === missed) {
       // back after at least two others; now played right, so it doesn't come back again
@@ -262,18 +280,18 @@ test('a new chord missed comes back later in the session until it’s played rig
 test('a missed last item comes straight back, its skipped first try still rated', async ({
   page,
 }) => {
-  await card(page).getByRole('button', { name: 'Start today’s session' }).click()
+  await card(page).getByRole('button', { name: 'Start today’s practice' }).click()
   const count = page.getByTestId('session-count')
   for (const [i, note] of [60, 62].entries()) {
-    await expect(count).toHaveText(`Session: ${i + 1} of 3`)
+    await expect(count).toHaveText(`Drill ${i + 1} of 3`)
     await tap(page, note)
     await expect(page.getByTestId('drill-result')).toContainText('Right')
   }
-  await expect(count).toHaveText('Session: 3 of 3')
+  await expect(count).toHaveText('Drill 3 of 3')
   await expect(item(page)).toHaveAttribute('data-item', 'geo:E')
   await tap(page, 61) // a wrong key, then Skip
   await card(page).getByRole('button', { name: 'Skip this one' }).click()
-  await expect(count).toHaveText('Session: 4 of 4')
+  await expect(count).toHaveText('Drill 4 of 4')
   await expect(item(page)).toHaveAttribute('data-item', 'geo:E')
   await tap(page, 64)
   await expect(page.getByTestId('session-done')).toBeVisible()
@@ -330,7 +348,7 @@ test('a new chord’s retry and repeat ask for the names aloud; a known scale’
   await page.waitForFunction(() => (window as DevWindow).__keyflow !== undefined)
   // Progress reads the stored dates: shown before Start, or it broke only when it loaded in time
   await expect(page.getByTestId('progress')).toContainText('Scales')
-  await card(page).getByRole('button', { name: 'Start today’s session' }).click()
+  await card(page).getByRole('button', { name: 'Start today’s practice' }).click()
 
   const count = page.getByTestId('session-count')
   const result = page.getByTestId('drill-result')
@@ -362,14 +380,12 @@ test('a new chord’s retry and repeat ask for the names aloud; a known scale’
   const onward = () =>
     expect(async () => {
       await page.clock.runFor(250)
-      await expect(
-        done.or(count.filter({ hasText: `Session: ${shown.length + 1} of` })),
-      ).toBeVisible({
+      await expect(done.or(count.filter({ hasText: `Drill ${shown.length + 1} of` }))).toBeVisible({
         timeout: 100,
       })
     }).toPass()
   const moved = () =>
-    expect(done.or(count.filter({ hasText: `Session: ${shown.length + 1} of` }))).toBeVisible()
+    expect(done.or(count.filter({ hasText: `Drill ${shown.length + 1} of` }))).toBeVisible()
   for (await moved(); !(await done.isVisible()); await moved()) {
     const id = (await item(page).getAttribute('data-item'))!
     const again = shown.includes(id)
@@ -454,9 +470,9 @@ test('the session’s end asks the browser to keep the learner’s data', async 
   await page.waitForFunction(() => (window as DevWindow).__keyflow !== undefined)
   const asked = () => page.evaluate(() => (window as Window & { __asked?: number }).__asked ?? 0)
   // skipped from end to end: nothing was saved, so there is nothing to ask for
-  await card(page).getByRole('button', { name: 'Start today’s session' }).click()
+  await card(page).getByRole('button', { name: 'Start today’s practice' }).click()
   for (let i = 1; i <= 3; i++) {
-    await expect(page.getByTestId('session-count')).toHaveText(`Session: ${i} of 3`)
+    await expect(page.getByTestId('session-count')).toHaveText(`Drill ${i} of 3`)
     await card(page).getByRole('button', { name: 'Skip this one' }).click()
   }
   await expect(page.getByTestId('session-done')).toBeVisible()
@@ -464,12 +480,12 @@ test('the session’s end asks the browser to keep the learner’s data', async 
   await page.reload()
   await page.waitForFunction(() => (window as DevWindow).__keyflow !== undefined)
 
-  await card(page).getByRole('button', { name: 'Start today’s session' }).click()
+  await card(page).getByRole('button', { name: 'Start today’s practice' }).click()
   for (const [i, note] of [60, 62, 64].entries()) {
-    await expect(page.getByTestId('session-count')).toHaveText(`Session: ${i + 1} of 3`)
+    await expect(page.getByTestId('session-count')).toHaveText(`Drill ${i + 1} of 3`)
     expect(await asked()).toBe(0)
     await tap(page, note)
   }
-  await expect(page.getByTestId('session-done')).toContainText('That’s today’s session.')
+  await expect(page.getByTestId('session-done')).toContainText('Drills done.')
   await expect.poll(asked).toBe(1)
 })

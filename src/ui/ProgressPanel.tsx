@@ -164,7 +164,7 @@ export function ProgressPanel() {
 
       {loaded && !opened && (
         <p className="blurb progress-empty" data-testid="progress-empty">
-          Sessions start with the note names. Then the scales and chords of one groove open, in D
+          The drills start with the note names. Then the scales and chords of one groove open, in D
           minor, then of a second, in E♭ major. After those come all 12 keys. They show here, from
           new to known cold.
         </p>

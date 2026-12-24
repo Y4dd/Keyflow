@@ -44,6 +44,9 @@ interface PracticeDay {
   blocks: Block[]
   /** Both of the first groove's goals had been Good as the day began (P13-T10). */
   met: boolean
+  /** Reviews due that its drills left for another day, and how late the latest due one was, days. */
+  waiting: number
+  late: number
 }
 
 interface Learner {
@@ -51,20 +54,22 @@ interface Learner {
   stuck?: boolean
   /** Items missed every time. */
   never?: readonly string[]
-  minutes?: 15 | 30
+  minutes?: 5 | 15 | 30
+  /** Practice days replayed. */
+  days?: number
   /** A lick of their own choosing, rated from memory on the last three days. */
   lick?: string
 }
 
 /**
- * 30 practice days, one every `every` days: each drill, exercise, run and lick offered is rated.
+ * Practice days, 30 unless told, one every `every` days: each drill, exercise, run and lick offered is rated.
  */
 function replay(
   mix: readonly number[],
   seed: number,
   every: number,
   black: number,
-  { stuck = false, never = [], minutes = 30, lick }: Learner = {},
+  { stuck = false, never = [], minutes = 30, days = 30, lick }: Learner = {},
 ): PracticeDay[] {
   const rate = rater(mix, seed)
   const items = new Map<string, Item>()
@@ -87,13 +92,14 @@ function replay(
   if (lick) for (const d of [3, 2, 1]) play(lick, daysAgo(d))
 
   let lastSolo: LastSolo | null = null
-  return Array.from({ length: 30 }, (_, d) => {
+  return Array.from({ length: days }, (_, d) => {
     const now = new Date(START.getTime() + d * every * DAY)
     const before = [...items.values()]
     // the ratings and logs the app loads (loadRecentRatings, loadReviewLogsSince)
     const ratings = logs.filter((l) => !/^(ear|solo|lick|sound):/.test(l.item)).map((l) => l.rating)
     const recent = logs.filter((l) => now.getTime() - l.at.getTime() <= TODAY.days * DAY)
-    const core = planSession(before, ratings.slice(-SESSION.window), now)
+    const places = TODAY.core[minutes]
+    const core = planSession(before, ratings.slice(-SESSION.window), now, null, [], false, places)
     const blocks = planToday({
       ...{ minutes, core, items: before, logs: recent, now, goals: logs },
       ...{ grooves: GROOVES, licks: LICKS, lastSolo },
@@ -101,6 +107,9 @@ function replay(
     const good = (id: string) => logs.some((l) => l.item === id && l.rating >= RATING.good)
     const met = FIRST_GOALS.every(good)
     const opened = core.drills.map((x) => x.item).filter((id) => !items.get(id)?.unlocked)
+    const due = before.filter((i) => /^(geo|chord|scale|rn|ear):/.test(i.id) && i.card.dueAt <= now)
+    const waiting = due.filter((i) => !core.drills.some((x) => x.item === i.id)).length
+    const late = Math.max(0, ...due.map((i) => (now.getTime() - i.card.dueAt.getTime()) / DAY))
     for (const x of core.drills) play(x.item, now)
     for (const { opens: o, pillar, kind } of blocks) {
       if (kind === 'apply' && pillar === 'solo' && o.route === 'jam')
@@ -110,7 +119,7 @@ function replay(
       if (o.route === 'jam' && o.lick && !stuck) play(lickItem(o.lick, o.tonic), now)
       if (o.route === 'comp' && o.prog) play(progItem(o.prog, o.tonic), now) // its In time run
     }
-    return { items: before, opened, blocks, met }
+    return { items: before, opened, blocks, met, waiting, late }
   })
 }
 
@@ -131,7 +140,7 @@ const answers = (d: PracticeDay) =>
 describe.each([
   ['mostly Good', MOSTLY_GOOD],
   ['a quarter Again', QUARTER_AGAIN],
-])('30 practice days, %s', (_name, mix) => {
+])('30 practice days, %s', (name, mix) => {
   // every day and every second day: a rule in calendar days would pass one and fail the other
   // with every black key's name open, nothing is left to fill the sessions while a set settles
   const replays = (learner: Learner = {}, seeds = [1, 2, 3]) =>
@@ -149,6 +158,39 @@ describe.each([
   ]
   const licks = replays({ lick: 'lick:stab-and-answer:D' }, [8, 9])
   const short = [...replays({ minutes: 15 }, [1]), ...replays({ minutes: 15, never: [third] }, [1])]
+
+  // P14-T5: 60 days, long enough for a pile to show
+  const five = replays({ minutes: 5, days: 60 }, [1, 2])
+
+  it('has playing in every day, at 5, 15 and 30 minutes', () => {
+    for (const [minutes, all] of [
+      [5, five],
+      [15, short],
+      [30, runs],
+    ] as const)
+      for (const { blocks } of all.flat()) {
+        expect(blocks.some((b) => b.kind === 'apply')).toBe(true)
+        expect(blocks.reduce((s, b) => s + b.minutes, 0)).toBeLessThanOrEqual(minutes)
+      }
+    for (const { blocks } of five.flat()) {
+      expect(blocks.map((b) => b.pillar)).toEqual([
+        'core',
+        expect.stringMatching(/^(solo|comping)$/),
+      ])
+      expect(blocks[1]!.minutes).toBeGreaterThanOrEqual(3)
+    }
+  })
+
+  it('never leaves a 5-minute day more reviews than the next one holds, nor any five days late', () => {
+    for (const { waiting, late } of five.flat()) {
+      expect(waiting).toBeLessThanOrEqual(TODAY.core[5])
+      expect(late).toBeLessThan(5)
+    }
+    // and the drills still move on: the first groove's set, then the second's while most go right
+    for (const days of five) expect(passed('electro-funk-vamp', days[14]!.items)).toBe(true)
+    if (name === 'mostly Good')
+      for (const days of five) expect(passed('soul-groove', days[20]!.items)).toBe(true)
+  })
 
   it('offers comping by the third day', () => {
     for (const days of [...runs, ...short])

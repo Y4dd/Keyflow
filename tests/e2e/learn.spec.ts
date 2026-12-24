@@ -154,7 +154,7 @@ test('a drill from Learn has one exit, and Escape goes back to Learn', async ({ 
   await card(page).getByRole('button', { name: 'Drill this chord' }).click()
   await expect(page).toHaveURL(/#\/practice$/)
   await expect(page.locator('.stage-bar').getByRole('button')).toHaveText([/^Back to Learn/])
-  await expect(page.getByRole('button', { name: /End session/ })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /End drills/ })).toHaveCount(0)
   await page.keyboard.press('Escape')
   await expect(page).toHaveURL(/#\/learn$/)
   await expect(page.getByTestId('drill-prompt')).toHaveCount(0)
@@ -164,8 +164,8 @@ test('Drill this over a paused session drills that item alone, and the session e
   page,
 }) => {
   await page.evaluate(() => (location.hash = '#/practice'))
-  await page.getByRole('button', { name: 'Start today’s session' }).click()
-  await expect(page.getByTestId('session-count')).toHaveText(/^Session: 1 of/)
+  await page.getByRole('button', { name: 'Start today’s practice' }).click()
+  await expect(page.getByTestId('session-count')).toHaveText(/^Drill 1 of/)
   await page.evaluate(() => (location.hash = '#/learn')) // the session pauses
   await card(page).getByRole('button', { name: 'Drill this' }).click()
   await expect(page).toHaveURL(/#\/practice$/)

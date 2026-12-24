@@ -30,12 +30,12 @@ test('a clicked tab lets go of Enter, which is then the view’s step; one opene
   const tab = page.locator('.topbar').getByRole('link', { name: 'Practice', exact: true })
   await tab.focus()
   await page.keyboard.press('Enter')
-  await expect(page.getByRole('button', { name: 'Start today’s session' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Start today’s practice' })).toBeVisible()
   await expect(tab).toBeFocused()
   await go(page, 'Jam')
   await go(page, 'Practice')
   await expect(tab).not.toBeFocused()
-  await expect(page.getByRole('button', { name: 'Start today’s session' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Start today’s practice' })).toBeVisible()
   await page.keyboard.press('Enter')
   await expect(page.getByTestId('drill-prompt')).toBeVisible()
 })
@@ -74,7 +74,7 @@ test('every view keeps the one keyboard on screen, and a playing groove plays on
   await expect(page.getByTestId('groove')).toBeInViewport({ ratio: 1 })
 
   await go(page, 'Practice')
-  await expect(page.getByRole('button', { name: 'Start today’s session' })).toBeInViewport()
+  await expect(page.getByRole('button', { name: 'Start today’s practice' })).toBeInViewport()
   await page.getByRole('button', { name: 'Stop groove' }).click()
   await expect(page.getByRole('button', { name: 'Stop groove' })).toHaveCount(0)
   expect(await ticks(page)).toBeNull()
@@ -95,13 +95,13 @@ test('first visit: Keyboard, Sound, then Practice, as on the next visit', async 
   await welcome.getByRole('button', { name: 'Go to Practice' }).click()
   await expect(page).toHaveURL(/#\/practice$/)
   await expect(welcome).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'Start today’s session' })).toBeInViewport()
+  await expect(page.getByRole('button', { name: 'Start today’s practice' })).toBeInViewport()
 
   // Sound has run here now, so an empty hash opens Practice from then on (P13-T8).
   await page.waitForTimeout(400) // the settings save is debounced 300 ms
   await page.goto('/')
   await expect(page).toHaveURL(/#\/practice$/)
-  await expect(page.getByRole('button', { name: 'Start today’s session' })).toBeInViewport()
+  await expect(page.getByRole('button', { name: 'Start today’s practice' })).toBeInViewport()
   // a mistyped link loaded afresh (not a hash change) still opens Jam
   await page.goto('about:blank')
   await page.goto('/#/nope')
@@ -121,7 +121,7 @@ test('leaving Practice closes a one-off drill', async ({ page }) => {
 test('a session pauses while Practice is hidden and resumes where it was', async ({ page }) => {
   await page.goto('/#/practice')
   await ready(page)
-  await page.getByRole('button', { name: 'Start today’s session' }).click()
+  await page.getByRole('button', { name: 'Start today’s practice' }).click()
   await expect(page.getByTestId('drill-prompt')).toHaveText('The note C')
   await go(page, 'Jam')
   // the answer, played in Jam, doesn't answer the hidden drill
@@ -134,7 +134,7 @@ test('a session pauses while Practice is hidden and resumes where it was', async
   await go(page, 'Learn')
   await go(page, 'Practice')
   await expect(page.getByTestId('drill-prompt')).toHaveText('The note C')
-  await expect(page.getByTestId('session-count')).toHaveText('Session: 1 of 3')
+  await expect(page.getByTestId('session-count')).toHaveText('Drill 1 of 3')
   await expect(page.getByTestId('drill-result')).not.toContainText('Right')
 })
 
@@ -154,7 +154,7 @@ test('time away isn’t counted, and a beat left mid-way moves on once on return
         ]),
       note,
     )
-  await page.getByRole('button', { name: 'Start today’s session' }).click()
+  await page.getByRole('button', { name: 'Start today’s practice' }).click()
   await expect(page.getByTestId('drill-prompt')).toHaveText('The note C')
   await go(page, 'Learn')
   // from here only runFor moves time: an installed clock flows with the wall clock, so a slow view
@@ -169,11 +169,11 @@ test('time away isn’t counted, and a beat left mid-way moves on once on return
   await go(page, 'Jam')
   await page.clock.runFor(5000)
   await go(page, 'Practice')
-  await expect(page.getByTestId('session-count')).toHaveText('Session: 1 of 3')
+  await expect(page.getByTestId('session-count')).toHaveText('Drill 1 of 3')
   await page.clock.runFor(1100)
-  await expect(page.getByTestId('session-count')).toHaveText('Session: 2 of 3')
+  await expect(page.getByTestId('session-count')).toHaveText('Drill 2 of 3')
   await page.clock.runFor(3000)
-  await expect(page.getByTestId('session-count')).toHaveText('Session: 2 of 3')
+  await expect(page.getByTestId('session-count')).toHaveText('Drill 2 of 3')
 })
 
 // The dock (P2-T16): the sound drawer fits without scrolling inside itself and closes on Escape,
@@ -537,7 +537,7 @@ test('a view whose file doesn’t load says so, and a reload gets it', async ({ 
     'The progress charts didn’t load. Check your connection, then reload the page.',
   )
   // the rest of Practice still works
-  await expect(page.getByRole('button', { name: 'Start today’s session' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Start today’s practice' })).toBeVisible()
   await go(page, 'Learn')
   await expect(line).toBeVisible()
   await expect(page.getByTestId('learn')).toHaveCount(0)

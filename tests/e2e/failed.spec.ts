@@ -68,7 +68,7 @@ test('a view that throws leaves the other tabs working, stops the sound, and rel
   await expect.poll(() => errors.join('\n')).toContain('jam threw as it drew')
 
   await tab('Practice').click()
-  await expect(page.getByRole('button', { name: 'Start today’s session' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Start today’s practice' })).toBeVisible()
   await expect(line).toHaveCount(0)
   await tab('Jam').click()
   await expect(line).toBeVisible()

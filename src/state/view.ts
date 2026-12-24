@@ -23,7 +23,7 @@ export const useViewStore = create<ViewState>(() => ({
   keyLetters: true,
   look: 'tags',
   chordName: true,
-  todayMinutes: 5,
+  todayMinutes: 15,
   lastSolo: null,
 }))
 

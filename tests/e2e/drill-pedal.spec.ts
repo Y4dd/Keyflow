@@ -131,25 +131,25 @@ test('one tap moves on one drill, with the beat around it', async ({ page }) => 
   await startAudio(page, 'Sustain')
   await page.evaluate(() => (location.hash = '#/practice'))
   // Enter starts the session only once the start screen listens for it
-  await expect(page.getByRole('button', { name: 'Start today’s session' })).toBeEnabled()
+  await expect(page.getByRole('button', { name: 'Start today’s practice' })).toBeEnabled()
   await page.keyboard.press('Enter')
   const count = page.getByTestId('session-count')
-  await expect(count).toHaveText('Session: 1 of 3')
+  await expect(count).toHaveText('Drill 1 of 3')
   const replay = (messages: Msg[]) =>
     page.evaluate((f) => void (window as DevWindow).__keyflow!.replay(f), fixture(messages))
 
   // the tap ends before the beat would: one drill on, and the next waits for its answer
   await replay([on(0, 60), off(100, 60), ...press(650), ...lift(1150)])
   await page.clock.runFor(1200)
-  await expect(count).toHaveText('Session: 2 of 3')
+  await expect(count).toHaveText('Drill 2 of 3')
   await page.clock.runFor(3000)
-  await expect(count).toHaveText('Session: 2 of 3')
+  await expect(count).toHaveText('Drill 2 of 3')
 
   // the beat comes first, mid-tap: it moves on, and the lift on the next drill is nothing. D,
   // answered after the 3 s wait above, is slow for a new item, so it comes back (P11-T2): 4 now
   await replay([on(0, 62), off(100, 62), ...press(150), ...lift(900)])
   await page.clock.runFor(1200)
-  await expect(count).toHaveText('Session: 3 of 4')
+  await expect(count).toHaveText('Drill 3 of 4')
   await page.clock.runFor(3000)
-  await expect(count).toHaveText('Session: 3 of 4')
+  await expect(count).toHaveText('Drill 3 of 4')
 })

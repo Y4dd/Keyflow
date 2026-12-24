@@ -1,6 +1,6 @@
 // Today (P7-T2): Practice's start screen runs a day, the blocks src/practice/today.ts plans for
 // the minutes chosen, one at a time. The blocks are frozen at Start, so the day's own attempts
-// can't reshuffle it. Core is today's session (src/state/session.ts); each Apply or Free play
+// can't reshuffle it. Core is the day's drills (src/state/session.ts); each Apply or Free play
 // block opens its mode through apply.open (P7-T3). A scored block lasts until you've practised
 // (P13-T6, reversing P7-T2's return to Practice after one run): each run's result shows in the
 // mode with Again and Next beside it, Again the step (Enter) until the goal is met and a third of
@@ -66,9 +66,9 @@ const get = useTodayStore.getState
 /** Today's blocks for `minutes`, read afresh. */
 async function plan(minutes: Minutes): Promise<TodayPlan> {
   const now = new Date()
-  const { planToday, FIRST_GOALS } = await import('../practice/today.ts') // on demand
+  const { planToday, FIRST_GOALS, TODAY } = await import('../practice/today.ts') // on demand
   const [core, items, logs, goals] = await Promise.all([
-    session.plan(),
+    session.plan(TODAY.core[minutes]),
     loadItems().catch(() => []), // database unavailable: a new learner's day
     loadReviewLogsSince(new Date(now.getTime() - LOG_DAYS * 86_400_000)).catch(() => []),
     loadReviewLogsOf(FIRST_GOALS).catch(() => []),
@@ -161,7 +161,7 @@ function stayIn(route: Opens['route']) {
   window.addEventListener('hashchange', off)
 }
 
-// Core ends when today's session does (its end screen then offers the next block)
+// Core ends when the day's drills do (their end screen then offers the next block)
 useSessionStore.subscribe((s, prev) => {
   const t = get()
   if (s.status === 'done' && prev.status !== 'done' && t.blocks[t.ends.length]?.kind === 'core')
@@ -200,7 +200,7 @@ export const today = {
     const b = blocks[ends.length]
     if (status !== 'on' || !b) return
     set({ stay: null })
-    if (b.kind === 'core') return void session.start()
+    if (b.opens.route === 'practice') return void session.start(false, b.opens.places)
     noteTurn(b)
     if (useSessionStore.getState().status !== 'off') session.leave() // from the session's end
     const opened = performance.now()

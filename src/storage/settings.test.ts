@@ -58,6 +58,9 @@ describe('toStored', () => {
     const s = parseSettings({ layout: { splitNote: 48 }, expression: { bendTimeMs: 200 } })
     expect(toStored(s)).toEqual({ layout: { splitNote: 48 }, expression: { bendTimeMs: 200 } })
     expect(toStored({ ...DEFAULT_SETTINGS, bendKey: null })).toEqual({ bendKey: null })
+    // P14-T5: 15 minutes became the default, and a 5 chosen since is kept
+    expect(toStored({ ...DEFAULT_SETTINGS, todayMinutes: 5 })).toEqual({ todayMinutes: 5 })
+    expect(parseSettings({ todayMinutes: 5 }).todayMinutes).toBe(5)
   })
 
   it('what it keeps reads back as the same settings', () => {
@@ -171,7 +174,7 @@ describe('parseSettings', () => {
       keyLetters: true,
       look: 'tags',
       wheels: 3,
-      todayMinutes: 5,
+      todayMinutes: 15,
       lastSolo: null,
       audioStarted: false,
     })

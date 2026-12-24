@@ -98,8 +98,8 @@ test('the page’s first click can start a session on an ear item, and its promp
   await page.reload()
   await expect(page.getByTestId('audio-status')).toHaveAttribute('data-status', 'off')
   // the page's first click: it loads the engine while the session's one drill, the ear item, opens
-  await page.getByRole('button', { name: 'Start today’s session' }).click()
-  await expect(page.getByTestId('session-count')).toHaveText('Session: 1 of 1')
+  await page.getByRole('button', { name: 'Start today’s practice' }).click()
+  await expect(page.getByTestId('session-count')).toHaveText('Drill 1 of 1')
   await expect(page.getByTestId('drill-prompt')).toHaveText('Play the note you hear')
   await expect.poll(() => cueHeld(page), { timeout: 10_000 }).toBeGreaterThan(0)
 })
@@ -118,7 +118,7 @@ test('ear ratings don’t pace the drills’ new items', async ({ page }) => {
       await api.record('ear:degree:1', 1, { ms: null, hintLevel: 0, wrongNotes: 0 })
   })
   await page.reload()
-  await page.getByRole('button', { name: 'Start today’s session' }).click()
+  await page.getByRole('button', { name: 'Start today’s practice' }).click()
   const seen: string[] = []
   const card = page.getByTestId('drills')
   while (!(await page.getByTestId('session-done').isVisible())) {
@@ -183,8 +183,8 @@ test('a session sizes a phrase by its attempts (P4-T3)', async ({ page }) => {
     Date.now() - 2 * 86_400_000,
   )
   await page.reload()
-  await page.getByRole('button', { name: 'Start today’s session' }).click()
-  await expect(page.getByTestId('session-count')).toHaveText('Session: 1 of 1')
+  await page.getByRole('button', { name: 'Start today’s practice' }).click()
+  await expect(page.getByTestId('session-count')).toHaveText('Drill 1 of 1')
   await expect(page.locator('.drill-detail')).toContainText('then 3 notes play')
 })
 

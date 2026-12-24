@@ -42,10 +42,10 @@ const coreOf = (n: number): Plan => ({
   due: n,
   nextDue: null,
 })
-/** The longest core session as P11-T2 counts it: 31 due, then 5 new, each expected back once. */
+/** The longest core session, TODAY.core's 40 places: 30 due, then 5 new, each expected back once. */
 const longest: Plan = {
-  ...coreOf(31),
-  drills: [...coreOf(31).drills, ...Array(5).fill(drillOf('scale:D:minPent:asc1', { bpm: 60 }))],
+  ...coreOf(30),
+  drills: [...coreOf(30).drills, ...Array(5).fill(drillOf('scale:D:minPent:asc1', { bpm: 60 }))],
 }
 /** Both of the first groove's goals Good, long ago: Today's blocks follow the sets (P13-T10). */
 const met = FIRST_GOALS.map((id) => log(id, 3, 90))
@@ -89,19 +89,72 @@ describe('planToday', () => {
       }
   })
 
-  it('holds Core alone at 5, one Apply at 15, two at 30, two and Free play at 60', () => {
-    expect(kinds(planToday(input({ minutes: 5 })))).toEqual(['core'])
+  it('holds one Apply at 5 and 15, two at 30, two and Free play at 60', () => {
+    expect(kinds(planToday(input({ minutes: 5 })))).toEqual(['core', 'apply'])
     expect(kinds(planToday(input({ minutes: 15 })))).toEqual(['core', 'apply'])
     expect(kinds(planToday(input({ minutes: 30 })))).toEqual(['core', 'apply', 'apply'])
     expect(kinds(planToday(input({ minutes: 60 })))).toEqual(['core', 'apply', 'apply', 'free'])
   })
 
-  it('keeps Core as planSession plans it, and 5 minutes is all of it however long', () => {
-    const blocks = planToday(input({ minutes: 5, core: coreOf(36), items: known }))
-    expect(blocks).toHaveLength(1)
-    expect(blocks[0]).toMatchObject({ kind: 'core', minutes: 9, opens: { route: 'practice' } })
-    const more = planToday(input({ core: { ...coreOf(8), kind: 'more' } }))[0]!
-    expect(more.title).toBe('Practice more')
+  // P14-T5
+  it('gives a 5-minute day two minutes of drills, then three of playing', () => {
+    // a week away: 16 note names due
+    const items = CURRICULUM.filter((u) => u.id.startsWith('geo-'))
+      .flatMap((u) => u.items)
+      .slice(0, 16)
+      .map((id, i) => ({ ...tried(id, -1 - i), unlocked: daysAgo(30) }))
+    const plan = (minutes: 5 | 15) => {
+      const core = planSession(items, [], NOW, null, [], false, TODAY.core[minutes])
+      return { core, blocks: planToday(input({ minutes, core, items })) }
+    }
+    const { core, blocks } = plan(5)
+    expect(core.drills.map((d) => d.item).sort()).toEqual(
+      items
+        .slice(-8)
+        .map((i) => i.id)
+        .sort(), // the most overdue
+    )
+    expect(blocks.map((b) => [b.title, b.minutes])).toEqual([
+      ['Drills', 2],
+      [expect.any(String), 3],
+    ])
+    expect(blocks[0]!.opens).toEqual({ route: 'practice', places: 8 })
+    // eight wait: the next 5-minute day takes them, so nothing is said
+    expect(blocks[0]!.why).toBe('8 due.')
+    expect(plan(15).core.drills.length).toBeGreaterThan(8)
+  })
+
+  it('says a short day leaves reviews waiting only once the next couldn’t take them', () => {
+    const why = (due: number, minutes: 5 | 15 = 5) =>
+      planToday(input({ minutes, core: { ...coreOf(8), due }, items: known }))[0]!.why
+    expect(why(16)).toBe('8 due.')
+    expect(why(17)).toBe('8 of the 17 due, oldest first. A 15-minute day gets through more.')
+    expect(why(17, 15)).toBe('8 due.')
+  })
+
+  it('takes turns at solo and Comp on a 5-minute day, both on today’s groove, goals met or not', () => {
+    const items = [
+      ...pastSets,
+      { ...tried('prog:dorian-vamp:D', 5), unlocked: daysAgo(30) },
+      { ...tried('prog:ii-V-I:G', -9), unlocked: daysAgo(30) }, // due, over another groove
+      tried('lick:pocket-pickup:D', -9),
+    ]
+    const block = (comped: boolean, minutes: 5 | 15, goals = met) =>
+      planToday(
+        input({
+          ...{ minutes, items, goals, core: coreOf(0) },
+          lastSolo: { id: 'three', at: daysAgo(1).getTime(), ...(comped && { comped: true }) },
+        }),
+      )[0]!
+    for (const goals of [met, []]) {
+      const [solo, comp] = [block(true, 5, goals), block(false, 5, goals)]
+      expect([solo.pillar, comp.pillar]).toEqual(['solo', 'comping'])
+      expect(comp.opens).toMatchObject({ route: 'comp', prog: 'dorian-vamp' })
+      expect(solo.opens).toMatchObject({
+        grooveId: (comp.opens as { grooveId: string }).grooveId,
+        tonic: (comp.opens as { tonic: number }).tonic,
+      })
+    }
   })
 
   it('counts the repeats a new item is expected to need (P11-T2)', () => {
@@ -158,11 +211,11 @@ describe('planToday', () => {
     expect(JSON.parse(JSON.stringify(a))).toEqual(a)
   })
 
-  it('solos in the scale today’s session drills', () => {
+  it('solos in the scale of today’s drills', () => {
     const [, s] = planToday(input({ minutes: 15, items: pastSets }))
     expect(s!.opens).toMatchObject({ route: 'jam', tonic: 4, scale: 'minor pentatonic' })
     expect(s!.title).toBe('Three-note solo: E minor pentatonic')
-    expect(s!.why).toBe('New to you, in a scale from today’s session.')
+    expect(s!.why).toBe('New to you, in a scale from today’s drills.')
   })
 
   it('takes a due exercise before a new one', () => {
@@ -252,7 +305,7 @@ describe('planToday', () => {
     const comp = planToday(input({ core, items })).find((b) => b.pillar === 'comping')!
     expect(comp.title).toBe('Comp the Neo-soul drift in F minor')
     expect(comp.opens).toMatchObject({ route: 'comp', tonic: 5, prog: null })
-    expect(comp.why).toMatch(/^E♭9.* is in today’s session, and this groove plays it\.$/)
+    expect(comp.why).toMatch(/^E♭9.* is in today’s drills, and this groove plays it\.$/)
   })
 
   it('grades a known progression in a new key only once its 7ths are open there', () => {
@@ -289,7 +342,7 @@ describe('planToday', () => {
     // E minor is the electro-funk vamp's home chord, moved to E
     expect(s!.opens).toMatchObject({ route: 'jam', tonic: 4 })
     expect(answer!.opens).toMatchObject({ tonic: 4, exercise: 'answer' })
-    expect(s!.why).toBe('New to you, over a groove that plays E minor, from today’s session.')
+    expect(s!.why).toBe('New to you, over a groove that plays E minor, from today’s drills.')
   })
 })
 
@@ -405,7 +458,7 @@ describe('a groove set', () => {
       expect(after('three', 1, [three])).toEqual(PHRASE)
       expect(after('pocket-pickup', 1, [three, phrase])).toEqual(['three', 'Due again'])
       expect(after('three', 1, [reps(three, 2), phrase])).toEqual(['motif', 'New to you'])
-      // solo blocks, not days: 5-minute days between have none
+      // solo blocks, not days: Comp's days between have none
       expect(after('pocket-pickup', 9, [three, phrase])).toEqual(['three', 'Due again'])
       // a due one skipped was still its turn
       expect(after('three', 1, [three, phrase], false)).toEqual(['motif', 'New to you'])

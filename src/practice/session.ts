@@ -129,7 +129,9 @@ function drillFor(
 /**
  * Today's core session: due reviews first (unlocked items due by `now`, most overdue first, at
  * most SESSION.dueCap), interleaved, then up to newItemCap(ratings) new items, interleaved. Ear
- * items (P4-T4) mix in, due ones first, then SESSION.earNew new, up to earCap of the others.
+ * items (P4-T4) mix in, due ones first, then SESSION.earNew new, up to earCap of the others. All of
+ * it in the time of `places` drills (today.ts's TODAY.core), a new item's repeats included. What's
+ * due comes first, so new items wait while reviews fill a short day, and the reviews can't pile up.
  */
 export function buildSession(
   items: readonly Item[],
@@ -137,17 +139,24 @@ export function buildSession(
   now: Date,
   previous: string | null = null,
   phrases: readonly Tried[] = [],
+  places = Infinity,
 ): Drill[] {
   const open = items
     .filter((i) => i.unlocked && i.card.dueAt <= now && drillFor(i.id, false))
     .sort((a, b) => a.card.dueAt.getTime() - b.card.dueAt.getTime())
     .map((i) => i.id)
-  const due = open.filter((id) => !isEar(id)).slice(0, SESSION.dueCap)
-  const fresh = unlockNext(items, newItemCap(ratings)).filter((id) => drillFor(id, true))
-  const cap = earCap(due.length + fresh.length)
-  const earDue = open.filter(isEar).slice(0, cap)
-  const earNew = unlockNext(items, Math.min(SESSION.earNew, cap - earDue.length), CURRICULUM, true)
-  due.push(...earDue)
+  const others = open.filter((id) => !isEar(id)).slice(0, SESSION.dueCap)
+  const news = unlockNext(items, newItemCap(ratings)).filter((id) => drillFor(id, true))
+  // of a short day too, ear items are about a third
+  const cap = earCap(Math.min(others.length + news.length, (places * 2) / 3))
+  const all = [...others, ...open.filter(isEar).slice(0, cap)]
+  const oldest = open.filter((id) => all.includes(id)).slice(0, places)
+  const due = all.filter((id) => oldest.includes(id))
+  /** The new items there's time for beside the ones due. */
+  const room = Math.floor((places - due.length) / (1 + SESSION.newRepeats))
+  const fresh = news.slice(0, room)
+  const ears = Math.min(SESSION.earNew, cap - due.filter(isEar).length, room - fresh.length)
+  const earNew = unlockNext(items, ears, CURRICULUM, true)
   fresh.push(...earNew.filter((id) => drillFor(id, true)))
   const first = interleave(due, previous)
   // a chord quality never drilled before says what to look and listen for, once (P4-T16)
@@ -238,7 +247,7 @@ export function endOf(tries: readonly Try[]): string {
 }
 
 export interface Plan {
-  /** core: today's session; more: it would be empty, so the least-known items, early (P2-T22). */
+  /** core: the day's drills; more: it would be empty, so the least-known items, early (P2-T22). */
   kind: 'core' | 'more'
   drills: Drill[]
   /** Unlocked items due by now, and when the first one after now comes due (null: none). */
@@ -260,22 +269,24 @@ export function planSession(
   previous: string | null = null,
   phrases: readonly Tried[] = [],
   more = false,
+  places = Infinity,
 ): Plan {
   const open = items.filter((i) => i.unlocked && drillFor(i.id, false))
   const later = open.filter((i) => i.card.dueAt > now).map((i) => i.card.dueAt.getTime())
   const due = open.length - later.length
   const nextDue = later.length ? new Date(Math.min(...later)) : null
-  // with nothing open yet there is nothing to practise more of: today's session it is
-  const core = more && open.length ? [] : buildSession(items, ratings, now, previous, phrases)
+  // with nothing open yet there is nothing to practise more of: the day's drills it is
+  const core =
+    more && open.length ? [] : buildSession(items, ratings, now, previous, phrases, places)
   if (core.length) return { kind: 'core', drills: core, due, nextDue }
   const least = open.sort((a, b) => a.card.stability - b.card.stability).map((i) => i.id)
   // shortcut: with ear items open this runs up to half again as long (8 drills plus 4 ear items);
   // take the ear items out of the 8 if it feels long.
   const others = least.filter((id) => !isEar(id)).slice(0, SESSION.extra)
   const ear = least.filter(isEar).slice(0, earCap(others.length))
-  const drills = interleave([...others, ...ear], previous).map((id) =>
-    drillFor(id, false, phrases)!,
-  )
+  const drills = interleave([...others, ...ear], previous)
+    .slice(0, places)
+    .map((id) => drillFor(id, false, phrases)!)
   return { kind: 'more', drills, due, nextDue }
 }
 
@@ -313,7 +324,7 @@ export interface Jam {
 }
 
 /**
- * A new item in today's session, for its end (P4-T19 audit, checklist rule 12): what to call it
+ * A new item in the day's drills, for their end (P4-T19 audit, checklist rule 12): what to call it
  * and one musical place to use it, or null.
  */
 export interface Fresh {
